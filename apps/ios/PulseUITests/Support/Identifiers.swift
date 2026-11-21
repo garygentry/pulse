@@ -104,4 +104,13 @@ enum Identifiers {
   static let diagnosticsRoot = "diagnostics.root"
   /// Diagnostics, `DiagnosticsView.swift`: Retry.
   static let diagnosticsRetry = "diagnostics.retry"
+  /// Diagnostics, `DiagnosticsView.swift`: rows, each one accessibility element reading "<label>, <value>".
+  static let diagnosticsRequiredContract = "diagnostics.requiredContract"
+  static let diagnosticsServerName = "diagnostics.serverName"
+  static let diagnosticsServerContract = "diagnostics.serverContract"
+  static let diagnosticsCapabilities = "diagnostics.capabilities"
+  static let diagnosticsState = "diagnostics.state"
+  static let diagnosticsStateDetail = "diagnostics.stateDetail"
+  static let diagnosticsDuration = "diagnostics.duration"
+  static let diagnosticsErrorCause = "diagnostics.error.cause"
 }

@@ -41,18 +41,29 @@ final class SmokeTests: XCTestCase {
     XCTAssertTrue(contract.label.contains("1."), "home contract row \(contract.label) shows no version")
     XCTAssertTrue(app.descendants(matching: .any)[Identifiers.homeCapabilities].exists)
 
-    // 4. A tick that changes the overview refreshes it within 5 s.
+    // 4. A tick that changes the overview refreshes it and the last-event time within 5 s.
     let refreshed = app.descendants(matching: .any)[Identifiers.homeRefreshed]
     XCTAssertTrue(refreshed.waitForExistence(timeout: 5))
     // The stream's opening tick refreshes the overview once; start from that settled value.
     wait(for: refreshed, labelMatching: "label BEGINSWITH 'Overview refreshed at'", timeout: 10)
+    let lastEvent = app.descendants(matching: .any)[Identifiers.homeLastEvent]
+    wait(for: lastEvent, labelMatching: "label BEGINSWITH 'Last event at'", timeout: 10)
     harness.clearRecordedRequests()
     let before = refreshed.label
+    let eventBefore = lastEvent.label
     _ = try await mock.emitTick(changing: [.overview])
     wait(for: refreshed,
          labelMatching: "label BEGINSWITH 'Overview refreshed at' AND label != %@", argument: before, timeout: 5)
+    wait(for: lastEvent,
+         labelMatching: "label BEGINSWITH 'Last event at' AND label != %@", argument: eventBefore, timeout: 5)
     let refetch = try await harness.waitForRequest(.overview, timeout: 1)
     XCTAssertNotNil(refetch, "the refresh was not caused by a GET /api/overview after the tick")
+
+    // 5. The home shows no monitoring data: nothing from the overview fixture (its alert and host names).
+    for fixtureValue in ["HostDown", "host-002"] {
+      let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", fixtureValue))
+      XCTAssertEqual(shown.count, 0, "the home shows overview data '\(fixtureValue)'")
+    }
   }
 
   /// An externally delivered connect link shows the confirm sheet; Cancel saves nothing.

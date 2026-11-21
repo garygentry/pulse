@@ -115,8 +115,8 @@ final class StateWalkTests: XCTestCase {
     try await recoverWithBannerRetry(app, harness: harness)
   }
 
-  /// `.incompatible(.serverTooOld)`: incompatible (neutral), "update the server"; every monitoring section is gated
-  /// and no stream is opened after the handshake.
+  /// `.incompatible(.serverTooOld)`: incompatible (neutral), "update the server"; every monitoring section is gated,
+  /// Settings and Diagnostics stay usable, and neither the stream nor the overview is read after the handshake.
   @MainActor
   func testIncompatibleServerTooOld() async throws {
     try await walkIncompatible(.serverTooOld, label: StateText.incompatibleUpdateServer,
@@ -201,9 +201,25 @@ final class StateWalkTests: XCTestCase {
                     "the \(section) gate does not say '\(message)'")
     }
     XCTAssertFalse(homeState(app).exists, "the home's content is built for an incompatible server")
-    let streams = try await harness.primary.recordedRequests()
-      .filter { $0.operation == .events && $0.receivedAt > sessionAt }
-    XCTAssertTrue(streams.isEmpty, "the app opened the stream after an incompatible handshake")
+
+    // Settings and Diagnostics stay usable. The Settings tab still shows the Diagnostics screen the retry used.
+    try tab(app, "settings").tap()
+    if !element(app, Identifiers.diagnosticsRoot).waitForExistence(timeout: 2) {
+      element(app, Identifiers.settingsDiagnosticsRow).tap()
+    }
+    let diagnosticsState = element(app, Identifiers.diagnosticsState)
+    XCTAssertTrue(diagnosticsState.waitForExistence(timeout: 5), "Diagnostics is not usable while incompatible")
+    XCTAssertTrue(diagnosticsState.label.contains(label), "Diagnostics state: \(diagnosticsState.label)")
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(element(app, Identifiers.settingsDiagnosticsRow).waitForExistence(timeout: 5),
+                  "Settings is not usable while incompatible")
+    XCTAssertTrue(app.allServerRows.firstMatch.exists, "Settings lists no server while incompatible")
+    try tab(app, "overview").tap()
+
+    // Nothing but the handshake reached the server: no stream, no overview read.
+    let reads = try await harness.primary.recordedRequests()
+      .filter { ($0.operation == .events || $0.operation == .overview) && $0.receivedAt > sessionAt }
+    XCTAssertTrue(reads.isEmpty, "the app read from an incompatible server: \(reads.map(\.target))")
 
     XCTAssertTrue(element(app, Identifiers.chromeRetry).waitForExistence(timeout: 5), "the banner offers no Retry")
     try await harness.primary.apply(.normal)
