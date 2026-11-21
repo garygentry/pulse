@@ -21,7 +21,7 @@ struct ConfirmServerSheet: View {
         }
         ServerAddressView(baseURL: context.baseURL)
         Text(status)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Tone.supportingText)
           .fixedSize(horizontal: false, vertical: true)
           .accessibilityIdentifier("confirm.status")
         if let error = flow.inlineError {

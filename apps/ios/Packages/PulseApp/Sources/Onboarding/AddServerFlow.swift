@@ -407,7 +407,6 @@ struct EntryScreen: View {
               .font(.largeTitle.weight(.bold))
               .accessibilityAddTraits(.isHeader)
             Text("onboarding.subtitle", bundle: .module)
-              .foregroundStyle(.secondary)
           }
           .fixedSize(horizontal: false, vertical: true)
         }

@@ -47,6 +47,7 @@ private struct DiagnosticsList: View {
         }
       } header: {
         Text(DiagnosticsStrings.appHeader)
+          .foregroundStyle(Tone.supportingText)
       }
 
       Section {
@@ -82,11 +83,12 @@ private struct DiagnosticsList: View {
           }
         } else {
           Text(DiagnosticsStrings.serverNone)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Tone.supportingText)
             .accessibilityIdentifier("diagnostics.serverNone")
         }
       } header: {
         Text(DiagnosticsStrings.serverHeader)
+          .foregroundStyle(Tone.supportingText)
       }
 
       Section {
@@ -118,6 +120,7 @@ private struct DiagnosticsList: View {
         }
       } header: {
         Text(DiagnosticsStrings.stateHeader)
+          .foregroundStyle(Tone.supportingText)
       }
 
       Section {
@@ -135,6 +138,7 @@ private struct DiagnosticsList: View {
         }
       } header: {
         Text(DiagnosticsStrings.errorHeader)
+          .foregroundStyle(Tone.supportingText)
       }
     }
   }
@@ -157,7 +161,7 @@ private struct DiagnosticsRow<Value: View>: View {
       Text(label)
       Spacer(minLength: 8)
       value
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Tone.supportingText)
         .multilineTextAlignment(.trailing)
         .textSelection(.enabled)
     }

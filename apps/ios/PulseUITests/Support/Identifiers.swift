@@ -57,8 +57,39 @@ enum Identifiers {
   static let homeLastEvent = "home.lastEvent"
   static let homeRefreshed = "home.refreshed"
 
+  // MARK: Sections
+
+  /// AppShell, `SectionPlaceholderView.swift`: a section's placeholder, `placeholder.<AppSection rawValue>`.
+  static func placeholder(_ section: String) -> String { "placeholder.\(section)" }
+
+  // MARK: Server list and switcher
+
+  /// AppShell, `ServerRow.swift`: the prefix of a saved server's row, `server.row.<ServerID>`.
+  static let serverRowPrefix = "server.row."
+  /// AppShell, `ServerSwitcher.swift`: Done.
+  static let switcherDone = "switcher.done"
+  /// Onboarding, `AddServerFlow.swift`: the add-server sheet.
+  static let addServerRoot = "addServer.root"
+  /// Onboarding, `AddServerFlow.swift`: the add-server sheet's Cancel.
+  static let addServerCancel = "addServer.cancel"
+
   // MARK: Settings and Diagnostics
 
+  /// Settings, `SettingsRoot.swift`: the list.
+  static let settingsRoot = "settings.root"
+  /// Settings, `ServersSection.swift`: "Add server".
+  static let settingsServersAdd = "settings.servers.add"
+  /// Settings, `RenameSheet.swift`: the sheet, its field, Save and Cancel.
+  static let settingsRenameSheet = "settings.rename.sheet"
+  static let settingsRenameField = "settings.rename.field"
+  static let settingsRenameSave = "settings.rename.save"
+  static let settingsRenameCancel = "settings.rename.cancel"
+  /// Settings, `SettingsRoot.swift`: the removal confirmation's Remove and Cancel.
+  static let settingsRemoveConfirm = "settings.remove.confirm"
+  static let settingsRemoveCancel = "settings.remove.cancel"
+  /// Settings, `AboutSection.swift`: the version and contract rows.
+  static let settingsAboutVersion = "settings.about.version"
+  static let settingsAboutContract = "settings.about.contract"
   /// Settings, `SettingsRoot.swift`: the Diagnostics row.
   static let settingsDiagnosticsRow = "settings.diagnostics.row"
   /// Diagnostics, `DiagnosticsView.swift`: the list.

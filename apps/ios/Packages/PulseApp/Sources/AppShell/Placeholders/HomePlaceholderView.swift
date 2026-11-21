@@ -40,11 +40,13 @@ public struct HomePlaceholderView: View {
           Text(verbatim: rows.nickname)
             .font(.title2)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(Text(ShellStrings.homeNicknameA11y(rows.nickname)))
             .accessibilityIdentifier("home.nickname")
           Text(verbatim: rows.address)
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Tone.supportingText)
             .textSelection(.enabled)
+            .accessibilityLabel(Text(ShellStrings.homeAddressA11y(rows.address)))
             .accessibilityIdentifier("home.address")
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -78,7 +80,7 @@ public struct HomePlaceholderView: View {
   private func labelled(_ label: LocalizedStringResource, value: HomeRows.Value, id: String) -> some View {
     AdaptiveStack(spacing: 8) {
       Text(label)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Tone.supportingText)
       Group {
         switch value {
         case .text(let text): Text(verbatim: text)

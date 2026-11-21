@@ -43,6 +43,7 @@ private struct SettingsList: View {
         .accessibilityIdentifier("settings.diagnostics.row")
       } header: {
         Text(SettingsStrings.diagnosticsHeader)
+          .foregroundStyle(Tone.supportingText)
       }
       AboutSection()
     }

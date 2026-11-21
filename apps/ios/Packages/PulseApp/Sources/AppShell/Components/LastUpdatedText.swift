@@ -12,7 +12,7 @@ public struct LastUpdatedText: View {
     TimelineView(.periodic(from: since, by: Self.cadence)) { context in
       Text(ShellStrings.lastUpdated(Self.age(since: since, now: context.date)))
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Tone.supportingText)
         .monospacedDigit()
         .fixedSize(horizontal: false, vertical: true)
     }

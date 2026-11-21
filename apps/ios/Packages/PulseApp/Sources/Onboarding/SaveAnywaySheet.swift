@@ -32,7 +32,7 @@ struct SaveAnywaySheet: View {
           if let serverMessage {
             Text(verbatim: serverMessage)
               .font(.callout)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Tone.supportingText)
           }
         }
         .fixedSize(horizontal: false, vertical: true)

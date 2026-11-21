@@ -31,14 +31,14 @@ public struct ServerRow: View {
           .fixedSize(horizontal: false, vertical: true)
         Text(server.baseURL.absoluteString)
           .font(.subheadline)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Tone.supportingText)
           .fixedSize(horizontal: false, vertical: true)
         AdaptiveStack(spacing: spacing * 2) {
           StatusLabel(status)
           if let checked {
             Text(checked)
               .font(.footnote)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Tone.supportingText)
           }
         }
       }

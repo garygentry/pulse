@@ -1,4 +1,5 @@
 import SwiftUI
+import AppShell
 import ConnectionStore
 
 /// A sheet with one text field, prefilled with the current nickname. The prompt shows the host, which is what an
@@ -36,6 +37,7 @@ struct RenameSheet: View {
           .accessibilityIdentifier("settings.rename.field")
         } footer: {
           Text(SettingsStrings.renameFooter(host: host))
+            .foregroundStyle(Tone.supportingText)
         }
       }
       .navigationTitle(Text(SettingsStrings.renameTitle))

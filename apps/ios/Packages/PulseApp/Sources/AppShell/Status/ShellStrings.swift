@@ -487,6 +487,16 @@ extension ShellStrings {
                             bundle: AppShellResources.strings,
                             comment: "Home row label: the contract version the server speaks.")
   }
+  static func homeNicknameA11y(_ nickname: String) -> LocalizedStringResource {
+    LocalizedStringResource("home.nickname.a11y %@", defaultValue: "Server: \(nickname)",
+                            bundle: AppShellResources.strings,
+                            comment: "VoiceOver label of the home's server name. The argument is the server's nickname.")
+  }
+  static func homeAddressA11y(_ address: String) -> LocalizedStringResource {
+    LocalizedStringResource("home.address.a11y %@", defaultValue: "Address: \(address)",
+                            bundle: AppShellResources.strings,
+                            comment: "VoiceOver label of the home's server address. The argument is the address.")
+  }
   static var homeCapabilities: LocalizedStringResource {
     LocalizedStringResource("home.capabilities", defaultValue: "Capabilities",
                             bundle: AppShellResources.strings,

@@ -517,6 +517,18 @@
         }
       }
     },
+    "home.address.a11y %@" : {
+      "comment" : "VoiceOver label of the home's server address. The argument is the address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address: %@"
+          }
+        }
+      }
+    },
     "home.capabilities" : {
       "comment" : "Home row label: the optional features the server offers.",
       "extractionState" : "manual",
@@ -561,6 +573,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No live event yet"
+          }
+        }
+      }
+    },
+    "home.nickname.a11y %@" : {
+      "comment" : "VoiceOver label of the home's server name. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server: %@"
           }
         }
       }

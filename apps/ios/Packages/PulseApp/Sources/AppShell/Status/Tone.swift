@@ -15,6 +15,11 @@ extension Tone {
 
   /// Edge of the tinted surface (`--status-<tone>-border`). Asset `Tone/<tone>/border`.
   public var border: Color { Color(ToneColorRole.border.assetName(for: self), bundle: .module) }
+
+  /// Supporting text: addresses, row labels, hints and section headers. The system secondary label colour is below
+  /// AA (4.5:1) on the light backgrounds, so supporting text uses the neutral tone's foreground, which meets AA on
+  /// the system backgrounds in both appearances (the web's muted foreground).
+  public static var supportingText: Color { Tone.neutral.foreground }
 }
 
 /// The three colour roles of a tone in `Tone.xcassets`. Internal; tests use it through `@testable import`.

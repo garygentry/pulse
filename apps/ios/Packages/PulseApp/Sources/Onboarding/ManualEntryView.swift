@@ -35,7 +35,7 @@ struct ManualEntryView: View {
           .accessibilityIdentifier("manualEntry.field")
           Text("manualEntry.footer", bundle: .module)
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Tone.supportingText)
             .fixedSize(horizontal: false, vertical: true)
         }
         if let error {

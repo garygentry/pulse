@@ -191,7 +191,7 @@ struct ScanView: View {
         } label: {
           Text("camera.openSettings", bundle: .module).frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.borderedProminent)
         .accessibilityHint(Text("camera.openSettings.hint", bundle: .module))
         .accessibilityIdentifier("camera.openSettings")
       }
@@ -221,7 +221,7 @@ struct ScanView: View {
         .accessibilityIdentifier("scan.viewfinder")
       Text("scan.hint", bundle: .module)
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Tone.supportingText)
     }
   }
 

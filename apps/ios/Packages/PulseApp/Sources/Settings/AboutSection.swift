@@ -21,6 +21,7 @@ struct AboutSection: View {
         .accessibilityIdentifier("settings.about.contract")
     } header: {
       Text(SettingsStrings.aboutHeader)
+        .foregroundStyle(Tone.supportingText)
     }
   }
 
@@ -34,7 +35,7 @@ struct AboutSection: View {
       Text(label)
         .frame(maxWidth: .infinity, alignment: .leading)
       value
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Tone.supportingText)
         .fixedSize(horizontal: false, vertical: true)
     }
     .accessibilityElement(children: .combine)

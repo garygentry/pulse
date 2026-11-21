@@ -145,6 +145,7 @@ struct ServersSection: View {
       }
     } header: {
       Text(SettingsStrings.serversHeader)
+        .foregroundStyle(Tone.supportingText)
     }
   }
 
@@ -173,11 +174,14 @@ struct ServersSection: View {
       }
     }
     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-      Button(role: .destructive) {
+      // No destructive role: SwiftUI animates a destructive swipe action's row out at once, before the
+      // confirmation. The list then disagrees with the data, and the later removal (or a Cancel) crashes it.
+      Button {
         model.requestRemove(server)
       } label: {
         Label { Text(SettingsStrings.serverRemove) } icon: { Image(systemName: "trash") }
       }
+      .tint(Tone.danger.foreground)
       .accessibilityIdentifier("settings.server.remove.\(server.id)")
     }
     .accessibilityAction(named: Text(SettingsStrings.serverRename)) { model.beginRename(server) }
