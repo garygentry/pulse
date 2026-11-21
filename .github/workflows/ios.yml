@@ -1,0 +1,97 @@
+# .github/workflows/ios.yml — macOS build and test for apps/ios.
+# All gate logic lives in apps/ios/scripts/verify; this file only picks the toolchain and runs it.
+# ci.yml is untouched: the Linux suite and this job are separate workflows and separate required checks.
+# The required check is the `ios` job (shown as "ios / ios"); `changes` is not required.
+name: ios
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Manual run, e.g. to confirm a new runner image ships the pinned Xcode and simulator.
+  workflow_dispatch:
+# A newer push to the same PR (or ref) cancels the in-flight run; main always runs to completion.
+concurrency:
+  group: ios-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+permissions:
+  contents: read
+jobs:
+  # Gating by a cheap diff job plus a job-level `if:`, never `on.paths`: a job skipped by `if:` still
+  # reports the required `ios` check (skipped = passing); a path-filtered workflow reports nothing and
+  # would block every PR that does not touch iOS.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BEFORE: ${{ github.event.before }}
+          # Paths the iOS build or tests read: the iOS tree, the contract fixtures (read in place, so a
+          # regenerated contract runs the Swift decoders and fails this job on drift), this workflow, and
+          # the status-table generator and its test.
+          IOS: '^apps/ios/|^contract/|^\.github/workflows/ios\.yml$|^scripts/ios/|^tests/ios/'
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only "$BASE...$HEAD")
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BEFORE..$HEAD")
+          else
+            files=""   # new ref, manual dispatch or unknown range: run the job
+          fi
+          # Empty diffs (e.g. an empty re-trigger commit) also run the job.
+          if [ -z "$files" ] || grep -qE "$IOS" <<<"$files"; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+            echo "No iOS-facing change; skipping ios:"; echo "$files"
+          fi
+  ios:
+    needs: changes
+    # Run unless `changes` succeeded AND found no iOS-facing path: if `changes` itself fails, the job
+    # still runs, so a broken detector can never turn into a skipped (= passing) check.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
+    runs-on: macos-26        # pinned image; must ship Xcode 27.0 and an iPhone 17 / iOS 27.0 simulator
+    timeout-minutes: 45
+    env:
+      CI: "true"             # verify stage 6: a missing bun install is exit 2, never SKIPPED
+      # Fallback when the image lacks the pinned device; keep in step with apps/ios/scripts/lib.sh:
+      # PULSE_IOS_DESTINATION: "platform=iOS Simulator,name=iPhone 17,OS=27.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 27
+        run: |
+          set -euo pipefail
+          XCODE=/Applications/Xcode_27.0.app
+          if [ ! -d "$XCODE" ]; then
+            echo "::error::$XCODE is not on this runner image. Installed:"
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.9"   # repo pin, as in ci.yml
+      - run: bun install --frozen-lockfile   # the public-safe lint (verify stage 6) imports ipaddr.js
+      - name: Verify (full, unsigned Release archive)
+        run: apps/ios/scripts/verify --archive
+      - name: List simulators
+        if: ${{ failure() }}
+        run: xcrun simctl list devices available
+      - name: Upload result bundles
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-xcresult
+          path: apps/ios/.build/results/
+          if-no-files-found: ignore
+          retention-days: 7
