@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# apps/ios/scripts/screenshots — the review screenshot set. NOT a gate.
+# Output: screenshots/ios/<device-slug>/<appearance>-<size>/<screen>.png (gitignored at the repo root).
+set -euo pipefail
+
+PULSE_SCRIPT_NAME=screenshots
+# shellcheck source=lib.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+cd "$PULSE_IOS_ROOT"
+
+usage() {
+  cat <<'EOF'
+usage: apps/ios/scripts/screenshots
+  Runs the Screenshots test plan on each device x {light, dark} x {default, AX5} and exports the
+  attachments to screenshots/ios/. For human review only; never a gate, never committed.
+environment:
+  PULSE_IOS_SCREENSHOT_DEVICES  semicolon-separated device names (default: iPhone 17e;iPhone 18 Pro Max)
+  PULSE_IOS_SCREENSHOT_OS       runtime version (default: 27.0)
+  PULSE_IOS_VERBOSE=1           full xcodebuild output
+exit codes: 0 complete set, 1 a run or export failed (partial set written), 2 environment or usage
+EOF
+}
+case "${1:-}" in
+  -h | --help) usage; exit 0 ;;
+  '') ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+DEVICES="${PULSE_IOS_SCREENSHOT_DEVICES:-iPhone 17e;iPhone 18 Pro Max}"
+SHOT_OS="${PULSE_IOS_SCREENSHOT_OS:-$PULSE_IOS_PINNED_OS}"
+APPEARANCES="light dark"
+SIZES="default ax5"
+OUT_ROOT="$PULSE_REPO_ROOT/screenshots/ios"
+SHOT_RESULTS="$PULSE_RESULTS/screenshots"
+
+content_size_for() {
+  case "$1" in
+    default) printf 'large' ;;                                    # the system default text size
+    ax5) printf 'accessibility-extra-extra-extra-large' ;;        # AX5, the largest accessibility size
+  esac
+}
+
+pulse_require_macos
+pulse_require_xcode
+if ! command -v jq >/dev/null 2>&1; then
+  pulse_die 2 "jq not found (macOS 15 and later include it); needed to read the xcresulttool attachment manifest"
+fi
+
+# ── Resolve every device before doing any work. ──
+devices_list="$(xcrun simctl list devices available)" || pulse_die 2 "xcrun simctl list devices available failed"
+NAMES=()
+UDIDS=()
+rest="$DEVICES;"
+while [ -n "$rest" ]; do
+  name="${rest%%;*}"
+  rest="${rest#*;}"
+  if [ -z "$name" ]; then continue; fi
+  udid="$(pulse_simulator_udid "$name" "$SHOT_OS" <<<"$devices_list")"
+  if [ -z "$udid" ]; then
+    pulse_die 2 "no available \"$name\" simulator on iOS $SHOT_OS.
+  Create it (xcrun simctl create \"$name\" \"$name\" <iOS $SHOT_OS runtime id>) or set PULSE_IOS_SCREENSHOT_DEVICES."
+  fi
+  NAMES+=("$name")
+  UDIDS+=("$udid")
+done
+
+# ── Restore simulator settings and shut down what this script booted, whatever happens. ──
+BOOTED_BY_US=()
+cleanup() {
+  local u
+  for u in ${UDIDS[@]+"${UDIDS[@]}"}; do
+    xcrun simctl ui "$u" appearance light >/dev/null 2>&1 || true
+    xcrun simctl ui "$u" content_size large >/dev/null 2>&1 || true
+  done
+  for u in ${BOOTED_BY_US[@]+"${BOOTED_BY_US[@]}"}; do
+    xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
+  done
+}
+trap cleanup EXIT
+
+boot_device() {
+  local udid="$1"
+  if ! xcrun simctl list devices | grep -F "($udid)" | grep -qF "(Booted)"; then
+    xcrun simctl boot "$udid" || pulse_die 2 "could not boot simulator $udid"
+    BOOTED_BY_US+=("$udid")
+  fi
+  xcrun simctl bootstatus "$udid" -b >/dev/null || pulse_die 2 "simulator $udid did not finish booting"
+}
+
+# export_attachments BUNDLE DEST — PNG attachments named by ScreenshotTests (XCTAttachment.name = "<screen>").
+export_attachments() {
+  local bundle="$1" dest="$2" tmp count=0 exported suggested screen
+  if [ ! -d "$bundle" ]; then return 1; fi
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/pulse-shots.XXXXXX")"
+  if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$tmp" >/dev/null; then
+    rm -rf "$tmp"
+    return 1
+  fi
+  mkdir -p "$dest"
+  while IFS=$'\t' read -r exported suggested; do
+    case "$exported" in *.png) ;; *) continue ;; esac
+    # suggestedHumanReadableName is "<name>_<n>_<UUID>.png"; keep "<name>.png". Falls back to the name as given.
+    screen="$(printf '%s' "$suggested" | sed -E 's/_[0-9]+_[0-9A-Fa-f-]{36}\.png$/.png/')"
+    case "$screen" in *.png) ;; *) screen="$screen.png" ;; esac
+    cp "$tmp/$exported" "$dest/$screen"
+    count=$((count + 1))
+  done < <(jq -r '.[] | .attachments[]? | [.exportedFileName, (.suggestedHumanReadableName // .exportedFileName)] | @tsv' "$tmp/manifest.json")
+  rm -rf "$tmp"
+  if [ "$count" -eq 0 ]; then return 1; fi
+  pulse_info "$count screenshots -> screenshots/ios/${dest#"$OUT_ROOT"/}"
+}
+
+# ── Build once for any simulator; run per device and combination. ──
+rm -rf "$SHOT_RESULTS"
+mkdir -p "$SHOT_RESULTS"
+pulse_banner "1/2" "Build Screenshots plan for testing"
+if ! pulse_xcodebuild build-for-testing \
+    -testPlan Screenshots \
+    -destination "generic/platform=iOS Simulator" \
+    -resultBundlePath "$SHOT_RESULTS/build.xcresult"; then
+  pulse_die 1 "build-for-testing (Screenshots plan) failed; see apps/ios/$SHOT_RESULTS/build.xcresult"
+fi
+
+pulse_banner "2/2" "Capture ${#NAMES[@]} device(s) x 4 combinations"
+failures=0
+i=0
+while [ "$i" -lt "${#UDIDS[@]}" ]; do
+  udid="${UDIDS[$i]}"
+  name="${NAMES[$i]}"
+  slug="$(pulse_slug "$name")"
+  boot_device "$udid"
+  rm -rf "${OUT_ROOT:?}/$slug"
+  mkdir -p "$SHOT_RESULTS/$slug"
+  for appearance in $APPEARANCES; do
+    for size in $SIZES; do
+      combo="$appearance-$size"
+      pulse_info "$name: $combo"
+      xcrun simctl ui "$udid" appearance "$appearance" || pulse_die 2 "simctl ui appearance failed on $name"
+      xcrun simctl ui "$udid" content_size "$(content_size_for "$size")" || pulse_die 2 "simctl ui content_size failed on $name"
+      bundle="$SHOT_RESULTS/$slug/$combo.xcresult"
+      # The UI tests pin the text size by launch argument, so the size also goes to the test runner
+      # (xcodebuild strips the TEST_RUNNER_ prefix): ScreenshotTests reads PULSE_SCREENSHOT_SIZE.
+      export TEST_RUNNER_PULSE_SCREENSHOT_SIZE="$size"
+      if ! pulse_xcodebuild test-without-building \
+          -testPlan Screenshots \
+          -destination "platform=iOS Simulator,id=$udid" \
+          -resultBundlePath "$bundle" \
+          "${PULSE_TEST_FLAGS[@]}"; then
+        pulse_warn "$name $combo: Screenshots plan reported failures; exporting what was captured"
+        failures=$((failures + 1))
+      fi
+      if ! export_attachments "$bundle" "$OUT_ROOT/$slug/$combo"; then
+        pulse_warn "$name $combo: no screenshots exported from apps/ios/$bundle"
+        failures=$((failures + 1))
+      fi
+    done
+  done
+  i=$((i + 1))
+done
+
+if [ "$failures" -gt 0 ]; then
+  printf 'screenshots: INCOMPLETE (%s problem(s)); partial set under screenshots/ios/\n' "$failures"
+  exit 1
+fi
+printf 'screenshots: done; review screenshots/ios/ (light/dark x default/AX5 per device)\n'
