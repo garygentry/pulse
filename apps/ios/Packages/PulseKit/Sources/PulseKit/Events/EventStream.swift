@@ -362,7 +362,7 @@ public actor EventStream {
 
   private func serverSuggested(_ delay: Duration) {
     policy.serverSuggested(delay)
-    log.info("stream.retry floorMs=\(self.policy.floor.ms, privacy: .public)")
+    log.debug("stream.retry-floor floorMs=\(self.policy.floor.ms, privacy: .public)")
     continuation.yield(.retry(delay))
   }
 
@@ -376,8 +376,9 @@ public actor EventStream {
     log.debug("stream.ignored type=\(eventType, privacy: .private)")
   }
 
+  /// Decode failures share the client category with request decode failures.
   private func logDecodeFailure(_ diagnostics: DecodingDiagnostics) {
-    log.error("""
+    Logger.pulse(.client).error("""
       decode.failure operation=\(ContractOperation.events.rawValue, privacy: .public) \
       diagnostics=\(String(describing: diagnostics), privacy: .public)
       """)

@@ -1,0 +1,167 @@
+import SwiftUI
+import AppShell
+import ConnectionStore
+import PulseKit
+
+/// The diagnostics screen, pushed from Settings. Shows the app version, the contract the app requires, the active
+/// server's handshake record and capabilities, the connection state with a live time-in-state, and the last error
+/// with its address-redacted cause. Shows the server's nickname, never its address. Renders normally when the server
+/// is incompatible.
+public struct DiagnosticsView: View {
+  @Environment(ConnectionStore.self) private var store
+
+  /// Reads `ConnectionStore` from the environment and uses `AppVersionInfo.main`.
+  public init() {}
+
+  public var body: some View {
+    DiagnosticsList(model: DiagnosticsModel(store: store, version: .main))
+  }
+}
+
+/// The list itself; owns the model for the screen's lifetime.
+private struct DiagnosticsList: View {
+  @State private var model: DiagnosticsModel
+
+  init(model: @autoclosure () -> DiagnosticsModel) {
+    _model = State(wrappedValue: model())
+  }
+
+  var body: some View {
+    // Re-evaluates once a second while visible, so time-in-state stays current.
+    TimelineView(.periodic(from: .now, by: 1)) { context in
+      content(model.snapshot(now: context.date))
+    }
+    .navigationTitle(Text(DiagnosticsStrings.title))
+    .accessibilityIdentifier("diagnostics.root")
+  }
+
+  @ViewBuilder
+  private func content(_ snapshot: DiagnosticsSnapshot) -> some View {
+    List {
+      Section {
+        DiagnosticsRow(DiagnosticsStrings.appVersion, id: "diagnostics.appVersion") {
+          Text(verbatim: snapshot.appVersion.displayString)
+        }
+        DiagnosticsRow(DiagnosticsStrings.appContract, id: "diagnostics.requiredContract") {
+          Text(verbatim: snapshot.requiredContract)
+        }
+      } header: {
+        Text(DiagnosticsStrings.appHeader)
+      }
+
+      Section {
+        if let nickname = snapshot.serverNickname {
+          DiagnosticsRow(DiagnosticsStrings.serverName, id: "diagnostics.serverName") {
+            Text(verbatim: nickname)
+          }
+          DiagnosticsRow(DiagnosticsStrings.serverHandshake, id: "diagnostics.handshake") {
+            if let handshake = snapshot.handshake {
+              StatusLabel(handshake.presentation)
+            } else {
+              Text(DiagnosticsStrings.valueUnknown)
+            }
+          }
+          DiagnosticsRow(DiagnosticsStrings.serverContract, id: "diagnostics.serverContract") {
+            if let contract = snapshot.handshake?.serverContract {
+              Text(verbatim: contract)
+            } else {
+              Text(DiagnosticsStrings.valueUnknown)
+            }
+          }
+          if let checkedAt = snapshot.handshake?.checkedAt {
+            DiagnosticsRow(DiagnosticsStrings.serverCheckedAt, id: "diagnostics.checkedAt") {
+              Text(checkedAt.formatted(date: .abbreviated, time: .standard))
+            }
+          }
+          DiagnosticsRow(DiagnosticsStrings.serverCapabilities, id: "diagnostics.capabilities") {
+            if snapshot.capabilities.isEmpty {
+              Text(DiagnosticsStrings.valueNone)
+            } else {
+              Text(verbatim: snapshot.capabilities.joined(separator: ", "))
+            }
+          }
+        } else {
+          Text(DiagnosticsStrings.serverNone)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("diagnostics.serverNone")
+        }
+      } header: {
+        Text(DiagnosticsStrings.serverHeader)
+      }
+
+      Section {
+        DiagnosticsRow(DiagnosticsStrings.stateCurrent, id: "diagnostics.state") {
+          if let presentation = snapshot.statePresentation {
+            StatusLabel(presentation)
+          } else {
+            Text(DiagnosticsStrings.valueNone)
+          }
+        }
+        if let detail = snapshot.stateDetail {
+          DiagnosticsRow(DiagnosticsStrings.stateDetail, id: "diagnostics.stateDetail") {
+            Text(verbatim: detail)
+          }
+        }
+        if let timeInState = snapshot.timeInState {
+          DiagnosticsRow(DiagnosticsStrings.stateDuration, id: "diagnostics.duration") {
+            Text(verbatim: timeInState.formatted(
+              .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated)))
+          }
+        }
+        if model.canRetry {
+          Button {
+            model.retry()
+          } label: {
+            Text(DiagnosticsStrings.retry)
+          }
+          .accessibilityIdentifier("diagnostics.retry")
+        }
+      } header: {
+        Text(DiagnosticsStrings.stateHeader)
+      }
+
+      Section {
+        DiagnosticsRow(DiagnosticsStrings.errorCase, id: "diagnostics.error.case") {
+          if let error = snapshot.lastError {
+            Text(verbatim: error.caseName)
+          } else {
+            Text(DiagnosticsStrings.valueNone)
+          }
+        }
+        if let cause = snapshot.lastError?.cause, !cause.isEmpty {
+          DiagnosticsRow(DiagnosticsStrings.errorCause, id: "diagnostics.error.cause") {
+            Text(verbatim: cause)
+          }
+        }
+      } header: {
+        Text(DiagnosticsStrings.errorHeader)
+      }
+    }
+  }
+}
+
+/// A label/value row that stacks vertically at accessibility sizes and reads as one VoiceOver element.
+private struct DiagnosticsRow<Value: View>: View {
+  private let label: LocalizedStringResource
+  private let id: String
+  private let value: Value
+
+  init(_ label: LocalizedStringResource, id: String, @ViewBuilder value: () -> Value) {
+    self.label = label
+    self.id = id
+    self.value = value()
+  }
+
+  var body: some View {
+    AdaptiveStack(spacing: 8) {
+      Text(label)
+      Spacer(minLength: 8)
+      value
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.trailing)
+        .textSelection(.enabled)
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier(id)
+  }
+}

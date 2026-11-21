@@ -42,6 +42,13 @@ public struct DebugBootstrap {
   ) async {
     let logger = Logger.pulse(.store)
     arguments.logIgnored()
+    if !arguments.mockServers.isEmpty {
+      let addresses = arguments.mockServers.map(\.absoluteString).joined(separator: ",")
+      logger.notice("""
+        debug.mock-allowance endpoints=\(arguments.mockServers.count, privacy: .public) \
+        address=\(addresses, privacy: .private)
+        """)
+    }
 
     if arguments.resetState {
       do {
@@ -67,9 +74,9 @@ public struct DebugBootstrap {
     if let override = arguments.stateOverride {
       if store.active != nil {
         store.setDebugStateOverride(override.state(now: .now))
-        logger.info("debug.override state=\(override.rawValue, privacy: .public)")
+        logger.notice("debug.state-override state=\(override.rawValue, privacy: .public)")
       } else {
-        logger.notice("debug.override.ignored reason=noServer state=\(override.rawValue, privacy: .public)")
+        logger.notice("debug.state-override.ignored reason=noServer state=\(override.rawValue, privacy: .public)")
       }
     }
   }

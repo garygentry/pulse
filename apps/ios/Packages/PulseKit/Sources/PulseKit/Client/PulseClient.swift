@@ -192,6 +192,7 @@ extension PulseClient {
     }
 
     // 3. Transport. Cancellation of the calling task cancels the URLSession task.
+    let started = ContinuousClock.now
     let data: Data
     let response: URLResponse
     do {
@@ -212,6 +213,7 @@ extension PulseClient {
     case .notModified:
       // Only returned when `sentConditional`, so `snapshot` is non-nil.
       guard let snapshot else { throw .nonPulse(.redirect(status: http.statusCode)) }
+      logRequest(endpoint.operation, status: http.statusCode, notModified: true, since: started)
       return ViewResponse(value: snapshot.value, etag: snapshot.etag, origin: .notModified)
     case .success(let body, let etag, let contentType):
       // 6. Session shape check before decoding (a non-Pulse body wins over a missing `contract`).
@@ -228,8 +230,18 @@ extension PulseClient {
       }
       // 8. Record the ETag (or its absence) for current views.
       if let view = endpoint.conditionalView { cache.record(value, etag: etag, for: view) }
+      logRequest(endpoint.operation, status: http.statusCode, notModified: false, since: started)
       return ViewResponse(value: value, etag: etag, origin: .network)
     }
+  }
+
+  /// Writes the debug entry for a request that produced a value (fresh or not modified).
+  private func logRequest(_ operation: ContractOperation, status: Int, notModified: Bool, since started: ContinuousClock.Instant) {
+    let durationMs = (ContinuousClock.now - started).ms
+    logger.debug("""
+      client.request operation=\(operation.rawValue, privacy: .public) status=\(status, privacy: .public) \
+      notModified=\(notModified, privacy: .public) durationMs=\(durationMs, privacy: .public)
+      """)
   }
 
   /// Writes the single log entry for `error`.

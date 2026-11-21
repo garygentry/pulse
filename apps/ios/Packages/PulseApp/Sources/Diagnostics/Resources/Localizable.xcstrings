@@ -1,7 +1,306 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "diagnostics.app.contract" : {
+      "comment" : "Row label: the contract version this app requires.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requires contract"
+          }
+        }
+      }
+    },
+    "diagnostics.app.header" : {
+      "comment" : "Section header: facts about the installed app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app"
+          }
+        }
+      }
+    },
+    "diagnostics.app.version" : {
+      "comment" : "Row label: app version and build.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App version"
+          }
+        }
+      }
+    },
+    "diagnostics.error.case" : {
+      "comment" : "Row label: the error kind (technical identifier).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind"
+          }
+        }
+      }
+    },
+    "diagnostics.error.cause" : {
+      "comment" : "Row label: the error cause (technical text).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cause"
+          }
+        }
+      }
+    },
+    "diagnostics.error.header" : {
+      "comment" : "Section header: the last connection error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last error"
+          }
+        }
+      }
+    },
+    "diagnostics.redacted" : {
+      "comment" : "Replaces a server address in diagnostic text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‹address›"
+          }
+        }
+      }
+    },
+    "diagnostics.retry" : {
+      "comment" : "Button: retry the connection now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry now"
+          }
+        }
+      }
+    },
+    "diagnostics.retry.announcement" : {
+      "comment" : "VoiceOver announcement after Retry now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrying"
+          }
+        }
+      }
+    },
+    "diagnostics.server.capabilities" : {
+      "comment" : "Row label: the server's advertised capabilities.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capabilities"
+          }
+        }
+      }
+    },
+    "diagnostics.server.checkedAt" : {
+      "comment" : "Row label: when the last handshake happened.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked"
+          }
+        }
+      }
+    },
+    "diagnostics.server.contract" : {
+      "comment" : "Row label: the contract version the server speaks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server contract"
+          }
+        }
+      }
+    },
+    "diagnostics.server.handshake" : {
+      "comment" : "Row label: the last handshake result.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handshake"
+          }
+        }
+      }
+    },
+    "diagnostics.server.header" : {
+      "comment" : "Section header: the active server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active server"
+          }
+        }
+      }
+    },
+    "diagnostics.server.name" : {
+      "comment" : "Row label: the active server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        }
+      }
+    },
+    "diagnostics.server.none" : {
+      "comment" : "Shown instead of the server section when no server is active.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No active server"
+          }
+        }
+      }
+    },
+    "diagnostics.state.current" : {
+      "comment" : "Row label: the current connection state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State"
+          }
+        }
+      }
+    },
+    "diagnostics.state.detail" : {
+      "comment" : "Row label: detail for the current connection state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detail"
+          }
+        }
+      }
+    },
+    "diagnostics.state.duration" : {
+      "comment" : "Row label: how long the connection has been in its state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In this state for"
+          }
+        }
+      }
+    },
+    "diagnostics.state.header" : {
+      "comment" : "Section header: connection state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection"
+          }
+        }
+      }
+    },
+    "diagnostics.state.nonPulse" : {
+      "comment" : "State detail when the server answered with a non-Pulse page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server responded with an authentication or non-Pulse page"
+          }
+        }
+      }
+    },
+    "diagnostics.state.serverStarting" : {
+      "comment" : "State detail while the server reports it is not ready.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server is starting"
+          }
+        }
+      }
+    },
+    "diagnostics.title" : {
+      "comment" : "Diagnostics screen title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        }
+      }
+    },
+    "diagnostics.value.none" : {
+      "comment" : "Value shown when there is nothing to show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "diagnostics.value.unknown" : {
+      "comment" : "Value shown when a value is not known.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }
