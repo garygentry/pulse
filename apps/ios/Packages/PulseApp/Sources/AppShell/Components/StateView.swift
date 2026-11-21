@@ -77,7 +77,11 @@ struct StateViewContent: View {
         Button { retry() } label: { Text(ShellStrings.retry) }
           .buttonStyle(.bordered)
           .accessibilityHint(Text(ShellStrings.retryHint))
+          .accessibilityIdentifier("stateView.retry")
       }
     }
+    .accessibilityElement(children: .contain)
+    // The tone is part of the identifier so UI tests can check it without reading colours.
+    .accessibilityIdentifier("stateView.\(message.presentation.tone.rawValue)")
   }
 }

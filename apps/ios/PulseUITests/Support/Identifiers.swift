@@ -17,6 +17,13 @@ enum Identifiers {
   static let confirmAdd = "confirm.add"
   /// Onboarding, `ConfirmServerSheet.swift`: Cancel.
   static let confirmCancel = "confirm.cancel"
+  /// Onboarding, `ManualEntryView.swift`: the address field.
+  static let manualEntryField = "manualEntry.field"
+  /// Onboarding, `ManualEntryView.swift`: Continue.
+  static let manualEntryContinue = "manualEntry.continue"
+  /// Onboarding, `ScanView.swift` (`InlineMessageView`): an inline rejection, `rejection.<RejectionMessage id>`.
+  /// AppShell, `Router.swift`: the same form names the message of an external link's rejection alert.
+  static func rejection(_ id: String) -> String { "rejection.\(id)" }
 
   // MARK: AppShell
 
@@ -28,6 +35,16 @@ enum Identifiers {
   static let chromeServer = "chrome.server"
   /// AppShell, `PulseChrome.swift`: the server switcher button.
   static let chromeSwitcherButton = "chrome.switcherButton"
+  /// AppShell, `ConnectionBanner.swift`: the banner container.
+  static let chromeBanner = "chrome.banner"
+  /// AppShell, `ConnectionBanner.swift`: the banner's title and message, `chrome.banner.<Tone rawValue>`.
+  static func chromeBanner(tone: String) -> String { "chrome.banner.\(tone)" }
+  /// AppShell, `ConnectionBanner.swift`: the banner's Retry.
+  static let chromeRetry = "chrome.retry"
+  /// AppShell, `StateView.swift`: a section's state view, `stateView.<Tone rawValue>`.
+  static func stateView(tone: String) -> String { "stateView.\(tone)" }
+  /// AppShell, `StateView.swift`: the state view's Retry.
+  static let stateViewRetry = "stateView.retry"
 
   // MARK: Home (AppShell, `HomePlaceholderView.swift`)
 
@@ -39,4 +56,13 @@ enum Identifiers {
   static let homeCapabilities = "home.capabilities"
   static let homeLastEvent = "home.lastEvent"
   static let homeRefreshed = "home.refreshed"
+
+  // MARK: Settings and Diagnostics
+
+  /// Settings, `SettingsRoot.swift`: the Diagnostics row.
+  static let settingsDiagnosticsRow = "settings.diagnostics.row"
+  /// Diagnostics, `DiagnosticsView.swift`: the list.
+  static let diagnosticsRoot = "diagnostics.root"
+  /// Diagnostics, `DiagnosticsView.swift`: Retry.
+  static let diagnosticsRetry = "diagnostics.retry"
 }

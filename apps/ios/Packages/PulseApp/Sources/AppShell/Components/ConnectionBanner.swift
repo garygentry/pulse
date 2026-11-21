@@ -50,10 +50,13 @@ struct BannerContent: View {
         .fixedSize(horizontal: false, vertical: true)
       }
       .accessibilityElement(children: .combine)
+      // The tone is part of the identifier so UI tests can check it without reading colours.
+      .accessibilityIdentifier("chrome.banner.\(tone.rawValue)")
       if let onRetry {
         Button(action: onRetry) { Text(ShellStrings.retry) }
           .buttonStyle(.bordered)
           .accessibilityHint(Text(ShellStrings.retryHint))
+          .accessibilityIdentifier("chrome.retry")
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,6 +64,7 @@ struct BannerContent: View {
     .background(tone.background)
     .overlay(alignment: .bottom) { Rectangle().fill(tone.border).frame(height: 1) }
     .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("chrome.banner")
     .onChange(of: message.kind, initial: true) { _, _ in
       AccessibilityNotification.Announcement(String(localized: message.title)).post()
     }
