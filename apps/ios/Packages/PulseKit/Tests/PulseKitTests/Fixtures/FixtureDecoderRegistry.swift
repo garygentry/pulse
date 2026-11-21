@@ -289,8 +289,50 @@ enum TranscriptCheck {
     return String(v)
   }
 
+  /// Runs `SSEParser` over `bytes`, cut at the given chunk sizes, and reduces its outputs to an `Oracle`.
+  static func parse(_ bytes: [UInt8], chunks sizes: [Int]) -> Oracle {
+    var parser = SSEParser()
+    var o = Oracle(), index = 0
+    for size in sizes where index < bytes.count {
+      let end = min(bytes.count, index + min(size, bytes.count))
+      for output in parser.feed(bytes[index..<end]) {
+        switch output {
+        case .event(let e) where e.type == "tick": o.ticks.append(e.data)
+        case .event: break  // other event types yield nothing
+        case .comment: o.comments += 1
+        case .retry(let d): o.retries.append(Int((d / .milliseconds(1)).rounded()))
+        }
+      }
+      index = end
+    }
+    return o
+  }
+
+  /// Whole, one byte at a time, and 100 seeded random chunkings.
+  static func chunkings(count: Int) -> [[Int]] {
+    var result: [[Int]] = [[Int.max], Array(repeating: 1, count: count)]
+    for seed in UInt64(1)...100 {
+      var rng = SeededRandomSource(seed: seed)
+      var sizes: [Int] = [], total = 0
+      while total < count { let s = Int.random(in: 1...64, using: &rng); sizes.append(s); total += s }
+      result.append(sizes)
+    }
+    return result
+  }
+
   static func verify(_ entry: FixtureEntry, _ data: Data) throws {
-    let expected = oracle(String(decoding: data, as: UTF8.self))
+    let text = String(decoding: data, as: UTF8.self)
+    let expected = oracle(text)
+    // LF as written, rewritten as CRLF, and rewritten as CR.
+    for variant in [text, text.replacingOccurrences(of: "\n", with: "\r\n"), text.replacingOccurrences(of: "\n", with: "\r")] {
+      let bytes = Array(variant.utf8)
+      for sizes in chunkings(count: bytes.count) {
+        let got = parse(bytes, chunks: sizes)
+        guard got == expected else {
+          throw FixtureCheckFailure.transcriptMismatch(entry: entry.description, detail: "expected \(expected), got \(got)")
+        }
+      }
+    }
     for tick in expected.ticks {
       do { _ = try JSONDecoder().decode(LiveTick.self, from: Data(tick.utf8)) } catch {
         throw FixtureCheckFailure.decodeFailed(entry: entry.description, reason: FixtureDecoderRegistry.describe(error))
