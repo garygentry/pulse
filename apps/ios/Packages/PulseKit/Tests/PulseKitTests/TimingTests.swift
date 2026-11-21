@@ -1,0 +1,23 @@
+import Testing
+import PulseKit
+
+@Suite struct TimingTests {
+  @Test("Every timing constant has its stated value")
+  func values() {
+    #expect(Timing.stale == .seconds(15))
+    #expect(Timing.sessionTimeout == .seconds(8))
+    #expect(Timing.readTimeout == .seconds(15))
+    #expect(Timing.streamConnect == .seconds(10))
+    #expect(Timing.streamIdle == .seconds(60))
+    #expect(Timing.defaultRetryFloor == .seconds(10))
+    #expect(Timing.reconnectCap == .seconds(60))
+    #expect(Timing.claimHold == .seconds(30))
+    #expect(Timing.removalCleanup == .seconds(5))
+    #expect(Timing.scanDebounce == .seconds(2))
+  }
+
+  @Test("The stream idle backstop sits above the stale threshold")
+  func idleAboveStale() {
+    #expect(Timing.streamIdle > Timing.stale)
+  }
+}
