@@ -1,0 +1,137 @@
+import Foundation
+import Testing
+import PulseTestSupport
+
+/// One module's "must not import" rule.
+struct ImportRule: Sendable, CustomStringConvertible {
+  let module: String
+  /// Relative to apps/ios.
+  let sources: String
+  let forbidden: Set<String>
+  var description: String { module }
+}
+
+/// Every module's `Sources/` is scanned for `import` lines its layer forbids. Conditional imports (inside `#if`)
+/// count like any other import. Non-goals: `@_exported` or `canImport` re-exports, string-built imports, transitive
+/// package dependencies (the compiler enforces declared ones) and the "may import" column as an allow-list.
+@Suite("Module import rules", .tags(.sourceScan))
+struct ImportRulesTests {
+  static let pulseAppModules: Set<String> = [
+    "ConnectionStore", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport",
+  ]
+  static let testOnly: Set<String> = ["PulseTestSupport", "PulseMock", "Testing", "XCTest"]
+
+  static let rules: [ImportRule] = [
+    .init(module: "PulseKit", sources: "Packages/PulseKit/Sources/PulseKit",
+          forbidden: Set<String>(["SwiftUI", "UIKit", "Network"]).union(pulseAppModules).union(testOnly)),
+    .init(module: "PulseMock", sources: "Packages/PulseKit/Sources/PulseMock",
+          forbidden: Set<String>(["SwiftUI", "UIKit", "PulseTestSupport", "Testing", "XCTest"]).union(pulseAppModules)),
+    .init(module: "ConnectionStore", sources: "Packages/PulseApp/Sources/ConnectionStore",
+          forbidden: Set<String>(["SwiftUI", "UIKit", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport"])
+            .union(testOnly)),
+    .init(module: "AppShell", sources: "Packages/PulseApp/Sources/AppShell",
+          forbidden: Set<String>(["Onboarding", "Diagnostics", "Settings", "DebugSupport"]).union(testOnly)),
+    .init(module: "Onboarding", sources: "Packages/PulseApp/Sources/Onboarding",
+          forbidden: Set<String>(["Settings", "Diagnostics", "DebugSupport"]).union(testOnly)),
+    .init(module: "Diagnostics", sources: "Packages/PulseApp/Sources/Diagnostics",
+          forbidden: Set<String>(["Onboarding", "Settings", "DebugSupport"]).union(testOnly)),
+    .init(module: "Settings", sources: "Packages/PulseApp/Sources/Settings",
+          forbidden: Set<String>(["Onboarding", "DebugSupport"]).union(testOnly)),
+    .init(module: "DebugSupport", sources: "Packages/PulseApp/Sources/DebugSupport",
+          forbidden: Set<String>(["AppShell", "Onboarding"]).union(testOnly)),
+    .init(module: "Pulse (app)", sources: "Pulse", forbidden: testOnly),
+  ]
+
+  /// The files allowed to import UIKit in Onboarding: the "Open Settings" button and the camera preview.
+  static let onboardingUIKitFiles: Set<String> = ["ScanView.swift", "AVCodeScanner.swift"]
+
+  /// "path:line: module must not import X" for every forbidden import in `text`.
+  static func violations(in text: String, path: String, rule: ImportRule) -> [String] {
+    SourceTree.imports(in: text)
+      .filter { rule.forbidden.contains($0.module) }
+      .map { "\(path):\($0.line): \(rule.module) must not import \($0.module)" }
+  }
+
+  @Test("No module imports what its layer forbids", arguments: rules)
+  func respectsLayering(_ rule: ImportRule) throws {
+    let files = try SourceTree.swiftFiles(under: rule.sources)
+    #expect(!files.isEmpty, "no Swift files under \(rule.sources)")
+    for file in files {
+      for violation in Self.violations(in: file.text, path: file.path, rule: rule) {
+        Issue.record(Comment(rawValue: violation))
+      }
+    }
+  }
+
+  @Test("UIKit in Onboarding is limited to the two permitted files")
+  func onboardingUIKitScope() throws {
+    let files = try SourceTree.swiftFiles(under: "Packages/PulseApp/Sources/Onboarding")
+    #expect(!files.isEmpty, "no Swift files under Packages/PulseApp/Sources/Onboarding")
+    for file in files where SourceTree.imports(in: file.text).contains(where: { $0.module == "UIKit" }) {
+      let name = String(file.path.split(separator: "/").last ?? "")
+      #expect(Self.onboardingUIKitFiles.contains(name), "\(file.path) imports UIKit")
+    }
+  }
+
+  @Test("Every source module in the packages has a rule")
+  func everyModuleHasARule() throws {
+    let root = try SourceTree.root()
+    let covered = Set(Self.rules.map(\.sources))
+    for package in ["Packages/PulseKit/Sources", "Packages/PulseApp/Sources"] {
+      let names = try FileManager.default.contentsOfDirectory(atPath: root.appending(path: package).path)
+      for name in names where !name.hasPrefix(".") && name != "pulse-mock" {
+        #expect(covered.contains("\(package)/\(name)"), "no import rule for \(package)/\(name)")
+      }
+    }
+  }
+
+  // MARK: Negative fixtures
+
+  static var appShell: ImportRule { rules.first { $0.module == "AppShell" }! }
+
+  @Test("The scanner flags plain, conditional, attributed and kind-qualified forbidden imports")
+  func flagsForbiddenImports() {
+    let sample = """
+      import SwiftUI
+      import Onboarding
+      #if DEBUG
+        import DebugSupport
+      #endif
+      @testable import Settings
+      import struct Diagnostics.DiagnosticsModel
+      @_implementationOnly import XCTest
+      """
+    let found = Self.violations(in: sample, path: "Sample.swift", rule: Self.appShell)
+    #expect(found == [
+      "Sample.swift:2: AppShell must not import Onboarding",
+      "Sample.swift:4: AppShell must not import DebugSupport",
+      "Sample.swift:6: AppShell must not import Settings",
+      "Sample.swift:7: AppShell must not import Diagnostics",
+      "Sample.swift:8: AppShell must not import XCTest",
+    ])
+  }
+
+  @Test("The scanner allows permitted imports and ignores non-import mentions")
+  func allowsPermittedImports() {
+    let sample = """
+      import SwiftUI
+      import ConnectionStore
+      import PulseKit
+      // The app target imports Onboarding, not AppShell.
+      let note = "import Onboarding"
+      func importOnboarding() {}
+      """
+    #expect(Self.violations(in: sample, path: "Sample.swift", rule: Self.appShell).isEmpty)
+  }
+
+  @Test("The protection set matches the layering")
+  func protectionSet() {
+    let byModule = Dictionary(uniqueKeysWithValues: Self.rules.map { ($0.module, $0.forbidden) })
+    #expect(byModule["AppShell"]?.isSuperset(of: ["Onboarding", "Diagnostics", "Settings", "DebugSupport"]) == true)
+    #expect(byModule["PulseKit"]?.isSuperset(of: ["SwiftUI", "UIKit", "Network"]) == true)
+    #expect(byModule["ConnectionStore"]?.isSuperset(of: ["SwiftUI", "UIKit", "AppShell"]) == true)
+    for rule in Self.rules where rule.module != "PulseMock" {
+      #expect(rule.forbidden.isSuperset(of: Self.testOnly), "\(rule.module) may import a test-only module")
+    }
+  }
+}

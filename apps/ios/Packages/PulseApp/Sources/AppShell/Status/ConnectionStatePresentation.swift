@@ -119,3 +119,51 @@ extension PulseError {
     }
   }
 }
+
+// MARK: - Server-list status
+
+extension HandshakeRecord {
+  /// The list-row presentation of this record's outcome. An unknown outcome (written by a newer build) reads as
+  /// "Server unhealthy". Tones and symbols match `ConnectionState.presentation`, so a server reads the same in the
+  /// list and in the chrome. Variant `.soft`.
+  public var presentation: StatusPresentation {
+    switch outcome.resolved {
+    case .compatible:
+      StatusPresentation(tone: .ok, label: ShellStrings.handshakeCompatible, symbol: "checkmark.circle")
+    case .serverTooOld:
+      StatusPresentation(tone: .neutral, label: ShellStrings.handshakeServerTooOld, symbol: "arrow.up.circle")
+    case .clientTooOld:
+      StatusPresentation(tone: .neutral, label: ShellStrings.handshakeClientTooOld, symbol: "arrow.up.circle")
+    case .unreachable:
+      StatusPresentation(tone: .danger, label: ShellStrings.handshakeUnreachable, symbol: "xmark.circle")
+    case .certificateNotTrusted:
+      StatusPresentation(tone: .danger, label: ShellStrings.handshakeCertificateNotTrusted,
+                         symbol: "exclamationmark.octagon")
+    case .nonPulse:
+      StatusPresentation(tone: .danger, label: ShellStrings.handshakeNonPulse, symbol: "exclamationmark.triangle")
+    case .serverStarting:
+      StatusPresentation(tone: .pending, label: ShellStrings.handshakeServerStarting, symbol: "hourglass")
+    case .serverUnhealthy:
+      StatusPresentation(tone: .danger, label: ShellStrings.handshakeServerUnhealthy,
+                         symbol: "exclamationmark.triangle")
+    }
+  }
+
+  /// The presentation for a server that has never completed a handshake.
+  public static var neverCheckedPresentation: StatusPresentation {
+    StatusPresentation(tone: .neutral, label: ShellStrings.handshakeNeverChecked, symbol: "questionmark.circle")
+  }
+}
+
+/// Picks the status a server-list row shows.
+public enum ServerListStatus {
+  /// The active server shows its live `ConnectionState` (falling back to its record while `state` is `nil`).
+  /// Every other server shows its last `HandshakeRecord`, or "Not checked yet". Non-active servers are never
+  /// contacted to compute this.
+  public static func presentation(
+    for server: SavedServer, activeID: ServerID?, activeState: ConnectionState?
+  ) -> StatusPresentation {
+    if server.id == activeID, let activeState { return activeState.presentation }
+    return server.lastHandshake?.presentation ?? HandshakeRecord.neverCheckedPresentation
+  }
+}

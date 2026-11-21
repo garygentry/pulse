@@ -1,9 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Pulse" : {
-      "shouldTranslate" : false
-    },
     "action.retry" : {
       "comment" : "Button: check the connection again now.",
       "extractionState" : "manual",
@@ -256,6 +253,54 @@
         }
       }
     },
+    "chrome.noServer" : {
+      "comment" : "Shown in the chrome when no server is active.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No server"
+          }
+        }
+      }
+    },
+    "chrome.server.a11yHint" : {
+      "comment" : "Accessibility hint of the active-server button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the server switcher."
+          }
+        }
+      }
+    },
+    "chrome.server.a11yLabel %@ %@" : {
+      "comment" : "Accessibility label of the active-server button. 1: the server's nickname. 2: its connection state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active server: %1$@. %2$@."
+          }
+        }
+      }
+    },
+    "chrome.switcher.button" : {
+      "comment" : "Toolbar button that opens the server switcher.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servers"
+          }
+        }
+      }
+    },
     "connection.certificate" : {
       "comment" : "Connection state: the server's TLS certificate is not trusted by this device.",
       "extractionState" : "manual",
@@ -364,6 +409,114 @@
         }
       }
     },
+    "handshake.certificateNotTrusted" : {
+      "comment" : "Server-list status: the server's certificate is not trusted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificate not trusted"
+          }
+        }
+      }
+    },
+    "handshake.clientTooOld" : {
+      "comment" : "Server-list status: this app is too old for the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incompatible: update app"
+          }
+        }
+      }
+    },
+    "handshake.compatible" : {
+      "comment" : "Server-list status: the last check found a compatible server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compatible"
+          }
+        }
+      }
+    },
+    "handshake.neverChecked" : {
+      "comment" : "Server-list status: the server has never been checked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not checked yet"
+          }
+        }
+      }
+    },
+    "handshake.nonPulse" : {
+      "comment" : "Server-list status: the answer was not from Pulse.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not a Pulse server response"
+          }
+        }
+      }
+    },
+    "handshake.serverStarting" : {
+      "comment" : "Server-list status: the server was still starting.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server starting"
+          }
+        }
+      }
+    },
+    "handshake.serverTooOld" : {
+      "comment" : "Server-list status: the server is too old for this app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incompatible: update server"
+          }
+        }
+      }
+    },
+    "handshake.serverUnhealthy" : {
+      "comment" : "Server-list status: the server reported a problem.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server unhealthy"
+          }
+        }
+      }
+    },
+    "handshake.unreachable" : {
+      "comment" : "Server-list status: the last check could not reach the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreachable"
+          }
+        }
+      }
+    },
     "lastUpdated %@" : {
       "comment" : "Relative age of the last data, e.g. 'Last updated 20 seconds ago'.",
       "extractionState" : "manual",
@@ -372,6 +525,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last updated %@"
+          }
+        }
+      }
+    },
+    "launching.label" : {
+      "comment" : "Accessibility label of the progress indicator shown while saved servers load.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading saved servers"
+          }
+        }
+      }
+    },
+    "placeholder.alerts" : {
+      "comment" : "Placeholder message of the Alerts section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts for this server arrive in a later update."
+          }
+        }
+      }
+    },
+    "placeholder.estate" : {
+      "comment" : "Placeholder message of the Estate section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The estate view for this server arrives in a later update."
+          }
+        }
+      }
+    },
+    "placeholder.timeline" : {
+      "comment" : "Placeholder message of the Timeline section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The timeline for this server arrives in a later update."
+          }
+        }
+      }
+    },
+    "placeholder.unavailable" : {
+      "comment" : "Placeholder message for a section with no registered screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This section isn't available in this build."
           }
         }
       }
@@ -528,6 +741,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch server?"
+          }
+        }
+      }
+    },
+    "section.alerts" : {
+      "comment" : "Tab and navigation title of the Alerts section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts"
+          }
+        }
+      }
+    },
+    "section.estate" : {
+      "comment" : "Tab and navigation title of the Estate section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estate"
+          }
+        }
+      }
+    },
+    "section.overview" : {
+      "comment" : "Tab and navigation title of the Overview section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview"
+          }
+        }
+      }
+    },
+    "section.settings" : {
+      "comment" : "Tab and navigation title of the Settings section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "section.timeline" : {
+      "comment" : "Tab and navigation title of the Timeline section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timeline"
+          }
+        }
+      }
+    },
+    "server.checked %@" : {
+      "comment" : "Secondary text of a server row. The argument is a relative time, e.g. \"5 minutes ago\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked %@"
           }
         }
       }
@@ -696,6 +981,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Warning"
+          }
+        }
+      }
+    },
+    "switcher.add" : {
+      "comment" : "Server switcher row that starts adding a server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add server"
+          }
+        }
+      }
+    },
+    "switcher.done" : {
+      "comment" : "Button that closes the server switcher.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "switcher.row.active" : {
+      "comment" : "Accessibility value of the active server's row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        }
+      }
+    },
+    "switcher.switching" : {
+      "comment" : "Accessibility value of a row while switching to it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switching…"
+          }
+        }
+      }
+    },
+    "switcher.title" : {
+      "comment" : "Title of the server switcher.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servers"
           }
         }
       }

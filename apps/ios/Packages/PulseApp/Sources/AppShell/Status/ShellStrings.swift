@@ -328,3 +328,153 @@ extension ShellStrings {
                             comment: "Transient banner after a link or the switcher changed the active server. The argument is the server's nickname.")
   }
 }
+
+// MARK: - Shell
+
+extension ShellStrings {
+  static var sectionOverview: LocalizedStringResource {
+    LocalizedStringResource("section.overview", defaultValue: "Overview",
+                            bundle: AppShellResources.strings,
+                            comment: "Tab and navigation title of the Overview section.")
+  }
+  static var sectionAlerts: LocalizedStringResource {
+    LocalizedStringResource("section.alerts", defaultValue: "Alerts",
+                            bundle: AppShellResources.strings,
+                            comment: "Tab and navigation title of the Alerts section.")
+  }
+  static var sectionEstate: LocalizedStringResource {
+    LocalizedStringResource("section.estate", defaultValue: "Estate",
+                            bundle: AppShellResources.strings,
+                            comment: "Tab and navigation title of the Estate section.")
+  }
+  static var sectionTimeline: LocalizedStringResource {
+    LocalizedStringResource("section.timeline", defaultValue: "Timeline",
+                            bundle: AppShellResources.strings,
+                            comment: "Tab and navigation title of the Timeline section.")
+  }
+  static var sectionSettings: LocalizedStringResource {
+    LocalizedStringResource("section.settings", defaultValue: "Settings",
+                            bundle: AppShellResources.strings,
+                            comment: "Tab and navigation title of the Settings section.")
+  }
+  static var placeholderAlerts: LocalizedStringResource {
+    LocalizedStringResource("placeholder.alerts", defaultValue: "Alerts for this server arrive in a later update.",
+                            bundle: AppShellResources.strings,
+                            comment: "Placeholder message of the Alerts section.")
+  }
+  static var placeholderEstate: LocalizedStringResource {
+    LocalizedStringResource("placeholder.estate", defaultValue: "The estate view for this server arrives in a later update.",
+                            bundle: AppShellResources.strings,
+                            comment: "Placeholder message of the Estate section.")
+  }
+  static var placeholderTimeline: LocalizedStringResource {
+    LocalizedStringResource("placeholder.timeline", defaultValue: "The timeline for this server arrives in a later update.",
+                            bundle: AppShellResources.strings,
+                            comment: "Placeholder message of the Timeline section.")
+  }
+  static var placeholderUnavailable: LocalizedStringResource {
+    LocalizedStringResource("placeholder.unavailable", defaultValue: "This section isn't available in this build.",
+                            bundle: AppShellResources.strings,
+                            comment: "Placeholder message for a section with no registered screen.")
+  }
+  static var launchingLabel: LocalizedStringResource {
+    LocalizedStringResource("launching.label", defaultValue: "Loading saved servers",
+                            bundle: AppShellResources.strings,
+                            comment: "Accessibility label of the progress indicator shown while saved servers load.")
+  }
+  static var chromeServerA11yHint: LocalizedStringResource {
+    LocalizedStringResource("chrome.server.a11yHint", defaultValue: "Opens the server switcher.",
+                            bundle: AppShellResources.strings,
+                            comment: "Accessibility hint of the active-server button.")
+  }
+  static var chromeSwitcherButton: LocalizedStringResource {
+    LocalizedStringResource("chrome.switcher.button", defaultValue: "Servers",
+                            bundle: AppShellResources.strings,
+                            comment: "Toolbar button that opens the server switcher.")
+  }
+  static var chromeNoServer: LocalizedStringResource {
+    LocalizedStringResource("chrome.noServer", defaultValue: "No server",
+                            bundle: AppShellResources.strings,
+                            comment: "Shown in the chrome when no server is active.")
+  }
+  static var switcherTitle: LocalizedStringResource {
+    LocalizedStringResource("switcher.title", defaultValue: "Servers",
+                            bundle: AppShellResources.strings,
+                            comment: "Title of the server switcher.")
+  }
+  static var switcherAdd: LocalizedStringResource {
+    LocalizedStringResource("switcher.add", defaultValue: "Add server",
+                            bundle: AppShellResources.strings,
+                            comment: "Server switcher row that starts adding a server.")
+  }
+  static var switcherDone: LocalizedStringResource {
+    LocalizedStringResource("switcher.done", defaultValue: "Done",
+                            bundle: AppShellResources.strings,
+                            comment: "Button that closes the server switcher.")
+  }
+  static var switcherRowActive: LocalizedStringResource {
+    LocalizedStringResource("switcher.row.active", defaultValue: "Active",
+                            bundle: AppShellResources.strings,
+                            comment: "Accessibility value of the active server's row.")
+  }
+  static var switcherSwitching: LocalizedStringResource {
+    LocalizedStringResource("switcher.switching", defaultValue: "Switching…",
+                            bundle: AppShellResources.strings,
+                            comment: "Accessibility value of a row while switching to it.")
+  }
+  static var handshakeCompatible: LocalizedStringResource {
+    LocalizedStringResource("handshake.compatible", defaultValue: "Compatible",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: the last check found a compatible server.")
+  }
+  static var handshakeServerTooOld: LocalizedStringResource {
+    LocalizedStringResource("handshake.serverTooOld", defaultValue: "Incompatible: update server",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: the server is too old for this app.")
+  }
+  static var handshakeClientTooOld: LocalizedStringResource {
+    LocalizedStringResource("handshake.clientTooOld", defaultValue: "Incompatible: update app",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: this app is too old for the server.")
+  }
+  static var handshakeUnreachable: LocalizedStringResource {
+    LocalizedStringResource("handshake.unreachable", defaultValue: "Unreachable",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: the last check could not reach the server.")
+  }
+  static var handshakeCertificateNotTrusted: LocalizedStringResource {
+    LocalizedStringResource("handshake.certificateNotTrusted", defaultValue: "Certificate not trusted",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: the server's certificate is not trusted.")
+  }
+  static var handshakeNonPulse: LocalizedStringResource {
+    LocalizedStringResource("handshake.nonPulse", defaultValue: "Not a Pulse server response",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: the answer was not from Pulse.")
+  }
+  static var handshakeServerStarting: LocalizedStringResource {
+    LocalizedStringResource("handshake.serverStarting", defaultValue: "Server starting",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: the server was still starting.")
+  }
+  static var handshakeServerUnhealthy: LocalizedStringResource {
+    LocalizedStringResource("handshake.serverUnhealthy", defaultValue: "Server unhealthy",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: the server reported a problem.")
+  }
+  static var handshakeNeverChecked: LocalizedStringResource {
+    LocalizedStringResource("handshake.neverChecked", defaultValue: "Not checked yet",
+                            bundle: AppShellResources.strings,
+                            comment: "Server-list status: the server has never been checked.")
+  }
+  static func chromeServerA11yLabel(nickname: String, state: String) -> LocalizedStringResource {
+    LocalizedStringResource("chrome.server.a11yLabel %@ %@", defaultValue: "Active server: \(nickname). \(state).",
+                            bundle: AppShellResources.strings,
+                            comment: "Accessibility label of the active-server button. 1: the server's nickname. 2: its connection state.")
+  }
+  static func serverChecked(time: String) -> LocalizedStringResource {
+    LocalizedStringResource("server.checked %@", defaultValue: "Checked \(time)",
+                            bundle: AppShellResources.strings,
+                            comment: "Secondary text of a server row. The argument is a relative time, e.g. \"5 minutes ago\".")
+  }
+}
