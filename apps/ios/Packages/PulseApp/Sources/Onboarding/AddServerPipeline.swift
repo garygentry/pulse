@@ -422,3 +422,8 @@ extension AddResult {
     }
   }
 }
+
+extension AddServerPipeline {
+  /// The active server's id, for the confirm sheet's "already active" status.
+  var activeServerID: ServerID? { store.active?.id }
+}

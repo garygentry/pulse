@@ -121,6 +121,17 @@
         }
       }
     },
+    "camera.openSettings.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the Settings app."
+          }
+        }
+      }
+    },
     "camera.restricted.body" : {
       "comment" : "Camera card body when access is restricted.",
       "extractionState" : "manual",
@@ -897,6 +908,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Point the camera at the connect code."
+          }
+        }
+      }
+    },
+    "scan.simulated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulated camera"
           }
         }
       }
