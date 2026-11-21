@@ -502,6 +502,7 @@ struct EventStreamStubTests {
     #expect(await h.recorder.waitForCloses(1))
     _ = try #require(await h.scheduledWait())
     await h.stream.close()
+    #expect(await h.recorder.waitForCloses(2))
     #expect(h.recorder.closes == [.failed(.unreachable(.refused)), .cancelled])
     await expectFinished(h, requests: 1)
   }

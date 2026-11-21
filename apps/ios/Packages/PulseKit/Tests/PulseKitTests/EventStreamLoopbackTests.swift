@@ -78,6 +78,8 @@ struct EventStreamLoopbackTests {
     #expect(mock.openStreamCount == 1)
 
     await stream.close()
+    // The recorder consumes signals on its own task, so the close can land just after close() returns.
+    #expect(await recorder.waitForCloses(1))
     #expect(recorder.closes == [.cancelled])
     #expect(await eventually { mock.openStreamCount == 0 })
     await mock.stop()

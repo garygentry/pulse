@@ -13,6 +13,7 @@
     { "path": "stack/tests" },
     { "path": "tests/deploy-toolkit" },
     { "path": "tests/public-safe" },
+    { "path": "tests/ios" },
     { "path": "stack/alerting" },
     { "path": "stack/grafana" },
     { "path": "agent/prober" },

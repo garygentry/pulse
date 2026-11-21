@@ -3,6 +3,126 @@
   "strings" : {
     "Pulse" : {
       "shouldTranslate" : false
+    },
+    "status.alertSeverity.critical" : {
+      "comment" : "Alert severity critical. Must equal the web ALERT_SEVERITY label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Critical"
+          }
+        }
+      }
+    },
+    "status.alertSeverity.info" : {
+      "comment" : "Alert severity info. Must equal the web ALERT_SEVERITY label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        }
+      }
+    },
+    "status.alertSeverity.unknown" : {
+      "comment" : "Unrecognised alert severity. Must equal the web ALERT_SEVERITY label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "status.alertSeverity.warning" : {
+      "comment" : "Alert severity warning. Must equal the web ALERT_SEVERITY label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warning"
+          }
+        }
+      }
+    },
+    "status.alertState.suppressed" : {
+      "comment" : "Alert state: silenced or inhibited. Must equal the web ALERT_STATE label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppressed"
+          }
+        }
+      }
+    },
+    "status.targetStatus.critical" : {
+      "comment" : "Target status critical. Must equal the web TARGET_STATUS label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Critical"
+          }
+        }
+      }
+    },
+    "status.targetStatus.ok" : {
+      "comment" : "Target status ok. Must equal the web TARGET_STATUS label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "status.targetStatus.suppressed" : {
+      "comment" : "Target status suppressed. Must equal the web TARGET_STATUS label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppressed"
+          }
+        }
+      }
+    },
+    "status.targetStatus.unknown" : {
+      "comment" : "Target status unknown. Must equal the web TARGET_STATUS label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "status.targetStatus.warning" : {
+      "comment" : "Target status warning. Must equal the web TARGET_STATUS label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warning"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

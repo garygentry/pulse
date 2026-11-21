@@ -1,0 +1,95 @@
+{
+  "formatVersion": 1,
+  "maps": {
+    "alertSeverity": {
+      "critical": {
+        "icon": "octagon-alert",
+        "label": "Critical",
+        "tone": "danger",
+        "variant": "soft"
+      },
+      "info": {
+        "icon": "info",
+        "label": "Info",
+        "tone": "info",
+        "variant": "soft"
+      },
+      "unknown": {
+        "icon": "circle-help",
+        "label": "Unknown",
+        "tone": "neutral",
+        "variant": "soft"
+      },
+      "warning": {
+        "icon": "triangle-alert",
+        "label": "Warning",
+        "tone": "warn",
+        "variant": "soft"
+      }
+    },
+    "alertState": {
+      "critical": {
+        "icon": "octagon-alert",
+        "label": "Critical",
+        "tone": "danger",
+        "variant": "soft"
+      },
+      "info": {
+        "icon": "info",
+        "label": "Info",
+        "tone": "info",
+        "variant": "soft"
+      },
+      "suppressed": {
+        "icon": "bell",
+        "label": "Suppressed",
+        "tone": "neutral",
+        "variant": "outline"
+      },
+      "unknown": {
+        "icon": "circle-help",
+        "label": "Unknown",
+        "tone": "neutral",
+        "variant": "soft"
+      },
+      "warning": {
+        "icon": "triangle-alert",
+        "label": "Warning",
+        "tone": "warn",
+        "variant": "soft"
+      }
+    },
+    "targetStatus": {
+      "critical": {
+        "icon": "octagon-alert",
+        "label": "Critical",
+        "tone": "danger",
+        "variant": "soft"
+      },
+      "ok": {
+        "icon": "circle-check",
+        "label": "OK",
+        "tone": "ok",
+        "variant": "soft"
+      },
+      "suppressed": {
+        "icon": "circle-minus",
+        "label": "Suppressed",
+        "tone": "neutral",
+        "variant": "outline"
+      },
+      "unknown": {
+        "icon": "circle-help",
+        "label": "Unknown",
+        "tone": "neutral",
+        "variant": "soft"
+      },
+      "warning": {
+        "icon": "triangle-alert",
+        "label": "Warning",
+        "tone": "warn",
+        "variant": "soft"
+      }
+    }
+  }
+}
