@@ -1,0 +1,40 @@
+{
+  "configurations" : [
+    {
+      "id" : "5A1E0001-0000-4000-8000-000000000002",
+      "name" : "Configuration 1",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : true,
+    "environmentVariableEntries" : [
+      {
+        "key" : "PULSE_CONTRACT_DIR",
+        "value" : "$(SRCROOT)/../../contract"
+      }
+    ],
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Pulse.xcodeproj",
+      "identifier" : "0A0000000000000000000040",
+      "name" : "Pulse"
+    }
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "ReleaseGuardTests",
+        "name" : "ReleaseGuardTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Pulse.xcodeproj",
+        "identifier" : "0A0000000000000000000042",
+        "name" : "PulseReleaseUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

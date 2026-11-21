@@ -1,0 +1,5 @@
+// Release.xcconfig
+#include "Base.xcconfig"
+INFOPLIST_FILE = Pulse/Info.plist
+SWIFT_ACTIVE_COMPILATION_CONDITIONS =
+SWIFT_OPTIMIZATION_LEVEL = -O

@@ -1,0 +1,6 @@
+// Debug.xcconfig
+#include "Base.xcconfig"
+INFOPLIST_FILE = Pulse/Info-Debug.plist
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+ENABLE_TESTABILITY = YES

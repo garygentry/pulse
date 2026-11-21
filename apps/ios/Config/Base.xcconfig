@@ -1,0 +1,26 @@
+// Base.xcconfig — included by Debug, Release and UITests. Public-safe defaults; builder values come from Local.xcconfig.
+PULSE_BUNDLE_ID = com.example.pulse
+PULSE_DEVELOPMENT_TEAM =
+
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+TARGETED_DEVICE_FAMILY = 1
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UILaunchScreen_BackgroundColor = LaunchBackground
+
+SWIFT_VERSION = 6
+SWIFT_STRICT_CONCURRENCY = complete
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+CODE_SIGN_STYLE = Automatic
+PRODUCT_BUNDLE_IDENTIFIER = $(PULSE_BUNDLE_ID)
+DEVELOPMENT_TEAM = $(PULSE_DEVELOPMENT_TEAM)
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES
+SWIFT_EMIT_LOC_STRINGS = YES
+
+#include? "Local.xcconfig"

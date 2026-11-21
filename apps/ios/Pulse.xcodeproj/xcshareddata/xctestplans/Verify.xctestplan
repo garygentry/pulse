@@ -1,0 +1,92 @@
+{
+  "configurations" : [
+    {
+      "id" : "5A1E0001-0000-4000-8000-000000000001",
+      "name" : "Configuration 1",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : true,
+    "environmentVariableEntries" : [
+      {
+        "key" : "PULSE_CONTRACT_DIR",
+        "value" : "$(SRCROOT)/../../contract"
+      }
+    ],
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Pulse.xcodeproj",
+      "identifier" : "0A0000000000000000000040",
+      "name" : "Pulse"
+    }
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseKit",
+        "identifier" : "PulseKitTests",
+        "name" : "PulseKitTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseKit",
+        "identifier" : "PulseMockTests",
+        "name" : "PulseMockTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "ConnectionStoreTests",
+        "name" : "ConnectionStoreTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "AppShellTests",
+        "name" : "AppShellTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "OnboardingTests",
+        "name" : "OnboardingTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "SettingsTests",
+        "name" : "SettingsTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "DiagnosticsTests",
+        "name" : "DiagnosticsTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "DebugSupportTests",
+        "name" : "DebugSupportTests"
+      }
+    },
+    {
+      "skippedTests" : [
+        "ScreenshotTests"
+      ],
+      "target" : {
+        "containerPath" : "container:Pulse.xcodeproj",
+        "identifier" : "0A0000000000000000000041",
+        "name" : "PulseUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

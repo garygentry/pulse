@@ -1,0 +1,4 @@
+// UITests.xcconfig — base configuration of PulseUITests and PulseReleaseUITests (both configurations).
+#include "Base.xcconfig"
+GENERATE_INFOPLIST_FILE = YES
+PRODUCT_BUNDLE_IDENTIFIER = $(PULSE_BUNDLE_ID).uitests

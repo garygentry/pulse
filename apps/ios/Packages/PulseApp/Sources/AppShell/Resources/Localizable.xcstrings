@@ -1,0 +1,9 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Pulse" : {
+      "shouldTranslate" : false
+    }
+  },
+  "version" : "1.0"
+}
