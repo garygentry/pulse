@@ -73,6 +73,7 @@ final class StateWalkTests: XCTestCase {
                                containing: [StateText.unreachableTitle, StateText.unreachableNetworkCause,
                                             StateText.unreachableDownCause])
 
+    XCTAssertTrue(element(app, Identifiers.chromeRetry).waitForExistence(timeout: 5), "the banner offers no Retry")
     try await harness.primary.apply(.normal)
     try await recoverWithBannerRetry(app, harness: harness)
   }
@@ -92,6 +93,7 @@ final class StateWalkTests: XCTestCase {
     // The mock's bundle-error fixture message.
     XCTAssertTrue(banner.label.contains("Required estate model is missing"), "no server reason: \(banner.label)")
 
+    XCTAssertTrue(element(app, Identifiers.chromeRetry).waitForExistence(timeout: 5), "the banner offers no Retry")
     try await harness.primary.apply(.normal)
     try await recoverWithBannerRetry(app, harness: harness)
   }
@@ -108,6 +110,7 @@ final class StateWalkTests: XCTestCase {
     _ = try await expectBanner(app, tone: StateText.Tone.danger,
                                containing: [StateText.unhealthyTitle, StateText.unhealthyNonPulse])
 
+    XCTAssertTrue(element(app, Identifiers.chromeRetry).waitForExistence(timeout: 5), "the banner offers no Retry")
     try await harness.primary.apply(.normal)
     try await recoverWithBannerRetry(app, harness: harness)
   }
@@ -202,17 +205,27 @@ final class StateWalkTests: XCTestCase {
       .filter { $0.operation == .events && $0.receivedAt > sessionAt }
     XCTAssertTrue(streams.isEmpty, "the app opened the stream after an incompatible handshake")
 
+    XCTAssertTrue(element(app, Identifiers.chromeRetry).waitForExistence(timeout: 5), "the banner offers no Retry")
     try await harness.primary.apply(.normal)
     try await recoverWithBannerRetry(app, harness: harness)
   }
 
   /// Taps the banner's Retry and waits for live on the home.
+  ///
+  /// The app may reconnect on its own once the mock is healthy again (a network path change brings the retry
+  /// forward), and then the banner and its Retry are already gone. That still is recovery to live, so the tap is
+  /// skipped in that case. Callers that must prove the banner offers Retry check it before restoring the mock.
   @MainActor
   private func recoverWithBannerRetry(_ app: XCUIApplication, harness: MockHarness,
                                       file: StaticString = #filePath, line: UInt = #line) async throws {
     let retry = element(app, Identifiers.chromeRetry)
-    XCTAssertTrue(retry.waitForExistence(timeout: 5), "the banner offers no Retry", file: file, line: line)
-    retry.tap()
+    let chrome = element(app, Identifiers.chromeServer)
+    let offered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+      retry.exists || chrome.label.hasSuffix(". \(StateText.live).")
+    }, object: nil)
+    let found = await XCTWaiter().fulfillment(of: [offered], timeout: 5)
+    XCTAssertEqual(found, .completed, "the banner offers no Retry", file: file, line: line)
+    if retry.exists { retry.tap() }
     let state = homeState(app)
     XCTAssertTrue(state.waitForExistence(timeout: 20), "the home did not come back", file: file, line: line)
     try await expectLabel(state, equals: StateText.live, timeout: 20, file: file, line: line)
