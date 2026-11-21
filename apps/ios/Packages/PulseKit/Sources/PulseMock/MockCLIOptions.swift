@@ -1,0 +1,145 @@
+import Foundation
+
+/// Parsed `pulse-mock` command line.
+///
+/// Parsing lives here, not in the executable, so `PulseMockTests` can cover it. `main.swift` is a thin shell.
+public struct MockCLIOptions: Sendable, Equatable {
+  /// `--port N`, 0…65535. Default 8787 (the scheme's disabled example argument). 0 lets the OS choose.
+  public var port: UInt16 = 8787
+  /// `--condition NAME` (`MockCondition.init(name:)`). Default `.normal`.
+  public var condition: MockCondition = .normal
+  /// `--contract-dir PATH`. Default `nil` (`FixtureCatalog.locate()`).
+  public var contractDirectory: URL?
+  /// `--heartbeat SECONDS` (1…60). Default 5.
+  public var heartbeat: Duration = .seconds(5)
+  /// `--no-interactive` turns off the stdin prompt.
+  public var interactive: Bool = true
+  /// `--control` enables the contingency `/__mock/*` control routes.
+  public var control: Bool = false
+
+  /// The defaults listed on each property.
+  public init() {}
+
+  /// The heartbeat bounds, in seconds.
+  static let heartbeatRange: ClosedRange<Double> = 1...60
+
+  /// Parses arguments without the executable name.
+  ///
+  /// Every value flag takes the next argument as its value (`--port 8799`); a missing value, or a value that is
+  /// itself a `--` flag, is `missingValue`. `--help` / `-h` anywhere wins over other errors after it.
+  /// - Throws: `MockCLIError`.
+  public static func parse(_ arguments: [String]) throws(MockCLIError) -> MockCLIOptions {
+    if arguments.contains(where: { $0 == "--help" || $0 == "-h" }) { throw .helpRequested }
+    var options = MockCLIOptions()
+    var index = arguments.startIndex
+
+    func value(for flag: String) throws(MockCLIError) -> String {
+      let next = arguments.index(after: index)
+      guard next < arguments.endIndex, !arguments[next].hasPrefix("--") else { throw .missingValue(flag: flag) }
+      index = next
+      return arguments[next]
+    }
+
+    while index < arguments.endIndex {
+      let flag = arguments[index]
+      switch flag {
+      case "--port":
+        let raw = try value(for: flag)
+        guard let port = UInt16(raw) else { throw .invalidPort(raw) }
+        options.port = port
+      case "--condition":
+        let raw = try value(for: flag)
+        guard let condition = MockCondition(name: raw) else { throw .unknownCondition(raw) }
+        options.condition = condition
+      case "--contract-dir":
+        let raw = try value(for: flag)
+        options.contractDirectory = URL(fileURLWithPath: raw, isDirectory: true)
+      case "--heartbeat":
+        let raw = try value(for: flag)
+        guard let seconds = Double(raw), seconds.isFinite, heartbeatRange.contains(seconds) else {
+          throw .invalidHeartbeat(raw)
+        }
+        options.heartbeat = .milliseconds(Int64((seconds * 1_000).rounded()))
+      case "--no-interactive":
+        options.interactive = false
+      case "--control":
+        options.control = true
+      default:
+        throw .unknownFlag(flag)
+      }
+      index = arguments.index(after: index)
+    }
+    return options
+  }
+
+  /// The `MockServer.Configuration` these options describe.
+  public var configuration: MockServer.Configuration {
+    MockServer.Configuration(heartbeatInterval: heartbeat, controlRoutes: control)
+  }
+
+  /// The `--help` text, listing every flag and every `MockCondition.name`.
+  public static let usage: String = """
+    Usage: pulse-mock [--port N] [--condition NAME] [--contract-dir PATH] [--heartbeat SECONDS]
+                      [--no-interactive] [--control] [--help]
+
+    Serves the contract fixtures as a Pulse server on 127.0.0.1 for simulator sessions.
+
+    Options:
+      --port N              Port to listen on, 0-65535 (default 8787; 0 lets the OS choose).
+      --condition NAME      Initial condition (default normal).
+      --contract-dir PATH   The contract/ directory (default: PULSE_CONTRACT_DIR, else found from the source tree).
+      --heartbeat SECONDS   Seconds between SSE keep-alive comments, 1-60 (default 5).
+      --no-interactive      Do not read commands from standard input.
+      --control             Enable the /__mock/* remote-control routes.
+      --help, -h            Show this help.
+
+    Conditions:
+    \(MockCondition.allNamed.map { "  \($0.name)" }.joined(separator: "\n"))
+
+    Interactive commands (one per line on standard input):
+    \(interactiveHelp)
+    """
+
+  /// The interactive command list, printed by `help` and in `usage`.
+  public static let interactiveHelp: String = """
+      <condition name>        Switch to that condition (for example notReady).
+      tick [view,view,...]    Publish a tick; with views, change only those identities (e.g. tick overview,alerts).
+      status                  Show the condition, open streams, current tick id and request count.
+      requests                List every request received (status method target).
+      help                    Show this list.
+      quit                    Stop the server and exit.
+    """
+}
+
+/// `pulse-mock` command-line errors. `description` is printed to standard error before the usage text.
+public enum MockCLIError: Error, Sendable, Equatable, CustomStringConvertible {
+  /// `--help` or `-h` was given.
+  case helpRequested
+  /// An argument that is not a known flag.
+  case unknownFlag(String)
+  /// A value flag was last, or followed by another flag.
+  case missingValue(flag: String)
+  /// `--port` was not an integer in 0…65535.
+  case invalidPort(String)
+  /// `--condition` was not a `MockCondition.name`.
+  case unknownCondition(String)
+  /// `--heartbeat` was not a number of seconds in 1…60.
+  case invalidHeartbeat(String)
+
+  public var description: String {
+    switch self {
+    case .helpRequested:
+      "help requested"
+    case .unknownFlag(let flag):
+      "unknown option '\(flag)'"
+    case .missingValue(let flag):
+      "option '\(flag)' needs a value"
+    case .invalidPort(let raw):
+      "invalid port '\(raw)': expected an integer from 0 to 65535"
+    case .unknownCondition(let raw):
+      "unknown condition '\(raw)'; expected one of: \(MockCondition.allNamed.map(\.name).joined(separator: ", "))"
+    case .invalidHeartbeat(let raw):
+      "invalid heartbeat '\(raw)': expected seconds from 1 to 60"
+    }
+  }
+}

@@ -572,7 +572,9 @@ extension MockServer {
       } else if isComplete {
         // The peer finished sending; answer what was queued, then close.
         if isStream { self.end(connection) } else if !closing { self.close(connection) }
-      } else if !isStream, !closing {
+      } else if !closing {
+        // Keep reading a stream too: bytes after the request are ignored, but its end (the client closing) must
+        // drop the stream at once, not at the next write.
         self.receive(on: connection)
       }
     }
