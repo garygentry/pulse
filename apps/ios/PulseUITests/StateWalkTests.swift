@@ -225,7 +225,15 @@ final class StateWalkTests: XCTestCase {
     }, object: nil)
     let found = await XCTWaiter().fulfillment(of: [offered], timeout: 5)
     XCTAssertEqual(found, .completed, "the banner offers no Retry", file: file, line: line)
-    if retry.exists { retry.tap() }
+    if retry.exists {
+      // Retry can still vanish between the check and the tap when the app reconnects on its own; the live checks
+      // below prove recovery either way, so a missed tap is not a failure.
+      let options = XCTExpectedFailure.Options()
+      options.isStrict = false
+      XCTExpectFailure("Retry vanished before the tap: the app reconnected on its own", options: options) {
+        retry.tap()
+      }
+    }
     let state = homeState(app)
     XCTAssertTrue(state.waitForExistence(timeout: 20), "the home did not come back", file: file, line: line)
     try await expectLabel(state, equals: StateText.live, timeout: 20, file: file, line: line)

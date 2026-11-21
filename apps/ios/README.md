@@ -1,0 +1,241 @@
+# Pulse for iPhone
+
+The Pulse iPhone app. It talks to a Pulse server over the same HTTPS read API and live event stream as the web UI.
+Everything here is built with Apple SDKs only; there are no third-party Swift dependencies.
+
+The code is split into two local Swift packages and one Xcode project:
+
+| Path | What it holds |
+|---|---|
+| `Packages/PulseKit` | `PulseKit` (wire models, client, live event stream, connect-link parsing), `PulseMock` (an in-process loopback mock server), the `pulse-mock` executable, and `PulseTestSupport` (test clock, stub URL protocol) |
+| `Packages/PulseApp` | `ConnectionStore`, `AppShell` (root, router, status presentation), `Onboarding`, `Settings`, `Diagnostics`, `DebugSupport` |
+| `Pulse.xcodeproj` | The app target `Pulse`, the UI-test targets `PulseUITests` and `PulseReleaseUITests`, the shared scheme `Pulse` and the test plans `Verify`, `ReleaseGuards` and `Screenshots` |
+| `Config/` | The xcconfig files. `Local.xcconfig` (yours, gitignored) holds your signing values |
+| `scripts/` | `verify` (the gate), `screenshots` (review set) and the shared `lib.sh` |
+
+Commands below run from the repository root unless they `cd apps/ios` first.
+
+## Requirements
+
+- macOS 26 or later.
+- **Xcode 27**, selected with `xcode-select` (`xcodebuild -version` prints `Xcode 27.…`).
+- The iOS 27.0 simulator runtime with an **iPhone 17** simulator (the pinned test destination).
+- No Apple account: the simulator build and every test run unsigned.
+- bun 1.3.9 is optional. It runs only the public-safe lint stage of `verify`.
+
+## Build and run
+
+Open `apps/ios/Pulse.xcodeproj` in Xcode, pick the scheme **Pulse** and an iPhone simulator, and run. The Debug build
+starts on onboarding when no server is saved.
+
+From the command line, compile every target (app, packages, test bundles, Release):
+
+```sh
+apps/ios/scripts/verify --build-only
+```
+
+## Verify
+
+`bun run verify:ios` is an alias for `apps/ios/scripts/verify`. It works from any directory and passes flags through
+(`bun run verify:ios --quick` and `bun run verify:ios -- --quick` are the same).
+
+| Command | Use |
+|---|---|
+| `bun run verify:ios` | **The gate.** What backlog acceptance criteria, the autonomous loop and CI run. Stages 1–6 |
+| `apps/ios/scripts/verify --archive` | The full run, with stage 5 producing an unsigned `.build/Pulse.xcarchive` (what CI runs) |
+| `apps/ios/scripts/verify --quick` | Fast inner loop: stages 1–3 without UI tests. **Never counts as acceptance** |
+| `apps/ios/scripts/verify --build-only` | Compile everything, then the Release plist check and binary scan. Used as the type check |
+
+`--build-only` and `--quick` cannot be combined, and neither can `--quick --archive`; both are usage errors.
+
+Stages of a full run:
+
+| Stage | What it runs |
+|---|---|
+| 1 Toolchain and destination | Checks macOS, Xcode ≥ 27 and the simulator destination, and rejects signing literals (`DEVELOPMENT_TEAM`, bundle id) in `project.pbxproj` |
+| 2 PulseKit tests on the host | `swift test` for `Packages/PulseKit` on macOS |
+| 3 Verify plan on the simulator | Every package test target and `PulseUITests` (smoke, rejection, state walk, settings, accessibility audit, launch performance), with code coverage reported but not gated |
+| 4 ReleaseGuards plan (Release) | `ReleaseGuardTests` and `PulseReleaseUITests` built in the Release configuration: debug arguments are inert and only HTTPS is admitted |
+| 5 Unsigned Release build and artefact checks | Builds (or with `--archive`, archives) Release, checks the Release Info.plist has no transport-security exception, and scans the binary for debug flag strings, with the Debug build as the negative control |
+| 6 Public-safe lint (tracked) | `bun run lint:public-safe --tracked-only`. Without bun or `node_modules` it prints SKIPPED locally and still passes; with `CI=true` that is an environment failure |
+
+Exit codes: `0` every stage passed; `1` a build, test or check failed (a defect in the change); `2` the environment
+or the command line is wrong (not macOS, Xcode too old, simulator not installed, unknown flag). Every other status,
+including `xcodebuild`'s own codes and an interrupt, is reported as `1`. A summary with each stage's result and
+duration always prints at the end, ending in `verify: PASS` or `verify: FAIL`.
+
+Result bundles are written to `apps/ios/.build/results/<stage>.xcresult` (gitignored). Open one in Xcode
+(`open apps/ios/.build/results/verify.xcresult`) to see test failures, logs and coverage.
+
+Environment variables:
+
+| Variable | Effect |
+|---|---|
+| `PULSE_IOS_DESTINATION` | Replaces the pinned destination `platform=iOS Simulator,name=iPhone 17,OS=27.0` for stages 3 and 4. It must name an installed iOS Simulator (`name=` with optional `OS=`, or `id=`) |
+| `PULSE_IOS_VERBOSE=1` | Drops `-quiet` from every `xcodebuild` call |
+| `CI=true` | A missing bun or `node_modules` fails stage 6 with exit 2 instead of SKIPPED |
+
+## Local.xcconfig (signing)
+
+Simulator builds and tests need no signing values. For a device build or a TestFlight archive, create your own local
+configuration:
+
+```sh
+cd apps/ios
+cp Config/Local.example.xcconfig Config/Local.xcconfig
+```
+
+Then edit `Config/Local.xcconfig`:
+
+| Setting | Value |
+|---|---|
+| `PULSE_BUNDLE_ID` | A reverse-DNS bundle identifier you control, unique to your Apple team (placeholder `com.example.pulse`) |
+| `PULSE_DEVELOPMENT_TEAM` | Your 10-character Apple Developer Team ID, from Xcode > Settings > Accounts (placeholder `ABCDE12345`). Needed only for device builds and archives |
+| `PULSE_APP_GROUP` | Reserved for a later widgets feature. Leave it commented out |
+
+`Config/Local.xcconfig` is gitignored and never committed. **Never set signing in Xcode's target editor**: that writes
+the team and bundle id into `project.pbxproj` as literals, and `verify` stage 1 rejects them. The full TestFlight flow
+is in the runbook `docs/runbooks/ios-testflight.md`.
+
+## Mock server
+
+`pulse-mock` serves the committed contract fixtures as a Pulse server on `127.0.0.1`, so the app can run in the
+simulator without a real server:
+
+```sh
+swift run --package-path apps/ios/Packages/PulseKit pulse-mock [--port N] [--condition NAME]
+```
+
+The default port is 8787. Other options: `--contract-dir PATH`, `--heartbeat SECONDS` (1–60, default 5),
+`--no-interactive`, `--help`. While it runs, type a condition name on standard input to switch to it, `tick` (or
+`tick overview,alerts`) to publish a live tick, `status`, `requests`, `help` or `quit`.
+
+| Condition | What the mock does | What the app shows |
+|---|---|---|
+| `normal` | Serves the typical fixtures with ETags, heartbeats and ticks | Live |
+| `notReady` | Overview without an ETag; alerts, estate and timeline answer 503 `NOT_READY` | Server starting |
+| `silent` | Stream sends headers and then nothing; heartbeats and ticks pause | Stale (once data has arrived) |
+| `unreachable` | Closes the listener and every connection; connections are refused | Unreachable |
+| `unhealthy` | Views and history answer 503 with a bundle error; the session is still served | Server unhealthy, with the server's reason |
+| `incompatible.serverTooOld` | Serves a session from a server too old for this app, and ends open streams | Incompatible: update the server |
+| `incompatible.clientTooOld` | Serves a session that requires a newer app, and ends open streams | Incompatible: update the app |
+| `displaceStream` | One-shot: ends every open stream cleanly, then behaves as `normal` | Stays live and reconnects after the server's retry floor |
+| `nonPulse` | Answers every route with an HTML sign-in page | Server unhealthy (not a Pulse server) |
+
+A certificate-untrusted state cannot come from the mock (it has no TLS); use the state override below.
+
+To point the app at the mock, either:
+
+- in Xcode, open Product > Scheme > Edit Scheme > Run > Arguments and tick the disabled
+  `-PulseDebugMockServer http://127.0.0.1:8787` entry. Untick it before you commit, and check that
+  `git diff apps/ios/Pulse.xcodeproj` shows nothing;
+- or launch the installed Debug build with
+  `xcrun simctl launch booted com.example.pulse -PulseDebugMockServer http://127.0.0.1:8787`,
+  using your `PULSE_BUNDLE_ID` if you set one.
+
+### Debug launch arguments
+
+They are read only in Debug builds; the Release build does not compile the parser, and `verify` proves it.
+
+| Argument | Value | Effect |
+|---|---|---|
+| `-PulseDebugMockServer` | `http://127.0.0.1:<port>` | Adds the mock as a server (plain HTTP to loopback is allowed in Debug only). Repeatable; the last one is active |
+| `-PulseDebugStateOverride` | `loading`, `loading.serverStarting`, `live`, `stale`, `unreachable`, `certificateNotTrusted`, `serverUnhealthy.bundle`, `serverUnhealthy.api`, `serverUnhealthy.decoding`, `serverUnhealthy.nonPulse`, `incompatible.updateApp`, `incompatible.updateServer` | Pins the active server's connection state |
+| `-PulseStubScanner` | Any payload | Replaces the camera with a stub scanner that "scans" this payload. Repeatable, delivered in order |
+| `-PulseStubCameraPermission` | `notDetermined`, `authorized`, `denied`, `restricted`, `unavailable` | The camera permission the stub scanner reports (default `authorized`) |
+| `-PulseResetState` | none | Removes every saved server before the first load |
+
+## Screenshots
+
+```sh
+apps/ios/scripts/screenshots
+```
+
+Runs the `Screenshots` test plan on each device (default `iPhone 17e` and `iPhone 18 Pro Max`, runtime 27.0) in light
+and dark at the default and the largest accessibility (AX5) text size, and exports the images to
+`screenshots/ios/<device>/<appearance>-<size>/<screen>.png`. `PULSE_IOS_SCREENSHOT_DEVICES` (semicolon-separated)
+and `PULSE_IOS_SCREENSHOT_OS` change the set. The set is for human review: it is not a gate and is never committed
+(`screenshots/` is gitignored). A full run takes around 20 minutes.
+
+## Status colours
+
+Status is always a **tone** (`ok`, `warn`, `danger`, `info`, `pending`, `neutral`), shown with an icon and text,
+never by colour alone. Views use `Tone` accessors (`Tone.ok.foreground` and so on) and never write colour literals;
+`ToneUsageTests` enforces that.
+
+The colours live in `Packages/PulseApp/Sources/AppShell/Resources/Tone.xcassets` as `Tone/<tone>/{fg,bg,border}`,
+each with an Any (light) and a Dark appearance, in Display P3. They are converted by hand from the web UI's
+`--status-<tone>-{fg,bg,border}` tokens in `apps/web/src/client/styles/theme.css` (`:root` for light, `.dark` for
+dark):
+
+1. OKLCh to OKLab: `a = C·cos(h)`, `b = C·sin(h)`, with h in degrees.
+2. OKLab to LMS: `l′ = L + 0.3963377774a + 0.2158037573b`, `m′ = L − 0.1055613458a − 0.0638541728b`,
+   `s′ = L − 0.0894841775a − 1.2914855480b`, then `l = l′³`, `m = m′³`, `s = s′³`.
+3. LMS to linear Display P3 (via linear sRGB and XYZ D65): `P3r = 3.127769l − 2.257136m + 0.129367s`,
+   `P3g = −1.091009l + 2.413331m − 0.322322s`, `P3b = −0.026010l − 0.508042m + 1.534052s`.
+4. Gamma (the sRGB transfer function, shared by Display P3): `12.92v` for `v ≤ 0.0031308`, otherwise
+   `1.055·v^(1/2.4) − 0.055`.
+5. Clip each component to [0, 1] and round to 3 decimals. † marks a clipped component, with its unclipped value.
+   Clipping matches what browsers render; the excursions are at most 0.020.
+
+Achromatic tokens (`C = 0`) convert exactly to `r = g = b = gamma(L³)`.
+
+| Tone | Role | Light oklch (`:root`) | Light P3 (r, g, b) | Dark oklch (`.dark`) | Dark P3 (r, g, b) |
+|---|---|---|---|---|---|
+| ok | fg | `0.5 0.13 150` | 0.215, 0.459, 0.247 | `0.76 0.15 150` | 0.489, 0.788, 0.517 |
+| ok | bg | `0.96 0.04 150` | 0.897, 0.977, 0.900 | `0.26 0.05 150` | 0.089, 0.165, 0.096 |
+| ok | border | `0.8 0.1 150` | 0.614, 0.810, 0.627 | `0.42 0.08 150` | 0.208, 0.345, 0.221 |
+| warn | fg | `0.52 0.11 70` | 0.537, 0.369, 0.126 | `0.8 0.13 80` | 0.883, 0.713, 0.386 |
+| warn | bg | `0.97 0.05 85` | 1.000†, 0.957, 0.829 (r 1.011) | `0.27 0.05 75` | 0.195, 0.138, 0.044 |
+| warn | border | `0.82 0.11 80` | 0.888, 0.745, 0.475 | `0.45 0.08 75` | 0.416, 0.312, 0.142 |
+| danger | fg | `0.52 0.19 27` | 0.685, 0.201, 0.173 | `0.72 0.17 25` | 0.926, 0.483, 0.446 |
+| danger | bg | `0.96 0.03 20` | 1.000†, 0.923, 0.918 (r 1.008) | `0.26 0.06 25` | 0.218, 0.097, 0.087 |
+| danger | border | `0.8 0.09 22` | 0.907, 0.667, 0.650 | `0.44 0.1 25` | 0.470, 0.240, 0.220 |
+| info | fg | `0.5 0.15 255` | 0.185, 0.379, 0.690 | `0.73 0.12 250` | 0.476, 0.671, 0.920 |
+| info | bg | `0.96 0.03 250` | 0.903, 0.955, 1.000† (b 1.020) | `0.26 0.05 250` | 0.081, 0.144, 0.225 |
+| info | border | `0.8 0.08 250` | 0.626, 0.757, 0.925 | `0.44 0.08 250` | 0.215, 0.330, 0.477 |
+| pending | fg | `0.5 0.17 300` | 0.429, 0.276, 0.681 | `0.74 0.13 300` | 0.699, 0.597, 0.920 |
+| pending | bg | `0.96 0.03 300` | 0.954, 0.933, 1.000† (b 1.011) | `0.26 0.05 300` | 0.150, 0.119, 0.215 |
+| pending | border | `0.8 0.08 300` | 0.761, 0.703, 0.903 | `0.44 0.08 300` | 0.340, 0.284, 0.458 |
+| neutral | fg | `0.47 0 0` | 0.356, 0.356, 0.356 | `0.72 0 0` | 0.645, 0.645, 0.645 |
+| neutral | bg | `0.955 0 0` | 0.941, 0.941, 0.941 | `0.26 0 0` | 0.141, 0.141, 0.141 |
+| neutral | border | `0.85 0 0` | 0.806, 0.806, 0.806 | `0.4 0 0` | 0.281, 0.281, 0.281 |
+
+The conversion is not automated. When `theme.css` changes a status token, update by hand: this table, the colour set
+in `Tone.xcassets`, and the expected value in `ToneAssetTests`. Nothing on Linux CI notices a colour-only web change.
+
+Which tone, label, icon and variant each target status, alert severity and alert state uses is pinned to the web
+tables instead. `Packages/PulseApp/Sources/AppShell/Resources/web-status-tables.json` is generated from the web's
+status maps; regenerate it with `bun run ios:status-tables` after a web status-map change (`bun test` fails while it
+is stale), and `StatusTableParityTests` checks the Swift `StatusTables` against it.
+
+## Why bash, not bun
+
+The rest of the repository writes its scripts in bun TypeScript. `verify`, `screenshots` and `lib.sh` are bash on
+purpose: they orchestrate `xcodebuild`, `swift` and `simctl`, they must run on a Mac that has never run
+`bun install`, and `apps/ios` stays outside the bun workspaces (it has no `package.json`). They target macOS's
+`/bin/bash` 3.2, so they avoid associative arrays, `mapfile` and other bash 4 features. bun is only a launcher for
+`bun run verify:ios` and the optional lint stage.
+
+## Autonomous loop
+
+The rauf loop's verify command is project-wide: `profile.verify` in the gitignored `.rauf.json` at the repository
+root, normally `bun test && bun run smoke && bun run typecheck`. Before running an `ios-*` backlog, swap it to the iOS
+gate, and restore it afterwards. From the repository root:
+
+```sh
+# swap
+jq -r '.profile.verify' .rauf.json > .rauf/verify.prev
+jq '.profile.verify = "bun run verify:ios"' .rauf.json > .rauf/rauf.json.tmp && mv .rauf/rauf.json.tmp .rauf.json
+jq -r '.profile.verify' .rauf.json        # prints: bun run verify:ios
+
+# restore, after the ios-* backlog
+jq --arg v "$(cat .rauf/verify.prev)" '.profile.verify = $v' .rauf.json > .rauf/rauf.json.tmp \
+  && mv .rauf/rauf.json.tmp .rauf.json && rm .rauf/verify.prev
+jq -r '.profile.verify' .rauf.json        # prints the bun gate again
+```
+
+`.rauf/` is gitignored, so neither file can be committed. A full `verify` takes several minutes (around 15 with the
+UI suites), so the loop's iteration timeout must allow for it, and an iteration runs it in the foreground. The same
+commands are in the runbook `docs/runbooks/ios-testflight.md`, section "Developing". Every `ios-*` backlog item that
+touches `apps/ios` carries the acceptance criterion "`bun run verify:ios` exits 0 (full run; not `--quick`)."

@@ -83,6 +83,14 @@ resolves to these pages.
 | `canary` | [Alert-path canary](/canary/) | PulseAlertPathCanary (absence is the alarm) |
 | `push` | [Push gateway](/push/) | PushGatewayMisconfigured, PushDeliveryFailing, PushWebhookRefused |
 
+## Builder runbooks
+
+These run on a **Mac**, not on the monitoring host, and touch no estate. Each builder uses their own Apple team.
+
+| Runbook | When to run |
+|---------|-------------|
+| [iOS TestFlight](/ios-testflight/) | Archive the iPhone app under your own team and upload it to TestFlight; require the `ios` CI check; point the loop at the iOS verify command. |
+
 ## The worked estate
 
 Every runbook uses the committed **reference fixture** at `examples/reference/` as its worked
