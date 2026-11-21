@@ -239,3 +239,16 @@ jq -r '.profile.verify' .rauf.json        # prints the bun gate again
 UI suites), so the loop's iteration timeout must allow for it, and an iteration runs it in the foreground. The same
 commands are in the runbook `docs/runbooks/ios-testflight.md`, section "Developing". Every `ios-*` backlog item that
 touches `apps/ios` carries the acceptance criterion "`bun run verify:ios` exits 0 (full run; not `--quick`)."
+
+## Releasing
+
+Signed archives, export and the TestFlight upload are covered step by step in the runbook
+`docs/runbooks/ios-testflight.md`. It needs a `Config/Local.xcconfig` with your own team id and bundle id; nothing
+about releasing is committed.
+
+## Public-safe
+
+Everything tracked under `apps/ios` uses only the placeholders in `CONTRIBUTING.md` "Public-safe placeholders":
+`example.com` hosts, loopback addresses and the team id `ABCDE12345`. Build output stays under relative paths
+(`.build/`), and `xcuserdata/` and `Config/Local.xcconfig` are gitignored. Run `bun run lint:public-safe` before
+committing; `verify` stage 6 runs it over the tracked files.

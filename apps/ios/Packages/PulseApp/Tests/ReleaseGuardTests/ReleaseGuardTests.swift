@@ -4,6 +4,7 @@ import Foundation
 import Onboarding
 import PulseKit
 import PulseTestSupport
+import Synchronization
 import Testing
 
 /// One input and the refusal it must get.
@@ -15,6 +16,16 @@ struct RefusalRow: Sendable, CustomTestStringConvertible {
     self.refusal = refusal
   }
   var testDescription: String { "\(input) → \(refusal)" }
+}
+
+/// A probe that only counts its calls, so a refusal can be shown to happen before any handshake.
+final class CountingProbe: ServerProbe {
+  private let calls = Mutex(0)
+  var count: Int { calls.withLock { $0 } }
+  func session(at baseURL: URL) async throws(PulseError) -> SessionPayload {
+    calls.withLock { $0 += 1 }
+    throw .timeout
+  }
 }
 
 /// Release-configuration proof that no debug-only path is reachable: run by the ReleaseGuards plan with
@@ -81,12 +92,14 @@ struct ReleaseGuardTests {
   @Test("The add pipeline refuses http and loopback addresses and saves nothing", arguments: pipelineRows)
   func pipelineRefuses(_ row: RefusalRow) async throws {
     let store = ConnectionStore(transport: .httpsOnly)
-    let pipeline = AddServerPipeline(store: store, probe: PulseServerProbe(store: store))
+    let probe = CountingProbe()
+    let pipeline = AddServerPipeline(store: store, probe: probe)
     let url = try #require(URL(string: row.input))
 
     let result = await pipeline.add(.base(url))
 
     #expect(result == .refused(row.refusal))
+    #expect(probe.count == 0, "the pipeline probed a refused address")
     #expect(store.servers.isEmpty)
   }
 }
