@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import PulseKit
+import PulseMock
 
 @Suite("Session response handling", .tags(.fixtures))
 struct SessionShapeTests {
@@ -40,7 +41,7 @@ struct SessionShapeTests {
 
   static var sessionFixtures: [String] {
     (try? ContractFixtures.entries())?
-      .filter { $0.group == "session" && $0.kind == "response" }
+      .filter { $0.group == "session" && $0.kind == .known(.response) }
       .map(\.path) ?? []
   }
 

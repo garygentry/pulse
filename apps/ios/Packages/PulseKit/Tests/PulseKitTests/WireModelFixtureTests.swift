@@ -1,22 +1,23 @@
 import Foundation
 import Testing
 @testable import PulseKit
+import PulseMock
 
 /// Decodes the committed contract fixtures with the wire models.
 @Suite("Wire models decode contract fixtures", .tags(.fixtures))
 struct WireModelFixtureTests {
   /// Push operations are deliberately unmodelled in this client.
-  static let decodable: [ContractFixtures.Entry] = {
+  static let decodable: [FixtureEntry] = {
     (try? ContractFixtures.entries())?.filter {
-      ["response", "error", "event", "handshake"].contains($0.kind) && !$0.operation.contains("push")
+      ["response", "error", "event", "handshake"].contains($0.kind.rawValue) && !$0.operation.contains("push")
     } ?? []
   }()
 
   /// Decodes one entry with the model its operation and kind call for; returns the model's type name.
-  static func decode(_ entry: ContractFixtures.Entry) throws -> String {
+  static func decode(_ entry: FixtureEntry) throws -> String {
     let data = try ContractFixtures.data(entry.path)
     let decoder = JSONDecoder()
-    switch entry.kind {
+    switch entry.kind.rawValue {
     case "error":
       if let code = try? decoder.decode(CodeProbe.self, from: data).code, code.hasPrefix(bundleErrorCodePrefix) {
         _ = try decoder.decode(BundleErrorBody.self, from: data)
@@ -60,7 +61,7 @@ struct WireModelFixtureTests {
   }
 
   @Test("Every modelled response, error, event and handshake fixture decodes", arguments: decodable)
-  func fixtureDecodes(_ entry: ContractFixtures.Entry) throws {
+  func fixtureDecodes(_ entry: FixtureEntry) throws {
     _ = try Self.decode(entry)
   }
 

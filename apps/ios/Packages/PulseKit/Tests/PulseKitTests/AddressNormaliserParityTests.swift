@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import PulseKit
+import PulseMock
 
 /// Parity with the TypeScript reference (`packages/web-data/src/contract/connect-link.ts` and its test table
 /// `packages/web-data/tests/contract/connect-link.test.ts`). Hosts the reference writes with other placeholders are
@@ -134,7 +135,7 @@ struct AddressNormaliserParityTests {
 
   @Test("Every accepted connect-link fixture baseUrl normalises to itself", .tags(.fixtures))
   func acceptedFixtureBasesAreFixedPoints() throws {
-    let accepted = try ContractFixtures.entries().filter { $0.kind == "connect-link" && $0.expect == "accept" }
+    let accepted = try ContractFixtures.entries().filter { $0.kind == .known(.connectLink) && $0.expect == .accept }
     #expect(!accepted.isEmpty)
     for entry in accepted {
       let fixture = try ContractFixtures.decode(LinkFixture.self, entry.path)
