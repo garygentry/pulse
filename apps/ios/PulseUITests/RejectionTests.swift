@@ -11,6 +11,34 @@ final class RejectionTests: XCTestCase {
     executionTimeAllowance = 120
   }
 
+  // MARK: Scanning
+
+  /// A scanned code that is not a connect link shows the scan's wrong-scheme message; the next code, a valid link,
+  /// opens the confirm sheet, and Cancel returns to scanning with nothing saved.
+  @MainActor
+  func testScannedWrongSchemeThenLinkAsksForConfirmation() async throws {
+    var configuration = LaunchConfiguration()
+    // The stub reads one code a second. Repeating the non-Pulse code keeps its message up for a few seconds (it stays
+    // until a different code is accepted), long enough to observe before the link arrives.
+    configuration.stubScannerPayloads = Array(repeating: "hello", count: 4)
+      + ["pulse://connect?v=1&url=https%3A%2F%2Fpulse.example.com"]
+    let app = AppLauncher.launch(configuration)
+    XCTAssertTrue(app.element(Identifiers.onboardingRoot).waitForExistence(timeout: 10), "onboarding is not shown")
+
+    XCTAssertTrue(app.element(Identifiers.rejection("link.wrongScheme.scan")).waitForExistence(timeout: 10),
+                  "the scanned non-Pulse code shows no wrong-scheme message")
+    let sheet = app.element(Identifiers.confirmSheet)
+    XCTAssertTrue(sheet.waitForExistence(timeout: 10), "the scanned connect link opens no confirm sheet")
+    XCTAssertTrue(app.element(Identifiers.confirmAddress).label.contains("pulse.example.com"),
+                  "the confirm sheet names \(app.element(Identifiers.confirmAddress).label)")
+
+    app.buttons[Identifiers.confirmCancel].tap()
+    XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "the confirm sheet did not close")
+    XCTAssertTrue(app.element(Identifiers.scanViewfinder).waitForExistence(timeout: 5), "Cancel did not return to scanning")
+    XCTAssertFalse(app.element(Identifiers.homeRoot).exists, "a server was saved")
+    XCTAssertFalse(app.tabBars.firstMatch.exists, "the shell is shown, so a server was saved")
+  }
+
   // MARK: Manual entry
 
   /// `localhost` is refused as a loopback address.

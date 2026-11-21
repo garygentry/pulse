@@ -77,6 +77,37 @@ final class SmokeTests: XCTestCase {
     XCTAssertFalse(app.descendants(matching: .any)[Identifiers.homeRoot].exists, "a server was saved")
   }
 
+  /// The first run is onboarding alone: no tab bar, no Settings.
+  @MainActor
+  func testFirstRunShowsOnlyOnboarding() throws {
+    let app = AppLauncher.launch()
+    XCTAssertTrue(app.element(Identifiers.onboardingRoot).waitForExistence(timeout: 10), "onboarding is not shown")
+    XCTAssertTrue(app.element(Identifiers.onboardingEnterAddress).exists, "onboarding offers no manual entry")
+    XCTAssertFalse(app.tabBars.firstMatch.exists, "the first run shows a tab bar")
+    XCTAssertFalse(app.element(Identifiers.tab("settings")).exists, "the first run shows a Settings tab")
+    XCTAssertFalse(app.element(Identifiers.settingsRoot).exists, "the first run shows Settings")
+    XCTAssertFalse(app.buttons["Settings"].exists, "the first run offers a Settings button")
+  }
+
+  /// Each camera permission that rules out scanning shows its card, "Open Settings" and manual entry.
+  /// The simulated permission applies to the stub scanner, which is selected by a stub payload.
+  @MainActor
+  func testCameraPermissionCards() throws {
+    for permission in ["denied", "restricted", "unavailable"] {
+      var configuration = LaunchConfiguration()
+      configuration.stubScannerPayloads = ["hello"]
+      configuration.stubCameraPermission = permission
+      let app = AppLauncher.launch(configuration)
+      XCTAssertTrue(app.element(Identifiers.cameraPermission(permission)).waitForExistence(timeout: 10),
+                    "no \(permission) camera card")
+      XCTAssertTrue(app.element(Identifiers.cameraOpenSettings).exists, "the \(permission) card has no Open Settings")
+      XCTAssertTrue(app.element(Identifiers.onboardingEnterAddress).exists,
+                    "manual entry is not offered with the camera \(permission)")
+      XCTAssertFalse(app.element(Identifiers.scanViewfinder).exists, "the viewfinder is shown with the camera \(permission)")
+      app.terminate()
+    }
+  }
+
   /// Waits until `element`'s attributes satisfy `format`.
   private func wait(for element: XCUIElement, labelMatching format: String, argument: String? = nil,
                     timeout: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {

@@ -21,6 +21,14 @@ enum Identifiers {
   static let manualEntryField = "manualEntry.field"
   /// Onboarding, `ManualEntryView.swift`: Continue.
   static let manualEntryContinue = "manualEntry.continue"
+  /// Onboarding, `ConfirmServerSheet.swift`: the progress row shown while the handshake runs.
+  static let confirmChecking = "confirm.checking"
+  /// Onboarding, `ScanView.swift` and `StubCodeScanner.swift`: the viewfinder (the stub's "Simulated camera").
+  static let scanViewfinder = "scan.viewfinder"
+  /// Onboarding, `ScanView.swift`: a camera-permission card, `camera.permission.<CameraPermission rawValue>`.
+  static func cameraPermission(_ rawValue: String) -> String { "camera.permission.\(rawValue)" }
+  /// Onboarding, `ScanView.swift`: the permission card's "Open Settings".
+  static let cameraOpenSettings = "camera.openSettings"
   /// Onboarding, `ScanView.swift` (`InlineMessageView`): an inline rejection, `rejection.<RejectionMessage id>`.
   /// AppShell, `Router.swift`: the same form names the message of an external link's rejection alert.
   static func rejection(_ id: String) -> String { "rejection.\(id)" }

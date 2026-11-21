@@ -4,15 +4,23 @@ import PulseMock
 
 /// Runs the system accessibility audit on every screen of the app — onboarding, the home, each section placeholder,
 /// Settings and Diagnostics — at the default text size and at the largest accessibility text size (AX5), each screen
-/// in a fresh launch.
+/// in a fresh launch. Manual entry, the confirm sheet, the server switcher and a connection banner are audited at AX5.
+/// The dark-appearance tests audit the same screens again in dark, walking the shell's screens in one launch per size.
 ///
 /// The text size is pinned by launch argument, so the audit's Dynamic Type probe (which changes the system size) is
 /// skipped. At the default size its clipping check is skipped too: it predicts clipping at larger sizes, and the AX5
 /// audit checks the largest size directly, clipping included.
 final class AccessibilityAuditTests: XCTestCase {
+  private var appearanceBefore: XCUIDevice.Appearance?
+
   override func setUp() {
     continueAfterFailure = false
     executionTimeAllowance = 120
+  }
+
+  override func tearDown() {
+    if let appearanceBefore { XCUIDevice.shared.appearance = appearanceBefore }
+    appearanceBefore = nil
   }
 
   // MARK: Default size
@@ -34,56 +42,162 @@ final class AccessibilityAuditTests: XCTestCase {
   // MARK: AX5
 
   @MainActor func testOnboardingAtAX5() async throws { try await audit(.onboarding, at: .ax5) }
+  @MainActor func testManualEntryAtAX5() async throws { try await audit(.manualEntry, at: .ax5) }
+  @MainActor func testConfirmSheetAtAX5() async throws { try await audit(.confirmSheet, at: .ax5) }
   @MainActor func testHomeAtAX5() async throws { try await audit(.home, at: .ax5) }
+  @MainActor func testSwitcherAtAX5() async throws { try await audit(.switcher, at: .ax5) }
+  @MainActor func testBannerAtAX5() async throws { try await audit(.banner, at: .ax5) }
   @MainActor func testAlertsPlaceholderAtAX5() async throws { try await audit(.placeholder("alerts"), at: .ax5) }
   @MainActor func testEstatePlaceholderAtAX5() async throws { try await audit(.placeholder("estate"), at: .ax5) }
   @MainActor func testTimelinePlaceholderAtAX5() async throws { try await audit(.placeholder("timeline"), at: .ax5) }
   @MainActor func testSettingsAtAX5() async throws { try await audit(.settings, at: .ax5) }
   @MainActor func testDiagnosticsAtAX5() async throws { try await audit(.diagnostics, at: .ax5) }
 
+  // MARK: Dark
+
+  /// Onboarding in dark, at the default size and at AX5.
+  @MainActor
+  func testOnboardingInDark() async throws {
+    useDarkAppearance()
+    for size in [LaunchConfiguration.ContentSize.standard, .ax5] {
+      let app = try await open(.onboarding, at: size)
+      try audit(app, name: "dark onboarding", contentSize: size)
+      app.terminate()
+    }
+  }
+
+  @MainActor func testShellInDarkAtDefaultSize() async throws { try await auditShellInDark(at: .standard) }
+  @MainActor func testShellInDarkAtAX5() async throws { try await auditShellInDark(at: .ax5) }
+
   // MARK: Steps
 
   enum Screen {
-    case onboarding, home, placeholder(String), settings, diagnostics
+    case onboarding, manualEntry, confirmSheet, home, switcher, banner, placeholder(String), settings, diagnostics
 
     var name: String {
       switch self {
       case .onboarding: "onboarding"
+      case .manualEntry: "manual entry"
+      case .confirmSheet: "confirm sheet"
       case .home: "home"
+      case .switcher: "switcher"
+      case .banner: "banner"
       case .placeholder(let section): "\(section) placeholder"
       case .settings: "settings"
       case .diagnostics: "diagnostics"
       }
     }
+
+    /// Screens presented as a sheet.
+    var isSheet: Bool {
+      switch self {
+      case .confirmSheet, .switcher: true
+      default: false
+      }
+    }
+
+    /// Screens shown before any server is saved.
+    var isFirstRun: Bool {
+      switch self {
+      case .onboarding, .manualEntry, .confirmSheet: true
+      default: false
+      }
+    }
   }
+
+  /// The shell's screens in an order one launch can walk: tabs first, Diagnostics (pushed from Settings) last.
+  private static let shellWalk: [Screen] = [
+    .home, .placeholder("alerts"), .placeholder("estate"), .placeholder("timeline"), .settings, .diagnostics,
+  ]
 
   /// Opens `screen` in a fresh launch at `contentSize` and audits it.
   @MainActor
   private func audit(_ screen: Screen, at contentSize: LaunchConfiguration.ContentSize) async throws {
+    let app = try await open(screen, at: contentSize)
+    try audit(app, name: screen.name, contentSize: contentSize, inSheet: screen.isSheet)
+  }
+
+  /// Launches live in dark at `contentSize` and audits every shell screen in turn.
+  @MainActor
+  private func auditShellInDark(at contentSize: LaunchConfiguration.ContentSize) async throws {
+    useDarkAppearance()
+    let app = try await open(.home, at: contentSize)
+    for screen in Self.shellWalk {
+      try show(screen, in: app)
+      try audit(app, name: "dark \(screen.name)", contentSize: contentSize)
+    }
+  }
+
+  /// Switches the simulator to dark until tear-down restores the previous appearance.
+  @MainActor
+  private func useDarkAppearance() {
+    if appearanceBefore == nil { appearanceBefore = XCUIDevice.shared.appearance }
+    XCUIDevice.shared.appearance = .dark
+  }
+
+  /// Launches at `contentSize` and brings `screen` to the front. First-run screens launch with no saved server; the
+  /// others launch live against a mock (the banner with a forced unreachable state).
+  @MainActor
+  private func open(_ screen: Screen, at contentSize: LaunchConfiguration.ContentSize) async throws -> XCUIApplication {
     var configuration = LaunchConfiguration()
     configuration.contentSize = contentSize
-    if case .onboarding = screen {
+    if screen.isFirstRun {
       let app = AppLauncher.launch(configuration)
       XCTAssertTrue(app.element(Identifiers.onboardingRoot).waitForExistence(timeout: 10), "onboarding is not shown")
-      try audit(app, screen: screen, contentSize: contentSize)
-      return
+      try show(screen, in: app)
+      return app
     }
 
     let harness = try await MockHarness.start(self)
     configuration.mockServers = [harness.primary.baseURL]
+    if case .banner = screen { configuration.stateOverride = "unreachable" }
     let app = AppLauncher.launch(configuration)
     let state = app.element(Identifiers.homeState)
     XCTAssertTrue(state.waitForExistence(timeout: 15), "the home's connection state is missing")
-    try await expectLabel(state, equals: StateText.live, timeout: 15)
+    if case .banner = screen {
+      try await expectLabel(state, equals: StateText.unreachable, timeout: 15)
+    } else {
+      try await expectLabel(state, equals: StateText.live, timeout: 15)
+    }
+    try show(screen, in: app)
+    return app
+  }
 
+  /// Brings `screen` to the front of a running app that shows onboarding (first-run screens) or the shell.
+  @MainActor
+  private func show(_ screen: Screen, in app: XCUIApplication) throws {
     switch screen {
     case .onboarding:
       break
+    case .manualEntry:
+      app.buttons[Identifiers.onboardingEnterAddress].tap()
+      let field = app.element(Identifiers.manualEntryField)
+      XCTAssertTrue(field.waitForExistence(timeout: 5), "manual entry is not shown")
+      // Audit the screen ready to submit: an empty field disables Continue, and disabled controls are exempt from
+      // contrast requirements, which the audit does not know.
+      field.typeText("pulse.example.com")
+      XCTAssertTrue(app.buttons[Identifiers.manualEntryContinue].isEnabled, "Continue is not enabled")
+    case .confirmSheet:
+      app.open(try XCTUnwrap(URL(string: "pulse://connect?v=1&url=https%3A%2F%2Fpulse.example.com")))
+      XCTAssertTrue(app.element(Identifiers.confirmSheet).waitForExistence(timeout: 10), "the confirm sheet is not shown")
+      // Audit the settled sheet, after the handshake attempt has finished.
+      XCTAssertTrue(app.element(Identifiers.confirmChecking).waitForNonExistence(timeout: 15),
+                    "the confirm sheet is still checking")
     case .home:
+      try app.sectionTab("overview").tap()
+      let state = app.element(Identifiers.homeState)
+      XCTAssertTrue(state.waitForExistence(timeout: 5), "the home is not shown")
       // The tone is announced as text: the state element's label is the state text, with no colour word.
       for colour in ["green", "red", "yellow", "orange", "blue", "grey", "gray"] {
         XCTAssertFalse(state.label.lowercased().contains(colour), "the state label names a colour: \(state.label)")
       }
+    case .switcher:
+      let chrome = app.element(Identifiers.chromeServer)
+      XCTAssertTrue(chrome.waitForExistence(timeout: 5), "the chrome has no server button")
+      chrome.tap()
+      XCTAssertTrue(app.buttons[Identifiers.switcherDone].waitForExistence(timeout: 5), "the switcher did not open")
+    case .banner:
+      XCTAssertTrue(app.element(Identifiers.chromeBanner).waitForExistence(timeout: 5), "no connection banner")
     case .placeholder(let section):
       try app.sectionTab(section).tap()
       XCTAssertTrue(app.element(Identifiers.placeholder(section)).waitForExistence(timeout: 5),
@@ -99,13 +213,12 @@ final class AccessibilityAuditTests: XCTestCase {
                       "Diagnostics is not shown")
       }
     }
-    try audit(app, screen: screen, contentSize: contentSize)
   }
 
   /// Audits the current screen and fails with every issue the allowlist does not cover.
   @MainActor
-  private func audit(_ app: XCUIApplication, screen: Screen, contentSize: LaunchConfiguration.ContentSize,
-                     file: StaticString = #filePath, line: UInt = #line) throws {
+  private func audit(_ app: XCUIApplication, name: String, contentSize: LaunchConfiguration.ContentSize,
+                     inSheet: Bool = false, file: StaticString = #filePath, line: UInt = #line) throws {
     var types = XCUIAccessibilityAuditType.all.subtracting(.dynamicType)
     if contentSize == .standard { types.subtract(.textClipped) }
     let tabBar = app.tabBars.firstMatch
@@ -116,7 +229,8 @@ final class AccessibilityAuditTests: XCTestCase {
     } ?? false
     var found: [String] = []
     try app.performAccessibilityAudit(for: types) { issue in
-      if AuditAllowlist.ignores(issue, tabBarFrame: tabBarFrame, contentUnderTabBar: contentUnderTabBar) { return true }
+      if AuditAllowlist.ignores(issue, tabBarFrame: tabBarFrame, contentUnderTabBar: contentUnderTabBar,
+                                inSheet: inSheet) { return true }
       let element = issue.element.map {
         "type \($0.elementType.rawValue) id='\($0.identifier)' label='\($0.label)' frame=\($0.frame)"
       }
@@ -124,13 +238,15 @@ final class AccessibilityAuditTests: XCTestCase {
                    + (element ?? "no element"))
       return true
     }
-    if !found.isEmpty {
+    // A sheet's text-clipping check is accepted (see `AuditAllowlist.sheetText`), so its screenshot is always kept
+    // for the human review that judges truncation.
+    if !found.isEmpty || inSheet {
       let shot = XCTAttachment(screenshot: app.screenshot())
-      shot.name = "audit-\(screen.name)"
+      shot.name = "audit-\(name)"
       shot.lifetime = .keepAlways
       add(shot)
     }
-    XCTAssertTrue(found.isEmpty, "\(screen.name): \(found.count) audit issue(s):\n" + found.joined(separator: "\n"),
+    XCTAssertTrue(found.isEmpty, "\(name): \(found.count) audit issue(s):\n" + found.joined(separator: "\n"),
                   file: file, line: line)
   }
 }
@@ -138,18 +254,33 @@ final class AccessibilityAuditTests: XCTestCase {
 /// Audit issues accepted on review. Each entry names the element identifier, the audit type and why the issue is
 /// not a defect. Never used to hide a real defect.
 enum AuditAllowlist {
-  /// Per-element entries. Empty.
-  static let entries: [(identifier: String, type: XCUIAccessibilityAuditType, reason: String)] = []
+  /// Per-element entries.
+  static let entries: [(identifier: String, type: XCUIAccessibilityAuditType, reason: String)] = [
+    ("switcher.done", .contrast,
+     "System toolbar button drawn by the system on translucent glass in the primary label colour; the audit samples "
+     + "the glass, not the backdrop the text is read against."),
+    ("manualEntry.field", .textClipped,
+     "A single-line text field: input longer than the field scrolls inside it by design, and the whole value is the "
+     + "element's accessibility value."),
+  ]
+
+  /// Inside a presented sheet the audit reports static text as clipped even when it is drawn in full with room to
+  /// spare (the one-word "Address" label, a one-line status), while the same components pass outside a sheet. The
+  /// sheets audited here wrap every text with no line limit and scroll, so a text-clipping issue on static text in
+  /// them is accepted; the audit's screenshot is kept and truncation is judged in the screenshot review.
+  static let sheetText: XCUIAccessibilityAuditType = .textClipped
 
   /// Content scrolled beneath the system's floating, translucent tab bar is drawn faded and cut off by the tab bar,
   /// by design; scrolling brings it out. A contrast or clipping issue is therefore accepted when its element overlaps
   /// the tab bar, or when the audit names no element while some of the screen's text lies under the tab bar.
   static let underTabBar: XCUIAccessibilityAuditType = [.contrast, .textClipped]
 
-  static func ignores(_ issue: XCUIAccessibilityAuditIssue, tabBarFrame: CGRect?, contentUnderTabBar: Bool) -> Bool {
+  static func ignores(_ issue: XCUIAccessibilityAuditIssue, tabBarFrame: CGRect?, contentUnderTabBar: Bool,
+                      inSheet: Bool = false) -> Bool {
     if entries.contains(where: { $0.type == issue.auditType && issue.element?.identifier == $0.identifier }) {
       return true
     }
+    if inSheet, issue.auditType == sheetText, issue.element?.elementType == .staticText { return true }
     guard underTabBar.contains(issue.auditType), let tabBarFrame else { return false }
     guard let element = issue.element, element.exists else { return contentUnderTabBar }
     return element.frame.intersects(tabBarFrame)

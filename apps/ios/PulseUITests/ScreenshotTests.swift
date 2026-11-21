@@ -8,11 +8,17 @@ import PulseMock
 /// Runs only in the Screenshots plan (Verify skips this class). `apps/ios/scripts/screenshots` runs it once per
 /// device, appearance and text size: the appearance is the simulator's (`simctl ui appearance`), and the text size
 /// comes from `PULSE_SCREENSHOT_SIZE` (`default` or `ax5`, passed to the runner as `TEST_RUNNER_PULSE_SCREENSHOT_SIZE`).
+/// The landscape tests repeat onboarding, the home, the switcher, Settings and a banner state in landscape (the
+/// chrome's strip layout), named `<screen>-landscape`. Judging truncation in them is a human review.
 /// The tests assert only that each screen was reached; they never compare pixels.
 final class ScreenshotTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
     executionTimeAllowance = 120
+  }
+
+  override func tearDown() {
+    XCUIDevice.shared.orientation = .portrait
   }
 
   // MARK: Screens
@@ -51,6 +57,51 @@ final class ScreenshotTests: XCTestCase {
     row.tap()
     XCTAssertTrue(app.element(Identifiers.diagnosticsRoot).waitForExistence(timeout: 5), "Diagnostics is not shown")
     capture(app, "diagnostics")
+  }
+
+  // MARK: Landscape
+
+  @MainActor
+  func testOnboardingLandscape() async throws {
+    let app = AppLauncher.launch(configuration())
+    XCTAssertTrue(app.element(Identifiers.onboardingRoot).waitForExistence(timeout: 10), "onboarding is not shown")
+    try await rotateToLandscape()
+    capture(app, "onboarding-landscape")
+  }
+
+  /// The live home, the switcher and Settings in landscape, in one launch.
+  @MainActor
+  func testLiveHomeAndSettingsLandscape() async throws {
+    let harness = try await MockHarness.start(self)
+    var config = configuration()
+    config.mockServers = [harness.primary.baseURL]
+    let app = AppLauncher.launch(config)
+    let state = app.element(Identifiers.homeState)
+    XCTAssertTrue(state.waitForExistence(timeout: 15), "the home's connection state is missing")
+    try await expectLabel(state, equals: StateText.live, timeout: 15)
+    try await rotateToLandscape()
+    XCTAssertTrue(app.element(Identifiers.homeRefreshed).waitForExistence(timeout: 10), "the home has no data yet")
+    capture(app, "home-live-landscape")
+
+    // Landscape uses the chrome's strip layout, whose switcher entry is the toolbar's "Servers" button.
+    let servers = app.buttons[Identifiers.chromeSwitcherButton]
+    XCTAssertTrue(servers.waitForExistence(timeout: 5), "the strip has no Servers button")
+    servers.tap()
+    let done = app.buttons[Identifiers.switcherDone]
+    XCTAssertTrue(done.waitForExistence(timeout: 5), "the switcher did not open")
+    capture(app, "switcher-landscape")
+    done.tap()
+    XCTAssertTrue(done.waitForNonExistence(timeout: 5), "the switcher did not close")
+
+    try app.sectionTab("settings").tap()
+    XCTAssertTrue(app.element(Identifiers.settingsRoot).waitForExistence(timeout: 5), "Settings is not shown")
+    capture(app, "settings-landscape")
+  }
+
+  /// A state with a connection banner under the strip, in landscape.
+  @MainActor
+  func testStateStaleLandscape() async throws {
+    try await captureState(.stale, landscape: true)
   }
 
   // MARK: Connection states (debug state override)
@@ -121,7 +172,7 @@ final class ScreenshotTests: XCTestCase {
 
   /// Launches against a mock with `state` forced and captures the Overview section once the chrome names it.
   @MainActor
-  private func captureState(_ state: OverrideState) async throws {
+  private func captureState(_ state: OverrideState, landscape: Bool = false) async throws {
     let harness = try await MockHarness.start(self)
     var config = configuration()
     config.mockServers = [harness.primary.baseURL]
@@ -131,7 +182,46 @@ final class ScreenshotTests: XCTestCase {
     XCTAssertTrue(chrome.waitForExistence(timeout: 15), "the chrome is missing")
     try await expectAttribute(chrome, NSPredicate(format: "label CONTAINS %@", state.stateText), timeout: 15,
                               description: "contain '\(state.stateText)'")
-    capture(app, state.screenshotName)
+    if landscape {
+      try await rotateToLandscape()
+      XCTAssertTrue(app.element(Identifiers.chromeBanner).waitForExistence(timeout: 5), "no banner in landscape")
+    }
+    capture(app, landscape ? "\(state.screenshotName)-landscape" : state.screenshotName)
+  }
+
+  /// `image` drawn upright: its orientation flag applied (the attachment's PNG would drop it), then turned a quarter
+  /// counter-clockwise if it is still taller than wide (a portrait buffer of a landscape screen).
+  private static func upright(_ image: UIImage) -> UIImage {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = image.scale
+    let size = image.size
+    if size.width > size.height {
+      return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(at: .zero) }
+    }
+    return UIGraphicsImageRenderer(size: CGSize(width: size.height, height: size.width), format: format).image {
+      context in
+      context.cgContext.translateBy(x: 0, y: size.width)
+      context.cgContext.rotate(by: -.pi / 2)
+      image.draw(at: .zero)
+    }
+  }
+
+  /// Rotates the simulator to landscape (tear-down returns it to portrait) and returns once the app's layout has
+  /// settled: the window is landscape and the frontmost texts stop moving between two polls.
+  @MainActor
+  private func rotateToLandscape(file: StaticString = #filePath, line: UInt = #line) async throws {
+    XCUIDevice.shared.orientation = .landscapeLeft
+    let app = XCUIApplication()
+    let deadline = ContinuousClock.now + .seconds(10)
+    var previous: [CGRect] = []
+    while ContinuousClock.now < deadline {
+      let window = app.windows.firstMatch.frame
+      let frames = [window] + app.staticTexts.allElementsBoundByIndex.prefix(4).map(\.frame)
+      if window.width > window.height, frames == previous { return }
+      previous = frames
+      try await Task.sleep(for: .milliseconds(400))
+    }
+    XCTFail("the app did not settle in landscape", file: file, line: line)
   }
 
   /// The launch configuration at the run's text size.
@@ -147,7 +237,11 @@ final class ScreenshotTests: XCTestCase {
   /// Attaches a screenshot of `app` named `name`, kept even when the test passes.
   @MainActor
   private func capture(_ app: XCUIApplication, _ name: String) {
-    let shot = XCTAttachment(screenshot: app.screenshot())
+    // In landscape the app's own screenshot comes out sideways and half blank on the simulator, so the screen is
+    // captured instead; its buffer is portrait, so it is turned upright.
+    let shot = XCUIDevice.shared.orientation.isLandscape
+      ? XCTAttachment(image: Self.upright(XCUIScreen.main.screenshot().image))
+      : XCTAttachment(screenshot: app.screenshot())
     shot.name = name
     shot.lifetime = .keepAlways
     add(shot)
