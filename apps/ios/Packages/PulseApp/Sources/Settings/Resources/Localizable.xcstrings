@@ -1,7 +1,306 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "settings.about.contract" : {
+      "comment" : "Row label: the contract version the app speaks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contract"
+          }
+        }
+      }
+    },
+    "settings.about.contract.value %@" : {
+      "comment" : "Row value: the contract version the app speaks, e.g. \"1.0\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speaks contract %@"
+          }
+        }
+      }
+    },
+    "settings.about.header" : {
+      "comment" : "Section header: facts about the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        }
+      }
+    },
+    "settings.about.version" : {
+      "comment" : "Row label: app version and build.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        }
+      }
+    },
+    "settings.diagnostics.header" : {
+      "comment" : "Section header above the Diagnostics row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Troubleshooting"
+          }
+        }
+      }
+    },
+    "settings.diagnostics.row" : {
+      "comment" : "Row that opens the Diagnostics screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        }
+      }
+    },
+    "settings.error.message" : {
+      "comment" : "Alert message for any failed server change.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't save the change. Try again."
+          }
+        }
+      }
+    },
+    "settings.error.ok" : {
+      "comment" : "Alert button that dismisses a failure.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "settings.error.title.remove" : {
+      "comment" : "Alert title when removing a server failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't remove server"
+          }
+        }
+      }
+    },
+    "settings.error.title.rename" : {
+      "comment" : "Alert title when renaming a server failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't rename server"
+          }
+        }
+      }
+    },
+    "settings.error.title.switch" : {
+      "comment" : "Alert title when switching the active server failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't switch servers"
+          }
+        }
+      }
+    },
+    "settings.remove.confirm" : {
+      "comment" : "Remove confirmation: the destructive button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove server"
+          }
+        }
+      }
+    },
+    "settings.remove.message %1$@ %2$@" : {
+      "comment" : "Remove confirmation message. The arguments are the server's nickname and its address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@) and everything Pulse stores for it will be removed from this iPhone."
+          }
+        }
+      }
+    },
+    "settings.remove.title %@" : {
+      "comment" : "Remove confirmation title. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@?"
+          }
+        }
+      }
+    },
+    "settings.rename.cancel" : {
+      "comment" : "Rename sheet: cancel button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "settings.rename.field" : {
+      "comment" : "Rename sheet: label of the nickname field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nickname"
+          }
+        }
+      }
+    },
+    "settings.rename.footer %@" : {
+      "comment" : "Rename sheet footer. The argument is the server's host.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave empty to use %@."
+          }
+        }
+      }
+    },
+    "settings.rename.save" : {
+      "comment" : "Rename sheet: commit button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
+    "settings.rename.title" : {
+      "comment" : "Rename sheet title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename server"
+          }
+        }
+      }
+    },
+    "settings.server.hint" : {
+      "comment" : "VoiceOver hint on a non-active server row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switches to this server"
+          }
+        }
+      }
+    },
+    "settings.server.pending" : {
+      "comment" : "VoiceOver value of a server row while a change to it is being saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving"
+          }
+        }
+      }
+    },
+    "settings.server.remove" : {
+      "comment" : "Server row action: remove the server (asks for confirmation).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "settings.server.rename" : {
+      "comment" : "Server row action: rename the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
+          }
+        }
+      }
+    },
+    "settings.servers.add" : {
+      "comment" : "Row that opens the add-server flow.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add server"
+          }
+        }
+      }
+    },
+    "settings.servers.header" : {
+      "comment" : "Section header: the saved servers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servers"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

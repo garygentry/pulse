@@ -1,6 +1,7 @@
 import SwiftUI
 import AppShell
 import ConnectionStore
+import Settings
 #if DEBUG
 import DebugSupport
 #endif
@@ -19,7 +20,8 @@ final class ShellGraph {
     routes = RouteRegistry()
     sections = SectionRegistry()
     sections.register(.overview) { HomePlaceholderView() }
-    for section in AppSection.allCases where section != .overview {
+    sections.register(.settings) { SettingsRoot() }
+    for section in AppSection.allCases where section != .overview && section != .settings {
       sections.register(section) { SectionPlaceholderView(section) }
     }
     router = Router(store: store, routes: routes)
