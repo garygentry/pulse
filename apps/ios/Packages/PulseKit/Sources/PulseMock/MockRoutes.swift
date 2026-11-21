@@ -1,0 +1,268 @@
+import Foundation
+import PulseKit
+
+/// A matched route. Path parameters are percent-decoded; `range` is the raw query value.
+enum MockRoute: Sendable, Equatable {
+  case session, overview, alerts, estate, timeline
+  case estateHistory(queryID: String, range: String?)
+  case targetHistory(drilldownID: String, queryID: String, range: String?)
+  case alertHistory(range: String?)
+  case checkHistory(endpoint: String, range: String?)
+  case events
+
+  /// The `ContractOperation` whose fixtures this route serves.
+  var operation: ContractOperation {
+    switch self {
+    case .session: .session
+    case .overview: .overview
+    case .alerts: .alerts
+    case .estate: .estate
+    case .timeline: .timeline
+    case .estateHistory: .estateHistory
+    case .targetHistory: .targetHistory
+    case .alertHistory: .alertHistory
+    case .checkHistory: .checkHistory
+    case .events: .events
+    }
+  }
+
+  /// The current view this route reads, or `nil`.
+  var view: ViewKind? {
+    switch self {
+    case .overview: .overview
+    case .alerts: .alerts
+    case .estate: .estate
+    case .timeline: .timeline
+    default: nil
+    }
+  }
+
+  var isHistory: Bool {
+    switch self {
+    case .estateHistory, .targetHistory, .alertHistory, .checkHistory: true
+    default: false
+    }
+  }
+}
+
+enum RouteRejection: Error, Sendable, Equatable {
+  /// → 404 `errors/api-not-found`.
+  case unknownPath
+  /// → 400 `<group>/error-invalid-request`.
+  case invalidParameter(ContractOperation)
+  /// → 400 `<group>/error-invalid-request`.
+  case invalidQuery(ContractOperation)
+  /// → 404 `<group>/error-query-not-found`.
+  case unknownQueryID(ContractOperation)
+
+  /// The operation the request was addressed to, or `nil` for an unrouted path.
+  var operation: ContractOperation? {
+    switch self {
+    case .unknownPath: nil
+    case .invalidParameter(let op), .invalidQuery(let op), .unknownQueryID(let op): op
+    }
+  }
+}
+
+enum MockReply: Sendable {
+  case response(HTTPResponse)
+  /// Start an SSE stream: headers, then these prelude chunks. `heartbeats` is false under `.silent`.
+  case stream(prelude: [Data], heartbeats: Bool)
+
+  /// The status recorded for the request (`200` for a stream).
+  var status: Int {
+    switch self {
+    case .response(let response): response.status
+    case .stream: 200
+    }
+  }
+}
+
+enum MockRouter {
+  /// The fixed `.nonPulse` page (there is no HTML fixture in the contract).
+  static let nonPulseBody = Data(
+    "<!doctype html><html><head><title>Sign in</title></head><body><p>Sign in to continue.</p></body></html>".utf8)
+
+  static let jsonContentType = "application/json; charset=utf-8"
+
+  /// Maximum history query length in bytes.
+  static let maxQueryBytes = 2048
+  /// Maximum decoded path-parameter length in UTF-8 bytes.
+  static let maxParameterBytes = 512
+
+  /// Matches a request target. Splits `rawPath` on literal `/` **before** decoding, so `%2F` stays inside one
+  /// parameter (a drilldown id or check endpoint may contain an encoded slash).
+  static func match(_ request: HTTPRequest) -> Result<MockRoute, RouteRejection> {
+    let segments = request.rawPath.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+    guard request.rawPath.hasPrefix("/"), segments.first == "api" else { return .failure(.unknownPath) }
+    let rest = Array(segments.dropFirst())
+    switch rest.count {
+    case 1:
+      switch rest[0] {
+      case "session": return .success(.session)
+      case "overview": return .success(.overview)
+      case "alerts": return .success(.alerts)
+      case "estate": return .success(.estate)
+      case "timeline": return .success(.timeline)
+      case "events": return .success(.events)
+      default: return .failure(.unknownPath)
+      }
+    case 2 where rest[0] == "history" && rest[1] == "alerts":
+      return historyRange(request, .alertHistory).map { .alertHistory(range: $0) }
+    case 3 where rest[0] == "history" && rest[1] == "estate":
+      let op = ContractOperation.estateHistory
+      guard let queryID = decodeParameter(rest[2]) else { return .failure(.invalidParameter(op)) }
+      return historyRange(request, op).flatMap { range in
+        EstateQueryID(rawValue: queryID) == nil
+          ? .failure(.unknownQueryID(op)) : .success(.estateHistory(queryID: queryID, range: range))
+      }
+    case 3 where rest[0] == "history" && rest[1] == "checks":
+      let op = ContractOperation.checkHistory
+      guard let endpoint = decodeParameter(rest[2]) else { return .failure(.invalidParameter(op)) }
+      return historyRange(request, op).map { .checkHistory(endpoint: endpoint, range: $0) }
+    case 4 where rest[0] == "history" && rest[1] == "target":
+      let op = ContractOperation.targetHistory
+      guard let drilldownID = decodeParameter(rest[2]), let queryID = decodeParameter(rest[3]) else {
+        return .failure(.invalidParameter(op))
+      }
+      return historyRange(request, op).flatMap { range in
+        TargetQueryID(rawValue: queryID) == nil
+          ? .failure(.unknownQueryID(op))
+          : .success(.targetHistory(drilldownID: drilldownID, queryID: queryID, range: range))
+      }
+    default:
+      return .failure(.unknownPath)
+    }
+  }
+
+  /// A percent-decoded path parameter: 1–512 UTF-8 bytes, no control character. `nil` when invalid.
+  static func decodeParameter(_ raw: Substring) -> String? {
+    guard let decoded = String(raw).removingPercentEncoding,
+          (1...maxParameterBytes).contains(decoded.utf8.count),
+          !decoded.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+    else { return nil }
+    return decoded
+  }
+
+  /// A history query: at most 2048 bytes, no repeated key, only `range`, whose value is a `RangeID`.
+  static func historyRange(_ request: HTTPRequest, _ op: ContractOperation) -> Result<String?, RouteRejection> {
+    guard let query = request.rawQuery else { return .success(nil) }
+    guard query.utf8.count <= maxQueryBytes else { return .failure(.invalidQuery(op)) }
+    var range: String?
+    var seen: Set<String> = []
+    for pair in query.split(separator: "&") {
+      let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+      let key = String(parts[0]).removingPercentEncoding ?? String(parts[0])
+      guard seen.insert(key).inserted, key == "range" else { return .failure(.invalidQuery(op)) }
+      let raw = parts.count > 1 ? String(parts[1]) : ""
+      guard RangeID(rawValue: raw.removingPercentEncoding ?? raw) != nil else { return .failure(.invalidQuery(op)) }
+      range = raw
+    }
+    return .success(range)
+  }
+
+  /// The full reply for a request under a condition. Pure: no I/O, no locks.
+  static func reply(
+    to request: HTTPRequest,
+    route: Result<MockRoute, RouteRejection>,
+    condition: MockCondition,
+    fixtures: MockFixtureSet,
+    playback: SSEPlayback,
+    ticks: TickState
+  ) -> MockReply {
+    guard request.method == "GET" else {
+      return .response(HTTPResponse(status: 405, headers: [("Allow", "GET")], body: Data()))
+    }
+    let condition = condition.effective
+    if condition == .nonPulse {
+      return .response(HTTPResponse(
+        status: 200,
+        headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
+        body: nonPulseBody))
+    }
+
+    let matched: MockRoute
+    switch route {
+    case .success(let found): matched = found
+    case .failure(.unknownPath): return error(fixtures.apiNotFound)
+    case .failure(.invalidParameter(let op)), .failure(.invalidQuery(let op)):
+      return error(fixtures.invalidRequest[op] ?? fixtures.apiNotFound)
+    case .failure(.unknownQueryID(let op)):
+      return error(fixtures.queryNotFound[op] ?? fixtures.apiNotFound)
+    }
+
+    let route = matched
+    switch route {
+    case .events:
+      let prelude = playback.prelude(
+        lastEventID: request.headers["last-event-id"], ticks: ticks, condition: condition)
+      return .stream(prelude: prelude, heartbeats: condition.sendsHeartbeats)
+
+    case .session:
+      let body: Data
+      switch condition {
+      case .incompatible(.serverTooOld): body = fixtures.serverTooOldSession
+      case .incompatible(.clientTooOld): body = fixtures.clientTooOldSession
+      default: body = fixtures.typical[.session]?.data ?? Data()
+      }
+      return .response(HTTPResponse(
+        status: 200,
+        headers: [("Content-Type", jsonContentType), ("Cache-Control", "private, no-store")],
+        body: body))
+
+    case _ where route.isHistory:
+      if condition == .unhealthy, let failure = fixtures.bundleError[route.operation] { return error(failure) }
+      let body = fixtures.typical[route.operation] ?? fixtures.apiNotFound
+      return .response(HTTPResponse(
+        status: body.status,
+        headers: [("Content-Type", jsonContentType), ("Cache-Control", "private, no-cache")],
+        body: body.data))
+
+    default:
+      guard let view = route.view, let body = fixtures.typical[route.operation] else {
+        return error(fixtures.apiNotFound)
+      }
+      if condition == .unhealthy, let failure = fixtures.bundleError[route.operation] { return error(failure) }
+      if condition == .notReady {
+        if let failure = fixtures.notReady[route.operation] { return error(failure) }
+        return .response(HTTPResponse(
+          status: body.status,
+          headers: [("Content-Type", jsonContentType), ("Cache-Control", "private, no-cache")],
+          body: body.data))
+      }
+      let tag = etag(body: body.data, view: view, ticks: ticks)
+      let caching = [("Cache-Control", "private, no-cache"), ("Vary", "Accept-Encoding")]
+      if let inm = request.headers["if-none-match"], matches(ifNoneMatch: inm, etag: tag) {
+        return .response(HTTPResponse(status: 304, headers: [("ETag", tag)] + caching, body: Data()))
+      }
+      return .response(HTTPResponse(
+        status: body.status,
+        headers: [("Content-Type", jsonContentType), ("ETag", tag)] + caching,
+        body: body.data))
+    }
+  }
+
+  private static func error(_ body: MockFixtureSet.Body) -> MockReply {
+    .response(HTTPResponse(
+      status: body.status,
+      headers: [("Content-Type", jsonContentType), ("Cache-Control", "no-store")],
+      body: body.data))
+  }
+
+  /// Weak comparison: split on `,`, trim, strip a leading `W/`. `*` matches anything.
+  static func matches(ifNoneMatch header: String, etag: String) -> Bool {
+    header.split(separator: ",").contains { candidate in
+      var tag = candidate.trimmingCharacters(in: .whitespaces)
+      if tag == "*" { return true }
+      if tag.hasPrefix("W/") { tag.removeFirst(2) }
+      return tag == etag
+    }
+  }
+}
+
+/// A strong ETag derived from the body and the view's identity in the current tick, so a tick that changes a view's
+/// identity also changes its ETag: `"\"" + hex(fnv1a64(body)) + "-" + identity.suffix(12) + "\""`.
+func etag(body: Data, view: ViewKind, ticks: TickState) -> String {
+  let identity = ticks.current.identities[view.rawValue] ?? "none"
+  return "\"" + hex16(fnv1a64(body)) + "-" + identity.suffix(12) + "\""
+}

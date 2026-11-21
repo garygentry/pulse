@@ -1,0 +1,685 @@
+import Foundation
+import Network
+import OSLog
+import PulseKit
+import Synchronization
+
+/// A minimal HTTP/1.1 Pulse server on `127.0.0.1` that serves `contract/` fixtures.
+///
+/// Concurrency: `Sendable` final class. Mutable state is in a `Mutex`; network callbacks run on one private serial
+/// queue. Every member is safe to call from any isolation domain, including `@MainActor` XCTest methods. A lock is
+/// never held across a Network.framework call or a `send`.
+///
+/// ```swift
+/// let mock = try await MockServer.start()                      // OS-chosen port, condition .normal
+/// app.launchArguments = ["-PulseResetState", "-PulseDebugMockServer", mock.baseURL.absoluteString]
+/// app.launch()
+/// mock.condition = .silent                                     // fire-and-forget
+/// try await mock.apply(.unreachable)                           // returns once the listener is down
+/// let tick = mock.emitTick(changing: [.overview])
+/// await mock.stop()
+/// ```
+public final class MockServer: Sendable {
+  /// The catalog the fixtures were loaded from (its `source` is printed by `pulse-mock`).
+  public let catalog: FixtureCatalog
+  let configuration: Configuration
+  let fixtures: MockFixtureSet
+  let playback: SSEPlayback
+  let queue = DispatchQueue(label: "PulseMock.server")
+  let state: Mutex<ServerState>
+  let logger = Logger(subsystem: "PulseMock", category: "server")
+
+  private init(
+    catalog: FixtureCatalog, configuration: Configuration, fixtures: MockFixtureSet, playback: SSEPlayback,
+    condition: MockCondition
+  ) {
+    self.catalog = catalog
+    self.configuration = configuration
+    self.fixtures = fixtures
+    self.playback = playback
+    let initial = playback.initialTick
+    self.state = Mutex(ServerState(
+      condition: condition, ticks: TickState(current: initial, emitted: 0, template: initial.data)))
+  }
+
+  /// Starts a server and waits until it accepts connections.
+  /// - Parameters:
+  ///   - contractRoot: The `contract/` directory; `nil` uses `FixtureCatalog.locate()`.
+  ///   - port: A fixed port; `nil` (or 0) lets the OS choose. The chosen port is kept for the server's lifetime,
+  ///     including restarts after `.unreachable`.
+  ///   - condition: The initial condition.
+  ///   - configuration: Timing and playback knobs.
+  /// - Throws: `.fixtures(_)` when a required fixture is missing (checked before binding);
+  ///   `.bindFailed` when the port cannot be bound or the listener is not ready within `configuration.readyTimeout`.
+  public static func start(
+    contractRoot: URL? = nil,
+    port: UInt16? = nil,
+    condition: MockCondition = .normal,
+    configuration: Configuration = .init()
+  ) async throws(MockServerError) -> MockServer {
+    let catalog: FixtureCatalog
+    let fixtures: MockFixtureSet
+    let playback: SSEPlayback
+    do throws(FixtureCatalogError) {
+      if let contractRoot {
+        catalog = try FixtureCatalog(root: contractRoot)
+      } else {
+        catalog = try FixtureCatalog.locate()
+      }
+      fixtures = try MockFixtureSet.load(from: catalog, transcriptScenario: configuration.transcriptScenario)
+      playback = try SSEPlayback(transcript: fixtures.transcript, retryOverride: configuration.retryMillisecondsOverride)
+    } catch {
+      throw .fixtures(error)
+    }
+    let server = MockServer(
+      catalog: catalog, configuration: configuration, fixtures: fixtures, playback: playback, condition: condition)
+    let (listener, bound) = try await server.bind(port: port ?? 0)
+    server.state.withLock { s in
+      s.port = bound
+      s.listener = listener
+    }
+    server.startHeartbeats()
+    server.logger.info("listening on 127.0.0.1:\(bound, privacy: .public)")
+    if condition.effective != .normal || condition.endsOpenStreams {
+      // An initial `.unreachable` still binds once, so the port is fixed; the transition then stops the listener.
+      _ = await server.enqueueTransition(to: condition).value
+    }
+    return server
+  }
+
+  /// `http://127.0.0.1:<port>`, no trailing slash. Stable for the server's lifetime.
+  public var baseURL: URL { URL(string: "http://127.0.0.1:\(port)")! }
+
+  /// The bound port.
+  public var port: UInt16 { state.withLock { $0.port } }
+
+  /// The current condition. Setting it is synchronous and non-blocking; listener and stream effects run on the
+  /// server queue shortly after. Reading after `.displaceStream` returns `.normal` once the displacement has run.
+  /// A rebind failure while leaving `.unreachable` is logged and recorded in `lastError`; use `apply(_:)` to observe it.
+  public var condition: MockCondition {
+    get { state.withLock { $0.condition } }
+    set { _ = enqueueTransition(to: newValue) }
+  }
+
+  /// Sets the condition and returns once its effects have completed (listener stopped or rebound, streams closed).
+  /// - Throws: `.rebindFailed` when the listener cannot be rebound on `port`; `.stopped` after `stop()`.
+  public func apply(_ condition: MockCondition) async throws(MockServerError) {
+    if state.withLock({ $0.stopped }) { throw .stopped }
+    if let failure = await enqueueTransition(to: condition).value { throw failure }
+  }
+
+  /// Publishes a new tick with fresh identities and writes it to every stream that is currently emitting.
+  /// - Parameter views: Identity keys to change; `nil` changes every key in the tick (including unmodelled ones).
+  /// - Returns: The new current tick. It becomes the tick served on the next connect, whatever the condition.
+  @discardableResult
+  public func emitTick(changing views: Set<ViewKind>? = nil) -> MockTick {
+    let (tick, targets) = state.withLock { s -> (MockTick, [MockConnection]) in
+      let next = SSEPlayback.next(after: s.ticks.current, template: s.ticks.template, changing: views)
+      s.ticks.current = next
+      s.ticks.emitted += 1
+      return (next, s.condition.emitsTicks && !s.stopped ? Array(s.streams.values) : [])
+    }
+    if !targets.isEmpty {
+      let chunk = SSEPlayback.chunk(SSEPlayback.block(for: tick))
+      queue.async { [weak self] in
+        for connection in targets { self?.write(chunk, to: connection) }
+      }
+    }
+    return tick
+  }
+
+  /// The tick a new stream connection would receive as "current".
+  public var currentTick: MockTick { state.withLock { $0.ticks.current } }
+
+  /// Every request received, oldest first (capped at `configuration.requestLogLimit`, oldest dropped).
+  public var requests: [MockRequestRecord] { state.withLock { $0.requests } }
+
+  /// Clears `requests`.
+  public func clearRequests() { state.withLock { $0.requests.removeAll() } }
+
+  /// Number of SSE connections currently open.
+  public var openStreamCount: Int { state.withLock { $0.streams.count } }
+
+  /// The last asynchronous failure (a rebind failure from the `condition` setter), or `nil`.
+  public var lastError: MockServerError? { state.withLock { $0.lastError } }
+
+  /// Stops the listener and closes every connection. Idempotent. After `stop()`, `apply` throws `.stopped`.
+  public func stop() async {
+    let taken = state.withLock { s -> (NWListener?, [MockConnection])? in
+      guard !s.stopped else { return nil }
+      s.stopped = true
+      s.heartbeat?.cancel()
+      s.heartbeat = nil
+      return s.takeNetwork()
+    }
+    guard let (listener, connections) = taken else { return }
+    await onQueue {
+      for connection in connections { connection.nw.cancel() }
+    }
+    if let listener { await cancel(listener) }
+    logger.info("stopped")
+  }
+
+  deinit {
+    let (listener, connections) = state.withLock { s -> (NWListener?, [MockConnection]) in
+      s.stopped = true
+      s.heartbeat?.cancel()
+      s.heartbeat = nil
+      return s.takeNetwork()
+    }
+    listener?.cancel()
+    for connection in connections { connection.nw.cancel() }
+  }
+}
+
+// MARK: - Configuration
+
+extension MockServer {
+  /// Knobs with contract-faithful defaults. Tests shorten timings; nothing else changes behaviour.
+  public struct Configuration: Sendable, Hashable {
+    /// Interval between `: heartbeat` comments. Default 5 s (the contract's heartbeat interval).
+    public var heartbeatInterval: Duration
+    /// When set, replaces the transcript's `retry:` value (milliseconds). Default `nil` (the transcript's 10000).
+    /// Lets PulseKit reconnect tests run with a short floor.
+    public var retryMillisecondsOverride: Int?
+    /// The `stream` fixture played on first connect. Default `stream-typical`.
+    public var transcriptScenario: String
+    /// How long `start` / a rebind waits for the listener to become ready. Default 5 s.
+    public var readyTimeout: Duration
+    /// Maximum request-head size before `431`. Default 16 384 bytes.
+    public var maxHeaderBytes: Int
+    /// Maximum entries kept in `requests`. Default 1 000.
+    public var requestLogLimit: Int
+    /// Reserved for remote control routes served by a separate `pulse-mock` process. Default `false`; the
+    /// in-process server serves no control routes.
+    public var controlRoutes: Bool
+
+    public init(
+      heartbeatInterval: Duration = .seconds(5),
+      retryMillisecondsOverride: Int? = nil,
+      transcriptScenario: String = "stream-typical",
+      readyTimeout: Duration = .seconds(5),
+      maxHeaderBytes: Int = 16_384,
+      requestLogLimit: Int = 1_000,
+      controlRoutes: Bool = false
+    ) {
+      self.heartbeatInterval = heartbeatInterval
+      self.retryMillisecondsOverride = retryMillisecondsOverride
+      self.transcriptScenario = transcriptScenario
+      self.readyTimeout = readyTimeout
+      self.maxHeaderBytes = maxHeaderBytes
+      self.requestLogLimit = requestLogLimit
+      self.controlRoutes = controlRoutes
+    }
+  }
+}
+
+// MARK: - Supporting public types
+
+/// A tick the mock has published.
+public struct MockTick: Sendable, Hashable {
+  /// The SSE `id`, `<generation>:<seq>`; the generation is the transcript's.
+  public let id: String
+  /// `seq` parsed from `id`.
+  public let seq: Int
+  /// Every identity key (`alerts`, `engine`, `estate`, `overview`, `timeline`, …) and its value.
+  public let identities: [String: String]
+  /// The single-line JSON `data` written on the wire.
+  public let data: Data
+}
+
+/// One request as the mock saw it. Header names are lower-cased; the first value of a repeated header is kept.
+public struct MockRequestRecord: Sendable, Hashable {
+  /// The HTTP method as received (for example `GET`).
+  public let method: String
+  /// Raw request-target, still percent-encoded (e.g. `/api/history/checks/a%2Fb?range=24h`).
+  public let target: String
+  /// The matched operation, or `nil` for an unrouted path.
+  public let operation: ContractOperation?
+  /// Request headers keyed by lower-cased name, first value of a repeated header only.
+  public let headers: [String: String]
+  /// The status sent (`200` for an SSE stream).
+  public let status: Int
+  /// Monotonic receive time (lets tests measure reconnect gaps).
+  public let receivedAt: ContinuousClock.Instant
+}
+
+/// Errors from starting or driving a `MockServer`. `description` is the test-failure message.
+public enum MockServerError: Error, Sendable, Hashable, CustomStringConvertible {
+  /// A required fixture could not be located or read.
+  case fixtures(FixtureCatalogError)
+  /// The listener failed or was not ready in time; `port` is `nil` for an OS-chosen port.
+  case bindFailed(port: UInt16?, reason: String)
+  /// Leaving `.unreachable`, the listener could not be rebound on the same port.
+  case rebindFailed(port: UInt16, reason: String)
+  /// The server was stopped.
+  case stopped
+  /// Remote control only: the control request failed.
+  case control(String)
+
+  public var description: String {
+    switch self {
+    case .fixtures(let error): "PulseMock could not load its fixtures: \(error.description)"
+    case .bindFailed(nil, let reason): "PulseMock could not listen on 127.0.0.1 (OS-chosen port): \(reason)."
+    case .bindFailed(let port?, let reason):
+      "PulseMock could not listen on 127.0.0.1:\(port): \(reason). Is another process using the port? "
+        + "Pass --port 0 to let the OS choose."
+    case .rebindFailed(let port, let reason):
+      "PulseMock could not restart on 127.0.0.1:\(port) after .unreachable: \(reason)."
+    case .stopped: "PulseMock was stopped."
+    case .control(let message): "pulse-mock control request failed: \(message)."
+    }
+  }
+}
+
+/// Something that can drive a mock: the in-process `MockServer`, or a remote `pulse-mock` process. UI-test helpers
+/// program against this, so swapping the mock's host is local to the harness.
+public protocol MockControlling: Sendable {
+  var baseURL: URL { get }
+  func apply(_ condition: MockCondition) async throws(MockServerError)
+  func emitTick(changing views: Set<ViewKind>?) async throws(MockServerError) -> MockTick
+  func recordedRequests() async throws(MockServerError) -> [MockRequestRecord]
+}
+
+extension MockServer: MockControlling {
+  /// `requests`.
+  public func recordedRequests() async throws(MockServerError) -> [MockRequestRecord] { requests }
+}
+
+// MARK: - State
+
+/// All mutable server state. Guarded by `MockServer.state`.
+struct ServerState {
+  var condition: MockCondition
+  /// `nil` while `.unreachable` or stopped.
+  var listener: NWListener?
+  /// Fixed after the first bind.
+  var port: UInt16 = 0
+  var connections: [ObjectIdentifier: MockConnection] = [:]
+  /// The subset of `connections` that are SSE streams.
+  var streams: [ObjectIdentifier: MockConnection] = [:]
+  var ticks: TickState
+  var requests: [MockRequestRecord] = []
+  var lastError: MockServerError?
+  var stopped = false
+  /// The server-wide heartbeat timer.
+  var heartbeat: (any DispatchSourceTimer)?
+  /// The last queued condition transition; transitions run strictly one after another.
+  var transition: Task<MockServerError?, Never>?
+  /// Whether `.incompatible(.compatible)` has been logged.
+  var loggedCompatible = false
+
+  /// Removes and returns the listener and every connection.
+  mutating func takeNetwork() -> (NWListener?, [MockConnection]) {
+    let taken = (listener, Array(connections.values))
+    listener = nil
+    connections = [:]
+    streams = [:]
+    return taken
+  }
+}
+
+/// The current tick and how many ticks have been emitted since start.
+struct TickState: Sendable, Hashable {
+  var current: MockTick
+  var emitted: Int
+  /// The transcript's last tick `data`, re-parsed on each emit.
+  var template: Data
+}
+
+/// One accepted connection.
+final class MockConnection: Sendable {
+  struct State {
+    var parser: HTTPParser
+    /// Set once the connection answers with an SSE stream; no further request is read.
+    var isStream = false
+    /// Set once a `Connection: close` or error response is queued.
+    var closing = false
+  }
+
+  let nw: NWConnection
+  let state: Mutex<State>
+  var id: ObjectIdentifier { ObjectIdentifier(self) }
+
+  init(_ connection: NWConnection, maxHeaderBytes: Int) {
+    self.nw = connection
+    self.state = Mutex(State(parser: HTTPParser(maxHeaderBytes: maxHeaderBytes)))
+  }
+}
+
+/// Resumes a continuation exactly once.
+final class OnceFlag: Sendable {
+  private let fired = Mutex(false)
+  /// `true` for the first caller only.
+  func claim() -> Bool {
+    fired.withLock { fired in
+      defer { fired = true }
+      return !fired
+    }
+  }
+}
+
+// MARK: - Listener lifecycle
+
+extension MockServer {
+  /// Creates and starts a listener bound to 127.0.0.1:`port` (0 = OS-chosen). Resolves once `.ready` or fails.
+  func bind(port: UInt16) async throws(MockServerError) -> (NWListener, UInt16) {
+    let requested: UInt16? = port == 0 ? nil : port
+    let parameters = NWParameters.tcp
+    parameters.requiredLocalEndpoint = .hostPort(
+      host: "127.0.0.1", port: port == 0 ? .any : NWEndpoint.Port(rawValue: port)!)
+    parameters.allowLocalEndpointReuse = true
+    let listener: NWListener
+    do { listener = try NWListener(using: parameters) } catch {
+      throw .bindFailed(port: requested, reason: String(describing: error))
+    }
+    listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
+
+    let timeout = configuration.readyTimeout
+    let result: Result<UInt16, MockServerError> = await withCheckedContinuation { continuation in
+      let once = OnceFlag()
+      let finish: @Sendable (Result<UInt16, MockServerError>) -> Void = { result in
+        if once.claim() { continuation.resume(returning: result) }
+      }
+      listener.stateUpdateHandler = { [weak listener] newState in
+        switch newState {
+        case .ready:
+          if let bound = listener?.port?.rawValue {
+            finish(.success(bound))
+          } else {
+            finish(.failure(.bindFailed(port: requested, reason: "no port after ready")))
+          }
+        case .failed(let error), .waiting(let error):
+          listener?.cancel()
+          finish(.failure(.bindFailed(port: requested, reason: String(describing: error))))
+        case .cancelled:
+          finish(.failure(.bindFailed(port: requested, reason: "cancelled")))
+        default:
+          break
+        }
+      }
+      queue.asyncAfter(deadline: .now() + timeout.intervalSeconds) { [weak listener] in
+        guard once.claim() else { return }
+        listener?.cancel()
+        continuation.resume(returning: .failure(.bindFailed(
+          port: requested, reason: "not ready within \(timeout.components.seconds) s")))
+      }
+      listener.start(queue: queue)
+    }
+    return (listener, try result.get())
+  }
+
+  /// Queues a condition change behind any earlier one and returns the task that performs its effects.
+  @discardableResult
+  func enqueueTransition(to condition: MockCondition) -> Task<MockServerError?, Never> {
+    state.withLock { s in
+      s.condition = condition
+      if condition == .incompatible(.compatible), !s.loggedCompatible {
+        s.loggedCompatible = true
+        logger.info("condition incompatible(compatible) is served as normal")
+      }
+      let previous = s.transition
+      let task = Task { [self] in
+        _ = await previous?.value
+        return await self.performTransition(to: condition)
+      }
+      s.transition = task
+      return task
+    }
+  }
+
+  /// Applies a condition's listener and stream effects.
+  private func performTransition(to condition: MockCondition) async -> MockServerError? {
+    let (stopped, port) = state.withLock { ($0.stopped, $0.port) }
+    if stopped { return .stopped }
+    logger.info("condition \(condition.name, privacy: .public)")
+
+    if condition == .unreachable {
+      let (listener, connections) = state.withLock { $0.takeNetwork() }
+      await onQueue {
+        for connection in connections { connection.nw.cancel() }
+      }
+      if let listener { await cancel(listener) }
+      return nil
+    }
+
+    if state.withLock({ $0.listener == nil }) {
+      do {
+        let (listener, _) = try await bind(port: port)
+        let kept = state.withLock { s -> Bool in
+          guard !s.stopped else { return false }
+          s.listener = listener
+          s.lastError = nil
+          return true
+        }
+        if !kept {
+          listener.cancel()
+          return .stopped
+        }
+      } catch {
+        let reason: String
+        if case .bindFailed(_, let why) = error { reason = why } else { reason = error.description }
+        let failure = MockServerError.rebindFailed(port: port, reason: reason)
+        state.withLock { $0.lastError = failure }
+        logger.error("\(failure.description, privacy: .public)")
+        return failure
+      }
+    }
+
+    if condition.endsOpenStreams {
+      let ended = state.withLock { s -> [MockConnection] in
+        let streams = Array(s.streams.values)
+        s.streams = [:]
+        if s.condition == .displaceStream { s.condition = .normal }
+        return streams
+      }
+      await onQueue {
+        for connection in ended { self.end(connection) }
+      }
+    }
+    return nil
+  }
+
+  /// Cancels a listener and returns once it reports `.cancelled`, so new connects are refused from then on.
+  func cancel(_ listener: NWListener) async {
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      queue.async {
+        let once = OnceFlag()
+        if case .cancelled = listener.state {
+          continuation.resume()
+          return
+        }
+        listener.stateUpdateHandler = { newState in
+          if case .cancelled = newState, once.claim() { continuation.resume() }
+        }
+        listener.cancel()
+      }
+    }
+  }
+
+  /// Runs `body` on the server queue and returns once it has run.
+  func onQueue(_ body: @escaping @Sendable () -> Void) async {
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      queue.async {
+        body()
+        continuation.resume()
+      }
+    }
+  }
+
+  /// Starts the server-wide heartbeat timer.
+  private func startHeartbeats() {
+    let timer = DispatchSource.makeTimerSource(queue: queue)
+    let interval = max(configuration.heartbeatInterval.intervalSeconds, 0.001)
+    timer.schedule(deadline: .now() + interval, repeating: interval)
+    timer.setEventHandler { [weak self] in self?.sendHeartbeats() }
+    state.withLock { s in
+      if s.stopped { return }
+      s.heartbeat = timer
+      timer.resume()
+    }
+  }
+
+  private func sendHeartbeats() {
+    let targets = state.withLock { s in s.condition.sendsHeartbeats ? Array(s.streams.values) : [] }
+    guard !targets.isEmpty else { return }
+    let chunk = SSEPlayback.chunk(SSEPlayback.heartbeat)
+    for connection in targets { write(chunk, to: connection) }
+  }
+}
+
+// MARK: - Connections
+
+extension MockServer {
+  private func accept(_ nw: NWConnection) {
+    let connection = MockConnection(nw, maxHeaderBytes: configuration.maxHeaderBytes)
+    let accepted = state.withLock { s -> Bool in
+      guard !s.stopped, s.listener != nil else { return false }
+      s.connections[connection.id] = connection
+      return true
+    }
+    guard accepted else {
+      nw.cancel()
+      return
+    }
+    nw.stateUpdateHandler = { [weak self, weak connection] newState in
+      switch newState {
+      case .failed, .cancelled:
+        if let self, let connection { self.forget(connection) }
+      default:
+        break
+      }
+    }
+    nw.start(queue: queue)
+    receive(on: connection)
+  }
+
+  private func forget(_ connection: MockConnection) {
+    state.withLock { s in
+      s.connections[connection.id] = nil
+      s.streams[connection.id] = nil
+    }
+  }
+
+  private func receive(on connection: MockConnection) {
+    connection.nw.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) {
+      [weak self] data, _, isComplete, error in
+      guard let self else { return }
+      if let data, !data.isEmpty { self.handle(data, on: connection) }
+      let (isStream, closing) = connection.state.withLock { ($0.isStream, $0.closing) }
+      if error != nil {
+        connection.nw.cancel()
+      } else if isComplete {
+        // The peer finished sending; answer what was queued, then close.
+        if isStream { self.end(connection) } else if !closing { self.close(connection) }
+      } else if !isStream, !closing {
+        self.receive(on: connection)
+      }
+    }
+  }
+
+  /// Parses and serves every complete request in `data`, strictly in order.
+  private func handle(_ data: Data, on connection: MockConnection) {
+    connection.state.withLock { $0.parser.append(data) }
+    while true {
+      let next = connection.state.withLock { s -> Result<HTTPRequest?, HTTPParseError> in
+        guard !s.isStream, !s.closing else { return .success(nil) }
+        do throws(HTTPParseError) {
+          return .success(try s.parser.next())
+        } catch {
+          s.closing = true
+          return .failure(error)
+        }
+      }
+      switch next {
+      case .success(nil):
+        return
+      case .success(let request?):
+        serve(request, on: connection)
+      case .failure(let error):
+        let response = HTTPResponse(status: error.status, headers: [], body: Data())
+        connection.nw.send(content: response.serialized(keepAlive: false), completion: .idempotent)
+        close(connection)
+        return
+      }
+    }
+  }
+
+  private func serve(_ request: HTTPRequest, on connection: MockConnection) {
+    let route = MockRouter.match(request)
+    let (condition, ticks) = state.withLock { ($0.condition, $0.ticks) }
+    let reply = MockRouter.reply(
+      to: request, route: route, condition: condition, fixtures: fixtures, playback: playback, ticks: ticks)
+    record(request, route: route, status: reply.status)
+
+    switch reply {
+    case .response(let response):
+      let keepAlive = request.keepAlive
+      connection.nw.send(content: response.serialized(keepAlive: keepAlive), completion: .idempotent)
+      if !keepAlive {
+        connection.state.withLock { $0.closing = true }
+        close(connection)
+      }
+    case .stream(let prelude, _):
+      connection.state.withLock { $0.isStream = true }
+      let registered = state.withLock { s -> Bool in
+        guard !s.stopped, s.connections[connection.id] != nil else { return false }
+        s.streams[connection.id] = connection
+        return true
+      }
+      var data = SSEPlayback.responseHead
+      for block in prelude { data.append(SSEPlayback.chunk(block)) }
+      write(data, to: connection)
+      if !registered { end(connection) }
+    }
+  }
+
+  private func record(_ request: HTTPRequest, route: Result<MockRoute, RouteRejection>, status: Int) {
+    let operation: ContractOperation?
+    switch route {
+    case .success(let matched): operation = matched.operation
+    case .failure(let rejection): operation = rejection.operation
+    }
+    let entry = MockRequestRecord(
+      method: request.method, target: request.target, operation: operation,
+      headers: request.headers.lowercasedFirstValues, status: status, receivedAt: .now)
+    let limit = max(1, configuration.requestLogLimit)
+    state.withLock { s in
+      s.requests.append(entry)
+      if s.requests.count > limit { s.requests.removeFirst(s.requests.count - limit) }
+    }
+    logger.debug("\(status, privacy: .public) \(request.method, privacy: .public) \(request.target, privacy: .public)")
+  }
+
+  /// Writes stream bytes; a failed send drops the connection.
+  private func write(_ data: Data, to connection: MockConnection) {
+    connection.nw.send(content: data, completion: .contentProcessed { [weak self] error in
+      guard error != nil else { return }
+      self?.logger.debug("stream write failed; dropping the connection")
+      self?.forget(connection)
+      connection.nw.cancel()
+    })
+  }
+
+  /// Ends a stream cleanly: the chunked terminator, then the connection is cancelled.
+  private func end(_ connection: MockConnection) {
+    state.withLock { $0.streams[connection.id] = nil }
+    connection.nw.send(content: SSEPlayback.terminator, completion: .idempotent)
+    close(connection)
+  }
+
+  /// Cancels the connection once everything queued before this call has been sent.
+  private func close(_ connection: MockConnection) {
+    connection.nw.send(
+      content: nil, contentContext: .finalMessage, isComplete: true,
+      completion: .contentProcessed { _ in connection.nw.cancel() })
+  }
+}
+
+extension Duration {
+  /// The duration in (fractional) seconds, for Dispatch deadlines.
+  var intervalSeconds: TimeInterval {
+    let (seconds, attoseconds) = components
+    return TimeInterval(seconds) + TimeInterval(attoseconds) / 1e18
+  }
+}
