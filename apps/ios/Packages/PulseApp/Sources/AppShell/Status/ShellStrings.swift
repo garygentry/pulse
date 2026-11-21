@@ -253,3 +253,78 @@ enum ShellStrings {
     text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 }
+
+// MARK: - Routing
+
+extension ShellStrings {
+  static var routeAlertTitle: LocalizedStringResource {
+    LocalizedStringResource("route.alert.title", defaultValue: "Couldn't open link",
+                            bundle: AppShellResources.strings,
+                            comment: "Title of the alert shown when a link can't be opened.")
+  }
+  static var routeAlertOK: LocalizedStringResource {
+    LocalizedStringResource("route.alert.ok", defaultValue: "OK",
+                            bundle: AppShellResources.strings,
+                            comment: "Button that dismisses the link-failure alert.")
+  }
+  static var routeMalformed: LocalizedStringResource {
+    LocalizedStringResource("route.error.malformed", defaultValue: "This isn't a Pulse link the app understands.",
+                            bundle: AppShellResources.strings,
+                            comment: "Link-failure message: the link is not a valid Pulse link.")
+  }
+  static var routeUnknownPath: LocalizedStringResource {
+    LocalizedStringResource("route.error.unknownPath", defaultValue: "This link points to a screen this version of Pulse doesn't have. Updating the app may help.",
+                            bundle: AppShellResources.strings,
+                            comment: "Link-failure message: no screen for the link's path.")
+  }
+  static var routeUnknownServer: LocalizedStringResource {
+    LocalizedStringResource("route.error.unknownServer", defaultValue: "This link names a server that isn't saved in Pulse. Add that server, then open the link again.",
+                            bundle: AppShellResources.strings,
+                            comment: "Link-failure message: the link names a server that is not saved.")
+  }
+  static var routeInvalidParameters: LocalizedStringResource {
+    LocalizedStringResource("route.error.invalidParameters", defaultValue: "This link is missing information, or has a value Pulse can't use.",
+                            bundle: AppShellResources.strings,
+                            comment: "Link-failure message: the link's parameters were rejected.")
+  }
+  static var routeDestinationNotFound: LocalizedStringResource {
+    LocalizedStringResource("route.error.destinationNotFound", defaultValue: "What this link points to doesn't exist on this server any more.",
+                            bundle: AppShellResources.strings,
+                            comment: "Link-failure message: the link's target no longer exists.")
+  }
+  static var routeSwitchFailed: LocalizedStringResource {
+    LocalizedStringResource("route.error.switchFailed", defaultValue: "Pulse couldn't switch to that server. It may have been removed.",
+                            bundle: AppShellResources.strings,
+                            comment: "Link-failure message: switching to the link's server did not take effect.")
+  }
+  static var routeLinkRejectedGeneric: LocalizedStringResource {
+    LocalizedStringResource("route.error.linkRejected.generic", defaultValue: "This connect link isn't valid.",
+                            bundle: AppShellResources.strings,
+                            comment: "Fallback message for a connect link that failed validation.")
+  }
+  static var routeSwitchTitle: LocalizedStringResource {
+    LocalizedStringResource("route.switch.title", defaultValue: "Switch server?",
+                            bundle: AppShellResources.strings,
+                            comment: "Title of the question shown before a link switches the active server.")
+  }
+  static var routeSwitchConfirm: LocalizedStringResource {
+    LocalizedStringResource("route.switch.confirm", defaultValue: "Switch",
+                            bundle: AppShellResources.strings,
+                            comment: "Button: switch to the link's server and open the link.")
+  }
+  static var routeSwitchCancel: LocalizedStringResource {
+    LocalizedStringResource("route.switch.cancel", defaultValue: "Cancel",
+                            bundle: AppShellResources.strings,
+                            comment: "Button: keep the current server and do not open the link.")
+  }
+  static func routeSwitchMessage(nickname: String, address: String) -> LocalizedStringResource {
+    LocalizedStringResource("route.switch.message %@ %@", defaultValue: "This link is for “\(nickname)” at \(address). Switch to it to open the link?",
+                            bundle: AppShellResources.strings,
+                            comment: "Message of the switch question. 1: the saved server's nickname. 2: its address.")
+  }
+  static func bannerSwitched(nickname: String) -> LocalizedStringResource {
+    LocalizedStringResource("banner.switched %@", defaultValue: "Switched to \(nickname)",
+                            bundle: AppShellResources.strings,
+                            comment: "Transient banner after a link or the switcher changed the active server. The argument is the server's nickname.")
+  }
+}

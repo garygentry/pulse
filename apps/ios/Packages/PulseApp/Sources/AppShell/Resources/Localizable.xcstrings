@@ -136,6 +136,18 @@
         }
       }
     },
+    "banner.switched %@" : {
+      "comment" : "Transient banner after a link or the switcher changed the active server. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched to %@"
+          }
+        }
+      }
+    },
     "banner.unhealthy.api" : {
       "comment" : "Banner message: the server reported an error. The argument is the server's own message, shown verbatim.",
       "extractionState" : "manual",
@@ -360,6 +372,162 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last updated %@"
+          }
+        }
+      }
+    },
+    "route.alert.ok" : {
+      "comment" : "Button that dismisses the link-failure alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "route.alert.title" : {
+      "comment" : "Title of the alert shown when a link can't be opened.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't open link"
+          }
+        }
+      }
+    },
+    "route.error.destinationNotFound" : {
+      "comment" : "Link-failure message: the link's target no longer exists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What this link points to doesn't exist on this server any more."
+          }
+        }
+      }
+    },
+    "route.error.invalidParameters" : {
+      "comment" : "Link-failure message: the link's parameters were rejected.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link is missing information, or has a value Pulse can't use."
+          }
+        }
+      }
+    },
+    "route.error.linkRejected.generic" : {
+      "comment" : "Fallback message for a connect link that failed validation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This connect link isn't valid."
+          }
+        }
+      }
+    },
+    "route.error.malformed" : {
+      "comment" : "Link-failure message: the link is not a valid Pulse link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't a Pulse link the app understands."
+          }
+        }
+      }
+    },
+    "route.error.switchFailed" : {
+      "comment" : "Link-failure message: switching to the link's server did not take effect.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't switch to that server. It may have been removed."
+          }
+        }
+      }
+    },
+    "route.error.unknownPath" : {
+      "comment" : "Link-failure message: no screen for the link's path.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link points to a screen this version of Pulse doesn't have. Updating the app may help."
+          }
+        }
+      }
+    },
+    "route.error.unknownServer" : {
+      "comment" : "Link-failure message: the link names a server that is not saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link names a server that isn't saved in Pulse. Add that server, then open the link again."
+          }
+        }
+      }
+    },
+    "route.switch.cancel" : {
+      "comment" : "Button: keep the current server and do not open the link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "route.switch.confirm" : {
+      "comment" : "Button: switch to the link's server and open the link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch"
+          }
+        }
+      }
+    },
+    "route.switch.message %@ %@" : {
+      "comment" : "Message of the switch question. 1: the saved server's nickname. 2: its address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link is for “%1$@” at %2$@. Switch to it to open the link?"
+          }
+        }
+      }
+    },
+    "route.switch.title" : {
+      "comment" : "Title of the question shown before a link switches the active server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch server?"
           }
         }
       }
