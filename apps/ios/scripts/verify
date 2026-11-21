@@ -1,0 +1,366 @@
+#!/usr/bin/env bash
+# apps/ios/scripts/verify — the iOS verification command.
+# Alias: `bun run verify:ios`. Bash, not bun TypeScript: it orchestrates xcodebuild and must run on a Mac
+# that has no bun dependencies installed (apps/ios/README.md "Why bash").
+set -euo pipefail
+
+PULSE_SCRIPT_NAME=verify
+# shellcheck source=lib.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+cd "$PULSE_IOS_ROOT"
+
+usage() {
+  cat <<'EOF'
+usage: apps/ios/scripts/verify [--build-only | --quick] [--archive]
+
+  (no flag)     full verification, stages 1-6. This is the command acceptance criteria name.
+  --build-only  stage 1, build-for-testing (Verify + ReleaseGuards plans), stage 5. The typecheck.
+  --quick       stages 1-3 without UI tests. Developer inner loop ONLY: never valid for acceptance.
+  --archive     stage 5 makes an unsigned archive (.build/Pulse.xcarchive) instead of a build (CI).
+  -h, --help    show this text
+
+environment:
+  PULSE_IOS_DESTINATION   simulator destination (default: platform=iOS Simulator,name=iPhone 17,OS=27.0)
+  PULSE_IOS_VERBOSE=1     full xcodebuild output
+  CI=true                 a missing bun / bun install is an error (exit 2), not a local SKIPPED
+
+exit codes: 0 pass, 1 build/test/check failure, 2 environment or usage failure
+EOF
+}
+
+usage_error() {
+  printf 'verify: %s\n' "$1" >&2
+  usage >&2
+  exit 2
+}
+
+MODE=full
+ARCHIVE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --build-only)
+      if [ "$MODE" != full ]; then usage_error "--build-only and --quick are mutually exclusive"; fi
+      MODE=build-only ;;
+    --quick)
+      if [ "$MODE" != full ]; then usage_error "--build-only and --quick are mutually exclusive"; fi
+      MODE=quick ;;
+    --archive) ARCHIVE=1 ;;
+    -h | --help) usage; exit 0 ;;
+    *) usage_error "unknown argument: $1" ;;
+  esac
+  shift
+done
+if [ "$MODE" = quick ] && [ "$ARCHIVE" = 1 ]; then
+  usage_error "--quick does not run stage 5, so --archive cannot be combined with it"
+fi
+
+case "$MODE" in
+  full) TOTAL=6 ;;
+  quick) TOTAL=3 ;;
+  build-only) TOTAL=3 ;;
+esac
+MODE_LABEL="$MODE"
+if [ "$ARCHIVE" = 1 ]; then MODE_LABEL="$MODE, archive"; fi
+
+STAGE_NO=0
+STAGE_SUMMARY=""
+STAGE_RESULT=""
+
+on_exit() {
+  local rc=$?
+  printf '\n---- verify summary (%s) ----\n%s' "$MODE_LABEL" "$STAGE_SUMMARY"
+  case "$rc" in
+    0 | 1 | 2) ;;
+    *) rc=1 ;;
+  esac
+  if [ "$rc" -eq 0 ]; then
+    printf 'verify: PASS in %ss\n' "$SECONDS"
+  else
+    if [ "$MODE" = quick ]; then printf 'verify: note: --quick is never valid for acceptance criteria\n'; fi
+    printf 'verify: FAIL (exit %s) in %ss\n' "$rc" "$SECONDS"
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
+
+# run_stage TITLE FUNCTION — banner, run, record result and duration.
+run_stage() {
+  local title="$1" fn="$2" start=$SECONDS
+  STAGE_NO=$((STAGE_NO + 1))
+  STAGE_RESULT=""
+  # Record a FAILED line first; it is replaced on success, so the summary is right even when the stage exits.
+  local pending
+  pending="$(printf '  [%s/%s] %-46s' "$STAGE_NO" "$TOTAL" "$title")"
+  local before="$STAGE_SUMMARY"
+  STAGE_SUMMARY="${before}${pending} FAILED"$'\n'
+  pulse_banner "$STAGE_NO/$TOTAL" "$title"
+  "$fn"
+  STAGE_SUMMARY="${before}${pending} ${STAGE_RESULT:-ok} ($((SECONDS - start))s)"$'\n'
+}
+
+fresh_bundle() {   # fresh_bundle NAME -> prints .build/results/NAME.xcresult after removing any old one
+  local path="$PULSE_RESULTS/$1.xcresult"
+  rm -rf "$path"
+  printf '%s' "$path"
+}
+
+# ── Stage 1: toolchain, destination, project hygiene ────────────────────────────────────────────
+stage_toolchain() {
+  pulse_require_macos
+  pulse_require_xcode
+  pulse_info "Xcode $PULSE_XCODE_VERSION"
+  if [ "$MODE" != build-only ]; then
+    pulse_resolve_destination
+    pulse_info "destination: $PULSE_DEST (simulator $PULSE_DEST_UDID)"
+  fi
+  if [ ! -f Pulse.xcodeproj/project.pbxproj ]; then
+    pulse_die 1 "apps/ios/Pulse.xcodeproj/project.pbxproj not found"
+  fi
+  # No per-builder signing literal in the project; they belong in Config/Local.xcconfig.
+  local hits
+  if hits="$(grep -nE 'DEVELOPMENT_TEAM = [A-Z0-9]{10}|PRODUCT_BUNDLE_IDENTIFIER = [a-z]' Pulse.xcodeproj/project.pbxproj)"; then
+    printf '%s\n' "$hits" >&2
+    pulse_die 1 "apps/ios/Pulse.xcodeproj/project.pbxproj carries a DEVELOPMENT_TEAM or bundle id literal (above).
+  Xcode writes these when signing is edited in the target editor. Revert them: the values come from
+  Config/Base.xcconfig and your gitignored Config/Local.xcconfig."
+  fi
+  if [ -f Config/Local.xcconfig ]; then
+    pulse_info "Config/Local.xcconfig present (ignored here: every step is unsigned)"
+  else
+    pulse_info "no Config/Local.xcconfig (fine: nothing in verify needs an Apple account)"
+  fi
+  mkdir -p "$PULSE_RESULTS"
+}
+
+# ── Stage 2: PulseKit on the host ───────────────────────────────────────────────────────────────
+stage_host_tests() {
+  # No test plan here, so FixtureCatalog finds contract/ by walking up from #filePath (plans set PULSE_CONTRACT_DIR).
+  if ! swift test --package-path Packages/PulseKit --enable-code-coverage; then
+    pulse_die 1 "PulseKit host tests failed (swift test --package-path apps/ios/Packages/PulseKit).
+  A fixture failure names its contract/index.json entry; a contract change that breaks a decoder fails here."
+  fi
+}
+
+# ── Stage 3: Verify plan on the simulator ───────────────────────────────────────────────────────
+stage_verify_plan() {
+  local bundle
+  bundle="$(fresh_bundle verify)"
+  local extra=()
+  if [ "$MODE" = quick ]; then extra=(-skip-testing:PulseUITests); fi
+  if ! pulse_xcodebuild test \
+      -testPlan Verify \
+      -destination "$PULSE_DEST" \
+      -enableCodeCoverage YES \
+      -resultBundlePath "$bundle" \
+      "${PULSE_TEST_FLAGS[@]}" \
+      ${extra[@]+"${extra[@]}"}; then
+    pulse_die 1 "Verify plan failed. Open apps/ios/$bundle in Xcode, or:
+  xcrun xcresulttool get test-results tests --path apps/ios/$bundle"
+  fi
+  coverage_report "$bundle"
+}
+
+# --build-only replacement for stages 3 and 4: compile every target, including the Release-only test bundles.
+stage_build_for_testing() {
+  local bundle
+  bundle="$(fresh_bundle build-for-testing)"
+  if ! pulse_xcodebuild build-for-testing \
+      -testPlan Verify \
+      -destination "generic/platform=iOS Simulator" \
+      -resultBundlePath "$bundle"; then
+    pulse_die 1 "build-for-testing (Verify plan, Debug) failed; see apps/ios/$bundle"
+  fi
+  bundle="$(fresh_bundle build-for-testing-release)"
+  if ! pulse_xcodebuild build-for-testing \
+      -testPlan ReleaseGuards \
+      -configuration Release \
+      -destination "generic/platform=iOS Simulator" \
+      -resultBundlePath "$bundle"; then
+    pulse_die 1 "build-for-testing (ReleaseGuards plan, Release) failed; see apps/ios/$bundle"
+  fi
+}
+
+# Coverage is reported, never gated. Target: ≥ 85% line coverage for PulseKit and ConnectionStore; a target below
+# that prints a warning and the stage still passes.
+COVERAGE_TARGET_PERCENT=85
+coverage_report() {
+  local report
+  if ! report="$(xcrun xccov view --report --only-targets "$1" 2>/dev/null)"; then
+    pulse_warn "coverage report unavailable for apps/ios/$1 (not gated)"
+    return 0
+  fi
+  printf '%s\n' "$report" | awk 'NR <= 2 || /PulseKit|ConnectionStore/'
+  # xccov rows read "<id> <target> <files> <percent>% (<covered>/<executable>)". Match the framework targets by the
+  # name column with its extension removed, so the test bundles (PulseKitTests.xctest, ConnectionStoreTests.xctest)
+  # never match.
+  local name pct
+  for name in PulseKit ConnectionStore; do
+    pct="$(printf '%s\n' "$report" \
+      | awk -v t="$name" 'NR > 2 { n = $2; sub(/\.[^.]*$/, "", n); if (n == t) { for (i = 3; i <= NF; i++) if ($i ~ /%$/) { sub(/%$/, "", $i); print $i; exit } } }')"
+    if [ -z "$pct" ]; then
+      pulse_warn "coverage for $name not found in apps/ios/$1 (not gated)"
+    elif awk -v p="$pct" -v t="$COVERAGE_TARGET_PERCENT" 'BEGIN { exit !(p + 0 < t + 0) }'; then
+      pulse_warn "coverage for $name is ${pct}%, below the ${COVERAGE_TARGET_PERCENT}% target (not gated)"
+    fi
+  done
+  return 0
+}
+
+# ── Stage 4: ReleaseGuards in Release ──────────────────────────────────────────────
+stage_release_guards() {
+  local bundle out
+  # A Release build cannot clear its own saved servers (the reset argument is Debug-only), so start from an empty
+  # simulator Keychain: a server left by stage 3 would hide the onboarding screen PulseReleaseUITests expects.
+  if ! out="$(xcrun simctl bootstatus "$PULSE_DEST_UDID" -b 2>&1)"; then
+    pulse_die 2 "could not boot simulator $PULSE_DEST_UDID: $out"
+  fi
+  if ! out="$(xcrun simctl keychain "$PULSE_DEST_UDID" reset 2>&1)"; then
+    pulse_die 2 "xcrun simctl keychain $PULSE_DEST_UDID reset failed: $out"
+  fi
+  bundle="$(fresh_bundle release-guards)"
+  if ! pulse_xcodebuild test \
+      -testPlan ReleaseGuards \
+      -configuration Release \
+      -destination "$PULSE_DEST" \
+      -resultBundlePath "$bundle" \
+      "${PULSE_TEST_FLAGS[@]}"; then
+    pulse_die 1 "ReleaseGuards plan failed: a Release build accepts a debug-only path.
+  See apps/ios/$bundle."
+  fi
+}
+
+# ── Stage 5: unsigned Release build or archive, then the plist and binary checks ──
+RELEASE_ARCHIVE=".build/Pulse.xcarchive"
+RELEASE_BUILD_PLIST="$PULSE_DERIVED_DATA/Build/Products/Release-iphoneos/Pulse.app/Info.plist"
+RELEASE_ARCHIVE_PLIST="$RELEASE_ARCHIVE/Products/Applications/Pulse.app/Info.plist"
+DEBUG_PLIST="$PULSE_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Pulse.app/Info.plist"
+# Keys that must be absent from the Release app and present in the Debug app.
+DEBUG_ONLY_ATS_KEYS=(NSAppTransportSecurity.NSAllowsLocalNetworking)
+# Debug launch-argument names. They exist only as literals in #if DEBUG code, so they must be absent from the
+# Release app (the debug argument parser is not compiled in) and present in the Debug app (the scan can see them).
+DEBUG_FLAG_STRINGS=(PulseDebugMockServer PulseDebugStateOverride PulseStubScanner PulseStubCameraPermission PulseResetState)
+
+stage_release_build() {
+  local bundle release_plist
+  if [ "$ARCHIVE" = 1 ]; then
+    rm -rf "$RELEASE_ARCHIVE"
+    bundle="$(fresh_bundle archive)"
+    if ! pulse_xcodebuild archive \
+        -configuration Release \
+        -destination generic/platform=iOS \
+        -archivePath "$RELEASE_ARCHIVE" \
+        -resultBundlePath "$bundle"; then
+      pulse_die 1 "unsigned Release archive failed; see apps/ios/$bundle"
+    fi
+    release_plist="$RELEASE_ARCHIVE_PLIST"
+  else
+    bundle="$(fresh_bundle release-build)"
+    if ! pulse_xcodebuild build \
+        -configuration Release \
+        -destination generic/platform=iOS \
+        -resultBundlePath "$bundle"; then
+      pulse_die 1 "unsigned Release build failed; see apps/ios/$bundle"
+    fi
+    release_plist="$RELEASE_BUILD_PLIST"
+  fi
+  check_plists "$release_plist" "$DEBUG_PLIST"
+  check_debug_strings "$(dirname "$release_plist")" "$(dirname "$DEBUG_PLIST")"
+}
+
+check_plists() {
+  local release="$1" debug="$2" key value
+  if [ ! -f "$release" ]; then
+    pulse_die 1 "Release Info.plist not found at apps/ios/$release (did stage 5 produce Pulse.app?)"
+  fi
+  if [ ! -f "$debug" ]; then
+    pulse_die 1 "Debug Info.plist not found at apps/ios/$debug; the negative control needs the Debug simulator build from stage 3 or --build-only"
+  fi
+  for key in "${DEBUG_ONLY_ATS_KEYS[@]}"; do
+    if plutil -extract "$key" raw -o - "$release" >/dev/null 2>&1; then
+      pulse_die 1 "the Release app's Info.plist contains $key (apps/ios/$release).
+  Release must use Pulse/Info.plist: check INFOPLIST_FILE in Config/Release.xcconfig."
+    fi
+    if ! value="$(plutil -extract "$key" raw -o - "$debug" 2>/dev/null)" || [ "$value" != true ]; then
+      pulse_die 1 "plist check negative control failed: the Debug app lacks $key = true (apps/ios/$debug),
+  so the Release check above proves nothing. Check Pulse/Info-Debug.plist and Config/Debug.xcconfig."
+    fi
+    pulse_info "$key: absent in Release, true in Debug"
+  done
+}
+
+# check_debug_strings RELEASE_APP DEBUG_APP — scan both app bundles for DEBUG_FLAG_STRINGS (Debug is the control).
+check_debug_strings() {
+  local release_app="$1" debug_app="$2" patterns=() flag hits rc=0
+  for flag in "${DEBUG_FLAG_STRINGS[@]}"; do patterns+=(-e "$flag"); done
+  if [ ! -d "$release_app" ] || [ ! -d "$debug_app" ]; then
+    pulse_die 1 "app bundle not found (apps/ios/$release_app or apps/ios/$debug_app); build both first"
+  fi
+  hits="$(grep -r -a -l "${patterns[@]}" "$release_app")" || rc=$?
+  case "$rc" in
+    1) ;;
+    0)
+      printf '%s\n' "$hits" >&2
+      pulse_die 1 "the Release app contains debug launch-argument strings (files above).
+  Debug-only argument handling must stay under #if DEBUG in DebugSupport." ;;
+    *) pulse_die 2 "grep could not scan apps/ios/$release_app (exit $rc)" ;;
+  esac
+  if ! grep -r -a -q "${patterns[@]}" "$debug_app"; then
+    pulse_die 1 "binary scan negative control failed: no debug launch-argument string in the Debug app (apps/ios/$debug_app),
+  so the Release scan above proves nothing."
+  fi
+  pulse_info "debug launch-argument strings: absent in Release, present in Debug"
+}
+
+# ── Stage 6: public-safe lint over the tracked trees ──────────────────────────────
+stage_lint() {
+  local why=""
+  if ! command -v bun >/dev/null 2>&1; then
+    why="bun not found; install bun $PULSE_BUN_VERSION"
+  elif [ ! -d "$PULSE_REPO_ROOT/node_modules/ipaddr.js" ]; then
+    why="node_modules/ipaddr.js absent; run bun install at the repository root"
+  fi
+  if [ -n "$why" ]; then
+    if [ "${CI:-}" = true ]; then
+      pulse_die 2 "the public-safe lint must run under CI: $why (ios.yml runs bun install --frozen-lockfile first)"
+    fi
+    printf '\n    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n'
+    printf '    !!! public-safe lint SKIPPED (install bun / run bun install): %s\n' "$why"
+    printf '    !!! Linux CI still runs it through bun test; run it before you push.\n'
+    printf '    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n'
+    STAGE_RESULT="SKIPPED (${why%%;*})"
+    return 0
+  fi
+  local rc=0
+  (cd "$PULSE_REPO_ROOT" && bun run lint:public-safe --tracked-only) || rc=$?
+  case "$rc" in
+    0) ;;
+    1) pulse_die 1 "public-safe lint found violations (above). Use a placeholder from CONTRIBUTING.md \"Public-safe placeholders\"." ;;
+    *) pulse_die 2 "public-safe lint configuration or internal error (exit $rc); check public-safe-exceptions.json and bun install" ;;
+  esac
+}
+
+# ── Run ────────────────────────────────────────────────────────────────────────────────────────
+case "$MODE" in
+  full)
+    run_stage "Toolchain and destination" stage_toolchain
+    run_stage "PulseKit tests on the host (swift test)" stage_host_tests
+    run_stage "Verify plan on the simulator" stage_verify_plan
+    run_stage "ReleaseGuards plan (Release)" stage_release_guards
+    if [ "$ARCHIVE" = 1 ]; then
+      run_stage "Unsigned Release archive and artefact checks" stage_release_build
+    else
+      run_stage "Unsigned Release build and artefact checks" stage_release_build
+    fi
+    run_stage "Public-safe lint (tracked)" stage_lint
+    ;;
+  quick)
+    run_stage "Toolchain and destination" stage_toolchain
+    run_stage "PulseKit tests on the host (swift test)" stage_host_tests
+    run_stage "Verify plan, UI tests skipped (--quick)" stage_verify_plan
+    ;;
+  build-only)
+    run_stage "Toolchain" stage_toolchain
+    run_stage "Build for testing (Verify, ReleaseGuards)" stage_build_for_testing
+    run_stage "Unsigned Release build and artefact checks" stage_release_build
+    ;;
+esac

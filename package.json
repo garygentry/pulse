@@ -22,6 +22,7 @@
     "golden:update": "bun run scripts/update-golden.ts",
     "contract:gen": "bun run apps/web/scripts/contract/generate.ts",
     "lint:public-safe": "bun run scripts/public-safe/lint.ts",
+    "verify:ios": "apps/ios/scripts/verify",
     "verify:golden": "bun test tests/deploy-toolkit/golden.test.ts",
     "verify:estate": "bun test tests/deploy-toolkit/estate.test.ts",
     "docs:build": "cd apps/docs && bun run build",
