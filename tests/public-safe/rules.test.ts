@@ -212,7 +212,8 @@ const IPV4_FIRING: readonly Firing[] = [
   { name: "leading zeros", line: dot("10", "0", "0", "05"), value: dot("10", "0", "0", "05") },
   { name: "just outside a documentation range", line: dot("192", "0", "3", "1"), value: dot("192", "0", "3", "1") },
   { name: "in a URL", line: `http://${TEN}:3000/d/abc`, value: TEN, column: 8 },
-  { name: "unspecified /8 is not allowlisted", line: dot("0", "1", "2", "3"), value: dot("0", "1", "2", "3") },
+  { name: "first address above the 0.0.0.0/8 block", line: dot("1", "0", "0", "0"), value: dot("1", "0", "0", "0") },
+  { name: "public resolver", line: dot("8", "8", "8", "8"), value: dot("8", "8", "8", "8") },
 ];
 
 const LINK_LOCAL_FULL = colon("fe80", "0", "0", "0", "1", "2", "3", "4");
@@ -226,6 +227,7 @@ const IPV6_FIRING: readonly Firing[] = [
   { name: "bracketed in a URL", line: `http://[${ULA}]:8080`, value: ULA, column: 9 },
   { name: "just outside the documentation range", line: colon("2001", "db9", "", "1"), value: colon("2001", "db9", "", "1") },
   { name: "IPv4-mapped private", line: MAPPED_PRIVATE, value: MAPPED_PRIVATE },
+  { name: "NAT64 of a public IPv4", line: colon("64", "ff9b", "", "808", "808"), value: colon("64", "ff9b", "", "808", "808") },
   { name: "in a JSON string", line: `{"address":"${ULA}"}`, value: ULA },
 ];
 
@@ -267,6 +269,7 @@ const IP_QUIET: Readonly<Record<string, readonly string[]>> = {
     "127.0.0.1",
     "127.255.255.254",
     "0.0.0.0",
+    "0.1.2.3",
     "2001:db8::10",
     "2001:db8:ffff::1",
     "::1",
@@ -274,6 +277,10 @@ const IP_QUIET: Readonly<Record<string, readonly string[]>> = {
     "::ffff:192.0.2.1",
     "::ffff:127.0.0.1",
     "::ffff:0.0.0.0",
+    "::127.0.0.1",
+    "::7f00:1",
+    "64:ff9b::7f00:1",
+    "64:ff9b::127.0.0.1",
     "http://192.0.2.10:8080 and [2001:db8::10]:9090",
   ],
   versions: ["1.2.3", "v1.2.3.4", "1.2.3.4-rc1", "1.2.3.4.5", "999.1.1.1", "ipaddr.js@2.5.0", "0.0.0-fixture", "build 1.62.1"],

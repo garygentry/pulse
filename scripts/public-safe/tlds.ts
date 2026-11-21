@@ -42,6 +42,7 @@ export const IDENTIFIER_COLLIDING_TLDS: ReadonlySet<string> = new Set([
 export const WELL_KNOWN_PUBLIC_HOSTS: ReadonlySet<string> = new Set([
   "github.com", "apple.com", "developer.apple.com", "api.push.apple.com", "api.sandbox.push.apple.com",
   "tailscale.com", "grafana.com", "gcr.io", "ghcr.io", "docker.io",
+  "www.apple.com", // the property-list DTD URL host Xcode writes into every plist
 ]);
 
 /** True when `name` (any case) is exactly a WELL_KNOWN_PUBLIC_HOSTS entry. */

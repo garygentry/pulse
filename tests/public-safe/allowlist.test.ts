@@ -3,6 +3,7 @@ import * as ipaddr from "ipaddr.js";
 import {
   ALLOWED_IPV4_CIDRS,
   ALLOWED_IPV6_CIDRS,
+  IPV4_EMBEDDING_IPV6_CIDRS,
   RESERVED_EXAMPLE_DOMAINS,
   RESERVED_TLDS,
   isAllowedHostname,
@@ -21,6 +22,7 @@ import { colon, dot } from "./helpers.js";
 
 const allowed = (text: string): boolean => isAllowedIp(ipaddr.parse(text));
 const FFFF = "ffff";
+const TEN_V4 = dot("10", "1", "2", "3");
 
 interface CidrEdges {
   readonly cidr: string;
@@ -50,8 +52,8 @@ const IPV4_EDGES: readonly CidrEdges[] = [
     inside: ["127.0.0.0", "127.0.0.1", "127.255.255.255"],
     outside: [dot("126", "255", "255", "255"), dot("128", "0", "0", "0")],
   },
-  // Exact: the unspecified address has no address below it.
-  { cidr: "0.0.0.0/32", inside: ["0.0.0.0"], outside: [dot("0", "0", "0", "1"), dot("0", "255", "255", "255")] },
+  // "This network": the block starts at the unspecified address, so only the neighbour above exists.
+  { cidr: "0.0.0.0/8", inside: ["0.0.0.0", "0.1.2.3", "0.255.255.255"], outside: [dot("1", "0", "0", "0")] },
 ];
 
 const IPV6_EDGES: readonly CidrEdges[] = [
@@ -60,15 +62,17 @@ const IPV6_EDGES: readonly CidrEdges[] = [
     inside: ["2001:db8::", "2001:db8::10", colon("2001", "db8", FFFF, FFFF, FFFF, FFFF, FFFF, FFFF)],
     outside: [colon("2001", "db7", FFFF, FFFF, FFFF, FFFF, FFFF, FFFF), colon("2001", "db9", "", "")],
   },
-  // `::1` and `::` are neighbours, so the address below loopback is the (allowed) unspecified address.
-  { cidr: "::1/128", inside: ["::1"], outside: [colon("", "", "2")] },
-  { cidr: "::/128", inside: ["::"], outside: [colon("", "", "2"), colon("", "", "1", "0")] },
+  // `::1` and `::` are neighbours. Every other address in `::/96` is IPv4-compatible and judged by its embedded
+  // IPv4 address, so the denied neighbours are the first addresses above that prefix.
+  { cidr: "::1/128", inside: ["::1"], outside: [colon("", "", "1", "0", "0")] },
+  { cidr: "::/128", inside: ["::"], outside: [colon("", "", "1", "0", "0"), colon("", "", "1", "0", "1")] },
 ];
 
 describe("public-safe allowlist: IP ranges", () => {
   test("the edge table covers every allowlisted CIDR", () => {
     expect(IPV4_EDGES.map((e) => e.cidr)).toEqual([...ALLOWED_IPV4_CIDRS]);
     expect(IPV6_EDGES.map((e) => e.cidr)).toEqual([...ALLOWED_IPV6_CIDRS]);
+    expect([...IPV4_EMBEDDING_IPV6_CIDRS]).toEqual(["::/96", "64:ff9b::/96"]);
   });
 
   for (const edges of [...IPV4_EDGES, ...IPV6_EDGES]) {
@@ -104,11 +108,41 @@ describe("public-safe allowlist: IP ranges", () => {
     expect(isAllowedIp(ipaddr.IPv6.parse(colon("", "", FFFF, "a01", "203")))).toBe(false);
   });
 
-  test("unspecified is exact in both families", () => {
+  test("the whole 0.0.0.0/8 block is allowed; the next address is not", () => {
     expect(allowed("0.0.0.0")).toBe(true);
+    expect(allowed("0.0.0.1")).toBe(true);
+    expect(allowed("0.1.2.3")).toBe(true);
     expect(allowed("::")).toBe(true);
-    expect(allowed(dot("0", "0", "0", "1"))).toBe(false);
-    expect(allowed(colon("", "", "2"))).toBe(false);
+    expect(allowed(dot("1", "0", "0", "0"))).toBe(false);
+  });
+
+  test("an IPv4-compatible IPv6 address is judged by its embedded IPv4 address", () => {
+    // Dotted and hex spellings of the same addresses.
+    expect(allowed("::127.0.0.1")).toBe(true);
+    expect(allowed("::7f00:1")).toBe(true);
+    expect(allowed("::0.1.2.3")).toBe(true);
+    expect(allowed("::192.0.2.1")).toBe(true);
+    expect(allowed(colon("", "", "2"))).toBe(true); // ::0.0.0.2, inside 0.0.0.0/8
+    expect(allowed(`::${dot("8", "8", "8", "8")}`)).toBe(false);
+    expect(allowed(colon("", "", "808", "808"))).toBe(false);
+    expect(allowed(`::${TEN_V4}`)).toBe(false);
+  });
+
+  test("a NAT64 (64:ff9b::/96) address is judged by its embedded IPv4 address", () => {
+    expect(allowed("64:ff9b::7f00:1")).toBe(true);
+    expect(allowed("64:ff9b::127.0.0.1")).toBe(true);
+    expect(allowed("64:ff9b::")).toBe(true); // 0.0.0.0
+    expect(allowed("64:ff9b::c000:201")).toBe(true); // 192.0.2.1
+    expect(allowed(colon("64", "ff9b", "", "808", "808"))).toBe(false);
+    expect(allowed(`64:ff9b::${dot("8", "8", "8", "8")}`)).toBe(false);
+    // Just outside the /96 prefix, even with a loopback tail.
+    expect(allowed(colon("64", "ff9b", "", "1", "7f00", "1"))).toBe(false);
+    expect(allowed(colon("64", "ff9a", "", "7f00", "1"))).toBe(false);
+  });
+
+  test("a public IPv4 address stays denied", () => {
+    expect(allowed(dot("8", "8", "8", "8"))).toBe(false);
+    expect(allowed(dot("1", "0", "0", "0"))).toBe(false);
   });
 
   test("an IPv4 address is never matched against the IPv6 table (no kind-mismatch throw)", () => {
@@ -152,6 +186,11 @@ describe("public-safe allowlist: hostnames", () => {
     for (const name of ["", ".", dot("nas", "lan"), dot("acme", "net"), "nas", ".example.com.."]) {
       expect(isAllowedHostname(name)).toBe(false);
     }
+  });
+
+  test("the plist DTD host is a well-known public host", () => {
+    expect(WELL_KNOWN_PUBLIC_HOSTS.has("www.apple.com")).toBe(true);
+    expect(isWellKnownPublicHost(dot("www", "apple", "co"))).toBe(false);
   });
 
   test("well-known public hosts match exactly, not by subdomain", () => {

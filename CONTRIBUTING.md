@@ -44,6 +44,11 @@ someone's network. Describe them in words ("an RFC 1918 address") instead.
 - **IP addresses.** Four-part decimal IPv4, and IPv6 literals including IPv4-mapped and zoned forms, fail outside
   the allowlist. This includes an address inside a percent-encoded URL (`https%3A%2F%2F<address>`,
   `%5B<address>%5D`).
+  - Allowed IPv4: the documentation ranges `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, loopback
+    `127.0.0.0/8`, and the whole non-routable `0.0.0.0/8` block.
+  - Allowed IPv6: documentation `2001:db8::/32`, `::1` and `::`. An IPv6 address that carries an IPv4 address
+    (IPv4-mapped `::ffff:a.b.c.d`, IPv4-compatible `::a.b.c.d`, or NAT64 `64:ff9b::a.b.c.d` in `64:ff9b::/96`,
+    in dotted or hex spelling) is allowed when the IPv4 address it carries is allowed.
 - **Home paths.** `/home/<name>/`, `/Users/<name>/`, `C:\Users\<name>\` and `~<name>/` fail. `~/` and `$HOME` are
   fine.
 - **Never flagged:**
@@ -54,7 +59,8 @@ someone's network. Describe them in words ("an RFC 1918 address") instead.
   - timestamps and times (`2026-01-01T10:30:00Z`, `10:30:00`) and event-stream ids,
   - the `pulse://connect` link scheme,
   - these public services: `github.com`, `apple.com`, `developer.apple.com`, `api.push.apple.com`,
-    `api.sandbox.push.apple.com`, `tailscale.com`, `grafana.com`, `gcr.io`, `ghcr.io`, `docker.io`.
+    `api.sandbox.push.apple.com`, `tailscale.com`, `grafana.com`, `gcr.io`, `ghcr.io`, `docker.io`, and
+    `www.apple.com` (the property-list DTD host that Xcode writes into every plist).
 - **Not covered:**
   - single-word host names (`nas`),
   - unusual suffixes in plain prose,
