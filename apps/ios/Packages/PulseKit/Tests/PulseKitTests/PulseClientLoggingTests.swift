@@ -1,0 +1,119 @@
+import Foundation
+import OSLog
+import Testing
+import PulseTestSupport
+@testable import PulseKit
+
+/// Reads this process's own log store, which is global state, so the suite is serialised. Each case provokes an
+/// error whose `error=` name (or operation and kind) no other suite produces, so parallel suites cannot add
+/// matching entries.
+@Suite("PulseClient logs each classified error once", .serialized)
+struct PulseClientLoggingTests {
+  /// `client` category entries written since `start`.
+  static func clientEntries(since start: Date) throws -> [OSLogEntryLog] {
+    let store = try OSLogStore(scope: .currentProcessIdentifier)
+    return try store.getEntries(at: store.position(date: start))
+      .compactMap { $0 as? OSLogEntryLog }
+      .filter { $0.category == LogCategory.client.rawValue }
+  }
+
+  /// The entry's text as an unprivileged reader sees it: literal parts and public arguments, with every
+  /// `private` argument replaced by `<private>`. The process's own store may return private values in clear (it
+  /// does on the simulator), so `composedMessage` alone cannot show what was public.
+  static func publicText(_ entry: OSLogEntryLog) -> String {
+    entry.components.map { c in
+      // Only an explicit `{public}` placeholder is public; os_log treats everything else as private.
+      let value = c.placeholder.isEmpty ? ""
+        : c.placeholder.contains("{public}") ? (c.argumentStringValue ?? c.argumentNumberValue?.stringValue ?? "")
+        : "<private>"
+      return c.formatSubstring + value
+    }.joined()
+  }
+
+  /// Waits until at least one entry matches, then returns every match.
+  static func matching(since start: Date, _ predicate: @escaping @Sendable (OSLogEntryLog) -> Bool)
+    async throws -> [OSLogEntryLog] {
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(5)
+    var found: [OSLogEntryLog] = []
+    repeat {
+      found = try clientEntries(since: start).filter(predicate)
+      if !found.isEmpty { break }
+      try await Task.sleep(for: .milliseconds(50))
+    } while clock.now < deadline
+    return found
+  }
+
+  @Test("A server error is logged once at error level, with the message and host private")
+  func serverError() async throws {
+    let start = Date().addingTimeInterval(-1)
+    let body = try ContractFixtures.data("fixtures/errors/internal-error.json")
+    let stub = StubClient([.json(599, body)])
+    await #expect(throws: PulseError.self) { try await stub.client.alerts() }
+
+    let entries = try await Self.matching(since: start) { $0.composedMessage.contains("error=server.599.INTERNAL_ERROR") }
+    #expect(entries.count == 1)
+    let entry = try #require(entries.first)
+    #expect(entry.level == .error)
+    #expect(entry.composedMessage.hasPrefix("client.error op=GET /api/alerts"))
+    #expect(!Self.publicText(entry).contains(stub.host.name))
+    #expect(!Self.publicText(entry).contains("unexpected server error"))
+    #expect(Self.publicText(entry).contains("error=server.599.INTERNAL_ERROR message=<private> host=<private>"))
+  }
+
+  @Test("A non-Pulse response is logged once with the host private")
+  func nonPulse() async throws {
+    let start = Date().addingTimeInterval(-1)
+    let stub = StubClient([.respond(status: 200, headers: ["Content-Type": "text/x-logging-probe"], body: Data("x".utf8))])
+    await #expect(throws: PulseError.self) { try await stub.client.timeline() }
+
+    let entries = try await Self.matching(since: start) {
+      $0.composedMessage.contains("error=nonPulse.notJSON.text/x-logging-probe")
+    }
+    #expect(entries.count == 1)
+    #expect(entries.allSatisfy { !Self.publicText($0).contains(stub.host.name) })
+  }
+
+  @Test("A decoding failure is logged once as decode.failure with public diagnostics")
+  func decodingFailure() async throws {
+    let start = Date().addingTimeInterval(-1)
+    let stub = StubClient([.json(200, Data(#"{"secret":"pulse-logging-probe-value"}"#.utf8))])
+    await #expect(throws: PulseError.self) { try await stub.client.checkHistory(endpoint: "probe", range: nil) }
+
+    let entries = try await Self.matching(since: start) {
+      $0.composedMessage.hasPrefix("decode.failure op=GET /api/history/checks/:endpoint")
+    }
+    #expect(entries.count == 1)
+    let entry = try #require(entries.first)
+    #expect(entry.level == .error)
+    #expect(entry.composedMessage.contains("kind="))
+    #expect(!Self.publicText(entry).contains(stub.host.name))
+    #expect(!Self.publicText(entry).contains("pulse-logging-probe-value"))
+  }
+
+  @Test("Cancellation is never logged at error level")
+  func cancellationNotAnError() async throws {
+    let start = Date().addingTimeInterval(-1)
+    let stub = StubClient([.json(200, Data("{}".utf8))])
+    await stub.client.invalidate()
+    await #expect(throws: PulseError.cancelled) { try await stub.client.estateHistory(.known(.engineDiskUsage), range: nil) }
+    // Give the store a moment, then look for any error-level cancellation entry.
+    try await Task.sleep(for: .milliseconds(200))
+    let errors = try Self.clientEntries(since: start).filter {
+      $0.level == .error && ($0.composedMessage.contains("client.cancelled") || $0.composedMessage.contains("error=cancelled"))
+    }
+    #expect(errors.isEmpty)
+  }
+
+  @Test("A refused transport logs a fault without the host in public text")
+  func transportRefused() async throws {
+    let start = Date().addingTimeInterval(-1)
+    let stub = StubClient([], scheme: "http")
+    let entries = try await Self.matching(since: start) {
+      $0.composedMessage.hasPrefix("client.transport_refused scheme=http")
+    }
+    #expect(!entries.isEmpty)
+    #expect(entries.allSatisfy { $0.level == .fault })
+    #expect(entries.allSatisfy { !Self.publicText($0).contains(stub.host.name) })
+  }
+}
