@@ -4,6 +4,414 @@
     "Pulse" : {
       "shouldTranslate" : false
     },
+    "action.retry" : {
+      "comment" : "Button: check the connection again now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        }
+      }
+    },
+    "action.retry.hint" : {
+      "comment" : "Accessibility hint of the Retry button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks the connection again now."
+          }
+        }
+      }
+    },
+    "banner.certificate.message" : {
+      "comment" : "Banner message for the certificate-not-trusted state. Explains how to fix it; never offers a bypass.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server's certificate is not trusted by this device. To connect, install the certificate authority that issued it and turn on full trust for it in Settings > General > About > Certificate Trust Settings, or give the server a certificate from an authority this device already trusts."
+          }
+        }
+      }
+    },
+    "banner.certificate.title" : {
+      "comment" : "Banner title for the certificate-not-trusted state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificate not trusted"
+          }
+        }
+      }
+    },
+    "banner.incompatible.title" : {
+      "comment" : "Banner title for the incompatible state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incompatible version"
+          }
+        }
+      }
+    },
+    "banner.incompatible.updateApp" : {
+      "comment" : "Banner message: the app must be updated to use this server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server needs a newer version of this app. Update the app to connect."
+          }
+        }
+      }
+    },
+    "banner.incompatible.updateServer" : {
+      "comment" : "Banner message: the server must be updated to work with this app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server is older than this app supports. Update the server to connect."
+          }
+        }
+      }
+    },
+    "banner.stale.message" : {
+      "comment" : "Banner message for the stale connection state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server has gone quiet. This is the last data received."
+          }
+        }
+      }
+    },
+    "banner.stale.title" : {
+      "comment" : "Banner title for the stale connection state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live updates paused"
+          }
+        }
+      }
+    },
+    "banner.starting.message" : {
+      "comment" : "Message shown while the server has not published its first cycle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server hasn't published its first data yet. Pulse keeps trying."
+          }
+        }
+      }
+    },
+    "banner.starting.title" : {
+      "comment" : "Title shown while the server has not published its first cycle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server is starting"
+          }
+        }
+      }
+    },
+    "banner.unhealthy.api" : {
+      "comment" : "Banner message: the server reported an error. The argument is the server's own message, shown verbatim.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server reported an error: %@"
+          }
+        }
+      }
+    },
+    "banner.unhealthy.api.noDetail" : {
+      "comment" : "Banner message: the server reported an error without a message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server reported an error."
+          }
+        }
+      }
+    },
+    "banner.unhealthy.bundle" : {
+      "comment" : "Banner message: the estate bundle failed. The argument is the server's own message, shown verbatim.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The estate bundle failed to load: %@"
+          }
+        }
+      }
+    },
+    "banner.unhealthy.bundle.noDetail" : {
+      "comment" : "Banner message: the server's estate bundle failed and it gave no reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The estate bundle failed to load."
+          }
+        }
+      }
+    },
+    "banner.unhealthy.decoding" : {
+      "comment" : "Banner message: a server response failed to decode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server sent a response this app could not read. Details are in Diagnostics."
+          }
+        }
+      }
+    },
+    "banner.unhealthy.nonPulse" : {
+      "comment" : "Banner message: the response was an authentication page or not from Pulse.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server responded with an authentication or non-Pulse page."
+          }
+        }
+      }
+    },
+    "banner.unhealthy.title" : {
+      "comment" : "Banner title for the server-unhealthy state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server unhealthy"
+          }
+        }
+      }
+    },
+    "banner.unreachable.message" : {
+      "comment" : "Banner message for the unreachable state. Names both causes without claiming which applies.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device may not be on the server's private network, or the server may be down. Pulse keeps trying."
+          }
+        }
+      }
+    },
+    "banner.unreachable.title" : {
+      "comment" : "Banner title for the unreachable connection state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't reach the server"
+          }
+        }
+      }
+    },
+    "connection.certificate" : {
+      "comment" : "Connection state: the server's TLS certificate is not trusted by this device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificate not trusted"
+          }
+        }
+      }
+    },
+    "connection.incompatible.updateApp" : {
+      "comment" : "Connection state: the server needs a newer app version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incompatible: update app"
+          }
+        }
+      }
+    },
+    "connection.incompatible.updateServer" : {
+      "comment" : "Connection state: the server is older than this app supports.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incompatible: update server"
+          }
+        }
+      }
+    },
+    "connection.live" : {
+      "comment" : "Connection state: connected and receiving live updates.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
+    },
+    "connection.loading" : {
+      "comment" : "Connection state: first contact with the server is in progress.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting"
+          }
+        }
+      }
+    },
+    "connection.loading.starting" : {
+      "comment" : "Connection state: the server answered but has not published its first cycle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server is starting"
+          }
+        }
+      }
+    },
+    "connection.stale" : {
+      "comment" : "Connection state: the live stream has gone quiet; data shown is the last received.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stale"
+          }
+        }
+      }
+    },
+    "connection.unhealthy" : {
+      "comment" : "Connection state: the server answered but reported a failure.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server unhealthy"
+          }
+        }
+      }
+    },
+    "connection.unreachable" : {
+      "comment" : "Connection state: the server cannot be reached.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreachable"
+          }
+        }
+      }
+    },
+    "lastUpdated %@" : {
+      "comment" : "Relative age of the last data, e.g. 'Last updated 20 seconds ago'.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last updated %@"
+          }
+        }
+      }
+    },
+    "state.empty.message" : {
+      "comment" : "Empty state message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There's no data here yet."
+          }
+        }
+      }
+    },
+    "state.empty.title" : {
+      "comment" : "Empty state title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to show"
+          }
+        }
+      }
+    },
+    "state.error.title" : {
+      "comment" : "Generic error title, shown only for an unexpected failure.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something went wrong"
+          }
+        }
+      }
+    },
+    "state.loading" : {
+      "comment" : "Content is loading.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        }
+      }
+    },
     "status.alertSeverity.critical" : {
       "comment" : "Alert severity critical. Must equal the web ALERT_SEVERITY label (pinned).",
       "extractionState" : "manual",

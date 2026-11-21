@@ -1,3 +1,4 @@
+import ConnectionStore
 import Foundation
 
 /// AppShell's resource bundle, for code and for tests (`@testable import AppShell`).
@@ -62,5 +63,193 @@ enum ShellStrings {
     LocalizedStringResource("status.alertState.suppressed", defaultValue: "Suppressed",
                             bundle: AppShellResources.strings,
                             comment: "Alert state: silenced or inhibited. Must equal the web ALERT_STATE label (pinned).")
+  }
+  static var stateConnecting: LocalizedStringResource {
+    LocalizedStringResource("connection.loading", defaultValue: "Connecting",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: first contact with the server is in progress.")
+  }
+  static var stateStarting: LocalizedStringResource {
+    LocalizedStringResource("connection.loading.starting", defaultValue: "Server is starting",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: the server answered but has not published its first cycle.")
+  }
+  static var stateLive: LocalizedStringResource {
+    LocalizedStringResource("connection.live", defaultValue: "Live",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: connected and receiving live updates.")
+  }
+  static var stateStale: LocalizedStringResource {
+    LocalizedStringResource("connection.stale", defaultValue: "Stale",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: the live stream has gone quiet; data shown is the last received.")
+  }
+  static var stateUnreachable: LocalizedStringResource {
+    LocalizedStringResource("connection.unreachable", defaultValue: "Unreachable",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: the server cannot be reached.")
+  }
+  static var stateCertificate: LocalizedStringResource {
+    LocalizedStringResource("connection.certificate", defaultValue: "Certificate not trusted",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: the server's TLS certificate is not trusted by this device.")
+  }
+  static var stateUnhealthy: LocalizedStringResource {
+    LocalizedStringResource("connection.unhealthy", defaultValue: "Server unhealthy",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: the server answered but reported a failure.")
+  }
+  static var stateIncompatibleUpdateApp: LocalizedStringResource {
+    LocalizedStringResource("connection.incompatible.updateApp", defaultValue: "Incompatible: update app",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: the server needs a newer app version.")
+  }
+  static var stateIncompatibleUpdateServer: LocalizedStringResource {
+    LocalizedStringResource("connection.incompatible.updateServer", defaultValue: "Incompatible: update server",
+                            bundle: AppShellResources.strings,
+                            comment: "Connection state: the server is older than this app supports.")
+  }
+  static var staleTitle: LocalizedStringResource {
+    LocalizedStringResource("banner.stale.title", defaultValue: "Live updates paused",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner title for the stale connection state.")
+  }
+  static var staleMessage: LocalizedStringResource {
+    LocalizedStringResource("banner.stale.message", defaultValue: "The server has gone quiet. This is the last data received.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message for the stale connection state.")
+  }
+  static var unreachableTitle: LocalizedStringResource {
+    LocalizedStringResource("banner.unreachable.title", defaultValue: "Can't reach the server",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner title for the unreachable connection state.")
+  }
+  static var unreachableMessage: LocalizedStringResource {
+    LocalizedStringResource("banner.unreachable.message", defaultValue: "This device may not be on the server's private network, or the server may be down. Pulse keeps trying.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message for the unreachable state. Names both causes without claiming which applies.")
+  }
+  static var certificateTitle: LocalizedStringResource {
+    LocalizedStringResource("banner.certificate.title", defaultValue: "Certificate not trusted",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner title for the certificate-not-trusted state.")
+  }
+  static var certificateMessage: LocalizedStringResource {
+    LocalizedStringResource("banner.certificate.message", defaultValue: "This server's certificate is not trusted by this device. To connect, install the certificate authority that issued it and turn on full trust for it in Settings > General > About > Certificate Trust Settings, or give the server a certificate from an authority this device already trusts.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message for the certificate-not-trusted state. Explains how to fix it; never offers a bypass.")
+  }
+  static var unhealthyTitle: LocalizedStringResource {
+    LocalizedStringResource("banner.unhealthy.title", defaultValue: "Server unhealthy",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner title for the server-unhealthy state.")
+  }
+  static var unhealthyBundleNoDetail: LocalizedStringResource {
+    LocalizedStringResource("banner.unhealthy.bundle.noDetail", defaultValue: "The estate bundle failed to load.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message: the server's estate bundle failed and it gave no reason.")
+  }
+  static var unhealthyAPINoDetail: LocalizedStringResource {
+    LocalizedStringResource("banner.unhealthy.api.noDetail", defaultValue: "The server reported an error.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message: the server reported an error without a message.")
+  }
+  static var unhealthyDecoding: LocalizedStringResource {
+    LocalizedStringResource("banner.unhealthy.decoding", defaultValue: "The server sent a response this app could not read. Details are in Diagnostics.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message: a server response failed to decode.")
+  }
+  static var unhealthyNonPulse: LocalizedStringResource {
+    LocalizedStringResource("banner.unhealthy.nonPulse", defaultValue: "The server responded with an authentication or non-Pulse page.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message: the response was an authentication page or not from Pulse.")
+  }
+  static var incompatibleTitle: LocalizedStringResource {
+    LocalizedStringResource("banner.incompatible.title", defaultValue: "Incompatible version",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner title for the incompatible state.")
+  }
+  static var incompatibleUpdateApp: LocalizedStringResource {
+    LocalizedStringResource("banner.incompatible.updateApp", defaultValue: "This server needs a newer version of this app. Update the app to connect.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message: the app must be updated to use this server.")
+  }
+  static var incompatibleUpdateServer: LocalizedStringResource {
+    LocalizedStringResource("banner.incompatible.updateServer", defaultValue: "This server is older than this app supports. Update the server to connect.",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message: the server must be updated to work with this app.")
+  }
+  static var startingTitle: LocalizedStringResource {
+    LocalizedStringResource("banner.starting.title", defaultValue: "Server is starting",
+                            bundle: AppShellResources.strings,
+                            comment: "Title shown while the server has not published its first cycle.")
+  }
+  static var startingMessage: LocalizedStringResource {
+    LocalizedStringResource("banner.starting.message", defaultValue: "The server hasn't published its first data yet. Pulse keeps trying.",
+                            bundle: AppShellResources.strings,
+                            comment: "Message shown while the server has not published its first cycle.")
+  }
+  static var retry: LocalizedStringResource {
+    LocalizedStringResource("action.retry", defaultValue: "Retry",
+                            bundle: AppShellResources.strings,
+                            comment: "Button: check the connection again now.")
+  }
+  static var retryHint: LocalizedStringResource {
+    LocalizedStringResource("action.retry.hint", defaultValue: "Checks the connection again now.",
+                            bundle: AppShellResources.strings,
+                            comment: "Accessibility hint of the Retry button.")
+  }
+  static var loading: LocalizedStringResource {
+    LocalizedStringResource("state.loading", defaultValue: "Loading",
+                            bundle: AppShellResources.strings,
+                            comment: "Content is loading.")
+  }
+  static var emptyTitle: LocalizedStringResource {
+    LocalizedStringResource("state.empty.title", defaultValue: "Nothing to show",
+                            bundle: AppShellResources.strings,
+                            comment: "Empty state title.")
+  }
+  static var emptyMessage: LocalizedStringResource {
+    LocalizedStringResource("state.empty.message", defaultValue: "There's no data here yet.",
+                            bundle: AppShellResources.strings,
+                            comment: "Empty state message.")
+  }
+  static var errorTitle: LocalizedStringResource {
+    LocalizedStringResource("state.error.title", defaultValue: "Something went wrong",
+                            bundle: AppShellResources.strings,
+                            comment: "Generic error title, shown only for an unexpected failure.")
+  }
+  static func unhealthyBundle(_ message: String) -> LocalizedStringResource {
+    LocalizedStringResource("banner.unhealthy.bundle", defaultValue: "The estate bundle failed to load: \(message)",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message: the estate bundle failed. The argument is the server's own message, shown verbatim.")
+  }
+  static func unhealthyAPI(_ message: String) -> LocalizedStringResource {
+    LocalizedStringResource("banner.unhealthy.api", defaultValue: "The server reported an error: \(message)",
+                            bundle: AppShellResources.strings,
+                            comment: "Banner message: the server reported an error. The argument is the server's own message, shown verbatim.")
+  }
+  static func lastUpdated(_ age: String) -> LocalizedStringResource {
+    LocalizedStringResource("lastUpdated %@", defaultValue: "Last updated \(age)",
+                            bundle: AppShellResources.strings,
+                            comment: "Relative age of the last data, e.g. 'Last updated 20 seconds ago'.")
+  }
+
+  /// The unhealthy message for `reason`. An empty or whitespace-only server message uses the `noDetail` text.
+  static func unhealthyMessage(_ reason: UnhealthyReason) -> LocalizedStringResource {
+    switch reason {
+    case .bundle(_, let message):
+      isBlank(message) ? unhealthyBundleNoDetail : unhealthyBundle(message)
+    case .api(_, let message):
+      isBlank(message) ? unhealthyAPINoDetail : unhealthyAPI(message)
+    case .decoding:
+      unhealthyDecoding
+    case .nonPulse:
+      unhealthyNonPulse
+    }
+  }
+
+  private static func isBlank(_ text: String) -> Bool {
+    text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 }
