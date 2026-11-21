@@ -48,6 +48,14 @@ public struct DecodingDiagnostics: Sendable, Equatable, CustomStringConvertible 
   public let codingPath: String
   /// `typeMismatch`, `valueNotFound`, `keyNotFound` or `dataCorrupted`, plus the expected type name.
   public let kind: String
+
+  /// Creates diagnostics from already-rendered parts. Callers outside PulseKit (test fakes of a connection) use it to
+  /// stand in for a decode failure.
+  public init(operation: ContractOperation, codingPath: String, kind: String) {
+    self.operation = operation
+    self.codingPath = codingPath
+    self.kind = kind
+  }
 }
 
 extension DecodingDiagnostics {
