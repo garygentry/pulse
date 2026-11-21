@@ -4,8 +4,8 @@ import PulseTestSupport
 
 @Suite struct ModuleScaffoldTests {
   @Test("PulseMock links into its test target")
-  func pulseMockLinks() {
+  func pulseMockLinks() throws {
     #expect(FixtureCatalog.environmentKey == "PULSE_CONTRACT_DIR")
-    #expect(SourceTree.appRoot().lastPathComponent == "ios")
+    #expect(try SourceTree.root().lastPathComponent == "ios")
   }
 }
