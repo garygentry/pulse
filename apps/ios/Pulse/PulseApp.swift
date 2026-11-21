@@ -18,7 +18,8 @@ final class ShellGraph {
     store = ConnectionStore(transport: .httpsOnly)
     routes = RouteRegistry()
     sections = SectionRegistry()
-    for section in AppSection.allCases {
+    sections.register(.overview) { HomePlaceholderView() }
+    for section in AppSection.allCases where section != .overview {
       sections.register(section) { SectionPlaceholderView(section) }
     }
     router = Router(store: store, routes: routes)

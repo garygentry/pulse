@@ -517,6 +517,102 @@
         }
       }
     },
+    "home.capabilities" : {
+      "comment" : "Home row label: the optional features the server offers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capabilities"
+          }
+        }
+      }
+    },
+    "home.contract" : {
+      "comment" : "Home row label: the contract version the server speaks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contract version"
+          }
+        }
+      }
+    },
+    "home.lastEvent %@" : {
+      "comment" : "Home row: when the last live event arrived. The argument is a time, e.g. 10:30:05.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last event at %@"
+          }
+        }
+      }
+    },
+    "home.lastEvent.never" : {
+      "comment" : "Home row: no live event has arrived from this server yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No live event yet"
+          }
+        }
+      }
+    },
+    "home.refreshed %@" : {
+      "comment" : "Home row: when the overview was last fetched. The argument is a time, e.g. 10:30:05.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview refreshed at %@"
+          }
+        }
+      }
+    },
+    "home.refreshed.never" : {
+      "comment" : "Home row: the overview has not been fetched from this server yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview not refreshed yet"
+          }
+        }
+      }
+    },
+    "home.value.none" : {
+      "comment" : "Home row value: the server offers no optional features.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "home.value.unknown" : {
+      "comment" : "Home row value: the server has not reported this yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
     "lastUpdated %@" : {
       "comment" : "Relative age of the last data, e.g. 'Last updated 20 seconds ago'.",
       "extractionState" : "manual",
