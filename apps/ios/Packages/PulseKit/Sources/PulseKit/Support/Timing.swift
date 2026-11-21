@@ -1,3 +1,5 @@
+import Foundation
+
 /// Every duration the feature uses. Tests inject a clock; they never edit these.
 public enum Timing {
   /// No tick and no heartbeat for this long ⇒ stale. Three 5 s keep-alives.
@@ -20,4 +22,12 @@ public enum Timing {
   public static let removalCleanup: Duration = .seconds(5)
   /// Scanner ignores a repeat of the same rejected payload for this long.
   public static let scanDebounce: Duration = .seconds(2)
+}
+
+extension Duration {
+  /// This duration in seconds, for Foundation APIs that take `TimeInterval`.
+  var timeInterval: TimeInterval {
+    let c = components
+    return TimeInterval(c.seconds) + TimeInterval(c.attoseconds) / 1e18
+  }
 }

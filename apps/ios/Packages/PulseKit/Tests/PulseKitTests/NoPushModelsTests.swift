@@ -17,5 +17,6 @@ struct NoPushModelsTests {
     }
     let pushDir = try SourceTree.root().appending(path: "Packages/PulseKit/Sources/PulseKit/Push").path
     #expect(!FileManager.default.fileExists(atPath: pushDir))
+    #expect(!ContractOperation.allCases.contains { $0.rawValue.contains("push") })
   }
 }
