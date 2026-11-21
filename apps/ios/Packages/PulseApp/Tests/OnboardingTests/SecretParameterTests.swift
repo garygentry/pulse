@@ -33,4 +33,31 @@ struct SecretParameterTests {
     #expect(!(s is any Hashable))
     #expect(!(s is any CustomPlaygroundDisplayConvertible))
   }
+
+  /// Compile-time half of the check: `NonConformance` (below) makes each call ambiguous, so this file stops
+  /// compiling if `SecretParameter` ever gains one of these conformances.
+  @Test func nonConformanceIsCheckedAtCompileTime() {
+    NonConformance.notEncodable(SecretParameter.self)
+    NonConformance.notDecodable(SecretParameter.self)
+    NonConformance.notEquatable(SecretParameter.self)
+    NonConformance.notHashable(SecretParameter.self)
+  }
 }
+
+/// A static assertion helper. Each name has two overloads, one constrained to `Probe` and one to the protocol the
+/// type must NOT adopt. Neither constraint is more specific than the other, so for a type that conforms to both the
+/// call is ambiguous and the build fails ("ambiguous use of 'notEncodable'"). For a `Probe`-only type the call
+/// resolves to the `Probe` overload and does nothing.
+enum NonConformance {
+  protocol Probe {}
+  static func notEncodable<T: Probe>(_: T.Type) {}
+  static func notEncodable<T: Encodable>(_: T.Type) {}
+  static func notDecodable<T: Probe>(_: T.Type) {}
+  static func notDecodable<T: Decodable>(_: T.Type) {}
+  static func notEquatable<T: Probe>(_: T.Type) {}
+  static func notEquatable<T: Equatable>(_: T.Type) {}
+  static func notHashable<T: Probe>(_: T.Type) {}
+  static func notHashable<T: Hashable>(_: T.Type) {}
+}
+
+extension SecretParameter: NonConformance.Probe {}

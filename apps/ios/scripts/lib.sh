@@ -126,6 +126,15 @@ pulse_resolve_destination() {
   fi
 }
 
+# pulse_coverage_percent TARGET < "$(xcrun xccov view --report --only-targets X.xcresult)"
+# Prints TARGET's line-coverage percentage without the % sign (e.g. 72.40), or nothing when TARGET has no row.
+# xccov rows read "<id> <target> <files> <percent>% (<covered>/<executable>)" after two header lines. The name column
+# is compared with its extension removed, so the test bundles (PulseKitTests.xctest, ConnectionStoreTests.xctest)
+# never match their framework's name.
+pulse_coverage_percent() {
+  awk -v t="$1" 'NR > 2 { n = $2; sub(/\.[^.]*$/, "", n); if (n == t) { for (i = 3; i <= NF; i++) if ($i ~ /%$/) { sub(/%$/, "", $i); print $i; exit } } }'
+}
+
 # pulse_xcodebuild ACTION [ARGS...] — xcodebuild with the shared project, scheme, DerivedData and
 # signing-free settings. Never signs: every caller in this tree is unsigned.
 pulse_xcodebuild() {

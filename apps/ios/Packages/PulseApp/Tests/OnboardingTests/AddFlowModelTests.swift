@@ -476,4 +476,35 @@ struct OnboardingCoordinatorTests {
     #expect(external.phase == .confirming(.init(baseURL: F.other, origin: .external, match: .new)))
     #expect(s.store.addCalls.count == 1)            // only the confirmed one
   }
+
+  @Test("isPresentingConfirmation tracks the active flow through checking and deciding")
+  func presentingAcrossCheckingAndDeciding() async throws {
+    let s = make(probe: FakeProbe(.failure(.unreachable(.refused))))
+    let active = s.coordinator.makeFlow(mode: .addFromSettings) { _ in }
+    s.coordinator.activeFlow = active
+    #expect(active.phase == .choosing)
+    #expect(!s.coordinator.isPresentingConfirmation)          // choosing: no sheet
+    active.receive(.base(F.base))
+    #expect(s.coordinator.isPresentingConfirmation)           // confirming
+    active.confirm()
+    #expect(active.phase.isChecking)
+    #expect(s.coordinator.isPresentingConfirmation)           // checking: the sheet stays up
+    #expect(await settle { !active.phase.isChecking })
+    guard case .deciding = active.phase else { Issue.record("expected deciding, got \(active.phase)"); return }
+    #expect(s.coordinator.isPresentingConfirmation)           // deciding: save-anyway sheet
+    active.cancel()
+    #expect(active.phase.isFinished)
+    #expect(!s.coordinator.isPresentingConfirmation)          // finished: no sheet
+  }
+
+  @Test("isPresentingConfirmation stays true while an external flow checks")
+  func presentingWhileExternalChecks() throws {
+    let s = make(probe: FakeProbe(.success(F.session()), suspendUntilCancelled: true))
+    s.coordinator.presentConnectLink(F.link(), origin: .external)
+    let flow = try #require(s.coordinator.externalFlow)
+    flow.confirm()
+    #expect(flow.phase.isChecking)
+    #expect(s.coordinator.isPresentingConfirmation)
+    flow.cancel()
+  }
 }

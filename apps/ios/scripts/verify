@@ -190,13 +190,9 @@ coverage_report() {
     return 0
   fi
   printf '%s\n' "$report" | awk 'NR <= 2 || /PulseKit|ConnectionStore/'
-  # xccov rows read "<id> <target> <files> <percent>% (<covered>/<executable>)". Match the framework targets by the
-  # name column with its extension removed, so the test bundles (PulseKitTests.xctest, ConnectionStoreTests.xctest)
-  # never match.
   local name pct
   for name in PulseKit ConnectionStore; do
-    pct="$(printf '%s\n' "$report" \
-      | awk -v t="$name" 'NR > 2 { n = $2; sub(/\.[^.]*$/, "", n); if (n == t) { for (i = 3; i <= NF; i++) if ($i ~ /%$/) { sub(/%$/, "", $i); print $i; exit } } }')"
+    pct="$(printf '%s\n' "$report" | pulse_coverage_percent "$name")"
     if [ -z "$pct" ]; then
       pulse_warn "coverage for $name not found in apps/ios/$1 (not gated)"
     elif awk -v p="$pct" -v t="$COVERAGE_TARGET_PERCENT" 'BEGIN { exit !(p + 0 < t + 0) }'; then

@@ -133,6 +133,99 @@ struct ConnectionStoreBehaviourTests {
     #expect(h.ledger.count { if case .openStream = $0 { true } else { false } } == 1)
   }
 
+  @Test("A refused close keeps the held stream; retry, path changes and a compatible handshake bring it forward")
+  func refusedCloseKeepsHeldStream() async throws {
+    let h = StoreHarness(servers: [1])
+    await h.launch()
+    #expect(await h.waitLive(1))
+    let a = try #require(h.fake(1))
+    let closes = h.ledger.count { $0 == .closeStreamReturned(url1) }
+    a.send(.closed(.failed(.unreachable(.refused))))
+    #expect(await h.settle { h.store.machine?.stream == .reconnecting })
+    #expect(h.store.streamHeld)
+    #expect(a.hasStream)
+    #expect(h.ledger.count { $0 == .closeStreamReturned(url1) } == closes)
+
+    h.store.retry()
+    #expect(await h.settle { h.ledger.count { $0 == .handshake(url1) } == 2 })
+    // One from the operator retry, one from the compatible handshake that follows it.
+    #expect(await h.settle { h.ledger.count { $0 == .bringForward(url1) } >= 2 })
+    let forwards = h.ledger.count { $0 == .bringForward(url1) }
+    h.store.pathChanged(NetworkPathSnapshot(isSatisfied: true, isExpensive: false, interfaces: ["en0"]))
+    h.store.pathChanged(NetworkPathSnapshot(isSatisfied: true, isExpensive: false, interfaces: ["pdp_ip0"]))
+    #expect(await h.settle { h.ledger.count { $0 == .bringForward(url1) } > forwards })
+
+    // Time passing (any retry timer) never replaces the held stream either.
+    await h.clock.advance(by: .seconds(60))
+    for _ in 0..<500 { await Task.yield() }
+    #expect(h.ledger.count { Self.isOpen($0, url1) } == 1)
+    #expect(h.ledger.count { $0 == .closeStreamReturned(url1) } == closes)
+    #expect(h.store.streamHeld)
+  }
+
+  @Test("After a refused close, openStream is called again only after incompatible → compatible")
+  func reopenOnlyAfterIncompatibleToCompatible() async throws {
+    let h = StoreHarness(servers: [1])
+    await h.launch()
+    #expect(await h.waitLive(1))
+    let a = try #require(h.fake(1))
+    a.send(.closed(.failed(.unreachable(.refused))))
+    #expect(await h.settle { h.store.machine?.stream == .reconnecting })
+
+    let closes = h.ledger.count { $0 == .closeStreamReturned(url1) }
+    a.update { $0.handshake = .incompatible(.updateApp) }
+    h.store.retry()
+    #expect(await h.settle { if case .incompatible = h.store.state { true } else { false } })
+    #expect(await h.settle { h.ledger.count { $0 == .closeStreamReturned(url1) } == closes + 1 })
+    #expect(h.ledger.count { Self.isOpen($0, url1) } == 1)   // incompatible closes, never reopens
+
+    a.update { $0.handshake = .compatible(capabilities: []) }
+    h.store.retry()
+    #expect(await h.settle { h.store.machine?.stream != .closed })
+    if h.store.machine?.stream == .pendingOpen {
+      #expect(h.ledger.count { Self.isOpen($0, url1) } == 1)  // deferred until the floor has passed
+    }
+    // Step time forward (the deferred-open timer may register after any single advance) until the reopen.
+    for _ in 0..<30 where h.ledger.count({ Self.isOpen($0, url1) }) < 2 {
+      await h.clock.advance(by: .seconds(1))
+      _ = await h.settle { h.ledger.count { Self.isOpen($0, url1) } == 2 }
+    }
+    #expect(h.ledger.count { Self.isOpen($0, url1) } == 2)
+    #expect(h.ledger.maxOpenStreams == 1)
+  }
+
+  @Test("After a refused close, a switch away and back, or background → foreground, opens a new stream")
+  func reopenAfterSwitchAndForeground() async throws {
+    let h = StoreHarness(servers: [1, 2])
+    await h.launch()
+    #expect(await h.waitLive(1))
+    let a = try #require(h.fake(1))
+    a.send(.closed(.failed(.unreachable(.refused))))
+    #expect(await h.settle { h.store.machine?.stream == .reconnecting })
+    let closes = h.ledger.count { $0 == .closeStreamReturned(url1) }
+
+    await h.store.switchTo(try #require(h.id(2)))
+    #expect(await h.settle { h.ledger.count { Self.isOpen($0, url2) } == 1 })
+    #expect(h.ledger.count { $0 == .closeStreamReturned(url1) } == closes + 1)
+    await h.store.switchTo(try #require(h.id(1)))
+    #expect(await h.settle { h.ledger.count { Self.isOpen($0, url1) } == 2 })
+
+    let b = try #require(h.fake(1))
+    #expect(await h.settle { b.hasStream })
+    b.send(.closed(.failed(.unreachable(.refused))))
+    #expect(await h.settle { h.store.machine?.stream == .reconnecting })
+    h.store.sceneDidEnterBackground()
+    #expect(await h.settle { !h.store.streamHeld })
+    #expect(h.ledger.count { Self.isOpen($0, url1) } == 2)
+    h.store.sceneDidBecomeActive()
+    #expect(await h.settle { h.ledger.count { Self.isOpen($0, url1) } == 3 })
+    #expect(h.ledger.maxOpenStreams == 1)
+  }
+
+  static func isOpen(_ call: ConnectionCall, _ url: URL) -> Bool {
+    if case .openStream(let u, _) = call { u == url } else { false }
+  }
+
   // MARK: Scene lifecycle
 
   @Test("Background closes the stream and leaves no timer or in-flight task; foreground reopens without a floor wait")
