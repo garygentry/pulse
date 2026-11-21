@@ -1,7 +1,918 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "addServer.title" : {
+      "comment" : "Add-server flow title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add server"
+          }
+        }
+      }
+    },
+    "camera.denied.body" : {
+      "comment" : "Camera card body when permission was denied.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To scan a connect code, allow camera access for Pulse in Settings. You can also enter the server's address."
+          }
+        }
+      }
+    },
+    "camera.denied.title" : {
+      "comment" : "Camera card title when permission was denied.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access is off"
+          }
+        }
+      }
+    },
+    "camera.failed.action" : {
+      "comment" : "Button: retry starting the camera.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "camera.failed.body" : {
+      "comment" : "Camera card body when the camera failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera couldn't start. Try again, or enter the server's address."
+          }
+        }
+      }
+    },
+    "camera.interrupted" : {
+      "comment" : "Overlay while the camera is interrupted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera is in use elsewhere. Scanning resumes when it's free."
+          }
+        }
+      }
+    },
+    "camera.notDetermined.action" : {
+      "comment" : "Button: ask for camera permission.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow camera"
+          }
+        }
+      }
+    },
+    "camera.notDetermined.body" : {
+      "comment" : "Camera card body before permission is asked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse uses the camera only to read the connect code your Pulse server shows."
+          }
+        }
+      }
+    },
+    "camera.notDetermined.title" : {
+      "comment" : "Camera card title before permission is asked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan a connect code"
+          }
+        }
+      }
+    },
+    "camera.openSettings" : {
+      "comment" : "Button: open the Settings app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "camera.restricted.body" : {
+      "comment" : "Camera card body when access is restricted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access is restricted on this iPhone, for example by Screen Time or a device profile. Check Settings, or enter the server's address."
+          }
+        }
+      }
+    },
+    "camera.restricted.title" : {
+      "comment" : "Camera card title when access is restricted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access is restricted"
+          }
+        }
+      }
+    },
+    "camera.unavailable.body" : {
+      "comment" : "Camera card body when no camera exists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse can't find a camera to use. Enter the server's address instead."
+          }
+        }
+      }
+    },
+    "camera.unavailable.title" : {
+      "comment" : "Camera card title when no camera exists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No camera available"
+          }
+        }
+      }
+    },
+    "common.cancel" : {
+      "comment" : "Button: cancel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "confirm.action.add" : {
+      "comment" : "Button: add the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        }
+      }
+    },
+    "confirm.action.continue" : {
+      "comment" : "Button: continue with the active server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "confirm.action.switch" : {
+      "comment" : "Button: switch to the saved server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch"
+          }
+        }
+      }
+    },
+    "confirm.address.label" : {
+      "comment" : "Label for the address in the confirm sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address"
+          }
+        }
+      }
+    },
+    "confirm.body.external" : {
+      "comment" : "Confirm sheet explanation for external links.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A link asked Pulse to connect to this server. Check the address before you continue."
+          }
+        }
+      }
+    },
+    "confirm.checking" : {
+      "comment" : "Shown while the add handshake runs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking the server…"
+          }
+        }
+      }
+    },
+    "confirm.status.active" : {
+      "comment" : "Confirm sheet status: the address is the active server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the server you're using now."
+          }
+        }
+      }
+    },
+    "confirm.status.new" : {
+      "comment" : "Confirm sheet status: the address is not saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New server"
+          }
+        }
+      }
+    },
+    "confirm.status.saved %@" : {
+      "comment" : "Confirm sheet status: the address is saved under this nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already saved as %@"
+          }
+        }
+      }
+    },
+    "confirm.title.add" : {
+      "comment" : "Confirm sheet title for in-app adds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add this server?"
+          }
+        }
+      }
+    },
+    "confirm.title.external" : {
+      "comment" : "Confirm sheet title for external links.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open this Pulse server?"
+          }
+        }
+      }
+    },
+    "manualEntry.action.continue" : {
+      "comment" : "Button: validate the typed address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "manualEntry.field.label" : {
+      "comment" : "Manual entry field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server address"
+          }
+        }
+      }
+    },
+    "manualEntry.field.prompt" : {
+      "comment" : "Manual entry field placeholder (a placeholder host).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pulse.example.com"
+          }
+        }
+      }
+    },
+    "manualEntry.footer" : {
+      "comment" : "Manual entry footer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the server's address, or paste a pulse://connect link. Pulse uses HTTPS."
+          }
+        }
+      }
+    },
+    "manualEntry.title" : {
+      "comment" : "Manual entry screen title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter address"
+          }
+        }
+      }
+    },
+    "onboarding.action.enterAddress" : {
+      "comment" : "Button: open manual address entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter address"
+          }
+        }
+      }
+    },
+    "onboarding.address.credentials.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address includes a user name or password."
+          }
+        }
+      }
+    },
+    "onboarding.address.credentials.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the part before the @. Pulse doesn't send credentials to the server."
+          }
+        }
+      }
+    },
+    "onboarding.address.loopback.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That address points at this iPhone, not at a Pulse server."
+          }
+        }
+      }
+    },
+    "onboarding.address.loopback.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the server's address on your network, such as pulse.example.com. localhost and loopback addresses can't be used."
+          }
+        }
+      }
+    },
+    "onboarding.address.notHTTPS.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address doesn't use HTTPS."
+          }
+        }
+      }
+    },
+    "onboarding.address.notHTTPS.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse connects only over HTTPS. Use https://, or leave the scheme out."
+          }
+        }
+      }
+    },
+    "onboarding.address.unparseable.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That doesn't look like a server address."
+          }
+        }
+      }
+    },
+    "onboarding.address.unparseable.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter an address such as pulse.example.com or https://pulse.example.com."
+          }
+        }
+      }
+    },
+    "onboarding.failure.bundle.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server answered, but its estate bundle failed to load."
+          }
+        }
+      }
+    },
+    "onboarding.failure.bundle.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save it anyway to see its state, or fix the bundle on the server."
+          }
+        }
+      }
+    },
+    "onboarding.failure.certificate.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone doesn't trust the server's certificate."
+          }
+        }
+      }
+    },
+    "onboarding.failure.certificate.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse never bypasses certificates. Give the server a certificate this iPhone trusts. You can save it anyway and fix it later."
+          }
+        }
+      }
+    },
+    "onboarding.failure.decoding.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server's response couldn't be read."
+          }
+        }
+      }
+    },
+    "onboarding.failure.decoding.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server may run a different Pulse version. Save it anyway, or check the server."
+          }
+        }
+      }
+    },
+    "onboarding.failure.nonPulse.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server responded with an authentication or non-Pulse page."
+          }
+        }
+      }
+    },
+    "onboarding.failure.nonPulse.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that the address points at Pulse itself, not a sign-in page or another app."
+          }
+        }
+      }
+    },
+    "onboarding.failure.nonPulseReason.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server responded with an authentication or non-Pulse page."
+          }
+        }
+      }
+    },
+    "onboarding.failure.nonPulseReason.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that the address points at Pulse itself, not a sign-in page or another app."
+          }
+        }
+      }
+    },
+    "onboarding.failure.notReady.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is starting."
+          }
+        }
+      }
+    },
+    "onboarding.failure.notReady.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save it anyway and Pulse will connect when it's ready."
+          }
+        }
+      }
+    },
+    "onboarding.failure.unhealthy.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server answered but reported a problem."
+          }
+        }
+      }
+    },
+    "onboarding.failure.unhealthy.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save it anyway to see its state, or fix the server and try again."
+          }
+        }
+      }
+    },
+    "onboarding.failure.unreachable.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't reach the server."
+          }
+        }
+      }
+    },
+    "onboarding.failure.unreachable.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If it's on a private network you're not on right now, save it anyway and Pulse will connect when you're back."
+          }
+        }
+      }
+    },
+    "onboarding.link.malformedURL.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server address in this connect code can't be used. It may be malformed, include a user name or password, or point at this iPhone."
+          }
+        }
+      }
+    },
+    "onboarding.link.malformedURL.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a new code on your server's Connect screen, or enter the server's address."
+          }
+        }
+      }
+    },
+    "onboarding.link.missingURL.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This connect code doesn't include a server address."
+          }
+        }
+      }
+    },
+    "onboarding.link.missingURL.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a new code on your server's Connect screen, or enter the server's address."
+          }
+        }
+      }
+    },
+    "onboarding.link.notHTTPS.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server address in this connect code doesn't use HTTPS."
+          }
+        }
+      }
+    },
+    "onboarding.link.notHTTPS.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse connects only over HTTPS. Serve Pulse over HTTPS, then make a new code."
+          }
+        }
+      }
+    },
+    "onboarding.link.unsupportedVersion.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This connect code uses a format this version of Pulse doesn't support."
+          }
+        }
+      }
+    },
+    "onboarding.link.unsupportedVersion.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Pulse, or make a new code on your server's Connect screen."
+          }
+        }
+      }
+    },
+    "onboarding.link.wrongScheme.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't a Pulse connect link."
+          }
+        }
+      }
+    },
+    "onboarding.link.wrongScheme.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A connect link starts with pulse://connect. Copy it again from your Pulse server's Connect screen, or enter the server's address."
+          }
+        }
+      }
+    },
+    "onboarding.link.wrongScheme.scan.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't a Pulse connect code."
+          }
+        }
+      }
+    },
+    "onboarding.link.wrongScheme.scan.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the code on your Pulse server's Connect screen."
+          }
+        }
+      }
+    },
+    "onboarding.save.failed.cause" : {
+      "comment" : "Rejection cause: what is wrong.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't save the server."
+          }
+        }
+      }
+    },
+    "onboarding.save.failed.fix" : {
+      "comment" : "Rejection fix: what to do about it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again. If it keeps happening, restart Pulse."
+          }
+        }
+      }
+    },
+    "onboarding.subtitle" : {
+      "comment" : "First-run screen explanation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the connect code on your Pulse server's Connect screen, or enter its address."
+          }
+        }
+      }
+    },
+    "onboarding.title" : {
+      "comment" : "First-run screen title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to Pulse"
+          }
+        }
+      }
+    },
+    "saveAnyway.action.save" : {
+      "comment" : "Button: save the server despite the failed check.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save anyway"
+          }
+        }
+      }
+    },
+    "saveAnyway.title" : {
+      "comment" : "Save-anyway sheet title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't confirm this server"
+          }
+        }
+      }
+    },
+    "scan.hint" : {
+      "comment" : "Hint under the viewfinder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point the camera at the connect code."
+          }
+        }
+      }
+    },
+    "scan.viewfinder.label" : {
+      "comment" : "VoiceOver label for the viewfinder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera viewfinder. Point it at a Pulse connect code."
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }
