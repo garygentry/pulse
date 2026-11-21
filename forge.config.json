@@ -19,5 +19,14 @@
   "contextWarnThreshold": 0.7,
   "autoVerify": true,
   "autoVerifyStages": {},
-  "autoFix": false
+  "autoFix": false,
+  "workspaces": [
+    {
+      "name": "ios",
+      "path": "apps/ios",
+      "stack": "swift",
+      "typeCheckCommand": "apps/ios/scripts/verify --build-only",
+      "testCommand": "apps/ios/scripts/verify"
+    }
+  ]
 }
