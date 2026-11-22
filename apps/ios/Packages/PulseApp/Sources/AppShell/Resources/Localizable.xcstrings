@@ -985,6 +985,18 @@
         }
       }
     },
+    "status.alertInterval.failed" : {
+      "comment" : "History interval that failed to evaluate. Must equal the web ALERT_INTERVAL label (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        }
+      }
+    },
     "status.alertSeverity.critical" : {
       "comment" : "Alert severity critical. Must equal the web ALERT_SEVERITY label (pinned).",
       "extractionState" : "manual",
@@ -1041,6 +1053,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suppressed"
+          }
+        }
+      }
+    },
+    "status.availability.current" : {
+      "comment" : "Part marker: the data source is current. Must equal the web AVAILABILITY_LABEL (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current"
+          }
+        }
+      }
+    },
+    "status.availability.notConfigured" : {
+      "comment" : "Part marker: the data source is not configured. Must equal the web AVAILABILITY_LABEL (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not configured"
+          }
+        }
+      }
+    },
+    "status.availability.stale" : {
+      "comment" : "Part marker: the data source is stale. Must equal the web AVAILABILITY_LABEL (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stale"
+          }
+        }
+      }
+    },
+    "status.availability.unavailable" : {
+      "comment" : "Part marker: the data source is unavailable. Must equal the web AVAILABILITY_LABEL (pinned).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        }
+      }
+    },
+    "status.silence.active" : {
+      "comment" : "Silence state: the silence is in effect.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        }
+      }
+    },
+    "status.silence.expired" : {
+      "comment" : "Silence state: the silence has ended.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        }
+      }
+    },
+    "status.silence.pending" : {
+      "comment" : "Silence state: the silence starts in the future.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
           }
         }
       }

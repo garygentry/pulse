@@ -64,6 +64,46 @@ enum ShellStrings {
                             bundle: AppShellResources.strings,
                             comment: "Alert state: silenced or inhibited. Must equal the web ALERT_STATE label (pinned).")
   }
+  static var intervalFailed: LocalizedStringResource {
+    LocalizedStringResource("status.alertInterval.failed", defaultValue: "Failed",
+                            bundle: AppShellResources.strings,
+                            comment: "History interval that failed to evaluate. Must equal the web ALERT_INTERVAL label (pinned).")
+  }
+  static var availabilityCurrent: LocalizedStringResource {
+    LocalizedStringResource("status.availability.current", defaultValue: "Current",
+                            bundle: AppShellResources.strings,
+                            comment: "Part marker: the data source is current. Must equal the web AVAILABILITY_LABEL (pinned).")
+  }
+  static var availabilityStale: LocalizedStringResource {
+    LocalizedStringResource("status.availability.stale", defaultValue: "Stale",
+                            bundle: AppShellResources.strings,
+                            comment: "Part marker: the data source is stale. Must equal the web AVAILABILITY_LABEL (pinned).")
+  }
+  static var availabilityUnavailable: LocalizedStringResource {
+    LocalizedStringResource("status.availability.unavailable", defaultValue: "Unavailable",
+                            bundle: AppShellResources.strings,
+                            comment: "Part marker: the data source is unavailable. Must equal the web AVAILABILITY_LABEL (pinned).")
+  }
+  static var availabilityNotConfigured: LocalizedStringResource {
+    LocalizedStringResource("status.availability.notConfigured", defaultValue: "Not configured",
+                            bundle: AppShellResources.strings,
+                            comment: "Part marker: the data source is not configured. Must equal the web AVAILABILITY_LABEL (pinned).")
+  }
+  static var silenceActive: LocalizedStringResource {
+    LocalizedStringResource("status.silence.active", defaultValue: "Active",
+                            bundle: AppShellResources.strings,
+                            comment: "Silence state: the silence is in effect.")
+  }
+  static var silencePending: LocalizedStringResource {
+    LocalizedStringResource("status.silence.pending", defaultValue: "Pending",
+                            bundle: AppShellResources.strings,
+                            comment: "Silence state: the silence starts in the future.")
+  }
+  static var silenceExpired: LocalizedStringResource {
+    LocalizedStringResource("status.silence.expired", defaultValue: "Expired",
+                            bundle: AppShellResources.strings,
+                            comment: "Silence state: the silence has ended.")
+  }
   static var stateConnecting: LocalizedStringResource {
     LocalizedStringResource("connection.loading", defaultValue: "Connecting",
                             bundle: AppShellResources.strings,

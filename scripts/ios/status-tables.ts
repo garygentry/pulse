@@ -11,13 +11,40 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { type StatusMap, type StatusPresentation, type Tone, TONES } from "../../apps/web/src/client/ui/lib/status";
-import { ALERT_SEVERITY, ALERT_STATE, TARGET_STATUS } from "../../apps/web/src/client/ui/status/index";
+import {
+  COVERAGE_STATUS,
+  DIFF_STATUS,
+  FINDING_SEVERITY_STATUS,
+  HEALTH_STATUS,
+  RULE_HEALTH_STATUS,
+  SCRAPE_HEALTH_STATUS,
+  SWIM_ROW_STATUS,
+} from "../../apps/web/src/client/status/target-status";
+import { ALERT_INTERVAL, ALERT_SEVERITY, ALERT_STATE, TARGET_STATUS } from "../../apps/web/src/client/ui/status/index";
 
 /** Repository-relative output path. */
 export const OUTPUT_PATH = "apps/ios/Packages/PulseApp/Sources/AppShell/Resources/web-status-tables.json";
 
 /** Bumped only if the JSON shape changes; `StatusTableParityTests` asserts it. */
-export const FORMAT_VERSION = 1 as const;
+export const FORMAT_VERSION = 2 as const;
+
+/**
+ * The web indirection maps the pin carries, by Swift function name. Excluded on purpose: `HEALTH_TO_STATUS` (the
+ * same object as `HEALTH_STATUS`), `SEVERITY_STATUS`/`severityToStatus` (the app presents severity through
+ * `ALERT_SEVERITY`), `ACTION_STATE_STATUS` and `PROPOSAL_STATE_STATUS` (writes, out of scope for the app).
+ */
+export const INDIRECTION_SOURCES = {
+  health: HEALTH_STATUS,
+  ruleHealth: RULE_HEALTH_STATUS,
+  coverage: COVERAGE_STATUS,
+  declaredScrape: DIFF_STATUS,
+  scrapeHealth: SCRAPE_HEALTH_STATUS,
+  findingSeverity: FINDING_SEVERITY_STATUS,
+  swimRow: SWIM_ROW_STATUS,
+} as const;
+
+/** The name of one pinned indirection. */
+export type IndirectionName = keyof typeof INDIRECTION_SOURCES;
 
 /** The failure message of the freshness test and of `--check`. */
 export const DRIFT_MESSAGE =
@@ -38,14 +65,17 @@ export interface PinnedEntry {
   readonly variant: PinnedVariant;
 }
 
-/** The whole pinned document. */
+/** The whole pinned document, version 2. */
 export interface PinnedTables {
   readonly formatVersion: typeof FORMAT_VERSION;
   readonly maps: {
+    readonly alertInterval: Readonly<Record<string, PinnedEntry>>;
     readonly alertSeverity: Readonly<Record<string, PinnedEntry>>;
     readonly alertState: Readonly<Record<string, PinnedEntry>>;
     readonly targetStatus: Readonly<Record<string, PinnedEntry>>;
   };
+  /** Domain value → `targetStatus` key. */
+  readonly indirections: { readonly [N in IndirectionName]: Readonly<Record<string, string>> };
 }
 
 /** A web entry the pin cannot represent. */
@@ -77,6 +107,21 @@ function pinMap<S extends string>(name: string, map: StatusMap<S>): Record<strin
   return out;
 }
 
+/** Pins one indirection. Throws `StatusTablesError` for an integer-like key or a value that is not a
+ *  `TARGET_STATUS` key. */
+function pinIndirection(name: IndirectionName, map: Readonly<Record<string, string>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of Object.keys(map).sort(compareCodeUnits)) {
+    if (/^\d+$/.test(key)) throw new StatusTablesError(`${name}.${key}: integer-like keys break key ordering`);
+    const value = map[key];
+    if (value === undefined || !Object.hasOwn(TARGET_STATUS, value)) {
+      throw new StatusTablesError(`${name}.${key}: "${String(value)}" is not a targetStatus key`);
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
 /** Recursively rebuilds objects with sorted keys; arrays and scalars pass through. */
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
@@ -95,10 +140,16 @@ export function buildStatusTables(): PinnedTables {
   return {
     formatVersion: FORMAT_VERSION,
     maps: {
+      alertInterval: pinMap("alertInterval", ALERT_INTERVAL),
       alertSeverity: pinMap("alertSeverity", ALERT_SEVERITY),
       alertState: pinMap("alertState", ALERT_STATE),
       targetStatus: pinMap("targetStatus", TARGET_STATUS),
     },
+    indirections: Object.fromEntries(
+      (Object.keys(INDIRECTION_SOURCES) as IndirectionName[])
+        .sort(compareCodeUnits)
+        .map((name) => [name, pinIndirection(name, INDIRECTION_SOURCES[name])]),
+    ) as PinnedTables["indirections"],
   };
 }
 

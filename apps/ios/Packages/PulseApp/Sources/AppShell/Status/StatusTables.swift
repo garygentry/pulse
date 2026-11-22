@@ -21,6 +21,18 @@ public enum AlertStateKey: String, CaseIterable, Sendable, Hashable {
   }
 }
 
+/// Host coverage (the web's `HostCoverage`). Produced by MonitoringCore's inventory model and converted by raw
+/// value.
+public enum HostCoverageKey: String, CaseIterable, Sendable, Hashable {
+  case covered, gap, suppressed, unknown
+}
+
+/// A history interval's presentation key (web `AlertIntervalStatus`): a firing interval takes its lane's
+/// severity, a `failed` interval is its own state.
+public enum AlertIntervalKey: String, CaseIterable, Sendable, Hashable {
+  case critical, warning, info, unknown, failed
+}
+
 /// The one status-to-tone mapping every screen and notification uses.
 ///
 /// Each table is a Swift literal equal to the web map of the same name. `StatusTableParityTests` pins them to
@@ -97,6 +109,158 @@ public enum StatusTables {
     case .unknown: entry(AlertSeverityKey.unknown)
     case .suppressed:
       StatusTableEntry(tone: .neutral, label: ShellStrings.alertSuppressed, icon: .bell, variant: .outline)
+    }
+  }
+}
+
+extension StatusTables {
+  // MARK: Indirections (web `status/target-status.ts`). Each returns a `TargetStatus`; present it with
+  // `targetStatus(.known(_))`, so there is still one tone mapping.
+
+  /// `HEALTH_STATUS`: healthy → ok, unhealthy → critical, unknown and not-configured → unknown. An unknown wire
+  /// value resolves to `.unknown` (the `health-state` fallback) first.
+  public static func health(_ raw: OpenEnum<HealthState>) -> TargetStatus {
+    switch raw.resolved {
+    case .healthy: .ok
+    case .unhealthy: .critical
+    case .unknown, .notConfigured: .unknown
+    }
+  }
+
+  /// `RULE_HEALTH_STATUS`: healthy → ok, unhealthy → critical, unknown → unknown.
+  public static func ruleHealth(_ raw: OpenEnum<RuleHealth>) -> TargetStatus {
+    switch raw.resolved {
+    case .healthy: .ok
+    case .unhealthy: .critical
+    case .unknown: .unknown
+    }
+  }
+
+  /// `COVERAGE_STATUS`: covered → ok, gap → warning, suppressed → suppressed, unknown → unknown. Compose with the
+  /// estate staleness rule before presenting.
+  public static func coverage(_ key: HostCoverageKey) -> TargetStatus {
+    switch key {
+    case .covered: .ok
+    case .gap: .warning
+    case .suppressed: .suppressed
+    case .unknown: .unknown
+    }
+  }
+
+  /// `DIFF_STATUS`: matched and engine → ok, missing and unexpected → warning, unknown → unknown. An unknown wire
+  /// value resolves to `.unknown` (the `declared-scrape-state` fallback) first.
+  public static func declaredScrape(_ raw: OpenEnum<DeclaredScrapeState>) -> TargetStatus {
+    switch raw.resolved {
+    case .matched, .engine: .ok
+    case .missing, .unexpected: .warning
+    case .unknown: .unknown
+    }
+  }
+
+  /// `SCRAPE_HEALTH_STATUS`: up → ok, down → critical, unknown → unknown.
+  public static func scrapeHealth(_ raw: OpenEnum<DeclaredScrapeHealth>) -> TargetStatus {
+    switch raw.resolved {
+    case .up: .ok
+    case .down: .critical
+    case .unknown: .unknown
+    }
+  }
+
+  /// `FINDING_SEVERITY_STATUS`: error → critical, warning → warning, info → unknown. An unknown wire value resolves
+  /// to `info` (the `finding-severity` fallback), so it is unknown.
+  public static func findingSeverity(_ raw: OpenEnum<FindingSeverity>) -> TargetStatus {
+    switch raw.resolved {
+    case .error: .critical
+    case .warning: .warning
+    case .info: .unknown
+    }
+  }
+
+  /// `SWIM_ROW_STATUS` for a row with something firing in the window: critical → critical, warning → warning,
+  /// info and unknown → unknown. A row with nothing firing is `.ok`; the caller applies that rule.
+  public static func swimRow(_ key: AlertSeverityKey) -> TargetStatus {
+    switch key {
+    case .critical: .critical
+    case .warning: .warning
+    case .info, .unknown: .unknown
+    }
+  }
+
+  // MARK: Pinned presentation map
+
+  /// `ALERT_INTERVAL` after `alertIntervalStatusOf`: `.firing` takes the lane severity's entry; `.failed`, and an
+  /// unknown state (the `interval-state` fallback is `failed`), is neutral outline "Failed".
+  public static func interval(state: OpenEnum<IntervalState>, severity: AlertSeverityKey) -> StatusPresentation {
+    entry(intervalKey(state: state, severity: severity)).presentation
+  }
+
+  /// The `ALERT_INTERVAL` key for `interval(state:severity:)`.
+  public static func intervalKey(state: OpenEnum<IntervalState>, severity: AlertSeverityKey) -> AlertIntervalKey {
+    switch state.resolved {
+    case .failed: .failed
+    case .firing:
+      switch severity {
+      case .critical: .critical
+      case .warning: .warning
+      case .info: .info
+      case .unknown: .unknown
+      }
+    }
+  }
+
+  // MARK: App-only tables (no web status map)
+
+  /// Part markers. An unknown wire state resolves to `.unavailable` (the `availability-state` fallback).
+  public static func availability(_ state: OpenEnum<AvailabilityState>) -> StatusPresentation {
+    entry(state.resolved).presentation
+  }
+
+  /// A check result: `true` → ok, `false` → critical, `nil` (no result yet) → unknown. Never `.ok` for `nil`.
+  public static func checkResult(_ success: Bool?) -> TargetStatus {
+    switch success {
+    case true?: .ok
+    case false?: .critical
+    case nil: .unknown
+    }
+  }
+
+  /// Silence state. The web shows it as text only, so the tones are app-only. An unknown wire state resolves to
+  /// `.expired` (the `silence-state` fallback).
+  public static func silence(_ state: OpenEnum<SilenceState>) -> StatusPresentation {
+    entry(state.resolved).presentation
+  }
+
+  // MARK: Tables (internal; read by StatusTableParityTests through @testable import)
+
+  /// `ALERT_INTERVAL` is `{...ALERT_SEVERITY, failed}` on the web.
+  static func entry(_ key: AlertIntervalKey) -> StatusTableEntry {
+    switch key {
+    case .critical: entry(AlertSeverityKey.critical)
+    case .warning: entry(AlertSeverityKey.warning)
+    case .info: entry(AlertSeverityKey.info)
+    case .unknown: entry(AlertSeverityKey.unknown)
+    case .failed:
+      StatusTableEntry(tone: .neutral, label: ShellStrings.intervalFailed, icon: .circleX, variant: .outline)
+    }
+  }
+
+  static func entry(_ state: AvailabilityState) -> StatusTableEntry {
+    switch state {
+    case .current: StatusTableEntry(tone: .ok, label: ShellStrings.availabilityCurrent, icon: .circleCheck)
+    case .stale: StatusTableEntry(tone: .warn, label: ShellStrings.availabilityStale, icon: .clock)
+    case .unavailable: StatusTableEntry(tone: .danger, label: ShellStrings.availabilityUnavailable, icon: .circleX)
+    case .notConfigured:
+      StatusTableEntry(tone: .neutral, label: ShellStrings.availabilityNotConfigured, icon: .circleMinus,
+                       variant: .outline)
+    }
+  }
+
+  static func entry(_ state: SilenceState) -> StatusTableEntry {
+    switch state {
+    case .active: StatusTableEntry(tone: .info, label: ShellStrings.silenceActive, icon: .bell)
+    case .pending: StatusTableEntry(tone: .pending, label: ShellStrings.silencePending, icon: .clock)
+    case .expired:
+      StatusTableEntry(tone: .neutral, label: ShellStrings.silenceExpired, icon: .circleMinus, variant: .outline)
     }
   }
 }

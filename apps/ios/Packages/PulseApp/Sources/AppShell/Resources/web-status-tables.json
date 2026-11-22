@@ -1,6 +1,80 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
+  "indirections": {
+    "coverage": {
+      "covered": "ok",
+      "gap": "warning",
+      "suppressed": "suppressed",
+      "unknown": "unknown"
+    },
+    "declaredScrape": {
+      "engine": "ok",
+      "matched": "ok",
+      "missing": "warning",
+      "unexpected": "warning",
+      "unknown": "unknown"
+    },
+    "findingSeverity": {
+      "error": "critical",
+      "info": "unknown",
+      "warning": "warning"
+    },
+    "health": {
+      "healthy": "ok",
+      "not-configured": "unknown",
+      "unhealthy": "critical",
+      "unknown": "unknown"
+    },
+    "ruleHealth": {
+      "healthy": "ok",
+      "unhealthy": "critical",
+      "unknown": "unknown"
+    },
+    "scrapeHealth": {
+      "down": "critical",
+      "unknown": "unknown",
+      "up": "ok"
+    },
+    "swimRow": {
+      "critical": "critical",
+      "info": "unknown",
+      "unknown": "unknown",
+      "warning": "warning"
+    }
+  },
   "maps": {
+    "alertInterval": {
+      "critical": {
+        "icon": "octagon-alert",
+        "label": "Critical",
+        "tone": "danger",
+        "variant": "soft"
+      },
+      "failed": {
+        "icon": "circle-x",
+        "label": "Failed",
+        "tone": "neutral",
+        "variant": "outline"
+      },
+      "info": {
+        "icon": "info",
+        "label": "Info",
+        "tone": "info",
+        "variant": "soft"
+      },
+      "unknown": {
+        "icon": "circle-help",
+        "label": "Unknown",
+        "tone": "neutral",
+        "variant": "soft"
+      },
+      "warning": {
+        "icon": "triangle-alert",
+        "label": "Warning",
+        "tone": "warn",
+        "variant": "soft"
+      }
+    },
     "alertSeverity": {
       "critical": {
         "icon": "octagon-alert",
