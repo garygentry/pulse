@@ -31,7 +31,7 @@ final class CountingProbe: ServerProbe {
 /// Release-configuration proof that no debug-only path is reachable: run by the ReleaseGuards plan with
 /// `-configuration Release`. Public API only, so it tests what the shipped modules expose.
 @MainActor
-@Suite("Release guards")
+@Suite("Release guards", .timeLimit(.minutes(1)))
 struct ReleaseGuardTests {
   /// The bare-address inputs every Release entry path must refuse, with the refusal each one gets.
   nonisolated static let manualEntryRows: [RefusalRow] = [

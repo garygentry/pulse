@@ -4,7 +4,7 @@ import ConnectionStore
 @testable import Settings
 
 @MainActor
-@Suite("Effective nickname")
+@Suite("Effective nickname", .timeLimit(.minutes(1)))
 struct EffectiveNicknameTests {
   private static let server = SavedServer(
     id: ServerID.make(), baseURL: URL(string: "https://pulse.example.com:8443/sub")!, nickname: "Lab",

@@ -3,7 +3,7 @@ import Testing
 import PulseTestSupport
 @testable import PulseKit
 
-@Suite("PulseClient against a stub URLProtocol")
+@Suite("PulseClient against a stub URLProtocol", .timeLimit(.minutes(1)))
 struct PulseClientStubTests {
   typealias Step = StubURLProtocol.Step
 

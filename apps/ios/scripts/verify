@@ -160,9 +160,13 @@ stage_verify_plan() {
   coverage_report "$bundle"
 }
 
-# --build-only replacement for stages 3 and 4: compile every target, including the Release-only test bundles.
+# --build-only replacement for stages 2 to 4: compile every target, including the Release-only test bundles and the
+# pulse-mock host executable (no test plan or scheme builds it; the full mode's swift test does).
 stage_build_for_testing() {
   local bundle
+  if ! swift build --package-path Packages/PulseKit --product pulse-mock; then
+    pulse_die 1 "pulse-mock host build failed (swift build --package-path apps/ios/Packages/PulseKit --product pulse-mock)"
+  fi
   bundle="$(fresh_bundle build-for-testing)"
   if ! pulse_xcodebuild build-for-testing \
       -testPlan Verify \
@@ -180,22 +184,34 @@ stage_build_for_testing() {
   fi
 }
 
-# Coverage is reported, never gated. Target: ≥ 85% line coverage for PulseKit and ConnectionStore; a target below
-# that prints a warning and the stage still passes.
+# Coverage is reported, never gated. Target: ≥ 85% line coverage for PulseKit and ConnectionStore, measured over
+# each library's own source tree; a library below that prints a warning and the stage still passes.
 COVERAGE_TARGET_PERCENT=85
+COVERAGE_SOURCES=(
+  "PulseKit:/Packages/PulseKit/Sources/PulseKit/"
+  "ConnectionStore:/Packages/PulseApp/Sources/ConnectionStore/"
+)
 coverage_report() {
-  local report
-  if ! report="$(xcrun xccov view --report --only-targets "$1" 2>/dev/null)"; then
+  local report entry name dir result pct
+  if ! command -v jq >/dev/null 2>&1; then
+    pulse_warn "coverage report needs jq (macOS 15 and later include it); not reported (not gated)"
+    return 0
+  fi
+  if ! report="$(xcrun xccov view --report --json "$1" 2>/dev/null)"; then
     pulse_warn "coverage report unavailable for apps/ios/$1 (not gated)"
     return 0
   fi
-  printf '%s\n' "$report" | awk 'NR <= 2 || /PulseKit|ConnectionStore/'
-  local name pct
-  for name in PulseKit ConnectionStore; do
-    pct="$(printf '%s\n' "$report" | pulse_coverage_percent "$name")"
-    if [ -z "$pct" ]; then
-      pulse_warn "coverage for $name not found in apps/ios/$1 (not gated)"
-    elif awk -v p="$pct" -v t="$COVERAGE_TARGET_PERCENT" 'BEGIN { exit !(p + 0 < t + 0) }'; then
+  for entry in "${COVERAGE_SOURCES[@]}"; do
+    name="${entry%%:*}"
+    dir="${entry#*:}"
+    result="$(printf '%s\n' "$report" | pulse_coverage_percent "$dir")"
+    if [ -z "$result" ]; then
+      pulse_warn "coverage for $name could not be computed: no file under $dir in apps/ios/$1 — the coverage report is broken, fix it (not gated)"
+      continue
+    fi
+    pct="${result%% *}"
+    printf 'coverage: %s %s%% (%s lines)\n' "$name" "$pct" "${result#* }"
+    if awk -v p="$pct" -v t="$COVERAGE_TARGET_PERCENT" 'BEGIN { exit !(p + 0 < t + 0) }'; then
       pulse_warn "coverage for $name is ${pct}%, below the ${COVERAGE_TARGET_PERCENT}% target (not gated)"
     fi
   done
@@ -261,6 +277,28 @@ stage_release_build() {
   fi
   check_plists "$release_plist" "$DEBUG_PLIST"
   check_debug_strings "$(dirname "$release_plist")" "$(dirname "$DEBUG_PLIST")"
+  check_simulated_entitlements "$(dirname "$release_plist")/Pulse" "$(dirname "$DEBUG_PLIST")/Pulse"
+}
+
+# check_simulated_entitlements RELEASE_EXE DEBUG_EXE — the Config/Simulator.entitlements linker section belongs only
+# to unsigned simulator builds; the device Release executable must not carry it (the Debug simulator one is the control).
+check_simulated_entitlements() {
+  local release="$1" debug="$2" load
+  if [ ! -f "$release" ] || [ ! -f "$debug" ]; then
+    pulse_die 1 "app executable not found (apps/ios/$release or apps/ios/$debug); build both first"
+  fi
+  if ! load="$(otool -l "$release" 2>&1)"; then
+    pulse_die 2 "otool could not read apps/ios/$release"
+  fi
+  if printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
+    pulse_die 1 "the device Release executable carries a simulated entitlements section (apps/ios/$release).
+  The -sectcreate flag for Config/Simulator.entitlements must stay under OTHER_LDFLAGS[sdk=iphonesimulator*] in Config/*.xcconfig."
+  fi
+  if ! load="$(otool -l "$debug" 2>&1)" || ! printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
+    pulse_die 1 "entitlements check negative control failed: the Debug simulator executable has no __entitlements section
+  (apps/ios/$debug), so the Release check above proves nothing. Check OTHER_LDFLAGS in Config/Debug.xcconfig."
+  fi
+  pulse_info "simulated entitlements section: absent in device Release, present in Debug simulator"
 }
 
 check_plists() {

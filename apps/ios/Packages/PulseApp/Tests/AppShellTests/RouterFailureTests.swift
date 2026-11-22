@@ -7,7 +7,7 @@ import Testing
 
 /// Every failure is shown, lands on a safe screen and never switches.
 @MainActor
-@Suite("Router: failures are visible")
+@Suite("Router: failures are visible", .timeLimit(.minutes(1)))
 struct RouterFailureTests {
   struct Row: Sendable, CustomTestStringConvertible {
     let link: String

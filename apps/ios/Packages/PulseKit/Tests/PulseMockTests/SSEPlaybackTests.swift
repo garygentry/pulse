@@ -3,7 +3,7 @@ import PulseKit
 import Testing
 @testable import PulseMock
 
-@Suite("SSE playback", .tags(.fixtures))
+@Suite("SSE playback", .tags(.fixtures), .timeLimit(.minutes(1)))
 struct SSEPlaybackTests {
   typealias S = MockTestSupport
 

@@ -4,7 +4,7 @@ import Testing
 @testable import PulseMock
 
 /// One test per `MockCondition`, asserting what each route answers and what happens to open streams.
-@Suite("Mock conditions", .tags(.loopback, .fixtures))
+@Suite("Mock conditions", .tags(.loopback, .fixtures), .timeLimit(.minutes(1)))
 struct ConditionTests {
   typealias S = MockTestSupport
 

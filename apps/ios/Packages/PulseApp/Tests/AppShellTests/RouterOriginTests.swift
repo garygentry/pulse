@@ -6,7 +6,7 @@ import Testing
 
 /// With active A and saved B, the route's origin decides between asking and a visible switch.
 @MainActor
-@Suite("Router: origin decides ask or switch")
+@Suite("Router: origin decides ask or switch", .timeLimit(.minutes(1)))
 struct RouterOriginTests {
   static let toB = "pulse://open/alert?id=a1&server=\(RouterFixtures.bID)"
 

@@ -5,7 +5,7 @@ import Testing
 @testable import AppShell
 
 @MainActor
-@Suite("Router: switch races")
+@Suite("Router: switch races", .timeLimit(.minutes(1)))
 struct RouterSwitchRaceTests {
   @Test func laterRouteDuringTheSwitchWins() async throws {
     let directory = FakeDirectory()

@@ -47,7 +47,7 @@ final class FlowHarness {
 }
 
 @MainActor
-@Suite("AddFlowModel")
+@Suite("AddFlowModel", .timeLimit(.minutes(1)))
 struct AddFlowModelTests {
   // MARK: Receive
 
@@ -324,7 +324,7 @@ struct AddFlowModelTests {
 // MARK: - Manual entry
 
 @MainActor
-@Suite("ManualEntrySubmission")
+@Suite("ManualEntrySubmission", .timeLimit(.minutes(1)))
 struct ManualEntrySubmissionTests {
   @Test("Refusals and rejections yield their messages; nothing reaches the flow", arguments: [
     ("localhost:8080", "address.loopback"),
@@ -370,7 +370,7 @@ struct ManualEntrySubmissionTests {
 // MARK: - Coordinator
 
 @MainActor
-@Suite("OnboardingCoordinator")
+@Suite("OnboardingCoordinator", .timeLimit(.minutes(1)))
 struct OnboardingCoordinatorTests {
   struct Setup {
     let store: FakeStore

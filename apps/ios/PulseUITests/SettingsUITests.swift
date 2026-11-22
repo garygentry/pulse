@@ -166,7 +166,17 @@ final class SettingsUITests: XCTestCase {
     try await mock.apply(.normal)
     let retry = app.buttons[Identifiers.diagnosticsRetry]
     XCTAssertTrue(app.scrollTo(retry), "Diagnostics has no Retry")
+    // The store's own retry timer would also reach live within the wait below, so the tap itself must send a
+    // handshake promptly: a new session request received after the tap, well inside the timer's period.
+    let tappedAt = ContinuousClock.now
     retry.tap()
+    var handshake: MockRequestRecord?
+    let handshakeDeadline = tappedAt + .seconds(2)
+    while handshake == nil, ContinuousClock.now < handshakeDeadline {
+      handshake = try await mock.recordedRequests().first { $0.operation == .session && $0.receivedAt > tappedAt }
+      if handshake == nil { try await Task.sleep(for: .milliseconds(50)) }
+    }
+    XCTAssertNotNil(handshake, "Retry sent no handshake within 2 s of the tap")
     let state = app.element(Identifiers.diagnosticsState)
     XCTAssertTrue(app.scrollTo(state) || state.exists, "Diagnostics lost its state row")
     try await expectAttribute(state, NSPredicate(format: "label CONTAINS %@", StateText.live), timeout: 20,

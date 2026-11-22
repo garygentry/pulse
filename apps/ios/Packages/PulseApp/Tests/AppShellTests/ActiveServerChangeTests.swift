@@ -5,7 +5,7 @@ import Testing
 @testable import AppShell
 
 @MainActor
-@Suite("Router: active-server changes")
+@Suite("Router: active-server changes", .timeLimit(.minutes(1)))
 struct ActiveServerChangeTests {
   @Test func switchElsewhereEmptiesMonitoringPathsAndKeepsSettings() {
     let h = RouterHarness()

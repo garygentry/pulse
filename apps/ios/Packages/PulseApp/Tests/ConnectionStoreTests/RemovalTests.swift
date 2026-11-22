@@ -7,7 +7,7 @@ import Testing
 @testable import ConnectionStore
 
 /// Removal with participants: cleanup, the bounded race, re-activation, and the re-entry guard's predicate.
-@Suite struct RemovalTests {
+@Suite(.timeLimit(.minutes(1))) struct RemovalTests {
   typealias F = RegistryFixtures
 
   // MARK: Participants

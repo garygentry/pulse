@@ -6,7 +6,7 @@ import Testing
 
 /// Routes during cold launch, onboarding or an app-target sheet are held (latest wins), then delivered.
 @MainActor
-@Suite("Router: pending routes")
+@Suite("Router: pending routes", .timeLimit(.minutes(1)))
 struct RouterPendingTests {
   static let alertLink = "pulse://open/alert?id=held"
 

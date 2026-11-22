@@ -7,7 +7,7 @@ import Testing
 
 /// Registry mutations over `InMemorySecureStore`: add, duplicate, rename, switch, handshake records, failed writes,
 /// load states and call-order serialisation.
-@Suite struct ServerRegistryTests {
+@Suite(.timeLimit(.minutes(1))) struct ServerRegistryTests {
   typealias F = RegistryFixtures
 
   // MARK: Add

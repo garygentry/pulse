@@ -29,6 +29,7 @@ someone's network. Describe them in words ("an RFC 1918 address") instead.
   `prometheus.example.org`. Several hosts: `web-01.example.com`, `web-02.example.com`.
 - Addresses: `192.0.2.10`, `198.51.100.7`, `203.0.113.9`; IPv6 `2001:db8::10`.
 - Email: `operator@example.com`.
+- Apple Developer Team ID: `ABCDE12345`. Bundle id: `com.example.pulse`.
 - Paths: `~/…` or `$HOME/…`. When an absolute path matters, use `/home/USER/…` or `/Users/USER/…`. The segments
   `USER`, `NAME`, `<name>` and `{name}` count as placeholders.
 - Public software and services may be named as they are (see below).

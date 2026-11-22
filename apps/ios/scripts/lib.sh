@@ -126,13 +126,19 @@ pulse_resolve_destination() {
   fi
 }
 
-# pulse_coverage_percent TARGET < "$(xcrun xccov view --report --only-targets X.xcresult)"
-# Prints TARGET's line-coverage percentage without the % sign (e.g. 72.40), or nothing when TARGET has no row.
-# xccov rows read "<id> <target> <files> <percent>% (<covered>/<executable>)" after two header lines. The name column
-# is compared with its extension removed, so the test bundles (PulseKitTests.xctest, ConnectionStoreTests.xctest)
-# never match their framework's name.
+# pulse_coverage_percent SOURCE_DIR < "$(xcrun xccov view --report --json X.xcresult)"
+# Prints the line coverage of the sources under SOURCE_DIR as "<percent> <covered>/<executable>" (e.g.
+# "90.61 7411/8179"), or nothing when no file under SOURCE_DIR is in the report. SOURCE_DIR is matched as a path
+# fragment such as "/Packages/PulseKit/Sources/PulseKit/". The libraries are linked statically into each test bundle,
+# so a source file appears once per bundle that links it; each file counts once, at its best-covered entry.
 pulse_coverage_percent() {
-  awk -v t="$1" 'NR > 2 { n = $2; sub(/\.[^.]*$/, "", n); if (n == t) { for (i = 3; i <= NF; i++) if ($i ~ /%$/) { sub(/%$/, "", $i); print $i; exit } } }'
+  jq -r --arg dir "$1" '
+    [.targets[]?.files[]? | select(.path | contains($dir))]
+    | group_by(.path) | map(max_by(.coveredLines))
+    | if length == 0 then empty
+      else (map(.coveredLines) | add) as $c | (map(.executableLines) | add) as $e
+        | if $e > 0 then "\($c) \($e)" else empty end
+      end' | awk '{ printf "%.2f %d/%d\n", $1 * 100 / $2, $1, $2 }'
 }
 
 # pulse_xcodebuild ACTION [ARGS...] — xcodebuild with the shared project, scheme, DerivedData and

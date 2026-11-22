@@ -3,7 +3,7 @@ import PulseKit
 import Testing
 @testable import PulseMock
 
-@Suite("Mock server lifecycle", .tags(.loopback))
+@Suite("Mock server lifecycle", .tags(.loopback), .timeLimit(.minutes(1)))
 struct LifecycleTests {
   typealias S = MockTestSupport
 

@@ -2,14 +2,27 @@ import Foundation
 import Testing
 import PulseTestSupport
 
-/// AppShell shows text only through `ShellStrings`: no other AppShell source passes a string literal to a display
-/// API or builds a localized resource itself. `Text(verbatim:)` (diagnostic identifiers, empty placeholders) and
-/// identifiers, symbol names and log messages are not display text and are not matched.
-@Suite("AppShell display text comes from ShellStrings", .tags(.sourceScan))
+/// Each screen module shows text only through its strings file: no other source in the module passes a string
+/// literal to a display API or builds a localized resource itself. `Text(verbatim:)` (diagnostic identifiers, empty
+/// placeholders) and identifiers, symbol names and log messages are not display text and are not matched.
+@Suite("Screen display text comes from each module's strings file", .tags(.sourceScan))
 struct DisplayLiteralTests {
-  static let scanned = "Packages/PulseApp/Sources/AppShell"
-  /// The one file allowed to hold display literals.
-  static let exempt = "Packages/PulseApp/Sources/AppShell/Status/ShellStrings.swift"
+  struct Module: Sendable, CustomTestStringConvertible {
+    let name: String
+    /// The one file allowed to hold display literals, relative to the module's sources.
+    let exempt: String
+    /// The fewest files the scan must reach, so a moved or renamed directory cannot pass by scanning nothing.
+    let minimumFiles: Int
+    var scanned: String { "Packages/PulseApp/Sources/\(name)" }
+    var exemptPath: String { "\(scanned)/\(exempt)" }
+    var testDescription: String { name }
+  }
+
+  static let modules = [
+    Module(name: "AppShell", exempt: "Status/ShellStrings.swift", minimumFiles: 11),
+    Module(name: "Settings", exempt: "SettingsStrings.swift", minimumFiles: 1),
+    Module(name: "Diagnostics", exempt: "DiagnosticsModel.swift", minimumFiles: 1),
+  ]
 
   static let rules: [(name: String, pattern: String)] = [
     ("literal passed to a SwiftUI view",
@@ -17,8 +30,8 @@ struct DisplayLiteralTests {
     ("literal passed to a display modifier",
      #"\.(navigationTitle|accessibilityLabel|accessibilityHint|accessibilityValue|alert|confirmationDialog|help|badge|searchable)\s*\(\s*""#),
     ("literal accessibility action name", #"\.accessibilityAction\s*\(\s*named\s*:\s*""#),
-    ("localized resource outside ShellStrings", #"\bLocalizedStringResource\s*\(\s*""#),
-    ("localized string outside ShellStrings", #"\bString\s*\(\s*localized\s*:\s*""#),
+    ("localized resource outside the strings file", #"\bLocalizedStringResource\s*\(\s*""#),
+    ("localized string outside the strings file", #"\bString\s*\(\s*localized\s*:\s*""#),
     ("localized string key", #"\bLocalizedStringKey\s*\(\s*""#),
   ]
 
@@ -37,18 +50,19 @@ struct DisplayLiteralTests {
 
   static func violations(in line: Substring) throws -> [String] { violations(in: line, rules: try compiled()) }
 
-  @Test func noDisplayLiteralOutsideShellStrings() throws {
+  @Test("No display literal outside the module's strings file", arguments: modules)
+  func noDisplayLiteralOutsideStringsFile(_ module: Module) throws {
     var scannedFiles = 0
     var found: [String] = []
     let rules = try Self.compiled()
-    for file in try SourceTree.swiftFiles(under: Self.scanned) where file.path != Self.exempt {
+    for file in try SourceTree.swiftFiles(under: module.scanned) where file.path != module.exemptPath {
       scannedFiles += 1
       for (i, line) in file.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
         for name in Self.violations(in: line, rules: rules) { found.append("\(file.path):\(i + 1): \(name): \(line)") }
       }
     }
-    #expect(scannedFiles > 10, "the scan found too few AppShell files (\(scannedFiles))")
-    #expect(found.isEmpty, "display literals outside ShellStrings:\n\(found.joined(separator: "\n"))")
+    #expect(scannedFiles >= module.minimumFiles, "the scan found too few \(module.name) files (\(scannedFiles))")
+    #expect(found.isEmpty, "display literals outside \(module.exemptPath):\n\(found.joined(separator: "\n"))")
   }
 
   @Test("The scan flags display literals", arguments: [
@@ -83,13 +97,24 @@ struct StringCatalogTests {
     var testDescription: String { name }
   }
 
-  static let modules = [Module(name: "Settings"), Module(name: "Diagnostics"), Module(name: "AppShell")]
+  static let modules = [
+    Module(name: "Settings"), Module(name: "Diagnostics"), Module(name: "AppShell"), Module(name: "Onboarding"),
+  ]
 
-  /// Keys named by literal-key initialisers: `LocalizedStringResource("key", …)` and `String(localized: "key", …)`,
-  /// including calls whose key sits on the next line.
+  /// Keys named by literal-key initialisers: `LocalizedStringResource("key", …)`, `String(localized: "key", …)` and
+  /// `Text("key", bundle: .module)`, including calls whose key sits on the next line. An interpolation in a key
+  /// (`"x.y \(name)"`) becomes the catalog's `%@` placeholder, as the localized-string interpolation writes it.
   static func keys(in text: String) throws -> Set<String> {
-    let pattern = try Regex(#"(?:LocalizedStringResource\(|String\(localized:)\s*"((?:[^"\\]|\\.)*)""#)
-    return Set(text.matches(of: pattern).compactMap { match in match.output[1].substring.map(String.init) })
+    let patterns = [
+      try Regex(#"(?:LocalizedStringResource\(|String\(localized:)\s*"((?:[^"\\]|\\.)*)""#),
+      try Regex(#"\bText\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*bundle:\s*\.module\b"#),
+    ]
+    let interpolation = try Regex(#"\\\([^)]*\)"#)
+    return Set(patterns.flatMap { pattern in
+      text.matches(of: pattern).compactMap { match in
+        match.output[1].substring.map { String($0).replacing(interpolation, with: "%@") }
+      }
+    })
   }
 
   /// The catalog's keys that carry a non-empty English value.
@@ -125,6 +150,20 @@ struct StringCatalogTests {
       String(localized: "a.three", bundle: .module)
       Text(verbatim: "not.a.key")
       """
-    #expect(try Self.keys(in: sample) == ["a.one", #"a.two \(name)"#, "a.three"])
+    #expect(try Self.keys(in: sample) == ["a.one", "a.two %@", "a.three"])
+  }
+
+  @Test func keyScanFindsTextBundleKeys() throws {
+    let sample = """
+      Text("b.one", bundle: .module)
+      .navigationTitle(Text("b.two", bundle: .module))
+      Text(
+        "b.three", bundle: .module)
+      LocalizedStringResource("b.four \\(nickname)", bundle: OnboardingResources.strings)
+      Text("not.a.key")
+      Text(verbatim: "not.a.key.either")
+      Text(title, bundle: .module)
+      """
+    #expect(try Self.keys(in: sample) == ["b.one", "b.two", "b.three", "b.four %@"])
   }
 }

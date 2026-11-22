@@ -15,7 +15,7 @@ final class ClaimRecorder {
 }
 
 @MainActor
-@Suite("LinkParameterBroker")
+@Suite("LinkParameterBroker", .timeLimit(.minutes(1)))
 struct LinkParameterBrokerTests {
   static let token = "AAAAAAAAAAAAAAAAAAAAAA"
 

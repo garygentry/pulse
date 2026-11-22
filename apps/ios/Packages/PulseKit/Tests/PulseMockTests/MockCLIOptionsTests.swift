@@ -4,7 +4,7 @@ import Testing
 @testable import PulseMock
 
 /// `pulse-mock` option and interactive-command parsing.
-@Suite("pulse-mock command line")
+@Suite("pulse-mock command line", .timeLimit(.minutes(1)))
 struct MockCLIOptionsTests {
   @Test("No arguments gives the documented defaults")
   func defaults() throws {

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import PulseTestSupport
 
-@Suite struct StubURLProtocolTests {
+@Suite(.timeLimit(.minutes(1))) struct StubURLProtocolTests {
   /// Polls `condition` for a bounded wall time; URLSession calls the protocol on its own threads.
   private func eventually(within seconds: Double = 5, _ condition: () -> Bool) async -> Bool {
     let deadline = Date().addingTimeInterval(seconds)

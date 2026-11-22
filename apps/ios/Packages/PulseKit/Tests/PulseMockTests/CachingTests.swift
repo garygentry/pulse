@@ -3,7 +3,7 @@ import PulseKit
 import Testing
 @testable import PulseMock
 
-@Suite("Mock caching headers and conditional requests", .tags(.fixtures))
+@Suite("Mock caching headers and conditional requests", .tags(.fixtures), .timeLimit(.minutes(1)))
 struct CachingTests {
   typealias S = MockTestSupport
 

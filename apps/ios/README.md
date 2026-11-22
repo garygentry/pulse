@@ -44,7 +44,7 @@ apps/ios/scripts/verify --build-only
 | `bun run verify:ios` | **The gate.** What backlog acceptance criteria, the autonomous loop and CI run. Stages 1–6 |
 | `apps/ios/scripts/verify --archive` | The full run, with stage 5 producing an unsigned `.build/Pulse.xcarchive` (what CI runs) |
 | `apps/ios/scripts/verify --quick` | Fast inner loop: stages 1–3 without UI tests. **Never counts as acceptance** |
-| `apps/ios/scripts/verify --build-only` | Compile everything, then the Release plist check and binary scan. Used as the type check |
+| `apps/ios/scripts/verify --build-only` | Compile everything (including the `pulse-mock` host executable), then the Release artefact checks. Used as the type check |
 
 `--build-only` and `--quick` cannot be combined, and neither can `--quick --archive`; both are usage errors.
 
@@ -56,7 +56,7 @@ Stages of a full run:
 | 2 PulseKit tests on the host | `swift test` for `Packages/PulseKit` on macOS |
 | 3 Verify plan on the simulator | Every package test target and `PulseUITests` (smoke, rejection, state walk, settings, accessibility audit, launch performance), with code coverage reported but not gated |
 | 4 ReleaseGuards plan (Release) | `ReleaseGuardTests` and `PulseReleaseUITests` built in the Release configuration: debug arguments are inert and only HTTPS is admitted |
-| 5 Unsigned Release build and artefact checks | Builds (or with `--archive`, archives) Release, checks the Release Info.plist has no transport-security exception, and scans the binary for debug flag strings, with the Debug build as the negative control |
+| 5 Unsigned Release build and artefact checks | Builds (or with `--archive`, archives) Release, checks the Release Info.plist has no transport-security exception, scans the binary for debug flag strings, and checks the device executable carries no simulated entitlements section, each with the Debug build as the negative control |
 | 6 Public-safe lint (tracked) | `bun run lint:public-safe --tracked-only`. Without bun or `node_modules` it prints SKIPPED locally and still passes; with `CI=true` that is an environment failure |
 
 Exit codes: `0` every stage passed; `1` a build, test or check failed (a defect in the change); `2` the environment
@@ -97,6 +97,12 @@ Then edit `Config/Local.xcconfig`:
 the team and bundle id into `project.pbxproj` as literals, and `verify` stage 1 rejects them. The full TestFlight flow
 is in the runbook `docs/runbooks/ios-testflight.md`.
 
+`Config/Simulator.entitlements` is not a signing file. Unsigned simulator builds (`CODE_SIGNING_ALLOWED=NO`, which
+every `verify` stage uses) carry no entitlements, so the simulator Keychain would refuse the app; the xcconfigs embed
+this file as a linker section in those builds only, so saved servers persist in the simulator. Its app id
+`ABCDE12345.com.example.pulse` is a deliberate placeholder: do not change it to your own team or bundle id. Signed
+and device builds never include it, and `verify` stage 5 checks that the device Release executable does not.
+
 ## Mock server
 
 `pulse-mock` serves the committed contract fixtures as a Pulse server on `127.0.0.1`, so the app can run in the
@@ -107,7 +113,10 @@ swift run --package-path apps/ios/Packages/PulseKit pulse-mock [--port N] [--con
 ```
 
 The default port is 8787. Other options: `--contract-dir PATH`, `--heartbeat SECONDS` (1–60, default 5),
-`--no-interactive`, `--help`. While it runs, type a condition name on standard input to switch to it, `tick` (or
+`--control` (enables the `/__mock/*` remote-control routes; off by default), `--no-interactive`, `--help`. Without
+`--contract-dir`, the fixtures come from `PULSE_CONTRACT_DIR` when it is set (every test plan sets it), otherwise from
+the `contract/` directory found from the source tree. A `PULSE_CONTRACT_DIR` that is set but wrong is an error, with
+no fallback. While it runs, type a condition name on standard input to switch to it, `tick` (or
 `tick overview,alerts`) to publish a live tick, `status`, `requests`, `help` or `quit`.
 
 | Condition | What the mock does | What the app shows |

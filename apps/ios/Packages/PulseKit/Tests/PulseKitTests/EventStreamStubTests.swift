@@ -80,7 +80,7 @@ struct StreamHarness {
   }
 }
 
-@Suite("EventStream (stub transport)")
+@Suite("EventStream (stub transport)", .timeLimit(.minutes(1)))
 struct EventStreamStubTests {
   static let sse = ["Content-Type": "text/event-stream; charset=utf-8"]
 

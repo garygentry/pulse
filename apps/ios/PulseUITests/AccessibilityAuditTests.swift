@@ -88,11 +88,22 @@ final class AccessibilityAuditTests: XCTestCase {
       }
     }
 
-    /// Screens presented as a sheet.
-    var isSheet: Bool {
+    /// For screens presented as a sheet, the sheet text known to show the iOS sheet-audit artifact.
+    var sheetText: AuditAllowlist.SheetText? {
       switch self {
-      case .confirmSheet, .switcher: true
-      default: false
+      case .confirmSheet: .confirmSheet
+      case .switcher: .switcher
+      default: nil
+      }
+    }
+
+    /// The audit types for which this screen shows element-less issues from content under the tab bar (see
+    /// `AuditAllowlist.underTabBar`). Every other screen gets no element-less exemption.
+    var elementlessUnderTabBar: XCUIAccessibilityAuditType {
+      switch self {
+      case .home, .settings: .contrast
+      case .diagnostics: .textClipped
+      default: []
       }
     }
 
@@ -114,7 +125,8 @@ final class AccessibilityAuditTests: XCTestCase {
   @MainActor
   private func audit(_ screen: Screen, at contentSize: LaunchConfiguration.ContentSize) async throws {
     let app = try await open(screen, at: contentSize)
-    try audit(app, name: screen.name, contentSize: contentSize, inSheet: screen.isSheet)
+    try audit(app, name: screen.name, contentSize: contentSize, sheetText: screen.sheetText,
+              elementlessUnderTabBar: screen.elementlessUnderTabBar)
   }
 
   /// Launches live in dark at `contentSize` and audits every shell screen in turn.
@@ -124,7 +136,8 @@ final class AccessibilityAuditTests: XCTestCase {
     let app = try await open(.home, at: contentSize)
     for screen in Self.shellWalk {
       try show(screen, in: app)
-      try audit(app, name: "dark \(screen.name)", contentSize: contentSize)
+      try audit(app, name: "dark \(screen.name)", contentSize: contentSize,
+                elementlessUnderTabBar: screen.elementlessUnderTabBar)
     }
   }
 
@@ -218,7 +231,9 @@ final class AccessibilityAuditTests: XCTestCase {
   /// Audits the current screen and fails with every issue the allowlist does not cover.
   @MainActor
   private func audit(_ app: XCUIApplication, name: String, contentSize: LaunchConfiguration.ContentSize,
-                     inSheet: Bool = false, file: StaticString = #filePath, line: UInt = #line) throws {
+                     sheetText: AuditAllowlist.SheetText? = nil,
+                     elementlessUnderTabBar: XCUIAccessibilityAuditType = [], file: StaticString = #filePath,
+                     line: UInt = #line) throws {
     var types = XCUIAccessibilityAuditType.all.subtracting(.dynamicType)
     if contentSize == .standard { types.subtract(.textClipped) }
     let tabBar = app.tabBars.firstMatch
@@ -227,10 +242,12 @@ final class AccessibilityAuditTests: XCTestCase {
     let contentUnderTabBar = tabBarFrame.map { bar in
       app.staticTexts.allElementsBoundByIndex.contains { $0.frame.intersects(bar) && !bar.contains($0.frame) }
     } ?? false
+    let holders = sheetText.map { $0.holderFrames(in: app) } ?? []
     var found: [String] = []
     try app.performAccessibilityAudit(for: types) { issue in
-      if AuditAllowlist.ignores(issue, tabBarFrame: tabBarFrame, contentUnderTabBar: contentUnderTabBar,
-                                inSheet: inSheet) { return true }
+      if AuditAllowlist.ignores(issue, tabBarFrame: tabBarFrame,
+                                elementlessUnderTabBar: contentUnderTabBar ? elementlessUnderTabBar : [],
+                                sheetText: sheetText, sheetTextHolders: holders) { return true }
       let element = issue.element.map {
         "type \($0.elementType.rawValue) id='\($0.identifier)' label='\($0.label)' frame=\($0.frame)"
       }
@@ -238,9 +255,9 @@ final class AccessibilityAuditTests: XCTestCase {
                    + (element ?? "no element"))
       return true
     }
-    // A sheet's text-clipping check is accepted (see `AuditAllowlist.sheetText`), so its screenshot is always kept
-    // for the human review that judges truncation.
-    if !found.isEmpty || inSheet {
+    // A sheet's artifact texts are accepted (see `AuditAllowlist.SheetText`), so its screenshot is always kept for
+    // the human review that judges truncation.
+    if !found.isEmpty || sheetText != nil {
       let shot = XCTAttachment(screenshot: app.screenshot())
       shot.name = "audit-\(name)"
       shot.lifetime = .keepAlways
@@ -265,24 +282,65 @@ enum AuditAllowlist {
   ]
 
   /// Inside a presented sheet the audit reports static text as clipped even when it is drawn in full with room to
-  /// spare (the one-word "Address" label, a one-line status), while the same components pass outside a sheet. The
-  /// sheets audited here wrap every text with no line limit and scroll, so a text-clipping issue on static text in
-  /// them is accepted; the audit's screenshot is kept and truncation is judged in the screenshot review.
-  static let sheetText: XCUIAccessibilityAuditType = .textClipped
+  /// spare, while the same components pass outside a sheet. A text-clipping issue on static text in a sheet is
+  /// accepted only for the texts below, each of which wraps with no line limit in a sheet that scrolls: text inside
+  /// an element with one of `holders` as its identifier, or text with no identified holder named by its English
+  /// label. Any other clipped text in a sheet fails the audit, and the sheet's screenshot is kept for the human
+  /// review that judges truncation.
+  struct SheetText: Sendable {
+    /// Identifier patterns (`NSPredicate` `LIKE` syntax) of the elements that hold the accepted text.
+    let holders: [String]
+    /// English labels of accepted text that has no identified holder.
+    let labels: Set<String>
+
+    static let confirmSheet = SheetText(
+      holders: ["confirm.address", "confirm.status"],
+      // Onboarding `confirm.title.external` and `confirm.body.external`.
+      labels: ["Open this Pulse server?",
+               "A link asked Pulse to connect to this server. Check the address before you continue."])
+    static let switcher = SheetText(holders: ["server.row.*", "switcher.add"], labels: [])
+
+    /// The frames of the holder elements currently in `app`.
+    @MainActor
+    func holderFrames(in app: XCUIApplication) -> [CGRect] {
+      holders.flatMap { pattern in
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier LIKE %@", pattern))
+          .allElementsBoundByIndex.map(\.frame)
+      }
+    }
+
+    func covers(_ element: XCUIElement, holderFrames: [CGRect]) -> Bool {
+      if labels.contains(element.label) { return true }
+      let frame = element.frame
+      return holderFrames.contains { $0.insetBy(dx: -1, dy: -1).contains(frame) }
+    }
+  }
 
   /// Content scrolled beneath the system's floating, translucent tab bar is drawn faded and cut off by the tab bar,
   /// by design; scrolling brings it out. A contrast or clipping issue is therefore accepted when its element overlaps
-  /// the tab bar, or when the audit names no element while some of the screen's text lies under the tab bar.
+  /// the tab bar. The audit also reports such content with no element at all. An element-less issue is accepted
+  /// only for the audit types the audited screen names (`elementlessUnderTabBar`, the types its tall AX5 rows show
+  /// under the tab bar) and only while some of the screen's text lies under the tab bar; on any other screen, or
+  /// for any other type, it fails the audit. A second audit after scrolling cannot replace this: at AX5 the rows are
+  /// taller than the gaps between them, so no scroll position leaves the tab bar clear.
   static let underTabBar: XCUIAccessibilityAuditType = [.contrast, .textClipped]
 
-  static func ignores(_ issue: XCUIAccessibilityAuditIssue, tabBarFrame: CGRect?, contentUnderTabBar: Bool,
-                      inSheet: Bool = false) -> Bool {
+  /// - Parameter elementlessUnderTabBar: the element-less issue types accepted for this screen, or empty when no
+  ///   text lies under the tab bar.
+  static func ignores(_ issue: XCUIAccessibilityAuditIssue, tabBarFrame: CGRect?,
+                      elementlessUnderTabBar: XCUIAccessibilityAuditType = [], sheetText: SheetText? = nil,
+                      sheetTextHolders: [CGRect] = []) -> Bool {
     if entries.contains(where: { $0.type == issue.auditType && issue.element?.identifier == $0.identifier }) {
       return true
     }
-    if inSheet, issue.auditType == sheetText, issue.element?.elementType == .staticText { return true }
+    if let sheetText, issue.auditType == .textClipped, let element = issue.element, element.exists,
+       element.elementType == .staticText, sheetText.covers(element, holderFrames: sheetTextHolders) {
+      return true
+    }
     guard underTabBar.contains(issue.auditType), let tabBarFrame else { return false }
-    guard let element = issue.element, element.exists else { return contentUnderTabBar }
+    guard let element = issue.element, element.exists else {
+      return underTabBar.intersection(elementlessUnderTabBar).contains(issue.auditType)
+    }
     return element.frame.intersects(tabBarFrame)
   }
 }

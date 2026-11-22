@@ -8,7 +8,7 @@ import PulseTestSupport
 /// Drives `DebugBootstrap` against an in-memory store. Mock URLs point at loopback ports nothing listens on; the
 /// tests assert ordering and selection, never connection outcomes.
 @MainActor
-@Suite struct DebugBootstrapTests {
+@Suite(.timeLimit(.minutes(1))) struct DebugBootstrapTests {
   private static let seed = URL(string: "https://pulse.example.com")!
   private static let first = URL(string: "http://127.0.0.1:9")!
   private static let second = URL(string: "http://127.0.0.1:19")!

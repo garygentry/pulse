@@ -5,7 +5,7 @@ import Testing
 @testable import ConnectionStore
 
 @MainActor
-@Suite("ConnectionStore behaviour")
+@Suite("ConnectionStore behaviour", .timeLimit(.minutes(1)))
 struct ConnectionStoreBehaviourTests {
   private let url1 = RegistryFixtures.url(1)
   private let url2 = RegistryFixtures.url(2)

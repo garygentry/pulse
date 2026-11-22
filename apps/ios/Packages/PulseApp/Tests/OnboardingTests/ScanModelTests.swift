@@ -4,7 +4,7 @@ import PulseTestSupport
 import Testing
 @testable import Onboarding
 
-@Suite("ScanDebouncer")
+@Suite("ScanDebouncer", .timeLimit(.minutes(1)))
 struct ScanDebouncerTests {
   @Test("A repeat within the debounce is ignored; after it, and for a different payload, it is admitted")
   func debounce() {
@@ -22,7 +22,7 @@ struct ScanDebouncerTests {
 }
 
 @MainActor
-@Suite("ScanModel")
+@Suite("ScanModel", .timeLimit(.minutes(1)))
 struct ScanModelTests {
   static let valid = "pulse://connect?v=1&url=https%3A%2F%2Fpulse.example.com"
 

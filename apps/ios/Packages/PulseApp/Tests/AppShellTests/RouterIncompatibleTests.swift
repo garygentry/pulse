@@ -6,7 +6,7 @@ import Testing
 @testable import AppShell
 
 @MainActor
-@Suite("Router: incompatible server")
+@Suite("Router: incompatible server", .timeLimit(.minutes(1)))
 struct RouterIncompatibleTests {
   @Test(arguments: [IncompatibleSide.updateApp, .updateServer])
   func monitoringRouteSelectsTabButPushesNothing(_ side: IncompatibleSide) async throws {

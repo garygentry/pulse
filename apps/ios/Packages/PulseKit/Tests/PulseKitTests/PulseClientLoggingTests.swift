@@ -7,7 +7,7 @@ import PulseTestSupport
 /// Reads this process's own log store, which is global state, so the suite is serialised. Each case provokes an
 /// error whose `error=` name (or operation and kind) no other suite produces, so parallel suites cannot add
 /// matching entries.
-@Suite("PulseClient logs each classified error once", .serialized)
+@Suite("PulseClient logs each classified error once", .serialized, .timeLimit(.minutes(1)))
 struct PulseClientLoggingTests {
   /// `client` category entries written since `start`.
   static func clientEntries(since start: Date) throws -> [OSLogEntryLog] {
@@ -97,9 +97,17 @@ struct PulseClientLoggingTests {
     let stub = StubClient([.json(200, Data("{}".utf8))])
     await stub.client.invalidate()
     await #expect(throws: PulseError.cancelled) { try await stub.client.estateHistory(.known(.engineDiskUsage), range: nil) }
-    // Give the store a moment, then look for any error-level cancellation entry.
-    try await Task.sleep(for: .milliseconds(200))
-    let errors = try Self.clientEntries(since: start).filter {
+    // Positive control: a later call that does log. Once its entry is readable, anything the cancelled call
+    // logged before it is readable too, so the absence check below cannot race log delivery.
+    let control = StubClient([.json(598, try ContractFixtures.data("fixtures/errors/internal-error.json"))])
+    await #expect(throws: PulseError.self) { try await control.client.alerts() }
+    let marker = "error=server.598.INTERNAL_ERROR"
+    let controlEntries = try await Self.matching(since: start) { $0.composedMessage.contains(marker) }
+    try #require(!controlEntries.isEmpty, "the control call's error entry never appeared")
+
+    let entries = try Self.clientEntries(since: start)
+    let controlIndex = try #require(entries.firstIndex { $0.composedMessage.contains(marker) })
+    let errors = entries[..<controlIndex].filter {
       $0.level == .error && ($0.composedMessage.contains("client.cancelled") || $0.composedMessage.contains("error=cancelled"))
     }
     #expect(errors.isEmpty)

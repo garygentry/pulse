@@ -7,7 +7,7 @@ private final class WakeLog {
   var order: [Int] = []
 }
 
-@Suite struct TestClockTests {
+@Suite(.timeLimit(.minutes(1))) struct TestClockTests {
   @Test("Time moves only when advanced")
   func advanceMovesNow() async {
     let clock = TestClock()

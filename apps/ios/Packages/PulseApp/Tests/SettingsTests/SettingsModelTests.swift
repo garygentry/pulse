@@ -5,7 +5,7 @@ import ConnectionStore
 @testable import Settings
 
 @MainActor
-@Suite("Settings model")
+@Suite("Settings model", .timeLimit(.minutes(1)))
 struct SettingsModelTests {
   private func other(than active: SavedServer?, in store: ConnectionStore) -> SavedServer {
     store.servers.first { $0.id != active?.id }!
