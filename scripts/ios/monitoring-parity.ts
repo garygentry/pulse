@@ -17,19 +17,28 @@ import { dirname, resolve } from "node:path";
 
 import type {
   ActiveAlert,
+  AlertHistoryLane,
   AlertsPayload,
+  ApiErrorCode,
   DataAvailability,
+  EstatePayload,
+  IntervalHistoryPayload,
   OverviewSnapshotV2,
   RangeId,
   TargetIdentity,
+  TargetStatus,
   TargetStatusEvidence,
+  TimelinePayload,
 } from "../../packages/web-data/src/wire/index";
+import { CONTRACT_LIMITS } from "../../packages/web-data/src/contract/limits";
 import { ERROR_MESSAGES } from "../../packages/web-data/src/wire/common";
+import { COVERAGE_STATUS, DIFF_STATUS, SWIM_ROW_STATUS } from "../../apps/web/src/client/status/target-status";
 import { cellLabel, rollupReason, serviceLabel } from "../../apps/web/src/client/a11y/status-labels";
 import { createEstateClock, TZ_FALLBACK_MARKER } from "../../apps/web/src/client/format";
 import { formatChartValue } from "../../apps/web/src/client/views/_shared/timeseries/chart-data";
 import { formatLastGood, sourceStatusHeadline, sourceStatusViews } from "../../apps/web/src/client/views/alerts/degraded-model";
-import { RANGE_MS } from "../../apps/web/src/client/views/alerts/detail/history-model";
+import { buildLanes, isAlertOwnLane, RANGE_MS } from "../../apps/web/src/client/views/alerts/detail/history-model";
+import { safeHref } from "../../apps/web/src/client/views/alerts/detail/labels-annotations-model";
 import { matcherExpression } from "../../apps/web/src/client/views/alerts/detail/silences-model";
 import { FACET_DEFS, matchesFacets } from "../../apps/web/src/client/views/alerts/facets";
 import {
@@ -43,15 +52,43 @@ import {
 import { explainRouting } from "../../apps/web/src/client/views/alerts/routing-explain";
 import { formatAge, summaryText } from "../../apps/web/src/client/views/alerts/table/columns-model";
 import { DEFAULT_HISTORY_RANGE, SEVERITY_TAXONOMY } from "../../apps/web/src/client/views/alerts/taxonomy";
-import type { FacetKey, FacetSelection } from "../../apps/web/src/client/views/alerts/url-state";
-import { NO_RATIONALE } from "../../apps/web/src/client/views/estate/coverage-model";
+import {
+  decodeTriageRoute,
+  encodeTriageState,
+  type FacetKey,
+  type FacetSelection,
+  QUERY_KEYS,
+} from "../../apps/web/src/client/views/alerts/url-state";
+import {
+  aggregateClassTotals,
+  effectiveStatus as estateEffectiveStatus,
+  NO_RATIONALE,
+  rationaleText,
+} from "../../apps/web/src/client/views/estate/coverage-model";
+import {
+  bucketBySeverity,
+  distinctCodes,
+  type Finding,
+  filterFindings,
+} from "../../apps/web/src/client/views/estate/findings-model";
+import {
+  buildCoverageIndex,
+  buildTreeRows,
+  CLASS_GROUPS,
+  classifyHostCoverage,
+  classifyIn,
+  type TreeRow,
+} from "../../apps/web/src/client/views/estate/inventory-model";
+import { filterEstate } from "../../apps/web/src/client/views/estate/search-model";
 import { NO_TARGET_ALERTS_TEXT } from "../../apps/web/src/client/views/overview/drawer/AlertList";
 import { AVAILABILITY_LABEL } from "../../apps/web/src/client/views/overview/drawer/format";
 import { effectiveStatus as overviewEffectiveStatus } from "../../apps/web/src/client/views/overview/freshness";
 import { NO_HOSTS_TITLE } from "../../apps/web/src/client/views/overview/grid/OverviewGrid";
 import {
   HISTORY_UNAVAILABLE_MESSAGE,
+  historyErrorCode,
   historyErrorMessage,
+  historyErrorRetryable,
 } from "../../apps/web/src/client/views/overview/history";
 import {
   DEFAULT_OVERVIEW_PREFERENCES,
@@ -77,8 +114,22 @@ import {
   lastGoodLabel,
   STAT_UNAVAILABLE_TEXT,
 } from "../../apps/web/src/client/views/overview/stats/format";
-import { swimIntervalText } from "../../apps/web/src/client/views/timeline/swimlane-model";
-import { pausedWindowOutOfHistoryText } from "../../apps/web/src/client/views/timeline/url-state";
+import { safeGrafanaHref } from "../../apps/web/src/client/views/timeline/detail-model";
+import { problemHostKeys } from "../../apps/web/src/client/views/timeline/evidence";
+import {
+  buildLaneTree,
+  type LaneNode,
+  type LaneTree,
+  orderHosts,
+  targetKey,
+} from "../../apps/web/src/client/views/timeline/model";
+import { buildSeverityRows, type SwimInterval } from "../../apps/web/src/client/views/timeline/swimlane-pack";
+import { swimIntervalHref, swimIntervalText } from "../../apps/web/src/client/views/timeline/swimlane-model";
+import {
+  pausedWindowOutOfHistoryText,
+  pausedWindowOutsideHistory,
+  TIMELINE_QUERY_KEYS,
+} from "../../apps/web/src/client/views/timeline/url-state";
 import { readCommitted } from "./status-tables";
 
 export { readCommitted } from "./status-tables";
@@ -827,8 +878,542 @@ const chartValue: AreaBuilder = async () => {
   return cases;
 };
 
-// Not generated yet: these areas are filled in by the next generator change.
-const notGeneratedYet: AreaBuilder = async () => [];
+// ---------------------------------------------------------------------------------------------
+// Estate area builders
+// ---------------------------------------------------------------------------------------------
+
+async function estateInputs(ctx: BuildContext): Promise<NamedInput<EstatePayload>[]> {
+  return (await ctx.fixtures(PARITY_OPERATIONS.estate)).map((e) => namedFixture<EstatePayload>(e));
+}
+
+/** The final path component of a provenance file, or null when there is none. */
+function basename(file: string): string | null {
+  const name = file.split("/").pop() ?? "";
+  return name === "" ? null : name;
+}
+
+const estateSearch: AreaBuilder = async (ctx) => {
+  const cases: ParityCase[] = [];
+  for (const { stem, input, body } of await estateInputs(ctx)) {
+    const model = body.estate;
+    const provenance = model.hosts[0]?.provenance.file;
+    const queries = [...new Set(["", "web", "WEB", "managed-linux", ...(provenance === undefined ? [] : [basename(provenance) ?? ""]), "zzz-no-match"])];
+    for (const query of queries) {
+      const id = `${stem}/query=${query === "" ? "(empty)" : query}`;
+      const filtered = web("estateSearch", id, () => filterEstate(model, query));
+      // `matchedSelf`: the host passes the web filter on its own fields, without the help of a service.
+      const matchedSelf = (h: (typeof model.hosts)[number]): boolean =>
+        filterEstate({ ...model, hosts: [h], services: [] }, query).hosts.length > 0;
+      cases.push({
+        id,
+        input,
+        args: { query },
+        expected: {
+          isFiltered: filtered.isFiltered,
+          hosts: filtered.hosts.map((h) => ({
+            id: h.drilldownId,
+            matchedSelf: matchedSelf(h),
+            services: filtered.services.filter((s) => s.host === h.name).map((s) => s.drilldownId),
+          })),
+          services: filtered.services.map((s) => s.drilldownId),
+        },
+      });
+    }
+  }
+  return cases;
+};
+
+function rowDepth(row: TreeRow): number {
+  return row.kind === "host" ? 1 : row.kind === "service" ? 2 : 0;
+}
+
+const inventory: AreaBuilder = async (ctx) => {
+  const cases: ParityCase[] = [];
+  for (const { stem, input, body } of await estateInputs(ctx)) {
+    const { hosts, services } = body.estate;
+    // As the inventory tab renders it: every group and host expanded, no search.
+    const rows = web("inventory", stem, () =>
+      buildTreeRows({
+        hosts,
+        services,
+        expandedGroups: new Set(CLASS_GROUPS.map((g) => g.class)),
+        expandedHosts: new Set(hosts.map((h) => h.drilldownId)),
+        matchedIds: null,
+      }),
+    );
+    const coverage: Record<string, string> = {};
+    const serviceCoverage: Record<string, string> = {};
+    const index = body.coverage.value === null ? null : buildCoverageIndex(body.coverage.value);
+    for (const h of hosts) {
+      if (!Object.hasOwn(coverage, h.drilldownId)) coverage[h.drilldownId] = classifyHostCoverage(h, body.coverage);
+    }
+    for (const s of services) {
+      if (!Object.hasOwn(serviceCoverage, s.drilldownId)) {
+        serviceCoverage[s.drilldownId] = classifyIn(index, "service", `${s.host}/${s.name}`);
+      }
+    }
+    cases.push({
+      id: stem,
+      input,
+      args: { query: "" },
+      expected: { rows: rows.map((r) => ({ id: r.id, kind: r.kind, depth: rowDepth(r) })), coverage, serviceCoverage },
+    });
+  }
+  return cases;
+};
+
+const coverageArea: AreaBuilder = async (ctx) => {
+  const cases: ParityCase[] = [];
+  for (const { stem, input, body } of await estateInputs(ctx)) {
+    const art = body.coverage.value;
+    const rationales: Record<string, string> = {};
+    for (const entry of art?.suppressed ?? []) {
+      const key = `${entry.kind}|${entry.name}`;
+      if (!Object.hasOwn(rationales, key)) rationales[key] = web("coverage", stem, () => rationaleText(entry));
+    }
+    const classTotals =
+      art === null
+        ? null
+        : web("coverage", stem, () => aggregateClassTotals(art)).map((t) => ({
+            class: t.collectionClass,
+            covered: t.covered,
+            gaps: t.gaps,
+            suppressed: t.suppressed,
+          }));
+    cases.push({ id: stem, input, args: {}, expected: { classTotals, rationales } });
+  }
+  return cases;
+};
+
+const estateEffectiveStatusArea: AreaBuilder = async () =>
+  TARGET_STATUSES.flatMap((base) =>
+    [false, true].map((stale) => ({
+      id: `synthetic/base=${base},stale=${stale}`,
+      input: { kind: "none" } as const,
+      args: { base, stale },
+      expected: { status: estateEffectiveStatus(base as TargetStatus, stale) },
+    })),
+  );
+
+function findingId(f: Finding): JsonObject {
+  return { code: f.code, file: f.file, path: f.path };
+}
+
+const findings: AreaBuilder = async (ctx) => {
+  const cases: ParityCase[] = [];
+  for (const { stem, input, body } of await estateInputs(ctx)) {
+    const all = body.findings.value?.findings ?? [];
+    cases.push({ id: `${stem}/bucketed`, input, args: {}, expected: { bucketed: bucketBySeverity(all).map(findingId) } });
+    const firstCode = distinctCodes(bucketBySeverity(all))[0];
+    // Each filter is a set of severities and codes, OR'd within an axis and AND'd across; the web's
+    // single-valued filter is applied once per severity value and the matches merged in wire order.
+    const filters: { severity: string[]; code: string[] }[] = [
+      { severity: [], code: [] },
+      { severity: ["error"], code: [] },
+      { severity: ["warning"], code: [] },
+      { severity: ["info"], code: [] },
+      { severity: ["error", "warning"], code: [] },
+      ...(firstCode === undefined ? [] : [{ severity: [], code: [firstCode] }, { severity: ["warning"], code: [firstCode] }]),
+    ];
+    for (const filter of filters) {
+      const sevs = filter.severity.length === 0 ? [""] : filter.severity;
+      const code = filter.code[0] ?? "";
+      const passes = (f: Finding): boolean =>
+        sevs.some((sev) => filterFindings([f], { tab: "findings", q: "", sev, code }).length > 0);
+      const filtered = bucketBySeverity(all.filter(passes));
+      const label = (xs: string[]): string => (xs.length === 0 ? "any" : xs.join(","));
+      cases.push({
+        id: `${stem}/filter/severity=${label(filter.severity)}&code=${label(filter.code)}`,
+        input,
+        args: { filter },
+        expected: { filtered: filtered.map(findingId) },
+      });
+    }
+  }
+  return cases;
+};
+
+// ---------------------------------------------------------------------------------------------
+// Timeline area builders
+// ---------------------------------------------------------------------------------------------
+
+function refInput(entry: { readonly ref: FixtureRef }): FixtureRef {
+  return { operation: entry.ref.operation, scenario: entry.ref.scenario, path: entry.ref.path };
+}
+
+/** The web lane tree projected. `status` is the overview effective status of the node's evidence and
+ *  `ranges` the index's advertised ranges for the target, so the app's lane node can be compared whole. */
+function projectLaneTree(tree: LaneTree, snapshot: OverviewSnapshotV2, index: TimelinePayload | null): JsonObject {
+  const evidence = new Map<string, TargetStatusEvidence>();
+  for (const host of snapshot.hosts) {
+    const hk = `host:${host.drilldownId}`;
+    if (!evidence.has(hk)) evidence.set(hk, host.rollupEvidence);
+    for (const service of host.services) {
+      const sk = `service:${service.drilldownId}`;
+      if (!evidence.has(sk)) evidence.set(sk, service.statusEvidence);
+    }
+  }
+  const ranges = new Map<string, readonly string[]>();
+  for (const t of index?.targets ?? []) {
+    const k = targetKey(t.target);
+    if (!ranges.has(k)) ranges.set(k, t.ranges);
+  }
+  const node = (n: LaneNode): JsonObject => {
+    const key = targetKey(n.target);
+    const ev = evidence.get(key);
+    return {
+      key,
+      label: n.label,
+      name: n.name,
+      hostName: n.hostName,
+      status: ev === undefined ? "unknown" : overviewEffectiveStatus(ev),
+      suppressed: n.suppressed === true,
+      queryIds: [...n.queryIds],
+      ranges: [...(ranges.get(key) ?? [])],
+      endpoints: [...n.endpoints],
+      grafanaUrl: n.grafanaUrl,
+      children: n.children.map(node),
+    };
+  };
+  return { hosts: tree.hosts.map(node), domains: tree.domains.map((d) => d.endpoint) };
+}
+
+const LANE_TREE_SCENARIOS = ["typical", "empty", "all-optional", "max-size"] as const;
+
+const laneTree: AreaBuilder = async (ctx) => {
+  const cases: ParityCase[] = [];
+  const pairs: { id: string; overview: { ref: FixtureRef; body: unknown }; timeline: { ref: FixtureRef; body: unknown } | null }[] = [];
+  for (const scenario of LANE_TREE_SCENARIOS) {
+    pairs.push({
+      id: scenario,
+      overview: await ctx.fixture(PARITY_OPERATIONS.overview, scenario),
+      timeline: await ctx.fixture(PARITY_OPERATIONS.timeline, scenario),
+    });
+  }
+  pairs.push({ id: "typical/timeline=null", overview: await ctx.fixture(PARITY_OPERATIONS.overview, "typical"), timeline: null });
+  for (const { id, overview, timeline } of pairs) {
+    const snapshot = overview.body as OverviewSnapshotV2;
+    const index = (timeline?.body ?? null) as TimelinePayload | null;
+    const tree = web("laneTree", id, () => buildLaneTree(snapshot, index));
+    cases.push({
+      id,
+      input: { kind: "fixtures", parts: { overview: refInput(overview), timeline: timeline === null ? null : refInput(timeline) } },
+      args: {},
+      expected: projectLaneTree(tree, snapshot, index),
+    });
+  }
+  return cases;
+};
+
+/** One timeline-history input: the typical overview and timeline with one alert-history payload. */
+interface TimelineHistoryInput {
+  readonly stem: string;
+  readonly input: ParityInput;
+  /** Extra args the input needs (inline inputs reference their overview and timeline here). */
+  readonly args: JsonObject;
+  readonly history: IntervalHistoryPayload;
+  readonly tree: LaneTree;
+  readonly window: { readonly start: number; readonly end: number };
+  /** Interval lists longer than MAX_SIZE_HEAD are truncated. */
+  readonly maxSize: boolean;
+}
+
+/** `[fetchedAt − RANGE_MS[range], fetchedAt]` in epoch seconds. */
+function historyWindow(where: string, history: IntervalHistoryPayload): { start: number; end: number } {
+  const end = Date.parse(history.fetchedAt);
+  const span = RANGE_MS[history.range] as number | undefined;
+  if (Number.isNaN(end) || span === undefined) throw new MonitoringParityError(`${where}: no window for the history payload`);
+  return { start: (end - span) / 1000, end: end / 1000 };
+}
+
+/** The typical alert history with its first lane's severity replaced by `severity`. */
+function severityVariantHistory(typical: IntervalHistoryPayload, severity: string): IntervalHistoryPayload {
+  const copy = cloneJson(typical);
+  if (copy.lanes.length === 0) throw new MonitoringParityError("GET /api/history/alerts: typical fixture has no lanes");
+  const lanes = copy.lanes.map((l, i) => (i === 0 ? { ...l, severity: severity as AlertHistoryLane["severity"] } : l));
+  return { ...copy, lanes };
+}
+
+async function timelineHistoryInputs(ctx: BuildContext, variants: boolean): Promise<TimelineHistoryInput[]> {
+  const overview = await ctx.fixture(PARITY_OPERATIONS.overview, "typical");
+  const timeline = await ctx.fixture(PARITY_OPERATIONS.timeline, "typical");
+  const tree = buildLaneTree(overview.body as OverviewSnapshotV2, timeline.body as TimelinePayload);
+  const out: TimelineHistoryInput[] = [];
+  for (const entry of await ctx.fixtures(PARITY_OPERATIONS.historyAlerts)) {
+    const history = entry.body as IntervalHistoryPayload;
+    out.push({
+      stem: entry.ref.scenario,
+      input: { kind: "fixtures", parts: { overview: refInput(overview), timeline: refInput(timeline), history: refInput(entry) } },
+      args: {},
+      history,
+      tree,
+      window: historyWindow(entry.ref.scenario, history),
+      maxSize: entry.ref.scenario.startsWith("max-size"),
+    });
+  }
+  if (variants) {
+    const typical = (await ctx.fixture(PARITY_OPERATIONS.historyAlerts, "typical")).body as IntervalHistoryPayload;
+    for (const severity of SEVERITY_VARIANTS) {
+      const history = severityVariantHistory(typical, severity);
+      const stem = `synthetic/severity=${encodeURIComponent(severity)}`;
+      out.push({
+        stem,
+        // The inline value is the edited history payload; its overview and timeline are referenced in args.
+        input: { kind: "inline", operation: PARITY_OPERATIONS.historyAlerts, value: toJson(history) },
+        args: { severity, parts: toJson({ overview: refInput(overview), timeline: refInput(timeline) }) },
+        history,
+        tree,
+        window: historyWindow(stem, history),
+        maxSize: false,
+      });
+    }
+  }
+  return out;
+}
+
+const problemHosts: AreaBuilder = async (ctx) => {
+  const cases: ParityCase[] = [];
+  for (const { stem, input, args, history, tree, window } of await timelineHistoryInputs(ctx, false)) {
+    const problems = web("problemHosts", stem, () => problemHostKeys(tree, history.lanes, window));
+    const ordered = orderHosts(tree.hosts, problems).map((h) => targetKey(h.target));
+    cases.push({
+      id: stem,
+      input,
+      args: { ...args, window: { ...window } },
+      expected: { problems: [...problems].sort(compareCodeUnits), ordered },
+    });
+  }
+  return cases;
+};
+
+function projectInterval(iv: SwimInterval): JsonObject {
+  return { laneId: iv.laneId, start: iv.start, end: iv.end, unmatched: iv.unmatched };
+}
+
+function intervalList(list: readonly SwimInterval[], maxSize: boolean): JsonValue {
+  if (maxSize && list.length > MAX_SIZE_HEAD) {
+    return { count: list.length, head: list.slice(0, MAX_SIZE_HEAD).map(projectInterval) };
+  }
+  return list.map(projectInterval);
+}
+
+const severityRows: AreaBuilder = async (ctx) => {
+  const cases: ParityCase[] = [];
+  for (const { stem, input, args, history, tree, window, maxSize } of await timelineHistoryInputs(ctx, true)) {
+    const rows = web("severityRows", stem, () => buildSeverityRows(history, tree, window));
+    cases.push({
+      id: stem,
+      input,
+      args: { ...args, window: { ...window } },
+      expected: rows.map((row) => ({
+        severity: row.severity,
+        // The swimlane's empty-row rule: an empty row reads ok, otherwise the row severity's status.
+        rowStatus: row.ordered.length === 0 ? "ok" : SWIM_ROW_STATUS[row.severity],
+        subLanes: row.subLanes.map((s) => ({ index: s.index, intervalCount: s.intervals.length, overflow: s.overflow })),
+        ordered: intervalList(row.ordered, maxSize),
+      })),
+    });
+  }
+  return cases;
+};
+
+/** How many intervals of each severity-rows input the swimHref and swimText areas pin. */
+const SWIM_INTERVALS_PER_INPUT = 32;
+
+interface SwimCase {
+  readonly id: string;
+  readonly source: TimelineHistoryInput;
+  readonly interval: SwimInterval;
+}
+
+async function swimCases(ctx: BuildContext): Promise<SwimCase[]> {
+  const out: SwimCase[] = [];
+  for (const source of await timelineHistoryInputs(ctx, true)) {
+    const rows = buildSeverityRows(source.history, source.tree, source.window);
+    const intervals = rows.flatMap((r) => r.ordered).slice(0, SWIM_INTERVALS_PER_INPUT);
+    intervals.forEach((interval, i) => out.push({ id: `${source.stem}/${i}`, source, interval }));
+  }
+  return out;
+}
+
+function swimArgs(c: SwimCase): JsonObject {
+  return { ...c.source.args, interval: toJson(c.interval) };
+}
+
+const swimHref: AreaBuilder = async (ctx) =>
+  (await swimCases(ctx)).map((c) => ({
+    id: c.id,
+    input: c.source.input,
+    args: swimArgs(c),
+    expected: { laneId: c.interval.laneId, start: c.interval.start, href: swimIntervalHref(c.interval) },
+  }));
+
+/** 2026-03-01T12:00:00Z in epoch seconds. */
+const TIMELINE_NOW = 1772366400;
+
+const timelineRoutes: AreaBuilder = async () => {
+  const cases: ParityCase[] = [
+    { id: "keys", input: { kind: "none" }, args: {}, expected: toJson(TIMELINE_QUERY_KEYS) },
+  ];
+  for (const range of RANGE_IDS) {
+    const seconds = RANGE_MS[range] / 1000;
+    const ends: readonly (readonly [string, number | null])[] = [
+      ["live", null],
+      ["outside", TIMELINE_NOW - seconds - 1],
+      ["boundary", TIMELINE_NOW - seconds],
+      ["recent", TIMELINE_NOW - 1],
+    ];
+    for (const [name, end] of ends) {
+      const outside = pausedWindowOutsideHistory({ range, end, zoom: null, sel: null }, TIMELINE_NOW);
+      cases.push({
+        id: `outside/range=${range},end=${name}`,
+        input: { kind: "none" },
+        args: { range, end, now: TIMELINE_NOW },
+        expected: { outside },
+      });
+    }
+  }
+  return cases;
+};
+
+// ---------------------------------------------------------------------------------------------
+// History area builders
+// ---------------------------------------------------------------------------------------------
+
+/** How many alerts of `alerts/typical` a max-size history input is paired with. */
+const MAX_SIZE_ALERTS = 4;
+
+const alertLanes: AreaBuilder = async (ctx) => {
+  const alerts = await ctx.fixture(PARITY_OPERATIONS.alerts, "typical");
+  const payload = alerts.body as AlertsPayload;
+  const cases: ParityCase[] = [{ id: "rangeMs", input: { kind: "none" }, args: {}, expected: toJson(RANGE_MS) }];
+  for (const entry of await ctx.fixtures(PARITY_OPERATIONS.historyAlerts)) {
+    const history = entry.body as IntervalHistoryPayload;
+    const subjects = entry.ref.scenario.startsWith("max-size") ? payload.alerts.slice(0, MAX_SIZE_ALERTS) : payload.alerts;
+    for (const alert of subjects) {
+      const id = `${entry.ref.scenario}/fp=${alert.fingerprint}`;
+      const ownLaneIds = history.lanes.filter((l) => isAlertOwnLane(alert, l)).map((l) => l.id);
+      const orderedLaneIds = web("alertLanes", id, () => buildLanes(history, alert)).map((l) => l.id);
+      cases.push({
+        id,
+        input: { kind: "fixtures", parts: { alerts: refInput(alerts), history: refInput(entry) } },
+        args: { fingerprint: alert.fingerprint },
+        expected: { ownLaneIds, orderedLaneIds },
+      });
+    }
+  }
+  return cases;
+};
+
+const API_ERROR_CODES = (Object.keys(ERROR_MESSAGES) as ApiErrorCode[]).sort(compareCodeUnits);
+
+const historyErrors: AreaBuilder = async () =>
+  [...API_ERROR_CODES, "SOMETHING_NEW"].map((code) => {
+    const webCode = historyErrorCode(code);
+    return { id: `code=${code}`, input: { kind: "none" }, args: { code }, expected: { webCode, retryable: historyErrorRetryable(webCode) } };
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Routes and links
+// ---------------------------------------------------------------------------------------------
+
+/** Synthetic alerts-route queries (already in URL query form) and the app parameter each rejects. */
+const ALERT_ROUTE_QUERIES: readonly (readonly [query: string, appRejects: string | null])[] = [
+  ["sev=warning,critical", null],
+  ["state=silenced", null],
+  ["hs=host:web01", null],
+  ["hs=host:host:web01", null],
+  ["target=host:web01", null],
+  ["target=web01/grafana", null],
+  ["ack=acked", null],
+  ["ack=bogus", "ack"],
+  ["family=ungrouped&group=example", null],
+  ["", null],
+];
+
+/** A query string to the router's flat query record (first occurrence wins). */
+function queryRecord(query: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of new URLSearchParams(query)) if (!Object.hasOwn(out, key)) out[key] = value;
+  return out;
+}
+
+const alertRoutes: AreaBuilder = async (ctx) => {
+  const typical = await ctx.fixture(PARITY_OPERATIONS.alerts, "typical");
+  const payload = typical.body as AlertsPayload;
+  const input = fixtureInput(typical.ref);
+  const values = facetValues(neutraliseHeartbeat(payload));
+  const cases: ParityCase[] = [{ id: "keys", input: { kind: "none" }, args: {}, expected: toJson(QUERY_KEYS) }];
+  for (const sel of facetSelections(values)) {
+    const query = encodeTriageState({ facets: sel, selected: null });
+    cases.push({ id: `encode/${selectionId(sel)}`, input, args: { selection: compactSelection(sel) }, expected: { query } });
+  }
+  for (const [query, appRejects] of ALERT_ROUTE_QUERIES) {
+    for (const available of [null, values.hostService] as const) {
+      const id = `decode/${query === "" ? "(empty)" : query}/available=${available === null ? "null" : "typical"}`;
+      const decoded = web("alertRoutes", id, () =>
+        decodeTriageRoute({ path: "/alerts", view: "alerts", params: {}, query: queryRecord(query) }, available),
+      );
+      cases.push({
+        id,
+        input: available === null ? { kind: "none" } : input,
+        args: { query, available: available === null ? null : [...available] },
+        expected: { facets: toJson(decoded.facets), selected: decoded.selected, appRejects },
+      });
+    }
+  }
+  return cases;
+};
+
+const SAFE_LINK_URLS = [
+  "https://grafana.example.com/d/abc", "http://example.com", "HTTPS://EXAMPLE.COM/x", "https://user:pw@example.com/",
+  "javascript:alert(1)", "data:text/html,x", "ftp://example.com/", "mailto:ops@example.com", "/relative", "https://", "",
+] as const;
+
+function hasUserinfo(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.username !== "" || url.password !== "";
+  } catch {
+    return false;
+  }
+}
+
+const safeLinks: AreaBuilder = async () =>
+  SAFE_LINK_URLS.map((raw) => {
+    const grafana = safeGrafanaHref(raw);
+    return {
+      id: `synthetic/${raw === "" ? "(empty)" : raw}`,
+      input: { kind: "none" },
+      args: { url: raw },
+      // The app never opens a URL with userinfo; otherwise it accepts what the web accepts.
+      expected: { safeHref: safeHref(raw), safeGrafanaHref: grafana, app: !hasUserinfo(raw) && grafana !== null },
+    };
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Wire limits and status indirections
+// ---------------------------------------------------------------------------------------------
+
+const wire: AreaBuilder = async () => {
+  const limits = CONTRACT_LIMITS as unknown as Record<string, Record<string, unknown>>;
+  const expected: Record<string, number> = {};
+  for (const [member, [view, key]] of Object.entries(LIMIT_MAP)) {
+    const value = limits[view]?.[key];
+    if (typeof value !== "number") throw new MonitoringParityError(`wire: CONTRACT_LIMITS.${view}.${key} is not a number`);
+    expected[member] = value;
+  }
+  return [{ id: "limits", input: { kind: "none" }, args: {}, expected }];
+};
+
+const indirections: AreaBuilder = async () =>
+  (
+    [
+      ["COVERAGE_STATUS", COVERAGE_STATUS],
+      ["DIFF_STATUS", DIFF_STATUS],
+      ["SWIM_ROW_STATUS", SWIM_ROW_STATUS],
+    ] as const
+  ).map(([id, map]) => ({ id, input: { kind: "none" }, args: {}, expected: toJson(map) }));
 
 /** The core area table. Keys are exactly `CoreArea` (a typecheck error otherwise). */
 export const CORE_AREAS: { readonly [A in CoreArea]: AreaBuilder } = {
@@ -836,29 +1421,29 @@ export const CORE_AREAS: { readonly [A in CoreArea]: AreaBuilder } = {
   firingRows: firingRowsArea,
   facets,
   related,
-  alertLanes: notGeneratedYet,
+  alertLanes,
   silences: silencesArea,
   alertRows,
-  alertRoutes: notGeneratedYet,
-  safeLinks: notGeneratedYet,
+  alertRoutes,
+  safeLinks,
   overviewModel,
   overviewEffectiveStatus: overviewEffectiveStatusArea,
-  estateSearch: notGeneratedYet,
-  inventory: notGeneratedYet,
-  coverage: notGeneratedYet,
-  estateEffectiveStatus: notGeneratedYet,
-  findings: notGeneratedYet,
-  laneTree: notGeneratedYet,
-  problemHosts: notGeneratedYet,
-  severityRows: notGeneratedYet,
-  swimHref: notGeneratedYet,
-  timelineRoutes: notGeneratedYet,
+  estateSearch,
+  inventory,
+  coverage: coverageArea,
+  estateEffectiveStatus: estateEffectiveStatusArea,
+  findings,
+  laneTree,
+  problemHosts,
+  severityRows,
+  swimHref,
+  timelineRoutes,
   clock,
   collator,
-  historyErrors: notGeneratedYet,
+  historyErrors,
   chartValue,
-  indirections: notGeneratedYet,
-  wire: notGeneratedYet,
+  indirections,
+  wire,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -1044,6 +1629,17 @@ const overviewPreferences: AreaBuilder = async (ctx) => {
   return cases;
 };
 
+const swimText: AreaBuilder = async (ctx) => {
+  const zone = await typicalClock(ctx);
+  const c = createEstateClock({ name: "", ...zone });
+  return (await swimCases(ctx)).map((s) => ({
+    id: s.id,
+    input: s.source.input,
+    args: { ...swimArgs(s), ...zone },
+    expected: { text: swimIntervalText(s.interval, s.source.tree, c) },
+  }));
+};
+
 /** The copy area table. Keys are exactly `CopyArea` (a typecheck error otherwise). */
 export const COPY_AREAS: { readonly [A in CopyArea]: AreaBuilder } = {
   copy: copyArea,
@@ -1051,7 +1647,7 @@ export const COPY_AREAS: { readonly [A in CopyArea]: AreaBuilder } = {
   historyMessages,
   availabilityLabels,
   a11yLabels,
-  swimText: notGeneratedYet,
+  swimText,
   timelineText,
   overviewPreferences,
 };

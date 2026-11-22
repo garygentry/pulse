@@ -110,6 +110,29 @@ describe("ios: web monitoring parity pin", () => {
     }
   });
 
+  test("every area has cases, and the pinned app rules hold", () => {
+    for (const area of CORE_AREA_NAMES) expect(core.cases[area].length, area).toBeGreaterThan(0);
+    for (const area of COPY_AREA_NAMES) expect(copy.cases[area].length, area).toBeGreaterThan(0);
+    expect(copy.cases.swimText.map((c) => c.id)).toEqual(core.cases.swimHref.map((c) => c.id));
+    const link = core.cases.safeLinks.find((c) => (c.args as { url: string }).url === "https://user:pw@example.com/");
+    expect((link?.expected as { app: boolean }).app).toBe(false);
+    const bogus = core.cases.alertRoutes.filter((c) => (c.args as { query?: string }).query === "ack=bogus");
+    expect(bogus.length).toBeGreaterThan(0);
+    for (const c of bogus) expect((c.expected as { appRejects: string | null }).appRejects).toBe("ack");
+    const invalid = core.cases.historyErrors.find((c) => c.id === "code=INVALID_REQUEST");
+    expect((invalid?.expected as { retryable: boolean }).retryable).toBe(false);
+    for (const severity of ["Critical", " critical", "", "page"]) {
+      expect(core.cases.severityRows.some((c) => (c.args as { severity?: string }).severity === severity), severity).toBe(true);
+    }
+    for (const c of core.cases.severityRows) {
+      const maxSize = c.input.kind === "fixtures" && (c.input.parts.history?.scenario ?? "").startsWith("max-size");
+      for (const row of c.expected as { ordered: unknown }[]) {
+        if (Array.isArray(row.ordered)) expect(maxSize && row.ordered.length > 64, c.id).toBe(false);
+        else expect((row.ordered as { head: unknown[] }).head.length, c.id).toBe(64);
+      }
+    }
+  });
+
   test("usage errors exit 2", async () => {
     expect(await main(["--bogus"], REPO_ROOT)).toBe(2);
   });

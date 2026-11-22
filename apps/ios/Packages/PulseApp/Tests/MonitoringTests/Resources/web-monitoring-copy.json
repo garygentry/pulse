@@ -2912,7 +2912,4397 @@
         }
       }
     ],
-    "swimText": [],
+    "swimText": [
+      {
+        "args": {
+          "interval": {
+            "alertname": "ServiceDeepHealthFailing",
+            "end": 1767222600,
+            "laneId": "sha256:62397e42b2d7e9f91835711ac265410589221852cf8d37d5267f614e4b326279",
+            "severity": "warning",
+            "start": 1767222000,
+            "target": {
+              "id": "svc:host-001.example.net/web",
+              "kind": "service"
+            },
+            "unmatched": false
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "ServiceDeepHealthFailing — web — 2025-12-31 23:00:00 UTC → 2025-12-31 23:10:00 UTC"
+        },
+        "id": "all-optional/0",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/all-optional.json",
+              "scenario": "all-optional"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "ServiceDeepHealthFailing",
+            "end": 1767225600,
+            "laneId": "sha256:62397e42b2d7e9f91835711ac265410589221852cf8d37d5267f614e4b326279",
+            "severity": "warning",
+            "start": 1767224700,
+            "target": {
+              "id": "svc:host-001.example.net/web",
+              "kind": "service"
+            },
+            "unmatched": false
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "ServiceDeepHealthFailing — web — 2025-12-31 23:45:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "all-optional/1",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/all-optional.json",
+              "scenario": "all-optional"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766621304,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766620800,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 00:00:00 UTC → 2025-12-25 00:08:24 UTC"
+        },
+        "id": "max-size-intervals/0",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766622312,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766621808,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 00:16:48 UTC → 2025-12-25 00:25:12 UTC"
+        },
+        "id": "max-size-intervals/1",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766623320,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766622816,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 00:33:36 UTC → 2025-12-25 00:42:00 UTC"
+        },
+        "id": "max-size-intervals/2",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766624328,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766623824,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 00:50:24 UTC → 2025-12-25 00:58:48 UTC"
+        },
+        "id": "max-size-intervals/3",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766625336,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766624832,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 01:07:12 UTC → 2025-12-25 01:15:36 UTC"
+        },
+        "id": "max-size-intervals/4",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766626344,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766625840,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 01:24:00 UTC → 2025-12-25 01:32:24 UTC"
+        },
+        "id": "max-size-intervals/5",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766627352,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766626848,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 01:40:48 UTC → 2025-12-25 01:49:12 UTC"
+        },
+        "id": "max-size-intervals/6",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766628360,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766627856,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 01:57:36 UTC → 2025-12-25 02:06:00 UTC"
+        },
+        "id": "max-size-intervals/7",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766629368,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766628864,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 02:14:24 UTC → 2025-12-25 02:22:48 UTC"
+        },
+        "id": "max-size-intervals/8",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766630376,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766629872,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 02:31:12 UTC → 2025-12-25 02:39:36 UTC"
+        },
+        "id": "max-size-intervals/9",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766631384,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766630880,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 02:48:00 UTC → 2025-12-25 02:56:24 UTC"
+        },
+        "id": "max-size-intervals/10",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766632392,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766631888,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 03:04:48 UTC → 2025-12-25 03:13:12 UTC"
+        },
+        "id": "max-size-intervals/11",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766633400,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766632896,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 03:21:36 UTC → 2025-12-25 03:30:00 UTC"
+        },
+        "id": "max-size-intervals/12",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766634408,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766633904,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 03:38:24 UTC → 2025-12-25 03:46:48 UTC"
+        },
+        "id": "max-size-intervals/13",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766635416,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766634912,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 03:55:12 UTC → 2025-12-25 04:03:36 UTC"
+        },
+        "id": "max-size-intervals/14",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766636424,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766635920,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 04:12:00 UTC → 2025-12-25 04:20:24 UTC"
+        },
+        "id": "max-size-intervals/15",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766637432,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766636928,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 04:28:48 UTC → 2025-12-25 04:37:12 UTC"
+        },
+        "id": "max-size-intervals/16",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766638440,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766637936,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 04:45:36 UTC → 2025-12-25 04:54:00 UTC"
+        },
+        "id": "max-size-intervals/17",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766639448,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766638944,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 05:02:24 UTC → 2025-12-25 05:10:48 UTC"
+        },
+        "id": "max-size-intervals/18",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766640456,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766639952,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 05:19:12 UTC → 2025-12-25 05:27:36 UTC"
+        },
+        "id": "max-size-intervals/19",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766641464,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766640960,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 05:36:00 UTC → 2025-12-25 05:44:24 UTC"
+        },
+        "id": "max-size-intervals/20",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766642472,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766641968,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 05:52:48 UTC → 2025-12-25 06:01:12 UTC"
+        },
+        "id": "max-size-intervals/21",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766643480,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766642976,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 06:09:36 UTC → 2025-12-25 06:18:00 UTC"
+        },
+        "id": "max-size-intervals/22",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766644488,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766643984,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 06:26:24 UTC → 2025-12-25 06:34:48 UTC"
+        },
+        "id": "max-size-intervals/23",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766645496,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766644992,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 06:43:12 UTC → 2025-12-25 06:51:36 UTC"
+        },
+        "id": "max-size-intervals/24",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766646504,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766646000,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 07:00:00 UTC → 2025-12-25 07:08:24 UTC"
+        },
+        "id": "max-size-intervals/25",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766647512,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766647008,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 07:16:48 UTC → 2025-12-25 07:25:12 UTC"
+        },
+        "id": "max-size-intervals/26",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766648520,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766648016,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 07:33:36 UTC → 2025-12-25 07:42:00 UTC"
+        },
+        "id": "max-size-intervals/27",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766649528,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766649024,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 07:50:24 UTC → 2025-12-25 07:58:48 UTC"
+        },
+        "id": "max-size-intervals/28",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766650536,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766650032,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 08:07:12 UTC → 2025-12-25 08:15:36 UTC"
+        },
+        "id": "max-size-intervals/29",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766651544,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766651040,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 08:24:00 UTC → 2025-12-25 08:32:24 UTC"
+        },
+        "id": "max-size-intervals/30",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "end": 1766652552,
+            "laneId": "sha256:3260c49198de1b90655c869dd6103a6311b068b3856fe55ed8a5c242e6674e7e",
+            "severity": "unknown",
+            "start": 1766652048,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé — unmatched target — 2025-12-25 08:40:48 UTC → 2025-12-25 08:49:12 UTC"
+        },
+        "id": "max-size-intervals/31",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-intervals.json",
+              "scenario": "max-size-intervals"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A876",
+            "end": 1767225600,
+            "laneId": "sha256:008305650f6eabae1bed6e6e6d873151f9c501d12312c57c345b872f1839cfbb",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A876 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/0",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A118",
+            "end": 1767225600,
+            "laneId": "sha256:00bb88a8a5ff06468a8c5f732abc397f96a1e661e26e1383474bbe215931223d",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A118 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/1",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A443",
+            "end": 1767225600,
+            "laneId": "sha256:00f32fa7dfcf572d520c9857211596e9ea5e2ca7f7d51101163364024885b1cd",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A443 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/2",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A546",
+            "end": 1767225600,
+            "laneId": "sha256:00fd69ca9ead2c22254bbfc688347423def862a9509954888320590ad3b824fb",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A546 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/3",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A390",
+            "end": 1767225600,
+            "laneId": "sha256:012b279df8b3c8f44becd807e4607af14c301e844efba19d19d4bd2e823e98ef",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A390 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/4",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A159",
+            "end": 1767225600,
+            "laneId": "sha256:013c5b09fe874d918b31bca982b93b53c84935d463ccc283e986833106aa2254",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A159 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/5",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A428",
+            "end": 1767225600,
+            "laneId": "sha256:0163f769bb11dcda158a3d5ce535c676316931fd54957c2744d057fa11e4368d",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A428 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/6",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A902",
+            "end": 1767225600,
+            "laneId": "sha256:019881eae7fa9bf23b7a264e5e4cedcbab65f1a37c4d6e57a27950102babb049",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A902 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/7",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A7",
+            "end": 1767225600,
+            "laneId": "sha256:01a47d36e7728932833171ff772f96a5e4f0b1b97dc08ff947f69868a76f319d",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A7 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/8",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A588",
+            "end": 1767225600,
+            "laneId": "sha256:01b6ef953d58e4a43b8d4127be9225ebb1ec293357c8daa756f76b65add46ba9",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A588 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/9",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A822",
+            "end": 1767225600,
+            "laneId": "sha256:0243d823940ce17b09b98c37eae81b00b1b630c4d8072f56db85aebb29cd1fd8",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A822 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/10",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A113",
+            "end": 1767225600,
+            "laneId": "sha256:0247772189b23977e814d84a49f452a540a0f4fca6e98bec0cd2c2f60a2e0828",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A113 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/11",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A221",
+            "end": 1767225600,
+            "laneId": "sha256:028d968f4033f9a4ab2d6674bdffdf6be056df0438021b379a0b92de27204367",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A221 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/12",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A205",
+            "end": 1767225600,
+            "laneId": "sha256:02a66ddb79b0fea928601f442108b50e5912707d64309df86a83561e4bb51d86",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A205 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/13",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A409",
+            "end": 1767225600,
+            "laneId": "sha256:02f185ad4e5d75d81d71f5a74811acb481ec1dd1c9e7066c4e49b37b5380e1ae",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A409 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/14",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A614",
+            "end": 1767225600,
+            "laneId": "sha256:0316a65154a0cbf6afdc758a4c4aeb0c3621c660796bd97bb29567bafca16aab",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A614 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/15",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A808",
+            "end": 1767225600,
+            "laneId": "sha256:0337db36f93baabbea6dd65c62b5fc1decc14e977e161de743ecb1352a628820",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A808 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/16",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A1",
+            "end": 1767225600,
+            "laneId": "sha256:03632360d62fa8169de894da8a33b9bb8f943491263d73533662294bfb887c1b",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A1 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/17",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A397",
+            "end": 1767225600,
+            "laneId": "sha256:03f8dbee5df88c8c875bdee0ecccb65364bbad125e626b58cdd0274ae7192ea0",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A397 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/18",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A971",
+            "end": 1767225600,
+            "laneId": "sha256:0402acd92ca1ca30e7761846cef8a7d621f3dac85004a1e5806c93bdf78ab534",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A971 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/19",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A473",
+            "end": 1767225600,
+            "laneId": "sha256:040323060cd30ae317383a17bd96064b2629f5c376110353bfc87ab3c238983c",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A473 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/20",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A68",
+            "end": 1767225600,
+            "laneId": "sha256:0476669872a36dea69b9a9bcfbd996bfbc33fbbb39a5f3df5738566495c168dc",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A68 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/21",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A8",
+            "end": 1767225600,
+            "laneId": "sha256:0576bafc15e6dec968d810b7e9e0ae96ecfbc483b102e691fc4cf44fdc1f19d1",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A8 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/22",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A492",
+            "end": 1767225600,
+            "laneId": "sha256:059fc56e064ef41daa50ef24035035f94c7f651e19621c8fb71d1daf9c7493c7",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A492 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/23",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A474",
+            "end": 1767225600,
+            "laneId": "sha256:05ee101bc8210a0047666c68da01339cdbb2a7461baa6bc1a7d8451d1d3eaa57",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A474 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/24",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A353",
+            "end": 1767225600,
+            "laneId": "sha256:0617707047785207c3e853936c7ca66ca36b2082f1fe4641eb570739834f6435",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A353 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/25",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A59",
+            "end": 1767225600,
+            "laneId": "sha256:06220ede21bf8e7f3a9a018578f1fb5d30a717a690c7fb417cf5b9deaea54518",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A59 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/26",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A496",
+            "end": 1767225600,
+            "laneId": "sha256:063ef5bcddd73a8bb003b9ed272aa129559b95dbd1ecf1008d94c4e51932e31c",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A496 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/27",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A647",
+            "end": 1767225600,
+            "laneId": "sha256:0655ae3c489a0ff776690eb1eb59732d96a3323dc09ae3e3c62fd38f25027767",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A647 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/28",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A755",
+            "end": 1767225600,
+            "laneId": "sha256:0668bc44d503c5e024db3cca64fd828691742c8b2017f5423d29360b27d88ae0",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A755 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/29",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A294",
+            "end": 1767225600,
+            "laneId": "sha256:067ffed6b14337081ae318eb7d81b0a6e7b29eb0da00ddc3cda4bf5d6fab8f34",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A294 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/30",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "A259",
+            "end": 1767225600,
+            "laneId": "sha256:069df7198c9e52f4769aec6481480642a5b47d0b7c952257fb5261db95302532",
+            "severity": "unknown",
+            "start": 1767225540,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "A259 — unmatched target — 2025-12-31 23:59:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "max-size-lanes/31",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/max-size-lanes.json",
+              "scenario": "max-size-lanes"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767219000,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767218400,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 22:00:00 UTC → 2025-12-31 22:10:00 UTC"
+        },
+        "id": "typical/0",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/typical.json",
+              "scenario": "typical"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767225600,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767223800,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 23:30:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "typical/1",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/typical.json",
+              "scenario": "typical"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "ServiceDeepHealthFailing",
+            "end": 1767222600,
+            "laneId": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+            "severity": "warning",
+            "start": 1767222000,
+            "target": {
+              "id": "svc:host-001.example.net/web",
+              "kind": "service"
+            },
+            "unmatched": false
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "ServiceDeepHealthFailing — web — 2025-12-31 23:00:00 UTC → 2025-12-31 23:10:00 UTC"
+        },
+        "id": "typical/2",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/typical.json",
+              "scenario": "typical"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "WatchdogStale",
+            "end": 1767225300,
+            "laneId": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+            "severity": "unknown",
+            "start": 1767225000,
+            "target": null,
+            "unmatched": true
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "WatchdogStale — unmatched target — 2025-12-31 23:50:00 UTC → 2025-12-31 23:55:00 UTC"
+        },
+        "id": "typical/3",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/typical.json",
+              "scenario": "typical"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "ServiceDeepHealthFailing",
+            "end": 1767222600,
+            "laneId": "sha256:62397e42b2d7e9f91835711ac265410589221852cf8d37d5267f614e4b326279",
+            "severity": "warning",
+            "start": 1767222000,
+            "target": {
+              "id": "svc:host-001.example.net/web",
+              "kind": "service"
+            },
+            "unmatched": false
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "ServiceDeepHealthFailing — web — 2025-12-31 23:00:00 UTC → 2025-12-31 23:10:00 UTC"
+        },
+        "id": "unknown-enum-attribution/0",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/unknown-enum-attribution.json",
+              "scenario": "unknown-enum-attribution"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "ServiceDeepHealthFailing",
+            "end": 1767225600,
+            "laneId": "sha256:62397e42b2d7e9f91835711ac265410589221852cf8d37d5267f614e4b326279",
+            "severity": "warning",
+            "start": 1767224700,
+            "target": {
+              "id": "svc:host-001.example.net/web",
+              "kind": "service"
+            },
+            "unmatched": false
+          },
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "ServiceDeepHealthFailing — web — 2025-12-31 23:45:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "unknown-enum-attribution/1",
+        "input": {
+          "kind": "fixtures",
+          "parts": {
+            "history": {
+              "operation": "GET /api/history/alerts",
+              "path": "fixtures/history-alerts/unknown-enum-attribution.json",
+              "scenario": "unknown-enum-attribution"
+            },
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767219000,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767218400,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "Critical",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 22:00:00 UTC → 2025-12-31 22:10:00 UTC"
+        },
+        "id": "synthetic/severity=Critical/0",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "Critical",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767225600,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767223800,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "Critical",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 23:30:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "synthetic/severity=Critical/1",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "Critical",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "WatchdogStale",
+            "end": 1767225300,
+            "laneId": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+            "severity": "unknown",
+            "start": 1767225000,
+            "target": null,
+            "unmatched": true
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "Critical",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "WatchdogStale — unmatched target — 2025-12-31 23:50:00 UTC → 2025-12-31 23:55:00 UTC"
+        },
+        "id": "synthetic/severity=Critical/2",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "Critical",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767219000,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767218400,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": " critical",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 22:00:00 UTC → 2025-12-31 22:10:00 UTC"
+        },
+        "id": "synthetic/severity=%20critical/0",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": " critical",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767225600,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767223800,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": " critical",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 23:30:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "synthetic/severity=%20critical/1",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": " critical",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "WatchdogStale",
+            "end": 1767225300,
+            "laneId": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+            "severity": "unknown",
+            "start": 1767225000,
+            "target": null,
+            "unmatched": true
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": " critical",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "WatchdogStale — unmatched target — 2025-12-31 23:50:00 UTC → 2025-12-31 23:55:00 UTC"
+        },
+        "id": "synthetic/severity=%20critical/2",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": " critical",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767219000,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767218400,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 22:00:00 UTC → 2025-12-31 22:10:00 UTC"
+        },
+        "id": "synthetic/severity=/0",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767225600,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767223800,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 23:30:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "synthetic/severity=/1",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "WatchdogStale",
+            "end": 1767225300,
+            "laneId": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+            "severity": "unknown",
+            "start": 1767225000,
+            "target": null,
+            "unmatched": true
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "WatchdogStale — unmatched target — 2025-12-31 23:50:00 UTC → 2025-12-31 23:55:00 UTC"
+        },
+        "id": "synthetic/severity=/2",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767219000,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767218400,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "page",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 22:00:00 UTC → 2025-12-31 22:10:00 UTC"
+        },
+        "id": "synthetic/severity=page/0",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "page",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "HostDown",
+            "end": 1767225600,
+            "laneId": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+            "severity": "critical",
+            "start": 1767223800,
+            "target": {
+              "id": "host:host-002.example.net",
+              "kind": "host"
+            },
+            "unmatched": false
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "page",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — host-002.example.net — 2025-12-31 23:30:00 UTC → 2026-01-01 00:00:00 UTC"
+        },
+        "id": "synthetic/severity=page/1",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "page",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      },
+      {
+        "args": {
+          "interval": {
+            "alertname": "WatchdogStale",
+            "end": 1767225300,
+            "laneId": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+            "severity": "unknown",
+            "start": 1767225000,
+            "target": null,
+            "unmatched": true
+          },
+          "parts": {
+            "overview": {
+              "operation": "GET /api/overview",
+              "path": "fixtures/overview/typical.json",
+              "scenario": "typical"
+            },
+            "timeline": {
+              "operation": "GET /api/timeline",
+              "path": "fixtures/timeline/typical.json",
+              "scenario": "typical"
+            }
+          },
+          "severity": "page",
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "WatchdogStale — unmatched target — 2025-12-31 23:50:00 UTC → 2025-12-31 23:55:00 UTC"
+        },
+        "id": "synthetic/severity=page/2",
+        "input": {
+          "kind": "inline",
+          "operation": "GET /api/history/alerts",
+          "value": {
+            "effectiveStepSeconds": 60,
+            "fetchedAt": "2026-01-01T00:00:00.000Z",
+            "lanes": [
+              {
+                "alertname": "ServiceDeepHealthFailing",
+                "attribution": "matched",
+                "id": "sha256:08ae1485bb637273171714f14972a4e07be53aacc30d288be9584973bc16e936",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:00:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "ServiceDeepHealthFailing",
+                  "host": "host-001.example.net",
+                  "instance": null,
+                  "service": "web",
+                  "severity": "warning"
+                },
+                "provenance": "vmalert",
+                "severity": "page",
+                "target": {
+                  "id": "svc:host-001.example.net/web",
+                  "kind": "service"
+                }
+              },
+              {
+                "alertname": "WatchdogStale",
+                "attribution": "unmatched",
+                "id": "sha256:7bf7e17536756605a121ef991e32ada9177e5bbd19efa2be2f181eb54d1e5f98",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T23:55:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:50:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "WatchdogStale",
+                  "host": null,
+                  "instance": null,
+                  "service": null,
+                  "severity": null
+                },
+                "provenance": "vmalert",
+                "severity": "unknown",
+                "target": null
+              },
+              {
+                "alertname": "HostDown",
+                "attribution": "matched",
+                "id": "sha256:eb6db275d3aa9542204c43ad47d8d8c2c5ed4ea37e1e5ca118f3fca63cff5941",
+                "intervals": [
+                  {
+                    "end": "2025-12-31T22:10:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T22:00:00.000Z",
+                    "state": "firing"
+                  },
+                  {
+                    "end": "2026-01-01T00:00:00.000Z",
+                    "provenance": "vmalert",
+                    "start": "2025-12-31T23:30:00.000Z",
+                    "state": "firing"
+                  }
+                ],
+                "labels": {
+                  "alertname": "HostDown",
+                  "host": "host-002.example.net",
+                  "instance": "192.0.2.2:9100",
+                  "service": null,
+                  "severity": "critical"
+                },
+                "provenance": "vmalert",
+                "severity": "critical",
+                "target": {
+                  "id": "host:host-002.example.net",
+                  "kind": "host"
+                }
+              }
+            ],
+            "operation": "alert-intervals",
+            "range": "6h",
+            "stale": false,
+            "target": null,
+            "unit": "state"
+          }
+        }
+      }
+    ],
     "timelineText": [
       {
         "args": {
