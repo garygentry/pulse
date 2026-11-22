@@ -50,6 +50,7 @@ public final class MockServer: Sendable {
   ///   - condition: The initial condition.
   ///   - configuration: Timing and playback knobs.
   /// - Throws: `.fixtures(_)` when a required fixture is missing (checked before binding);
+  ///   `.unknownScenario` when `configuration.scenarios` names a scenario the index does not list (before binding);
   ///   `.bindFailed` when the port cannot be bound or the listener is not ready within `configuration.readyTimeout`.
   public static func start(
     contractRoot: URL? = nil,
@@ -73,6 +74,10 @@ public final class MockServer: Sendable {
     }
     let server = MockServer(
       catalog: catalog, configuration: configuration, fixtures: fixtures, playback: playback, condition: condition)
+    // Configured scenarios apply before binding and emit no tick: no app is connected yet.
+    for (operation, scenario) in configuration.scenarios.sorted(by: { $0.key.description < $1.key.description }) {
+      try server.storeSelection(scenario: scenario, for: operation)
+    }
     let (listener, bound) = try await server.bind(port: port ?? 0)
     server.state.withLock { s in
       s.port = bound
@@ -193,6 +198,8 @@ extension MockServer {
     /// Reserved for remote control routes served by a separate `pulse-mock` process. Default `false`; the
     /// in-process server serves no control routes.
     public var controlRoutes: Bool
+    /// Scenarios applied by `start` before the listener binds (`pulse-mock --scenario`). Default empty.
+    public var scenarios: [MockOperation: String]
 
     public init(
       heartbeatInterval: Duration = .seconds(5),
@@ -201,7 +208,8 @@ extension MockServer {
       readyTimeout: Duration = .seconds(5),
       maxHeaderBytes: Int = 16_384,
       requestLogLimit: Int = 1_000,
-      controlRoutes: Bool = false
+      controlRoutes: Bool = false,
+      scenarios: [MockOperation: String] = [:]
     ) {
       self.heartbeatInterval = heartbeatInterval
       self.retryMillisecondsOverride = retryMillisecondsOverride
@@ -210,6 +218,7 @@ extension MockServer {
       self.maxHeaderBytes = maxHeaderBytes
       self.requestLogLimit = requestLogLimit
       self.controlRoutes = controlRoutes
+      self.scenarios = scenarios
     }
   }
 }
@@ -256,6 +265,9 @@ public enum MockServerError: Error, Sendable, Hashable, CustomStringConvertible 
   case stopped
   /// Remote control only: the control request failed.
   case control(String)
+  /// `scenario` has no `response` or `error` fixture for `operation` in `contract/index.json`, or a scoped query id
+  /// is unknown. `operation` is `MockOperation.description`.
+  case unknownScenario(operation: String, scenario: String)
 
   public var description: String {
     switch self {
@@ -268,6 +280,9 @@ public enum MockServerError: Error, Sendable, Hashable, CustomStringConvertible 
       "PulseMock could not restart on 127.0.0.1:\(port) after .unreachable: \(reason)."
     case .stopped: "PulseMock was stopped."
     case .control(let message): "pulse-mock control request failed: \(message)."
+    case .unknownScenario(let operation, let scenario):
+      "contract/index.json has no response or error fixture '\(scenario)' for \(operation). Pick a scenario listed for "
+        + "that operation in contract/index.json."
     }
   }
 }
@@ -279,11 +294,78 @@ public protocol MockControlling: Sendable {
   func apply(_ condition: MockCondition) async throws(MockServerError)
   func emitTick(changing views: Set<ViewKind>?) async throws(MockServerError) -> MockTick
   func recordedRequests() async throws(MockServerError) -> [MockRequestRecord]
+  /// Serves `scenario` from `index.json` for `operation` (status, body and, for `error-history-overloaded`, a
+  /// `Retry-After: 1` header). Clears any body override for it. Bumps the view's identity for current views.
+  func select(scenario: String, for operation: MockOperation) async throws(MockServerError)
+  /// Serves `body` (200, JSON) for `operation` and bumps its identity and ETag; `nil` clears the override.
+  func overrideBody(_ body: Data?, for operation: MockOperation) async throws(MockServerError)
 }
 
 extension MockServer: MockControlling {
   /// `requests`.
   public func recordedRequests() async throws(MockServerError) -> [MockRequestRecord] { requests }
+
+  /// Serves `scenario` from `contract/index.json` for `operation`: its status and body, plus `Retry-After: 1` for
+  /// `error-history-overloaded`. Clears any override for the same key. For a current view, bumps that view's identity
+  /// (an `emitTick(changing: [view])`), so a connected app refetches. `typical` restores the default.
+  ///
+  /// Thread-safety: the fixture is read outside the lock (file I/O), then stored under `state` in one `withLock`,
+  /// then the tick is emitted (`emitTick` takes the lock itself). Concurrent calls for one key: the last `withLock`
+  /// wins. A request served between the store and the tick already gets the new body; the tick only makes the app ask.
+  ///
+  /// - Throws: `.stopped` after `stop()`; `.unknownScenario` when the scenario has no `response`/`error` entry for the
+  ///   operation, or a scoped query is unknown; `.fixtures(_)` for an ambiguous entry or an unreadable file.
+  public func select(scenario: String, for operation: MockOperation) async throws(MockServerError) {
+    try storeSelection(scenario: scenario, for: operation)
+    if let view = operation.view { emitTick(changing: [view]) }
+  }
+
+  /// Serves `body` (status 200, `application/json`) for `operation` until cleared; `nil` clears the override. For a
+  /// current view, bumps the view's identity (`emitTick(changing: [view])`); the ETag changes because it hashes the
+  /// body and the identity. The body is not validated, so a test may serve malformed JSON on purpose. Clearing
+  /// restores the selection for the key, if any, else the typical body, and also bumps the identity.
+  ///
+  /// - Throws: `.stopped` after `stop()`; `.unknownScenario` for an unknown scoped query id. No file I/O happens.
+  public func overrideBody(_ body: Data?, for operation: MockOperation) async throws(MockServerError) {
+    if state.withLock({ $0.stopped }) { throw .stopped }
+    try operation.validate(scenario: "override")
+    state.withLock { $0.overrides[operation] = body }
+    if let view = operation.view { emitTick(changing: [view]) }
+  }
+
+  /// Steps 1–4 of `select`: validate, load the fixture outside the lock, store it under the lock. Emits no tick.
+  func storeSelection(scenario: String, for operation: MockOperation) throws(MockServerError) {
+    if state.withLock({ $0.stopped }) { throw .stopped }
+    try operation.validate(scenario: scenario)
+    if scenario == "typical" {
+      state.withLock { s in
+        s.selections[operation] = nil
+        s.overrides[operation] = nil
+      }
+      return
+    }
+    let entries: [FixtureEntry]
+    do throws(FixtureCatalogError) { entries = try catalog.entries() } catch { throw .fixtures(error) }
+    let matches = entries.filter { entry in
+      entry.operation == operation.contractOperation && entry.scenario == scenario
+        && (entry.kind == .known(.response) || entry.kind == .known(.error))
+    }
+    guard let entry = matches.first else {
+      throw .unknownScenario(operation: operation.description, scenario: scenario)
+    }
+    guard matches.count == 1 else {
+      throw .fixtures(.ambiguousEntry(
+        operation: operation.contractOperation, kind: entry.kind.rawValue, scenario: scenario))
+    }
+    let data: Data
+    do throws(FixtureCatalogError) { data = try catalog.data(for: entry) } catch { throw .fixtures(error) }
+    let selected = ServerState.SelectedBody(
+      scenario: scenario, body: MockFixtureSet.Body(status: entry.status ?? 200, data: data))
+    state.withLock { s in
+      s.selections[operation] = selected
+      s.overrides[operation] = nil
+    }
+  }
 }
 
 // MARK: - State
@@ -308,6 +390,16 @@ struct ServerState {
   var transition: Task<MockServerError?, Never>?
   /// Whether `.incompatible(.compatible)` has been logged.
   var loggedCompatible = false
+
+  /// A selected fixture.
+  struct SelectedBody: Sendable, Hashable {
+    let scenario: String
+    let body: MockFixtureSet.Body
+  }
+  /// `select(scenario:for:)` results. `typical` is never stored (selecting it removes the key).
+  var selections: [MockOperation: SelectedBody] = [:]
+  /// `overrideBody(_:for:)` bodies, served 200 JSON.
+  var overrides: [MockOperation: Data] = [:]
 
   /// Removes and returns the listener and every connection.
   mutating func takeNetwork() -> (NWListener?, [MockConnection]) {
@@ -609,9 +701,12 @@ extension MockServer {
 
   private func serve(_ request: HTTPRequest, on connection: MockConnection) {
     let route = MockRouter.match(request)
-    let (condition, ticks) = state.withLock { ($0.condition, $0.ticks) }
+    let (condition, ticks, selection) = state.withLock {
+      ($0.condition, $0.ticks, MockSelection(selections: $0.selections, overrides: $0.overrides))
+    }
     let reply = MockRouter.reply(
-      to: request, route: route, condition: condition, fixtures: fixtures, playback: playback, ticks: ticks)
+      to: request, route: route, condition: condition, fixtures: fixtures, playback: playback, ticks: ticks,
+      selection: selection)
     record(request, route: route, status: reply.status)
 
     switch reply {

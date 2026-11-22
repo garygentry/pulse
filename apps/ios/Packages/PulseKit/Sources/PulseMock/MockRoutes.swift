@@ -168,7 +168,8 @@ enum MockRouter {
     condition: MockCondition,
     fixtures: MockFixtureSet,
     playback: SSEPlayback,
-    ticks: TickState
+    ticks: TickState,
+    selection: MockSelection = .none
   ) -> MockReply {
     guard request.method == "GET" else {
       return .response(HTTPResponse(status: 405, headers: [("Allow", "GET")], body: Data()))
@@ -212,6 +213,7 @@ enum MockRouter {
 
     case _ where route.isHistory:
       if condition == .unhealthy, let failure = fixtures.bundleError[route.operation] { return error(failure) }
+      if let chosen = selection.resolve(route) { return serve(chosen, request: request, view: nil, ticks: ticks) }
       let body = fixtures.typical[route.operation] ?? fixtures.apiNotFound
       return .response(HTTPResponse(
         status: body.status,
@@ -230,17 +232,49 @@ enum MockRouter {
           headers: [("Content-Type", jsonContentType), ("Cache-Control", "private, no-cache")],
           body: body.data))
       }
-      let tag = etag(body: body.data, view: view, ticks: ticks)
-      let caching = [("Cache-Control", "private, no-cache"), ("Vary", "Accept-Encoding")]
-      if let inm = request.headers["if-none-match"], matches(ifNoneMatch: inm, etag: tag) {
-        return .response(HTTPResponse(status: 304, headers: [("ETag", tag)] + caching, body: Data()))
-      }
-      return .response(HTTPResponse(
-        status: body.status,
-        headers: [("Content-Type", jsonContentType), ("ETag", tag)] + caching,
-        body: body.data))
+      if let chosen = selection.resolve(route) { return serve(chosen, request: request, view: view, ticks: ticks) }
+      return viewResponse(status: body.status, data: body.data, request: request, view: view, ticks: ticks)
     }
   }
+
+  /// A view body with its ETag and caching headers; a matching `If-None-Match` gets 304.
+  private static func viewResponse(
+    status: Int, data: Data, request: HTTPRequest, view: ViewKind, ticks: TickState
+  ) -> MockReply {
+    let tag = etag(body: data, view: view, ticks: ticks)
+    let caching = [("Cache-Control", "private, no-cache"), ("Vary", "Accept-Encoding")]
+    if let inm = request.headers["if-none-match"], matches(ifNoneMatch: inm, etag: tag) {
+      return .response(HTTPResponse(status: 304, headers: [("ETag", tag)] + caching, body: Data()))
+    }
+    return .response(HTTPResponse(
+      status: status, headers: [("Content-Type", jsonContentType), ("ETag", tag)] + caching, body: data))
+  }
+
+  /// Serves a selected fixture or an override. `view` is `nil` for history, which has no ETag.
+  private static func serve(
+    _ chosen: MockSelection.Resolved, request: HTTPRequest, view: ViewKind?, ticks: TickState
+  ) -> MockReply {
+    let status: Int
+    let data: Data
+    switch chosen {
+    case .override(let body):
+      (status, data) = (200, body)
+    case .selected(let selected) where !(200...299).contains(selected.body.status):
+      var headers = [("Content-Type", jsonContentType), ("Cache-Control", "no-store")]
+      if selected.scenario == overloadedScenario { headers.append(("Retry-After", "1")) }
+      return .response(HTTPResponse(status: selected.body.status, headers: headers, body: selected.body.data))
+    case .selected(let selected):
+      (status, data) = (selected.body.status, selected.body.data)
+    }
+    if let view { return viewResponse(status: status, data: data, request: request, view: view, ticks: ticks) }
+    return .response(HTTPResponse(
+      status: status,
+      headers: [("Content-Type", jsonContentType), ("Cache-Control", "private, no-cache")],
+      body: data))
+  }
+
+  /// The one scenario served with `Retry-After: 1` (the contract marks only `HISTORY_OVERLOADED` with it).
+  static let overloadedScenario = "error-history-overloaded"
 
   private static func error(_ body: MockFixtureSet.Body) -> MockReply {
     .response(HTTPResponse(
@@ -265,4 +299,26 @@ enum MockRouter {
 func etag(body: Data, view: ViewKind, ticks: TickState) -> String {
   let identity = ticks.current.identities[view.rawValue] ?? "none"
   return "\"" + hex16(fnv1a64(body)) + "-" + identity.suffix(12) + "\""
+}
+
+/// The per-operation choices in force when a request is served. Pure value; `.none` serves the defaults.
+struct MockSelection: Sendable, Hashable {
+  var selections: [MockOperation: ServerState.SelectedBody] = [:]
+  var overrides: [MockOperation: Data] = [:]
+  static let none = MockSelection()
+
+  enum Resolved: Sendable, Hashable {
+    case override(Data)
+    case selected(ServerState.SelectedBody)
+  }
+
+  /// For each key in `MockOperation.keys(for: route)`, most specific first: the override if present, else the
+  /// selection if present. `nil` means serve the default.
+  func resolve(_ route: MockRoute) -> Resolved? {
+    for key in MockOperation.keys(for: route) {
+      if let body = overrides[key] { return .override(body) }
+      if let selected = selections[key] { return .selected(selected) }
+    }
+    return nil
+  }
 }

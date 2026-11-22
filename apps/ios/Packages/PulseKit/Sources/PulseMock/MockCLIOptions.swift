@@ -16,6 +16,8 @@ public struct MockCLIOptions: Sendable, Equatable {
   public var interactive: Bool = true
   /// `--control` enables the contingency `/__mock/*` control routes.
   public var control: Bool = false
+  /// `--scenario <operation>=<scenario>`, repeatable; a later flag for the same operation wins. Default empty.
+  public var scenarios: [MockOperation: String] = [:]
 
   /// The defaults listed on each property.
   public init() {}
@@ -64,6 +66,14 @@ public struct MockCLIOptions: Sendable, Equatable {
         options.interactive = false
       case "--control":
         options.control = true
+      case "--scenario":
+        let raw = try value(for: flag)
+        guard let equals = raw.firstIndex(of: "=") else { throw .invalidScenario(raw) }
+        let name = String(raw[..<equals])
+        let scenario = String(raw[raw.index(after: equals)...])
+        guard !name.isEmpty, !scenario.isEmpty else { throw .invalidScenario(raw) }
+        guard let operation = MockOperation(argument: name) else { throw .unknownOperation(name) }
+        options.scenarios[operation] = scenario
       default:
         throw .unknownFlag(flag)
       }
@@ -74,13 +84,13 @@ public struct MockCLIOptions: Sendable, Equatable {
 
   /// The `MockServer.Configuration` these options describe.
   public var configuration: MockServer.Configuration {
-    MockServer.Configuration(heartbeatInterval: heartbeat, controlRoutes: control)
+    MockServer.Configuration(heartbeatInterval: heartbeat, controlRoutes: control, scenarios: scenarios)
   }
 
   /// The `--help` text, listing every flag and every `MockCondition.name`.
   public static let usage: String = """
     Usage: pulse-mock [--port N] [--condition NAME] [--contract-dir PATH] [--heartbeat SECONDS]
-                      [--no-interactive] [--control] [--help]
+                      [--scenario OP=NAME ...] [--no-interactive] [--control] [--help]
 
     Serves the contract fixtures as a Pulse server on 127.0.0.1 for simulator sessions.
 
@@ -89,6 +99,7 @@ public struct MockCLIOptions: Sendable, Equatable {
       --condition NAME      Initial condition (default normal).
       --contract-dir PATH   The contract/ directory (default: PULSE_CONTRACT_DIR, else found from the source tree).
       --heartbeat SECONDS   Seconds between SSE keep-alive comments, 1-60 (default 5).
+      --scenario OP=NAME    Serve fixture NAME for OP (repeatable; OP is overview, alerts, …, history-target[:<queryId>]).
       --no-interactive      Do not read commands from standard input.
       --control             Enable the /__mock/* remote-control routes.
       --help, -h            Show this help.
@@ -125,6 +136,10 @@ public enum MockCLIError: Error, Sendable, Equatable, CustomStringConvertible {
   case unknownCondition(String)
   /// `--heartbeat` was not a number of seconds in 1…60.
   case invalidHeartbeat(String)
+  /// `--scenario` was not `<operation>=<scenario>` with both sides non-empty.
+  case invalidScenario(String)
+  /// The operation part of `--scenario` was not a `MockOperation` name.
+  case unknownOperation(String)
 
   public var description: String {
     switch self {
@@ -140,6 +155,12 @@ public enum MockCLIError: Error, Sendable, Equatable, CustomStringConvertible {
       "unknown condition '\(raw)'; expected one of: \(MockCondition.allNamed.map(\.name).joined(separator: ", "))"
     case .invalidHeartbeat(let raw):
       "invalid heartbeat '\(raw)': expected seconds from 1 to 60"
+    case .invalidScenario(let raw):
+      "invalid scenario '\(raw)': expected <operation>=<scenario>, e.g. "
+        + "history-target:host.cpu.utilization=error-history-overloaded"
+    case .unknownOperation(let name):
+      "unknown operation '\(name)'; expected one of: overview, alerts, estate, timeline, history-estate[:<queryId>], "
+        + "history-target[:<queryId>], history-alerts, history-checks"
     }
   }
 }

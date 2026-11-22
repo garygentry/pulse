@@ -50,4 +50,17 @@ final class MockHarness {
     }
     return nil
   }
+
+  /// Forwards `select(scenario:for:)` to `mock`, or to every started mock when `mock` is `nil`, in start order.
+  /// Stops at the first throw and rethrows it (`MockServerError`).
+  func select(scenario: String, for operation: MockOperation,
+              on mock: (any MockControlling)? = nil) async throws {
+    for target in mock.map({ [$0] }) ?? mocks { try await target.select(scenario: scenario, for: operation) }
+  }
+
+  /// Forwards `overrideBody(_:for:)` the same way; a `nil` body clears the override.
+  func overrideBody(_ body: Data?, for operation: MockOperation,
+                    on mock: (any MockControlling)? = nil) async throws {
+    for target in mock.map({ [$0] }) ?? mocks { try await target.overrideBody(body, for: operation) }
+  }
 }

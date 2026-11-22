@@ -105,6 +105,66 @@ struct MockCLIOptionsTests {
     for condition in MockCondition.allNamed { #expect(message.contains(condition.name)) }
   }
 
+  // MARK: --scenario
+
+  @Test("--scenario repeats; the last value for an operation wins")
+  func scenarioLastWins() throws {
+    let options = try MockCLIOptions.parse(["--scenario", "alerts=empty", "--scenario", "alerts=max-size"])
+    #expect(options.scenarios == [.alerts: "max-size"])
+  }
+
+  @Test("--scenario parses scoped history operations and passes through to configuration")
+  func scenarioScoped() throws {
+    let options = try MockCLIOptions.parse([
+      "--scenario", "history-target:host.cpu.utilization=error-history-overloaded",
+      "--scenario", "overview=empty", "--scenario", "history-estate=empty",
+    ])
+    let expected: [MockOperation: String] = [
+      .historyTarget(query: "host.cpu.utilization"): "error-history-overloaded",
+      .overview: "empty",
+      .historyEstate(query: nil): "empty",
+    ]
+    #expect(options.scenarios == expected)
+    #expect(options.configuration.scenarios == expected)
+    #expect(MockCLIOptions().configuration.scenarios.isEmpty)
+  }
+
+  @Test("--scenario errors", arguments: [
+    (["--scenario", "alerts"], MockCLIError.invalidScenario("alerts")),
+    (["--scenario", "=x"], .invalidScenario("=x")),
+    (["--scenario", "alerts="], .invalidScenario("alerts=")),
+    (["--scenario", "bogus=x"], .unknownOperation("bogus")),
+    (["--scenario", "alerts:q=x"], .unknownOperation("alerts:q")),
+    (["--scenario"], .missingValue(flag: "--scenario")),
+  ])
+  func scenarioErrors(arguments: [String], expected: MockCLIError) {
+    #expect(throws: expected) { try MockCLIOptions.parse(arguments) }
+  }
+
+  @Test("--scenario error messages and usage")
+  func scenarioMessages() {
+    #expect(MockCLIError.invalidScenario("alerts").description
+      == "invalid scenario 'alerts': expected <operation>=<scenario>, e.g. "
+      + "history-target:host.cpu.utilization=error-history-overloaded")
+    #expect(MockCLIError.unknownOperation("bogus").description
+      == "unknown operation 'bogus'; expected one of: overview, alerts, estate, timeline, "
+      + "history-estate[:<queryId>], history-target[:<queryId>], history-alerts, history-checks")
+    #expect(MockCLIOptions.usage.contains("--scenario"))
+  }
+
+  @Test("MockOperation CLI names round-trip")
+  func operationNames() {
+    let all: [MockOperation] = [
+      .overview, .alerts, .estate, .timeline, .historyEstate(query: nil), .historyEstate(query: "estate.liveness"),
+      .historyTarget(query: nil), .historyTarget(query: "host.cpu.utilization"), .historyAlerts, .historyChecks,
+    ]
+    for operation in all { #expect(MockOperation(argument: operation.description) == operation) }
+    for bad in ["", "Overview", "alerts:x", "history-target:", "history-alerts:x", "history"] {
+      #expect(MockOperation(argument: bad) == nil, "\(bad)")
+    }
+    #expect(MockOperation.historyTarget(query: nil).contractOperation == ContractOperation.targetHistory.rawValue)
+  }
+
   // MARK: Interactive commands
 
   @Test("Interactive command lines parse")
