@@ -218,6 +218,25 @@ tables instead. `Packages/PulseApp/Sources/AppShell/Resources/web-status-tables.
 status maps; regenerate it with `bun run ios:status-tables` after a web status-map change (`bun test` fails while it
 is stale), and `StatusTableParityTests` checks the Swift `StatusTables` against it.
 
+## Regenerating the parity file
+
+The monitoring logic and copy are pinned to the web's own models through two generated files:
+
+- `Packages/PulseKit/Tests/MonitoringCoreTests/Resources/web-monitoring-parity.json`: ordering, filtering,
+  status and formatting cases the MonitoringCore port is tested against.
+- `Packages/PulseApp/Tests/MonitoringTests/Resources/web-monitoring-copy.json`: the web copy, VoiceOver labels and
+  preference limits the Monitoring screens must reproduce.
+
+Both are produced from the web modules and the contract fixtures by one generator. After a change to a pinned web
+model or to `contract/` fixtures, run it from the repository root and commit both JSON files:
+
+```bash
+bun run ios:monitoring-parity           # write both files
+bun run ios:monitoring-parity --check   # exit 1 when either committed file is stale
+```
+
+`bun test` fails while either file is stale. Never edit them by hand.
+
 ## Why bash, not bun
 
 The rest of the repository writes its scripts in bun TypeScript. `verify`, `screenshots` and `lib.sh` are bash on

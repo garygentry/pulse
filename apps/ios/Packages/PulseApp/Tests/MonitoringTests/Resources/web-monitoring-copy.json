@@ -1,0 +1,2973 @@
+{
+  "cases": {
+    "a11yLabels": [
+      {
+        "args": {},
+        "expected": {
+          "hosts": {
+            "host:host-001.example.net": {
+              "cell": "Host host-001.example.net, suppressed — known-expected: Planned maintenance window.",
+              "rollupReason": null
+            }
+          },
+          "services": {
+            "svc:host-001.example.net/grafana": "host-001.example.net / grafana, suppressed — known-expected: Planned maintenance window.",
+            "svc:host-001.example.net/web": "host-001.example.net / web, suppressed — known-expected: Planned maintenance window."
+          }
+        },
+        "id": "all-optional",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/all-optional.json",
+          "scenario": "all-optional"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "hosts": {},
+          "services": {}
+        },
+        "id": "empty",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/empty.json",
+          "scenario": "empty"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "hosts": {
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé": {
+              "cell": "Host aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé, OK",
+              "rollupReason": null
+            },
+            "h1": {
+              "cell": "Host h1, OK",
+              "rollupReason": null
+            },
+            "h10": {
+              "cell": "Host h10, OK",
+              "rollupReason": null
+            },
+            "h11": {
+              "cell": "Host h11, OK",
+              "rollupReason": null
+            },
+            "h12": {
+              "cell": "Host h12, OK",
+              "rollupReason": null
+            },
+            "h13": {
+              "cell": "Host h13, OK",
+              "rollupReason": null
+            },
+            "h14": {
+              "cell": "Host h14, OK",
+              "rollupReason": null
+            },
+            "h15": {
+              "cell": "Host h15, OK",
+              "rollupReason": null
+            },
+            "h16": {
+              "cell": "Host h16, OK",
+              "rollupReason": null
+            },
+            "h17": {
+              "cell": "Host h17, OK",
+              "rollupReason": null
+            },
+            "h18": {
+              "cell": "Host h18, OK",
+              "rollupReason": null
+            },
+            "h19": {
+              "cell": "Host h19, OK",
+              "rollupReason": null
+            },
+            "h2": {
+              "cell": "Host h2, OK",
+              "rollupReason": null
+            },
+            "h20": {
+              "cell": "Host h20, OK",
+              "rollupReason": null
+            },
+            "h21": {
+              "cell": "Host h21, OK",
+              "rollupReason": null
+            },
+            "h22": {
+              "cell": "Host h22, OK",
+              "rollupReason": null
+            },
+            "h23": {
+              "cell": "Host h23, OK",
+              "rollupReason": null
+            },
+            "h24": {
+              "cell": "Host h24, OK",
+              "rollupReason": null
+            },
+            "h25": {
+              "cell": "Host h25, OK",
+              "rollupReason": null
+            },
+            "h26": {
+              "cell": "Host h26, OK",
+              "rollupReason": null
+            },
+            "h27": {
+              "cell": "Host h27, OK",
+              "rollupReason": null
+            },
+            "h28": {
+              "cell": "Host h28, OK",
+              "rollupReason": null
+            },
+            "h29": {
+              "cell": "Host h29, OK",
+              "rollupReason": null
+            },
+            "h3": {
+              "cell": "Host h3, OK",
+              "rollupReason": null
+            },
+            "h30": {
+              "cell": "Host h30, OK",
+              "rollupReason": null
+            },
+            "h31": {
+              "cell": "Host h31, OK",
+              "rollupReason": null
+            },
+            "h32": {
+              "cell": "Host h32, OK",
+              "rollupReason": null
+            },
+            "h33": {
+              "cell": "Host h33, OK",
+              "rollupReason": null
+            },
+            "h34": {
+              "cell": "Host h34, OK",
+              "rollupReason": null
+            },
+            "h35": {
+              "cell": "Host h35, OK",
+              "rollupReason": null
+            },
+            "h36": {
+              "cell": "Host h36, OK",
+              "rollupReason": null
+            },
+            "h37": {
+              "cell": "Host h37, OK",
+              "rollupReason": null
+            },
+            "h38": {
+              "cell": "Host h38, OK",
+              "rollupReason": null
+            },
+            "h39": {
+              "cell": "Host h39, OK",
+              "rollupReason": null
+            },
+            "h4": {
+              "cell": "Host h4, OK",
+              "rollupReason": null
+            },
+            "h40": {
+              "cell": "Host h40, OK",
+              "rollupReason": null
+            },
+            "h41": {
+              "cell": "Host h41, OK",
+              "rollupReason": null
+            },
+            "h42": {
+              "cell": "Host h42, OK",
+              "rollupReason": null
+            },
+            "h43": {
+              "cell": "Host h43, OK",
+              "rollupReason": null
+            },
+            "h44": {
+              "cell": "Host h44, OK",
+              "rollupReason": null
+            },
+            "h45": {
+              "cell": "Host h45, OK",
+              "rollupReason": null
+            },
+            "h46": {
+              "cell": "Host h46, OK",
+              "rollupReason": null
+            },
+            "h47": {
+              "cell": "Host h47, OK",
+              "rollupReason": null
+            },
+            "h48": {
+              "cell": "Host h48, OK",
+              "rollupReason": null
+            },
+            "h49": {
+              "cell": "Host h49, OK",
+              "rollupReason": null
+            },
+            "h5": {
+              "cell": "Host h5, OK",
+              "rollupReason": null
+            },
+            "h50": {
+              "cell": "Host h50, OK",
+              "rollupReason": null
+            },
+            "h51": {
+              "cell": "Host h51, OK",
+              "rollupReason": null
+            },
+            "h52": {
+              "cell": "Host h52, OK",
+              "rollupReason": null
+            },
+            "h53": {
+              "cell": "Host h53, OK",
+              "rollupReason": null
+            },
+            "h54": {
+              "cell": "Host h54, OK",
+              "rollupReason": null
+            },
+            "h55": {
+              "cell": "Host h55, OK",
+              "rollupReason": null
+            },
+            "h56": {
+              "cell": "Host h56, OK",
+              "rollupReason": null
+            },
+            "h57": {
+              "cell": "Host h57, OK",
+              "rollupReason": null
+            },
+            "h58": {
+              "cell": "Host h58, OK",
+              "rollupReason": null
+            },
+            "h59": {
+              "cell": "Host h59, OK",
+              "rollupReason": null
+            },
+            "h6": {
+              "cell": "Host h6, OK",
+              "rollupReason": null
+            },
+            "h60": {
+              "cell": "Host h60, OK",
+              "rollupReason": null
+            },
+            "h61": {
+              "cell": "Host h61, OK",
+              "rollupReason": null
+            },
+            "h62": {
+              "cell": "Host h62, OK",
+              "rollupReason": null
+            },
+            "h63": {
+              "cell": "Host h63, OK",
+              "rollupReason": null
+            },
+            "h64": {
+              "cell": "Host h64, OK",
+              "rollupReason": null
+            },
+            "h65": {
+              "cell": "Host h65, OK",
+              "rollupReason": null
+            },
+            "h66": {
+              "cell": "Host h66, OK",
+              "rollupReason": null
+            },
+            "h67": {
+              "cell": "Host h67, OK",
+              "rollupReason": null
+            },
+            "h68": {
+              "cell": "Host h68, OK",
+              "rollupReason": null
+            },
+            "h69": {
+              "cell": "Host h69, OK",
+              "rollupReason": null
+            },
+            "h7": {
+              "cell": "Host h7, OK",
+              "rollupReason": null
+            },
+            "h70": {
+              "cell": "Host h70, OK",
+              "rollupReason": null
+            },
+            "h71": {
+              "cell": "Host h71, OK",
+              "rollupReason": null
+            },
+            "h72": {
+              "cell": "Host h72, OK",
+              "rollupReason": null
+            },
+            "h73": {
+              "cell": "Host h73, OK",
+              "rollupReason": null
+            },
+            "h74": {
+              "cell": "Host h74, OK",
+              "rollupReason": null
+            },
+            "h75": {
+              "cell": "Host h75, OK",
+              "rollupReason": null
+            },
+            "h76": {
+              "cell": "Host h76, OK",
+              "rollupReason": null
+            },
+            "h77": {
+              "cell": "Host h77, OK",
+              "rollupReason": null
+            },
+            "h78": {
+              "cell": "Host h78, OK",
+              "rollupReason": null
+            },
+            "h79": {
+              "cell": "Host h79, OK",
+              "rollupReason": null
+            },
+            "h8": {
+              "cell": "Host h8, OK",
+              "rollupReason": null
+            },
+            "h80": {
+              "cell": "Host h80, OK",
+              "rollupReason": null
+            },
+            "h81": {
+              "cell": "Host h81, OK",
+              "rollupReason": null
+            },
+            "h82": {
+              "cell": "Host h82, OK",
+              "rollupReason": null
+            },
+            "h83": {
+              "cell": "Host h83, OK",
+              "rollupReason": null
+            },
+            "h84": {
+              "cell": "Host h84, OK",
+              "rollupReason": null
+            },
+            "h85": {
+              "cell": "Host h85, OK",
+              "rollupReason": null
+            },
+            "h86": {
+              "cell": "Host h86, OK",
+              "rollupReason": null
+            },
+            "h87": {
+              "cell": "Host h87, OK",
+              "rollupReason": null
+            },
+            "h88": {
+              "cell": "Host h88, OK",
+              "rollupReason": null
+            },
+            "h89": {
+              "cell": "Host h89, OK",
+              "rollupReason": null
+            },
+            "h9": {
+              "cell": "Host h9, OK",
+              "rollupReason": null
+            },
+            "h90": {
+              "cell": "Host h90, OK",
+              "rollupReason": null
+            },
+            "h91": {
+              "cell": "Host h91, OK",
+              "rollupReason": null
+            },
+            "h92": {
+              "cell": "Host h92, OK",
+              "rollupReason": null
+            },
+            "h93": {
+              "cell": "Host h93, OK",
+              "rollupReason": null
+            },
+            "h94": {
+              "cell": "Host h94, OK",
+              "rollupReason": null
+            },
+            "h95": {
+              "cell": "Host h95, OK",
+              "rollupReason": null
+            },
+            "h96": {
+              "cell": "Host h96, OK",
+              "rollupReason": null
+            },
+            "h97": {
+              "cell": "Host h97, OK",
+              "rollupReason": null
+            },
+            "h98": {
+              "cell": "Host h98, OK",
+              "rollupReason": null
+            },
+            "h99": {
+              "cell": "Host h99, OK",
+              "rollupReason": null
+            }
+          },
+          "services": {
+            "s0": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé / s, OK",
+            "s1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé / s, OK",
+            "s10": "h3 / s, OK",
+            "s100": "h33 / s, OK",
+            "s101": "h33 / s, OK",
+            "s102": "h34 / s, OK",
+            "s103": "h34 / s, OK",
+            "s104": "h34 / s, OK",
+            "s105": "h35 / s, OK",
+            "s106": "h35 / s, OK",
+            "s107": "h35 / s, OK",
+            "s108": "h36 / s, OK",
+            "s109": "h36 / s, OK",
+            "s11": "h3 / s, OK",
+            "s110": "h36 / s, OK",
+            "s111": "h37 / s, OK",
+            "s112": "h37 / s, OK",
+            "s113": "h37 / s, OK",
+            "s114": "h38 / s, OK",
+            "s115": "h38 / s, OK",
+            "s116": "h38 / s, OK",
+            "s117": "h39 / s, OK",
+            "s118": "h39 / s, OK",
+            "s119": "h39 / s, OK",
+            "s12": "h4 / s, OK",
+            "s120": "h40 / s, OK",
+            "s121": "h40 / s, OK",
+            "s122": "h40 / s, OK",
+            "s123": "h41 / s, OK",
+            "s124": "h41 / s, OK",
+            "s125": "h41 / s, OK",
+            "s126": "h42 / s, OK",
+            "s127": "h42 / s, OK",
+            "s128": "h42 / s, OK",
+            "s129": "h43 / s, OK",
+            "s13": "h4 / s, OK",
+            "s130": "h43 / s, OK",
+            "s131": "h43 / s, OK",
+            "s132": "h44 / s, OK",
+            "s133": "h44 / s, OK",
+            "s134": "h44 / s, OK",
+            "s135": "h45 / s, OK",
+            "s136": "h45 / s, OK",
+            "s137": "h45 / s, OK",
+            "s138": "h46 / s, OK",
+            "s139": "h46 / s, OK",
+            "s14": "h4 / s, OK",
+            "s140": "h46 / s, OK",
+            "s141": "h47 / s, OK",
+            "s142": "h47 / s, OK",
+            "s143": "h47 / s, OK",
+            "s144": "h48 / s, OK",
+            "s145": "h48 / s, OK",
+            "s146": "h48 / s, OK",
+            "s147": "h49 / s, OK",
+            "s148": "h49 / s, OK",
+            "s149": "h49 / s, OK",
+            "s15": "h5 / s, OK",
+            "s150": "h50 / s, OK",
+            "s151": "h50 / s, OK",
+            "s152": "h50 / s, OK",
+            "s153": "h51 / s, OK",
+            "s154": "h51 / s, OK",
+            "s155": "h51 / s, OK",
+            "s156": "h52 / s, OK",
+            "s157": "h52 / s, OK",
+            "s158": "h52 / s, OK",
+            "s159": "h53 / s, OK",
+            "s16": "h5 / s, OK",
+            "s160": "h53 / s, OK",
+            "s161": "h53 / s, OK",
+            "s162": "h54 / s, OK",
+            "s163": "h54 / s, OK",
+            "s164": "h54 / s, OK",
+            "s165": "h55 / s, OK",
+            "s166": "h55 / s, OK",
+            "s167": "h55 / s, OK",
+            "s168": "h56 / s, OK",
+            "s169": "h56 / s, OK",
+            "s17": "h5 / s, OK",
+            "s170": "h56 / s, OK",
+            "s171": "h57 / s, OK",
+            "s172": "h57 / s, OK",
+            "s173": "h57 / s, OK",
+            "s174": "h58 / s, OK",
+            "s175": "h58 / s, OK",
+            "s176": "h58 / s, OK",
+            "s177": "h59 / s, OK",
+            "s178": "h59 / s, OK",
+            "s179": "h59 / s, OK",
+            "s18": "h6 / s, OK",
+            "s180": "h60 / s, OK",
+            "s181": "h60 / s, OK",
+            "s182": "h60 / s, OK",
+            "s183": "h61 / s, OK",
+            "s184": "h61 / s, OK",
+            "s185": "h61 / s, OK",
+            "s186": "h62 / s, OK",
+            "s187": "h62 / s, OK",
+            "s188": "h62 / s, OK",
+            "s189": "h63 / s, OK",
+            "s19": "h6 / s, OK",
+            "s190": "h63 / s, OK",
+            "s191": "h63 / s, OK",
+            "s192": "h64 / s, OK",
+            "s193": "h64 / s, OK",
+            "s194": "h64 / s, OK",
+            "s195": "h65 / s, OK",
+            "s196": "h65 / s, OK",
+            "s197": "h65 / s, OK",
+            "s198": "h66 / s, OK",
+            "s199": "h66 / s, OK",
+            "s2": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé / s, OK",
+            "s20": "h6 / s, OK",
+            "s200": "h66 / s, OK",
+            "s201": "h67 / s, OK",
+            "s202": "h67 / s, OK",
+            "s203": "h67 / s, OK",
+            "s204": "h68 / s, OK",
+            "s205": "h68 / s, OK",
+            "s206": "h68 / s, OK",
+            "s207": "h69 / s, OK",
+            "s208": "h69 / s, OK",
+            "s209": "h69 / s, OK",
+            "s21": "h7 / s, OK",
+            "s210": "h70 / s, OK",
+            "s211": "h70 / s, OK",
+            "s212": "h70 / s, OK",
+            "s213": "h71 / s, OK",
+            "s214": "h71 / s, OK",
+            "s215": "h71 / s, OK",
+            "s216": "h72 / s, OK",
+            "s217": "h72 / s, OK",
+            "s218": "h72 / s, OK",
+            "s219": "h73 / s, OK",
+            "s22": "h7 / s, OK",
+            "s220": "h73 / s, OK",
+            "s221": "h73 / s, OK",
+            "s222": "h74 / s, OK",
+            "s223": "h74 / s, OK",
+            "s224": "h74 / s, OK",
+            "s225": "h75 / s, OK",
+            "s226": "h75 / s, OK",
+            "s227": "h75 / s, OK",
+            "s228": "h76 / s, OK",
+            "s229": "h76 / s, OK",
+            "s23": "h7 / s, OK",
+            "s230": "h76 / s, OK",
+            "s231": "h77 / s, OK",
+            "s232": "h77 / s, OK",
+            "s233": "h77 / s, OK",
+            "s234": "h78 / s, OK",
+            "s235": "h78 / s, OK",
+            "s236": "h78 / s, OK",
+            "s237": "h79 / s, OK",
+            "s238": "h79 / s, OK",
+            "s239": "h79 / s, OK",
+            "s24": "h8 / s, OK",
+            "s240": "h80 / s, OK",
+            "s241": "h80 / s, OK",
+            "s242": "h80 / s, OK",
+            "s243": "h81 / s, OK",
+            "s244": "h81 / s, OK",
+            "s245": "h81 / s, OK",
+            "s246": "h82 / s, OK",
+            "s247": "h82 / s, OK",
+            "s248": "h82 / s, OK",
+            "s249": "h83 / s, OK",
+            "s25": "h8 / s, OK",
+            "s250": "h83 / s, OK",
+            "s251": "h83 / s, OK",
+            "s252": "h84 / s, OK",
+            "s253": "h84 / s, OK",
+            "s254": "h84 / s, OK",
+            "s255": "h85 / s, OK",
+            "s256": "h85 / s, OK",
+            "s257": "h85 / s, OK",
+            "s258": "h86 / s, OK",
+            "s259": "h86 / s, OK",
+            "s26": "h8 / s, OK",
+            "s260": "h86 / s, OK",
+            "s261": "h87 / s, OK",
+            "s262": "h87 / s, OK",
+            "s263": "h87 / s, OK",
+            "s264": "h88 / s, OK",
+            "s265": "h88 / s, OK",
+            "s266": "h88 / s, OK",
+            "s267": "h89 / s, OK",
+            "s268": "h89 / s, OK",
+            "s269": "h89 / s, OK",
+            "s27": "h9 / s, OK",
+            "s270": "h90 / s, OK",
+            "s271": "h90 / s, OK",
+            "s272": "h90 / s, OK",
+            "s273": "h91 / s, OK",
+            "s274": "h91 / s, OK",
+            "s275": "h91 / s, OK",
+            "s276": "h92 / s, OK",
+            "s277": "h92 / s, OK",
+            "s278": "h92 / s, OK",
+            "s279": "h93 / s, OK",
+            "s28": "h9 / s, OK",
+            "s280": "h93 / s, OK",
+            "s281": "h93 / s, OK",
+            "s282": "h94 / s, OK",
+            "s283": "h94 / s, OK",
+            "s284": "h94 / s, OK",
+            "s285": "h95 / s, OK",
+            "s286": "h95 / s, OK",
+            "s287": "h95 / s, OK",
+            "s288": "h96 / s, OK",
+            "s289": "h96 / s, OK",
+            "s29": "h9 / s, OK",
+            "s290": "h96 / s, OK",
+            "s291": "h97 / s, OK",
+            "s292": "h97 / s, OK",
+            "s293": "h97 / s, OK",
+            "s294": "h98 / s, OK",
+            "s295": "h98 / s, OK",
+            "s296": "h98 / s, OK",
+            "s297": "h99 / s, OK",
+            "s298": "h99 / s, OK",
+            "s299": "h99 / s, OK",
+            "s3": "h1 / s, OK",
+            "s30": "h10 / s, OK",
+            "s31": "h10 / s, OK",
+            "s32": "h10 / s, OK",
+            "s33": "h11 / s, OK",
+            "s34": "h11 / s, OK",
+            "s35": "h11 / s, OK",
+            "s36": "h12 / s, OK",
+            "s37": "h12 / s, OK",
+            "s38": "h12 / s, OK",
+            "s39": "h13 / s, OK",
+            "s4": "h1 / s, OK",
+            "s40": "h13 / s, OK",
+            "s41": "h13 / s, OK",
+            "s42": "h14 / s, OK",
+            "s43": "h14 / s, OK",
+            "s44": "h14 / s, OK",
+            "s45": "h15 / s, OK",
+            "s46": "h15 / s, OK",
+            "s47": "h15 / s, OK",
+            "s48": "h16 / s, OK",
+            "s49": "h16 / s, OK",
+            "s5": "h1 / s, OK",
+            "s50": "h16 / s, OK",
+            "s51": "h17 / s, OK",
+            "s52": "h17 / s, OK",
+            "s53": "h17 / s, OK",
+            "s54": "h18 / s, OK",
+            "s55": "h18 / s, OK",
+            "s56": "h18 / s, OK",
+            "s57": "h19 / s, OK",
+            "s58": "h19 / s, OK",
+            "s59": "h19 / s, OK",
+            "s6": "h2 / s, OK",
+            "s60": "h20 / s, OK",
+            "s61": "h20 / s, OK",
+            "s62": "h20 / s, OK",
+            "s63": "h21 / s, OK",
+            "s64": "h21 / s, OK",
+            "s65": "h21 / s, OK",
+            "s66": "h22 / s, OK",
+            "s67": "h22 / s, OK",
+            "s68": "h22 / s, OK",
+            "s69": "h23 / s, OK",
+            "s7": "h2 / s, OK",
+            "s70": "h23 / s, OK",
+            "s71": "h23 / s, OK",
+            "s72": "h24 / s, OK",
+            "s73": "h24 / s, OK",
+            "s74": "h24 / s, OK",
+            "s75": "h25 / s, OK",
+            "s76": "h25 / s, OK",
+            "s77": "h25 / s, OK",
+            "s78": "h26 / s, OK",
+            "s79": "h26 / s, OK",
+            "s8": "h2 / s, OK",
+            "s80": "h26 / s, OK",
+            "s81": "h27 / s, OK",
+            "s82": "h27 / s, OK",
+            "s83": "h27 / s, OK",
+            "s84": "h28 / s, OK",
+            "s85": "h28 / s, OK",
+            "s86": "h28 / s, OK",
+            "s87": "h29 / s, OK",
+            "s88": "h29 / s, OK",
+            "s89": "h29 / s, OK",
+            "s9": "h3 / s, OK",
+            "s90": "h30 / s, OK",
+            "s91": "h30 / s, OK",
+            "s92": "h30 / s, OK",
+            "s93": "h31 / s, OK",
+            "s94": "h31 / s, OK",
+            "s95": "h31 / s, OK",
+            "s96": "h32 / s, OK",
+            "s97": "h32 / s, OK",
+            "s98": "h32 / s, OK",
+            "s99": "h33 / s, OK"
+          }
+        },
+        "id": "max-size",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/max-size.json",
+          "scenario": "max-size"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "hosts": {
+            "host:host-001.example.net": {
+              "cell": "Host host-001.example.net, warning — 1 of 2 services warning",
+              "rollupReason": "1 of 2 services warning"
+            },
+            "host:host-002.example.net": {
+              "cell": "Host host-002.example.net, critical",
+              "rollupReason": null
+            },
+            "host:host-003.example.net": {
+              "cell": "Host host-003.example.net, OK",
+              "rollupReason": null
+            }
+          },
+          "services": {
+            "svc:host-001.example.net/db": "host-001.example.net / db, warning",
+            "svc:host-001.example.net/web": "host-001.example.net / web, OK",
+            "svc:host-002.example.net/backup": "host-002.example.net / backup, OK",
+            "svc:host-002.example.net/web": "host-002.example.net / web, unknown",
+            "svc:host-003.example.net/legacy": "host-003.example.net / legacy, suppressed — known-expected: Scheduled for removal; monitoring is paused.",
+            "svc:host-003.example.net/web": "host-003.example.net / web, OK"
+          }
+        },
+        "id": "typical",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/typical.json",
+          "scenario": "typical"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "hosts": {
+            "host:host-001.example.net": {
+              "cell": "Host host-001.example.net, suppressed — known-expected: Planned maintenance window.",
+              "rollupReason": null
+            }
+          },
+          "services": {
+            "svc:host-001.example.net/grafana": "host-001.example.net / grafana, suppressed — known-expected: Planned maintenance window.",
+            "svc:host-001.example.net/web": "host-001.example.net / web, suppressed — known-expected: Planned maintenance window."
+          }
+        },
+        "id": "unknown-enum-overview-severity",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/unknown-enum-overview-severity.json",
+          "scenario": "unknown-enum-overview-severity"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "hosts": {
+            "host:host-001.example.net": {
+              "cell": "Host host-001.example.net, undefined — known-expected: Planned maintenance window.",
+              "rollupReason": null
+            }
+          },
+          "services": {
+            "svc:host-001.example.net/grafana": "host-001.example.net / grafana, suppressed — known-expected: Planned maintenance window.",
+            "svc:host-001.example.net/web": "host-001.example.net / web, suppressed — known-expected: Planned maintenance window."
+          }
+        },
+        "id": "unknown-enum-target-status",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/unknown-enum-target-status.json",
+          "scenario": "unknown-enum-target-status"
+        }
+      }
+    ],
+    "availabilityLabels": [
+      {
+        "args": {
+          "state": "current"
+        },
+        "expected": {
+          "text": "Current"
+        },
+        "id": "current",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "state": "stale"
+        },
+        "expected": {
+          "text": "Stale"
+        },
+        "id": "stale",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "state": "unavailable"
+        },
+        "expected": {
+          "text": "Unavailable"
+        },
+        "id": "unavailable",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "state": "not-configured"
+        },
+        "expected": {
+          "text": "Not configured"
+        },
+        "id": "not-configured",
+        "input": {
+          "kind": "none"
+        }
+      }
+    ],
+    "copy": [
+      {
+        "args": {},
+        "expected": {
+          "text": "No firing alerts"
+        },
+        "id": "NO_FIRING_ALERTS_TEXT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "Alert state unavailable or stale"
+        },
+        "id": "ALERT_STATE_STALE_TEXT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "TZ not configured — showing UTC"
+        },
+        "id": "TZ_FALLBACK_MARKER",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "Coverage unavailable."
+        },
+        "id": "COVERAGE_UNAVAILABLE_MESSAGE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "Unnamed alert"
+        },
+        "id": "UNNAMED_ALERT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "Unavailable"
+        },
+        "id": "STAT_UNAVAILABLE_TEXT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "Last good time unavailable"
+        },
+        "id": "LAST_GOOD_UNAVAILABLE_TEXT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "— (no rationale recorded)"
+        },
+        "id": "NO_RATIONALE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "No firing alerts attributed to this target."
+        },
+        "id": "NO_TARGET_ALERTS_TEXT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "No hosts in this estate"
+        },
+        "id": "NO_HOSTS_TITLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "History unavailable"
+        },
+        "id": "HISTORY_UNAVAILABLE_MESSAGE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "state": "current"
+        },
+        "expected": {
+          "text": "Current"
+        },
+        "id": "AVAILABILITY_LABEL/current",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "state": "stale"
+        },
+        "expected": {
+          "text": "Stale"
+        },
+        "id": "AVAILABILITY_LABEL/stale",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "state": "unavailable"
+        },
+        "expected": {
+          "text": "Unavailable"
+        },
+        "id": "AVAILABILITY_LABEL/unavailable",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "state": "not-configured"
+        },
+        "expected": {
+          "text": "Not configured"
+        },
+        "id": "AVAILABILITY_LABEL/not-configured",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "time": "2026-03-01 12:00:00 UTC"
+        },
+        "expected": {
+          "text": "Last good 2026-03-01 12:00:00 UTC"
+        },
+        "id": "lastGoodLabel/at",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "Last good time unavailable"
+        },
+        "id": "lastGoodLabel/unavailable",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "lastGood": "Last good 2026-03-01 12:00:00 UTC"
+        },
+        "expected": {
+          "text": "Stale — Last good 2026-03-01 12:00:00 UTC"
+        },
+        "id": "evidenceQualifier/stale",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "lastGood": "Last good 2026-03-01 12:00:00 UTC"
+        },
+        "expected": {
+          "text": "Not current — Last good 2026-03-01 12:00:00 UTC"
+        },
+        "id": "evidenceQualifier/notCurrent",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "INVALID_REQUEST"
+        },
+        "expected": {
+          "text": "The request is invalid."
+        },
+        "id": "historyErrorMessage/INVALID_REQUEST",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "QUERY_NOT_FOUND"
+        },
+        "expected": {
+          "text": "The requested history query does not exist."
+        },
+        "id": "historyErrorMessage/QUERY_NOT_FOUND",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "TARGET_NOT_FOUND"
+        },
+        "expected": {
+          "text": "The requested target does not exist."
+        },
+        "id": "historyErrorMessage/TARGET_NOT_FOUND",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "QUERY_NOT_APPLICABLE"
+        },
+        "expected": {
+          "text": "The history query does not apply to this target."
+        },
+        "id": "historyErrorMessage/QUERY_NOT_APPLICABLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "RANGE_UNSUPPORTED"
+        },
+        "expected": {
+          "text": "The requested range is not supported for this query."
+        },
+        "id": "historyErrorMessage/RANGE_UNSUPPORTED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "HISTORY_OVERLOADED"
+        },
+        "expected": {
+          "text": "History capacity is temporarily exhausted."
+        },
+        "id": "historyErrorMessage/HISTORY_OVERLOADED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "SOURCE_UNAVAILABLE"
+        },
+        "expected": {
+          "text": "The required upstream source is unavailable."
+        },
+        "id": "historyErrorMessage/SOURCE_UNAVAILABLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "SOURCE_TIMEOUT"
+        },
+        "expected": {
+          "text": "The history request exceeded its deadline."
+        },
+        "id": "historyErrorMessage/SOURCE_TIMEOUT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "HISTORY_LIMIT_EXCEEDED"
+        },
+        "expected": {
+          "text": "The history result exceeded a safety limit."
+        },
+        "id": "historyErrorMessage/HISTORY_LIMIT_EXCEEDED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "HISTORY_CANCELLED"
+        },
+        "expected": {
+          "text": "The history request was cancelled."
+        },
+        "id": "historyErrorMessage/HISTORY_CANCELLED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "MODEL_CHANGED"
+        },
+        "expected": {
+          "text": "The rendered estate changed while history was loading."
+        },
+        "id": "historyErrorMessage/MODEL_CHANGED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "INTERNAL_ERROR"
+        },
+        "expected": {
+          "text": "History unavailable"
+        },
+        "id": "historyErrorMessage/INTERNAL_ERROR",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_INCOHERENT"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is incoherent."
+        },
+        "id": "ERROR_MESSAGES/ESTATE_BUNDLE_INCOHERENT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_MISSING"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is unavailable."
+        },
+        "id": "ERROR_MESSAGES/ESTATE_BUNDLE_MISSING",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_STRUCTURE"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is invalid."
+        },
+        "id": "ERROR_MESSAGES/ESTATE_BUNDLE_STRUCTURE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_UNPARSEABLE"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is unavailable."
+        },
+        "id": "ERROR_MESSAGES/ESTATE_BUNDLE_UNPARSEABLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_UNREADABLE"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is unavailable."
+        },
+        "id": "ERROR_MESSAGES/ESTATE_BUNDLE_UNREADABLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_VERSION"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is incompatible."
+        },
+        "id": "ERROR_MESSAGES/ESTATE_BUNDLE_VERSION",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "label": "Alertmanager",
+          "time": "2026-03-01 12:00:00 UTC"
+        },
+        "expected": {
+          "text": "Alertmanager data is current"
+        },
+        "id": "sourceStatusHeadline/current",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "label": "Alertmanager",
+          "time": "2026-03-01 12:00:00 UTC"
+        },
+        "expected": {
+          "text": "Alertmanager data is stale — last updated 2026-03-01 12:00:00 UTC"
+        },
+        "id": "sourceStatusHeadline/stale",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "label": "Alertmanager",
+          "time": "2026-03-01 12:00:00 UTC"
+        },
+        "expected": {
+          "text": "Alertmanager unreachable — showing data as of 2026-03-01 12:00:00 UTC"
+        },
+        "id": "sourceStatusHeadline/unavailable",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "label": "Alertmanager",
+          "time": "2026-03-01 12:00:00 UTC"
+        },
+        "expected": {
+          "text": "Alertmanager is not configured"
+        },
+        "id": "sourceStatusHeadline/not-configured",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "time unknown"
+        },
+        "id": "formatLastGood/timeUnknown",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "time": "2026-03-01 12:00:00 UTC"
+        },
+        "expected": {
+          "text": "2026-03-01 12:00:00 UTC (TZ not configured — showing UTC)"
+        },
+        "id": "formatLastGood/fallback",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "Alertmanager"
+        },
+        "id": "sourceStatusViews/0",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "text": "vmalert"
+        },
+        "id": "sourceStatusViews/1",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "range": "1h"
+        },
+        "expected": {
+          "text": "History is only available for the latest 1h; the paused window is older"
+        },
+        "id": "pausedWindowOutOfHistoryText/1h",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "range": "6h"
+        },
+        "expected": {
+          "text": "History is only available for the latest 6h; the paused window is older"
+        },
+        "id": "pausedWindowOutOfHistoryText/6h",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "range": "24h"
+        },
+        "expected": {
+          "text": "History is only available for the latest 24h; the paused window is older"
+        },
+        "id": "pausedWindowOutOfHistoryText/24h",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "range": "7d"
+        },
+        "expected": {
+          "text": "History is only available for the latest 7d; the paused window is older"
+        },
+        "id": "pausedWindowOutOfHistoryText/7d",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "value": 256
+        },
+        "id": "MAX_COLLAPSED_GROUP_IDS",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {},
+        "expected": {
+          "value": 512
+        },
+        "id": "MAX_PREFERENCE_ID_LENGTH",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "drilldownId": "host:host-001.example.net"
+        },
+        "expected": {
+          "text": "Host host-001.example.net, warning — 1 of 2 services warning"
+        },
+        "id": "cellLabel/typical",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "drilldownId": "host:host-001.example.net"
+        },
+        "expected": {
+          "text": "1 of 2 services warning"
+        },
+        "id": "rollupReason/typical",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "drilldownId": "svc:host-001.example.net/web"
+        },
+        "expected": {
+          "text": "host-001.example.net / web, OK"
+        },
+        "id": "serviceLabel/typical",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "text": "HostDown — unmatched target — 2026-03-01 12:00:00 UTC → 2026-03-01 13:00:00 UTC"
+        },
+        "id": "swimIntervalText/unmatched",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "alertname": "HostDown",
+            "end": 1772370000,
+            "laneId": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "severity": "critical",
+            "start": 1772366400,
+            "target": null,
+            "unmatched": true
+          }
+        }
+      }
+    ],
+    "historyMessages": [
+      {
+        "args": {
+          "code": "INVALID_REQUEST"
+        },
+        "expected": {
+          "text": "The request is invalid."
+        },
+        "id": "historyError/INVALID_REQUEST",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "QUERY_NOT_FOUND"
+        },
+        "expected": {
+          "text": "The requested history query does not exist."
+        },
+        "id": "historyError/QUERY_NOT_FOUND",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "TARGET_NOT_FOUND"
+        },
+        "expected": {
+          "text": "The requested target does not exist."
+        },
+        "id": "historyError/TARGET_NOT_FOUND",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "QUERY_NOT_APPLICABLE"
+        },
+        "expected": {
+          "text": "The history query does not apply to this target."
+        },
+        "id": "historyError/QUERY_NOT_APPLICABLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "RANGE_UNSUPPORTED"
+        },
+        "expected": {
+          "text": "The requested range is not supported for this query."
+        },
+        "id": "historyError/RANGE_UNSUPPORTED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "HISTORY_OVERLOADED"
+        },
+        "expected": {
+          "text": "History capacity is temporarily exhausted."
+        },
+        "id": "historyError/HISTORY_OVERLOADED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "SOURCE_UNAVAILABLE"
+        },
+        "expected": {
+          "text": "The required upstream source is unavailable."
+        },
+        "id": "historyError/SOURCE_UNAVAILABLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "SOURCE_TIMEOUT"
+        },
+        "expected": {
+          "text": "The history request exceeded its deadline."
+        },
+        "id": "historyError/SOURCE_TIMEOUT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "HISTORY_LIMIT_EXCEEDED"
+        },
+        "expected": {
+          "text": "The history result exceeded a safety limit."
+        },
+        "id": "historyError/HISTORY_LIMIT_EXCEEDED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "HISTORY_CANCELLED"
+        },
+        "expected": {
+          "text": "The history request was cancelled."
+        },
+        "id": "historyError/HISTORY_CANCELLED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "MODEL_CHANGED"
+        },
+        "expected": {
+          "text": "The rendered estate changed while history was loading."
+        },
+        "id": "historyError/MODEL_CHANGED",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "code": "INTERNAL_ERROR"
+        },
+        "expected": {
+          "text": "History unavailable"
+        },
+        "id": "historyError/INTERNAL_ERROR",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_INCOHERENT"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is incoherent."
+        },
+        "id": "bundleError/ESTATE_BUNDLE_INCOHERENT",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_MISSING"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is unavailable."
+        },
+        "id": "bundleError/ESTATE_BUNDLE_MISSING",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_STRUCTURE"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is invalid."
+        },
+        "id": "bundleError/ESTATE_BUNDLE_STRUCTURE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_UNPARSEABLE"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is unavailable."
+        },
+        "id": "bundleError/ESTATE_BUNDLE_UNPARSEABLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_UNREADABLE"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is unavailable."
+        },
+        "id": "bundleError/ESTATE_BUNDLE_UNREADABLE",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "kind": "ESTATE_BUNDLE_VERSION"
+        },
+        "expected": {
+          "text": "The rendered estate bundle is incompatible."
+        },
+        "id": "bundleError/ESTATE_BUNDLE_VERSION",
+        "input": {
+          "kind": "none"
+        }
+      }
+    ],
+    "overviewPreferences": [
+      {
+        "args": {},
+        "expected": {
+          "maxCollapsedIds": 256,
+          "maxIdLength": 512
+        },
+        "id": "limits",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "collapsed": [
+            "class:managed-linux",
+            "class:probe-only"
+          ],
+          "groupBy": "class",
+          "sortBy": "status"
+        },
+        "expected": {
+          "collapsed": [
+            "class:managed-linux",
+            "class:probe-only"
+          ]
+        },
+        "id": "reconcile/present",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/typical.json",
+          "scenario": "typical"
+        }
+      },
+      {
+        "args": {
+          "collapsed": [
+            "class:absent-group"
+          ],
+          "groupBy": "class",
+          "sortBy": "status"
+        },
+        "expected": {
+          "collapsed": []
+        },
+        "id": "reconcile/absent",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/typical.json",
+          "scenario": "typical"
+        }
+      },
+      {
+        "args": {
+          "collapsed": [
+            "class:managed-linux",
+            "class:managed-linux"
+          ],
+          "groupBy": "class",
+          "sortBy": "status"
+        },
+        "expected": {
+          "collapsed": [
+            "class:managed-linux",
+            "class:managed-linux"
+          ]
+        },
+        "id": "reconcile/duplicated",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/typical.json",
+          "scenario": "typical"
+        }
+      },
+      {
+        "args": {
+          "collapsed": [
+            "class:managed-linux",
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          "groupBy": "class",
+          "sortBy": "status"
+        },
+        "expected": {
+          "collapsed": [
+            "class:managed-linux"
+          ]
+        },
+        "id": "reconcile/overLength",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/typical.json",
+          "scenario": "typical"
+        }
+      },
+      {
+        "args": {
+          "collapsed": [
+            "class:managed-linux",
+            "class:extra-0",
+            "class:extra-1",
+            "class:extra-2",
+            "class:extra-3",
+            "class:extra-4",
+            "class:extra-5",
+            "class:extra-6",
+            "class:extra-7",
+            "class:extra-8",
+            "class:extra-9",
+            "class:extra-10",
+            "class:extra-11",
+            "class:extra-12",
+            "class:extra-13",
+            "class:extra-14",
+            "class:extra-15",
+            "class:extra-16",
+            "class:extra-17",
+            "class:extra-18",
+            "class:extra-19",
+            "class:extra-20",
+            "class:extra-21",
+            "class:extra-22",
+            "class:extra-23",
+            "class:extra-24",
+            "class:extra-25",
+            "class:extra-26",
+            "class:extra-27",
+            "class:extra-28",
+            "class:extra-29",
+            "class:extra-30",
+            "class:extra-31",
+            "class:extra-32",
+            "class:extra-33",
+            "class:extra-34",
+            "class:extra-35",
+            "class:extra-36",
+            "class:extra-37",
+            "class:extra-38",
+            "class:extra-39",
+            "class:extra-40",
+            "class:extra-41",
+            "class:extra-42",
+            "class:extra-43",
+            "class:extra-44",
+            "class:extra-45",
+            "class:extra-46",
+            "class:extra-47",
+            "class:extra-48",
+            "class:extra-49",
+            "class:extra-50",
+            "class:extra-51",
+            "class:extra-52",
+            "class:extra-53",
+            "class:extra-54",
+            "class:extra-55",
+            "class:extra-56",
+            "class:extra-57",
+            "class:extra-58",
+            "class:extra-59",
+            "class:extra-60",
+            "class:extra-61",
+            "class:extra-62",
+            "class:extra-63",
+            "class:extra-64",
+            "class:extra-65",
+            "class:extra-66",
+            "class:extra-67",
+            "class:extra-68",
+            "class:extra-69",
+            "class:extra-70",
+            "class:extra-71",
+            "class:extra-72",
+            "class:extra-73",
+            "class:extra-74",
+            "class:extra-75",
+            "class:extra-76",
+            "class:extra-77",
+            "class:extra-78",
+            "class:extra-79",
+            "class:extra-80",
+            "class:extra-81",
+            "class:extra-82",
+            "class:extra-83",
+            "class:extra-84",
+            "class:extra-85",
+            "class:extra-86",
+            "class:extra-87",
+            "class:extra-88",
+            "class:extra-89",
+            "class:extra-90",
+            "class:extra-91",
+            "class:extra-92",
+            "class:extra-93",
+            "class:extra-94",
+            "class:extra-95",
+            "class:extra-96",
+            "class:extra-97",
+            "class:extra-98",
+            "class:extra-99",
+            "class:extra-100",
+            "class:extra-101",
+            "class:extra-102",
+            "class:extra-103",
+            "class:extra-104",
+            "class:extra-105",
+            "class:extra-106",
+            "class:extra-107",
+            "class:extra-108",
+            "class:extra-109",
+            "class:extra-110",
+            "class:extra-111",
+            "class:extra-112",
+            "class:extra-113",
+            "class:extra-114",
+            "class:extra-115",
+            "class:extra-116",
+            "class:extra-117",
+            "class:extra-118",
+            "class:extra-119",
+            "class:extra-120",
+            "class:extra-121",
+            "class:extra-122",
+            "class:extra-123",
+            "class:extra-124",
+            "class:extra-125",
+            "class:extra-126",
+            "class:extra-127",
+            "class:extra-128",
+            "class:extra-129",
+            "class:extra-130",
+            "class:extra-131",
+            "class:extra-132",
+            "class:extra-133",
+            "class:extra-134",
+            "class:extra-135",
+            "class:extra-136",
+            "class:extra-137",
+            "class:extra-138",
+            "class:extra-139",
+            "class:extra-140",
+            "class:extra-141",
+            "class:extra-142",
+            "class:extra-143",
+            "class:extra-144",
+            "class:extra-145",
+            "class:extra-146",
+            "class:extra-147",
+            "class:extra-148",
+            "class:extra-149",
+            "class:extra-150",
+            "class:extra-151",
+            "class:extra-152",
+            "class:extra-153",
+            "class:extra-154",
+            "class:extra-155",
+            "class:extra-156",
+            "class:extra-157",
+            "class:extra-158",
+            "class:extra-159",
+            "class:extra-160",
+            "class:extra-161",
+            "class:extra-162",
+            "class:extra-163",
+            "class:extra-164",
+            "class:extra-165",
+            "class:extra-166",
+            "class:extra-167",
+            "class:extra-168",
+            "class:extra-169",
+            "class:extra-170",
+            "class:extra-171",
+            "class:extra-172",
+            "class:extra-173",
+            "class:extra-174",
+            "class:extra-175",
+            "class:extra-176",
+            "class:extra-177",
+            "class:extra-178",
+            "class:extra-179",
+            "class:extra-180",
+            "class:extra-181",
+            "class:extra-182",
+            "class:extra-183",
+            "class:extra-184",
+            "class:extra-185",
+            "class:extra-186",
+            "class:extra-187",
+            "class:extra-188",
+            "class:extra-189",
+            "class:extra-190",
+            "class:extra-191",
+            "class:extra-192",
+            "class:extra-193",
+            "class:extra-194",
+            "class:extra-195",
+            "class:extra-196",
+            "class:extra-197",
+            "class:extra-198",
+            "class:extra-199",
+            "class:extra-200",
+            "class:extra-201",
+            "class:extra-202",
+            "class:extra-203",
+            "class:extra-204",
+            "class:extra-205",
+            "class:extra-206",
+            "class:extra-207",
+            "class:extra-208",
+            "class:extra-209",
+            "class:extra-210",
+            "class:extra-211",
+            "class:extra-212",
+            "class:extra-213",
+            "class:extra-214",
+            "class:extra-215",
+            "class:extra-216",
+            "class:extra-217",
+            "class:extra-218",
+            "class:extra-219",
+            "class:extra-220",
+            "class:extra-221",
+            "class:extra-222",
+            "class:extra-223",
+            "class:extra-224",
+            "class:extra-225",
+            "class:extra-226",
+            "class:extra-227",
+            "class:extra-228",
+            "class:extra-229",
+            "class:extra-230",
+            "class:extra-231",
+            "class:extra-232",
+            "class:extra-233",
+            "class:extra-234",
+            "class:extra-235",
+            "class:extra-236",
+            "class:extra-237",
+            "class:extra-238",
+            "class:extra-239",
+            "class:extra-240",
+            "class:extra-241",
+            "class:extra-242",
+            "class:extra-243",
+            "class:extra-244",
+            "class:extra-245",
+            "class:extra-246",
+            "class:extra-247",
+            "class:extra-248",
+            "class:extra-249",
+            "class:extra-250",
+            "class:extra-251",
+            "class:extra-252",
+            "class:extra-253",
+            "class:extra-254",
+            "class:extra-255"
+          ],
+          "groupBy": "class",
+          "sortBy": "status"
+        },
+        "expected": {
+          "collapsed": [
+            "class:managed-linux"
+          ]
+        },
+        "id": "reconcile/tooMany",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/overview",
+          "path": "fixtures/overview/typical.json",
+          "scenario": "typical"
+        }
+      }
+    ],
+    "sourceHeadlines": [
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated 2025-12-31 23:58:00 UTC",
+            "vmalert data is stale — last updated 2025-12-31 23:58:00 UTC"
+          ]
+        },
+        "id": "all-optional",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/all-optional.json",
+          "scenario": "all-optional"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current",
+            "vmalert data is current"
+          ]
+        },
+        "id": "empty",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/empty.json",
+          "scenario": "empty"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current",
+            "vmalert data is current"
+          ]
+        },
+        "id": "max-size",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/max-size.json",
+          "scenario": "max-size"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current",
+            "vmalert data is current"
+          ]
+        },
+        "id": "typical",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/typical.json",
+          "scenario": "typical"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated 2025-12-31 23:58:00 UTC",
+            "vmalert data is stale — last updated 2025-12-31 23:58:00 UTC"
+          ]
+        },
+        "id": "unknown-enum-alert-state",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/unknown-enum-alert-state.json",
+          "scenario": "unknown-enum-alert-state"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            null,
+            "vmalert data is stale — last updated 2025-12-31 23:58:00 UTC"
+          ]
+        },
+        "id": "unknown-enum-availability-state",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/unknown-enum-availability-state.json",
+          "scenario": "unknown-enum-availability-state"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated 2025-12-31 23:58:00 UTC",
+            "vmalert data is stale — last updated 2025-12-31 23:58:00 UTC"
+          ]
+        },
+        "id": "unknown-enum-rule-health",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/unknown-enum-rule-health.json",
+          "scenario": "unknown-enum-rule-health"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated 2025-12-31 23:58:00 UTC",
+            "vmalert data is stale — last updated 2025-12-31 23:58:00 UTC"
+          ]
+        },
+        "id": "unknown-enum-silence-state",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/unknown-enum-silence-state.json",
+          "scenario": "unknown-enum-silence-state"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated 2025-12-31 23:58:00 UTC",
+            "vmalert data is stale — last updated 2025-12-31 23:58:00 UTC"
+          ]
+        },
+        "id": "unknown-enum-source-id",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/unknown-enum-source-id.json",
+          "scenario": "unknown-enum-source-id"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated 2025-12-31 23:58:00 UTC",
+            "vmalert data is stale — last updated 2025-12-31 23:58:00 UTC"
+          ]
+        },
+        "id": "unknown-enum-target-kind",
+        "input": {
+          "kind": "fixture",
+          "operation": "GET /api/alerts",
+          "path": "fixtures/alerts/unknown-enum-target-kind.json",
+          "scenario": "unknown-enum-target-kind"
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current"
+          ]
+        },
+        "id": "synthetic/state=current,lastGoodAt=null,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": null,
+              "message": null,
+              "source": "rendered-estate",
+              "state": "current"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current"
+          ]
+        },
+        "id": "synthetic/state=current,lastGoodAt=null,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": null,
+              "message": null,
+              "source": "rendered-estate",
+              "state": "current"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current"
+          ]
+        },
+        "id": "synthetic/state=current,lastGoodAt=2026-03-01T12:00:00Z,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "2026-03-01T12:00:00Z",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "current"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current"
+          ]
+        },
+        "id": "synthetic/state=current,lastGoodAt=2026-03-01T12:00:00Z,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "2026-03-01T12:00:00Z",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "current"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current"
+          ]
+        },
+        "id": "synthetic/state=current,lastGoodAt=not-a-time,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "not-a-time",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "current"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is current"
+          ]
+        },
+        "id": "synthetic/state=current,lastGoodAt=not-a-time,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "not-a-time",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "current"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated time unknown"
+          ]
+        },
+        "id": "synthetic/state=stale,lastGoodAt=null,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": null,
+              "message": null,
+              "source": "rendered-estate",
+              "state": "stale"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated time unknown"
+          ]
+        },
+        "id": "synthetic/state=stale,lastGoodAt=null,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": null,
+              "message": null,
+              "source": "rendered-estate",
+              "state": "stale"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated 2026-03-01 12:00:00 UTC"
+          ]
+        },
+        "id": "synthetic/state=stale,lastGoodAt=2026-03-01T12:00:00Z,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "2026-03-01T12:00:00Z",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "stale"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated 2026-03-01 12:00:00 UTC (TZ not configured — showing UTC)"
+          ]
+        },
+        "id": "synthetic/state=stale,lastGoodAt=2026-03-01T12:00:00Z,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "2026-03-01T12:00:00Z",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "stale"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated time unknown"
+          ]
+        },
+        "id": "synthetic/state=stale,lastGoodAt=not-a-time,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "not-a-time",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "stale"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager data is stale — last updated time unknown"
+          ]
+        },
+        "id": "synthetic/state=stale,lastGoodAt=not-a-time,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "not-a-time",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "stale"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager unreachable — showing data as of time unknown"
+          ]
+        },
+        "id": "synthetic/state=unavailable,lastGoodAt=null,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": null,
+              "message": null,
+              "source": "rendered-estate",
+              "state": "unavailable"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager unreachable — showing data as of time unknown"
+          ]
+        },
+        "id": "synthetic/state=unavailable,lastGoodAt=null,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": null,
+              "message": null,
+              "source": "rendered-estate",
+              "state": "unavailable"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager unreachable — showing data as of 2026-03-01 12:00:00 UTC"
+          ]
+        },
+        "id": "synthetic/state=unavailable,lastGoodAt=2026-03-01T12:00:00Z,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "2026-03-01T12:00:00Z",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "unavailable"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager unreachable — showing data as of 2026-03-01 12:00:00 UTC (TZ not configured — showing UTC)"
+          ]
+        },
+        "id": "synthetic/state=unavailable,lastGoodAt=2026-03-01T12:00:00Z,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "2026-03-01T12:00:00Z",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "unavailable"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager unreachable — showing data as of time unknown"
+          ]
+        },
+        "id": "synthetic/state=unavailable,lastGoodAt=not-a-time,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "not-a-time",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "unavailable"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager unreachable — showing data as of time unknown"
+          ]
+        },
+        "id": "synthetic/state=unavailable,lastGoodAt=not-a-time,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "not-a-time",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "unavailable"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager is not configured"
+          ]
+        },
+        "id": "synthetic/state=not-configured,lastGoodAt=null,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": null,
+              "message": null,
+              "source": "rendered-estate",
+              "state": "not-configured"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager is not configured"
+          ]
+        },
+        "id": "synthetic/state=not-configured,lastGoodAt=null,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": null,
+              "message": null,
+              "source": "rendered-estate",
+              "state": "not-configured"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager is not configured"
+          ]
+        },
+        "id": "synthetic/state=not-configured,lastGoodAt=2026-03-01T12:00:00Z,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "2026-03-01T12:00:00Z",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "not-configured"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager is not configured"
+          ]
+        },
+        "id": "synthetic/state=not-configured,lastGoodAt=2026-03-01T12:00:00Z,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "2026-03-01T12:00:00Z",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "not-configured"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": false
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager is not configured"
+          ]
+        },
+        "id": "synthetic/state=not-configured,lastGoodAt=not-a-time,fallback=false",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "not-a-time",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "not-configured"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      },
+      {
+        "args": {
+          "timezone": "UTC",
+          "tzFallback": true
+        },
+        "expected": {
+          "headlines": [
+            "Alertmanager is not configured"
+          ]
+        },
+        "id": "synthetic/state=not-configured,lastGoodAt=not-a-time,fallback=true",
+        "input": {
+          "kind": "inline",
+          "operation": null,
+          "value": {
+            "availability": {
+              "lastGoodAt": "not-a-time",
+              "message": null,
+              "source": "rendered-estate",
+              "state": "not-configured"
+            },
+            "label": "Alertmanager"
+          }
+        }
+      }
+    ],
+    "swimText": [],
+    "timelineText": [
+      {
+        "args": {
+          "range": "1h"
+        },
+        "expected": {
+          "text": "History is only available for the latest 1h; the paused window is older"
+        },
+        "id": "1h",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "range": "6h"
+        },
+        "expected": {
+          "text": "History is only available for the latest 6h; the paused window is older"
+        },
+        "id": "6h",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "range": "24h"
+        },
+        "expected": {
+          "text": "History is only available for the latest 24h; the paused window is older"
+        },
+        "id": "24h",
+        "input": {
+          "kind": "none"
+        }
+      },
+      {
+        "args": {
+          "range": "7d"
+        },
+        "expected": {
+          "text": "History is only available for the latest 7d; the paused window is older"
+        },
+        "id": "7d",
+        "input": {
+          "kind": "none"
+        }
+      }
+    ]
+  },
+  "contract": {
+    "major": 1,
+    "minor": 1
+  },
+  "differences": [],
+  "formatVersion": 1
+}
