@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 
 const LIB = resolve(import.meta.dir, "..", "..", "apps", "ios", "scripts", "lib.sh");
+const VERIFY = resolve(import.meta.dir, "..", "..", "apps", "ios", "scripts", "verify");
 const ROOT = "/Users/USER/pulse/apps/ios";
 const PULSEKIT = "/Packages/PulseKit/Sources/PulseKit/";
 const STORE = "/Packages/PulseApp/Sources/ConnectionStore/";
@@ -59,6 +60,33 @@ function coverage(dir: string, report: unknown): { stdout: string; exitCode: num
   });
   return { stdout: run.stdout.toString(), exitCode: run.exitCode };
 }
+
+/** The `COVERAGE_SOURCES` entries of scripts/verify, in order. */
+async function coverageSources(): Promise<string[]> {
+  const text = await Bun.file(VERIFY).text();
+  const block = text.match(/^COVERAGE_SOURCES=\(\n([\s\S]*?)^\)/m);
+  if (!block) throw new Error("COVERAGE_SOURCES not found in apps/ios/scripts/verify");
+  return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
+describe("verify coverage sources", () => {
+  test("reports the four libraries over their own source trees", async () => {
+    expect(await coverageSources()).toEqual([
+      "PulseKit:/Packages/PulseKit/Sources/PulseKit/",
+      "ConnectionStore:/Packages/PulseApp/Sources/ConnectionStore/",
+      "MonitoringCore:/Packages/PulseKit/Sources/MonitoringCore/",
+      "Monitoring:/Packages/PulseApp/Sources/Monitoring/",
+    ]);
+  });
+
+  test("every entry names an existing source directory", async () => {
+    for (const entry of await coverageSources()) {
+      const dir = entry.slice(entry.indexOf(":") + 1);
+      const run = Bun.spawnSync(["test", "-d", resolve(import.meta.dir, "..", "..", "apps", "ios") + dir]);
+      expect(run.exitCode, entry).toBe(0);
+    }
+  });
+});
 
 describe("verify coverage calculation", () => {
   test("sums each library's own sources, not its test bundle's", () => {

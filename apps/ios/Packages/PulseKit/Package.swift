@@ -6,6 +6,7 @@ let package = Package(
   platforms: [.iOS("26.0"), .macOS("26.0")],
   products: [
     .library(name: "PulseKit", targets: ["PulseKit"]),
+    .library(name: "MonitoringCore", targets: ["MonitoringCore"]),
     .library(name: "PulseMock", targets: ["PulseMock"]),
     .executable(name: "pulse-mock", targets: ["pulse-mock"]),
     .library(name: "PulseTestSupport", targets: ["PulseTestSupport"]),
@@ -13,6 +14,11 @@ let package = Package(
   targets: [
     .target(
       name: "PulseKit",
+      swiftSettings: [.swiftLanguageMode(.v6)]
+    ),
+    .target(
+      name: "MonitoringCore",
+      dependencies: ["PulseKit"],
       swiftSettings: [.swiftLanguageMode(.v6)]
     ),
     .target(
@@ -30,5 +36,8 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v6)]),
     .testTarget(name: "PulseKitTests", dependencies: ["PulseKit", "PulseMock", "PulseTestSupport"]),
     .testTarget(name: "PulseMockTests", dependencies: ["PulseMock", "PulseTestSupport"]),
+    .testTarget(name: "MonitoringCoreTests",
+                dependencies: ["MonitoringCore", "PulseMock", "PulseTestSupport"],
+                resources: [.copy("Resources/web-monitoring-parity.json")]),
   ]
 )

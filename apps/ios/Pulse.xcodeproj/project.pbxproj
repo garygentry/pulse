@@ -18,6 +18,8 @@
 		0A0000000000000000000088 /* PulseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000078 /* PulseKit */; };
 		0A0000000000000000000089 /* PulseMock in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000079 /* PulseMock */; };
 		0A000000000000000000008A /* PulseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007A /* PulseKit */; };
+		0A000000000000000000008B /* Monitoring in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007B /* Monitoring */; };
+		0A000000000000000000008C /* MonitoringCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007C /* MonitoringCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -93,6 +95,8 @@
 				0A0000000000000000000084 /* Diagnostics in Frameworks */,
 				0A0000000000000000000085 /* Settings in Frameworks */,
 				0A0000000000000000000086 /* DebugSupport in Frameworks */,
+				0A000000000000000000008B /* Monitoring in Frameworks */,
+				0A000000000000000000008C /* MonitoringCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -177,6 +181,8 @@
 				0A0000000000000000000074 /* Diagnostics */,
 				0A0000000000000000000075 /* Settings */,
 				0A0000000000000000000076 /* DebugSupport */,
+				0A000000000000000000007B /* Monitoring */,
+				0A000000000000000000007C /* MonitoringCore */,
 			);
 			productName = Pulse;
 			productReference = 0A0000000000000000000020 /* Pulse.app */;
@@ -577,6 +583,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
 			productName = PulseKit;
+		};
+		0A000000000000000000007B /* Monitoring */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000061 /* XCLocalSwiftPackageReference "Packages/PulseApp" */;
+			productName = Monitoring;
+		};
+		0A000000000000000000007C /* MonitoringCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
+			productName = MonitoringCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

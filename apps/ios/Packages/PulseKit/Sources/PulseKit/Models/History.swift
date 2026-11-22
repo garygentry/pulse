@@ -112,7 +112,7 @@ public struct AlertHistoryLane: Codable, Sendable, Equatable {
 }
 
 /// The labels a lane is keyed by.
-public struct LaneLabels: Codable, Sendable, Equatable {
+public struct LaneLabels: Codable, Sendable, Equatable, Hashable {
   public let alertname: String?
   public let host: String?
   public let instance: String?

@@ -37,6 +37,13 @@
     },
     {
       "target" : {
+        "containerPath" : "container:Packages/PulseKit",
+        "identifier" : "MonitoringCoreTests",
+        "name" : "MonitoringCoreTests"
+      }
+    },
+    {
+      "target" : {
         "containerPath" : "container:Packages/PulseApp",
         "identifier" : "ConnectionStoreTests",
         "name" : "ConnectionStoreTests"
@@ -75,6 +82,13 @@
         "containerPath" : "container:Packages/PulseApp",
         "identifier" : "DebugSupportTests",
         "name" : "DebugSupportTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "MonitoringTests",
+        "name" : "MonitoringTests"
       }
     },
     {

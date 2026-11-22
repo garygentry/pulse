@@ -17,28 +17,38 @@ struct ImportRule: Sendable, CustomStringConvertible {
 @Suite("Module import rules", .tags(.sourceScan))
 struct ImportRulesTests {
   static let pulseAppModules: Set<String> = [
-    "ConnectionStore", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport",
+    "ConnectionStore", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport", "Monitoring",
   ]
+  /// The monitoring modules: no foundation module may depend on them.
+  static let monitoringModules: Set<String> = ["Monitoring", "MonitoringCore"]
   static let testOnly: Set<String> = ["PulseTestSupport", "PulseMock", "Testing", "XCTest"]
 
   static let rules: [ImportRule] = [
     .init(module: "PulseKit", sources: "Packages/PulseKit/Sources/PulseKit",
-          forbidden: Set<String>(["SwiftUI", "UIKit", "Network"]).union(pulseAppModules).union(testOnly)),
+          forbidden: Set<String>(["SwiftUI", "UIKit", "Network"]).union(pulseAppModules).union(monitoringModules)
+            .union(testOnly)),
     .init(module: "PulseMock", sources: "Packages/PulseKit/Sources/PulseMock",
-          forbidden: Set<String>(["SwiftUI", "UIKit", "PulseTestSupport", "Testing", "XCTest"]).union(pulseAppModules)),
+          forbidden: Set<String>(["SwiftUI", "UIKit", "PulseTestSupport", "Testing", "XCTest"]).union(pulseAppModules)
+            .union(monitoringModules)),
+    .init(module: "MonitoringCore", sources: "Packages/PulseKit/Sources/MonitoringCore",
+          forbidden: Set<String>(["SwiftUI", "UIKit", "Charts", "OSLog", "Observation", "AppShell", "ConnectionStore",
+                                  "PulseMock", "Monitoring"]).union(testOnly)),
     .init(module: "ConnectionStore", sources: "Packages/PulseApp/Sources/ConnectionStore",
           forbidden: Set<String>(["SwiftUI", "UIKit", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport"])
-            .union(testOnly)),
+            .union(monitoringModules).union(testOnly)),
     .init(module: "AppShell", sources: "Packages/PulseApp/Sources/AppShell",
-          forbidden: Set<String>(["Onboarding", "Diagnostics", "Settings", "DebugSupport"]).union(testOnly)),
+          forbidden: Set<String>(["Onboarding", "Diagnostics", "Settings", "DebugSupport"]).union(monitoringModules)
+            .union(testOnly)),
     .init(module: "Onboarding", sources: "Packages/PulseApp/Sources/Onboarding",
-          forbidden: Set<String>(["Settings", "Diagnostics", "DebugSupport"]).union(testOnly)),
+          forbidden: Set<String>(["Settings", "Diagnostics", "DebugSupport"]).union(monitoringModules).union(testOnly)),
     .init(module: "Diagnostics", sources: "Packages/PulseApp/Sources/Diagnostics",
-          forbidden: Set<String>(["Onboarding", "Settings", "DebugSupport"]).union(testOnly)),
+          forbidden: Set<String>(["Onboarding", "Settings", "DebugSupport"]).union(monitoringModules).union(testOnly)),
     .init(module: "Settings", sources: "Packages/PulseApp/Sources/Settings",
-          forbidden: Set<String>(["Onboarding", "DebugSupport"]).union(testOnly)),
+          forbidden: Set<String>(["Onboarding", "DebugSupport"]).union(monitoringModules).union(testOnly)),
     .init(module: "DebugSupport", sources: "Packages/PulseApp/Sources/DebugSupport",
-          forbidden: Set<String>(["AppShell", "Onboarding"]).union(testOnly)),
+          forbidden: Set<String>(["AppShell", "Onboarding"]).union(monitoringModules).union(testOnly)),
+    .init(module: "Monitoring", sources: "Packages/PulseApp/Sources/Monitoring",
+          forbidden: Set<String>(["UIKit", "Onboarding", "Settings", "Diagnostics", "DebugSupport"]).union(testOnly)),
     .init(module: "Pulse (app)", sources: "Pulse", forbidden: testOnly),
   ]
 
@@ -130,6 +140,13 @@ struct ImportRulesTests {
     #expect(byModule["AppShell"]?.isSuperset(of: ["Onboarding", "Diagnostics", "Settings", "DebugSupport"]) == true)
     #expect(byModule["PulseKit"]?.isSuperset(of: ["SwiftUI", "UIKit", "Network"]) == true)
     #expect(byModule["ConnectionStore"]?.isSuperset(of: ["SwiftUI", "UIKit", "AppShell"]) == true)
+    #expect(byModule["Diagnostics"]?.isSuperset(of: Self.monitoringModules) == true)
+    #expect(byModule["MonitoringCore"]?.isSuperset(of: ["SwiftUI", "OSLog", "AppShell", "ConnectionStore"]) == true)
+    #expect(byModule["Monitoring"]?.isSuperset(of: ["UIKit", "Diagnostics"]) == true)
+    for module in ["PulseKit", "PulseMock", "ConnectionStore", "AppShell", "Onboarding", "Diagnostics", "Settings",
+                   "DebugSupport"] {
+      #expect(byModule[module]?.isSuperset(of: Self.monitoringModules) == true, "\(module) may import monitoring")
+    }
     for rule in Self.rules where rule.module != "PulseMock" {
       #expect(rule.forbidden.isSuperset(of: Self.testOnly), "\(rule.module) may import a test-only module")
     }
