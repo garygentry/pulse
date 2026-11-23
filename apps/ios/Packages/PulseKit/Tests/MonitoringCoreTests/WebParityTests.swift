@@ -13,7 +13,7 @@ struct WebParityTests {
   static let implementedAreas: Set<String> = [
     "collator", "clock", "overviewEffectiveStatus", "estateEffectiveStatus", "wire", "overviewModel",
     "firingRows", "facets", "related", "silences", "routingTaxonomy", "alertRows", "estateSearch", "inventory",
-    "coverage", "findings",
+    "coverage", "findings", "laneTree", "problemHosts", "severityRows", "indirections",
   ]
 
   @Test("The parity file loads with format 1, the contract version and exactly the known areas")

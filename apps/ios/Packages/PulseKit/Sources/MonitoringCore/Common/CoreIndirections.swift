@@ -21,3 +21,13 @@ enum CoreIndirections {
     "unknown": .unknown,
   ]
 }
+
+extension CoreIndirections {
+  /// The web's `SWIM_ROW_STATUS`: a swimlane severity row to the status of a row with firing intervals.
+  static let swimRow: [String: TargetStatus] = [
+    "critical": .critical,
+    "warning": .warning,
+    "info": .unknown,
+    "unknown": .unknown,
+  ]
+}

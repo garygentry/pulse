@@ -134,8 +134,8 @@ enum ParityCorpus {
   nonisolated static let pendingAreas: Set<String> = [
     "alertLanes",
     "alertRoutes", "safeLinks",
-    "laneTree", "problemHosts", "severityRows", "swimHref",
-    "timelineRoutes", "historyErrors", "chartValue", "indirections",
+    "swimHref",
+    "timelineRoutes", "historyErrors", "chartValue",
   ]
 }
 
