@@ -5,7 +5,8 @@ import Testing
 /// Source scan of every structured log entry in the shipped modules against the observability catalog.
 ///
 /// Protection set: logger calls (`<…log|Log|logger|Logger>.<level>(` and `Logger.pulse(.<category>).<level>(`) in
-/// `PulseKit`, `ConnectionStore`, `AppShell`, `Onboarding`, `DebugSupport`, `Diagnostics` and `Settings`.
+/// `PulseKit`, `ConnectionStore`, `AppShell`, `Onboarding`, `DebugSupport`, `Diagnostics` and `Settings`
+/// (`Monitoring` joins the scan once it emits its first catalogued event; its category is already known).
 /// Checked: the literal starts with a catalogued event name; every catalogued event is emitted (Debug-only events
 /// under `#if DEBUG`); the logger's category matches the catalog when it is resolvable in the file; every
 /// interpolation carries `privacy:`; addresses are never `.public`; connect-link extras and claimed parameters
@@ -96,7 +97,9 @@ struct LogCatalogTests {
     "Packages/PulseApp/Sources/Settings",
   ]
 
-  static let categories: Set<String> = ["connection", "handshake", "stream", "client", "store", "onboarding", "routing"]
+  static let categories: Set<String> = [
+    "connection", "handshake", "stream", "client", "store", "onboarding", "routing", "monitoring",
+  ]
 
   // MARK: Scanner
 

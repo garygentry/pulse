@@ -39,6 +39,7 @@ struct TabRoot: View {
         } label: {
           Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
         }
+        .badge(sections?.badge(for: section) ?? 0)
         .accessibilityIdentifier("tab.\(section.rawValue)")
       }
     }

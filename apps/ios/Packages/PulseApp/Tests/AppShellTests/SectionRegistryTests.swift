@@ -67,6 +67,78 @@ struct SectionRegistryTests {
     #expect(registry.isRegistered(.timeline))
   }
 
+  /// A mutable badge source.
+  final class Box {
+    var n: Int?
+  }
+
+  @Test("The badge follows its source and hides for nil, zero and negative values")
+  func badgeFollowsSource() {
+    let registry = SectionRegistry(onProgrammerError: { _ in Issue.record("unexpected programmer error") })
+    let box = Box()
+    registry.register(.alerts, badge: { box.n }) { Text(verbatim: "alerts") }
+    box.n = 3
+    #expect(registry.badge(for: .alerts) == 3)
+    box.n = 0
+    #expect(registry.badge(for: .alerts) == nil)
+    box.n = -1
+    #expect(registry.badge(for: .alerts) == nil)
+    box.n = nil
+    #expect(registry.badge(for: .alerts) == nil)
+    box.n = 5
+    #expect(registry.badge(for: .alerts) == 5)
+  }
+
+  @Test("A section registered without a badge, or not registered, has no badge")
+  func unbadgedSectionHasNoBadge() {
+    let registry = SectionRegistry(onProgrammerError: { _ in Issue.record("unexpected programmer error") })
+    registry.register(.estate) { Text(verbatim: "estate") }
+    #expect(registry.badge(for: .estate) == nil)
+    #expect(registry.badge(for: .timeline) == nil)
+  }
+
+  @Test("The badged overload registers the section and builds its root once per call")
+  func badgedRegistrationBuildsRoot() {
+    let registry = SectionRegistry(onProgrammerError: { _ in Issue.record("unexpected programmer error") })
+    let built = Counter()
+    registry.register(.alerts, badge: { 1 }) {
+      if built.bump() { Text(verbatim: "alerts") }
+    }
+    #expect(registry.isRegistered(.alerts))
+    #expect(built.value == 0)
+    #expect(registry.root(for: .alerts) != nil)
+    #expect(built.value == 1)
+    #expect(registry.root(for: .alerts) != nil)
+    #expect(built.value == 2)
+  }
+
+  @Test("A duplicate badged registration calls the recorder and the first entry wins")
+  func duplicateBadgedRegistrationFirstWins() {
+    let recorder = Recorder()
+    let registry = SectionRegistry(onProgrammerError: { recorder.messages.append($0) })
+    let builtFirst = Counter()
+    let builtSecond = Counter()
+    registry.register(.alerts) {
+      if builtFirst.bump() { Text(verbatim: "first") }
+    }
+    registry.register(.alerts, badge: { 7 }) {
+      if builtSecond.bump() { Text(verbatim: "second") }
+    }
+    #expect(recorder.messages.count == 1)
+    #expect(recorder.messages.first?.contains("alerts") == true)
+    _ = registry.root(for: .alerts)
+    #expect(builtFirst.value == 1)
+    #expect(builtSecond.value == 0)
+    #expect(registry.badge(for: .alerts) == nil)
+
+    let recorder2 = Recorder()
+    let registry2 = SectionRegistry(onProgrammerError: { recorder2.messages.append($0) })
+    registry2.register(.alerts, badge: { 4 }) { Text(verbatim: "first") }
+    registry2.register(.alerts) { Text(verbatim: "second") }
+    #expect(recorder2.messages.count == 1)
+    #expect(registry2.badge(for: .alerts) == 4)
+  }
+
   @Test("Sections are listed in tab order with titles and symbols")
   func sectionDisplay() {
     #expect(AppSection.allCases == [.overview, .alerts, .estate, .timeline, .settings])

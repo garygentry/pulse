@@ -6,8 +6,9 @@ import PulseKit
   @Test("Log categories are the fixed set, named by their raw values")
   func categories() {
     #expect(LogCategory.allCases.map(\.rawValue) == [
-      "connection", "handshake", "stream", "client", "store", "onboarding", "routing",
+      "connection", "handshake", "stream", "client", "store", "onboarding", "routing", "monitoring",
     ])
+    #expect(LogCategory.allCases.last == .monitoring)
   }
 
   @Test("A logger is available for every category")

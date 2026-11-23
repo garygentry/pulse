@@ -6,7 +6,14 @@ import SwiftUI
 /// Concurrency: `@MainActor`; registration and lookup happen on the main actor only.
 @MainActor
 public final class SectionRegistry {
-  private var roots: [AppSection: @MainActor () -> AnyView] = [:]
+  /// One registered section.
+  private struct Entry {
+    let root: @MainActor () -> AnyView
+    /// `nil` for sections registered without a badge.
+    let badge: (@MainActor () -> Int?)?
+  }
+
+  private var entries: [AppSection: Entry] = [:]
   private let onProgrammerError: @MainActor (String) -> Void
 
   /// Creates an empty registry.
@@ -25,22 +32,46 @@ public final class SectionRegistry {
   /// first registration wins and a `.fault` is logged.
   public func register<Content: View>(_ section: AppSection,
                                       @ViewBuilder root: @escaping @MainActor () -> Content) {
-    guard roots[section] == nil else {
-      Logger.pulse(.routing).fault("shell.section.duplicate section=\(section.rawValue, privacy: .public)")
-      onProgrammerError("SectionRegistry: duplicate registration for \(section.rawValue)")
-      return
-    }
-    roots[section] = { AnyView(root()) }
+    insert(section, root: { AnyView(root()) }, badge: nil)
+  }
+
+  /// Registers `root` with a badge source. The tab shows `.badge(n)` when `badge()` returns a positive `n`, and no
+  /// badge for `nil`, 0 or a negative value. `badge` is called while the tab bar's body is evaluated, so any
+  /// `@Observable` state it reads is tracked and the badge updates live. It must not cache.
+  ///
+  /// A duplicate registration is a programmer error. It traps in Debug, and in Release the first registration (root
+  /// **and** badge) wins and a `.fault` is logged, exactly as for `register(_:root:)`.
+  public func register<Content: View>(_ section: AppSection,
+                                      badge: @escaping @MainActor () -> Int?,
+                                      @ViewBuilder root: @escaping @MainActor () -> Content) {
+    insert(section, root: { AnyView(root()) }, badge: badge)
   }
 
   /// `true` once `section` has a root.
   public func isRegistered(_ section: AppSection) -> Bool {
-    roots[section] != nil
+    entries[section] != nil
   }
 
   /// A freshly built root view for `section`, or `nil` when none is registered.
   func root(for section: AppSection) -> AnyView? {
-    roots[section]?()
+    entries[section]?.root()
+  }
+
+  /// The badge to show: `badge()` when one is registered and it returns a value > 0, else `nil`. Never traps.
+  func badge(for section: AppSection) -> Int? {
+    guard let value = entries[section]?.badge?(), value > 0 else { return nil }
+    return value
+  }
+
+  /// The single insertion path. On a duplicate it logs, calls `onProgrammerError` and returns without replacing.
+  private func insert(_ section: AppSection, root: @escaping @MainActor () -> AnyView,
+                      badge: (@MainActor () -> Int?)?) {
+    guard entries[section] == nil else {
+      Logger.pulse(.routing).fault("shell.section.duplicate section=\(section.rawValue, privacy: .public)")
+      onProgrammerError("SectionRegistry: duplicate registration for \(section.rawValue)")
+      return
+    }
+    entries[section] = Entry(root: root, badge: badge)
   }
 
   private static func trap(_ message: String) {

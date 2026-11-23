@@ -27,6 +27,8 @@ public enum LogCategory: String, Sendable, CaseIterable {
   case onboarding
   /// Router and route-registry events.
   case routing
+  /// Monitoring screens: current-view and history read failures, rejected monitoring routes.
+  case monitoring
 }
 
 extension Logger {
