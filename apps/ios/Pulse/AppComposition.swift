@@ -84,6 +84,8 @@ final class AppEnvironment {
     // Registers overview, alerts (with its badge), estate and timeline, the five monitoring routes and the
     // preferences removal participant.
     #if DEBUG
+    // A reset launch also starts from a fresh install's Overview layout, which is app-wide rather than per server.
+    if debug.resetState { UserDefaults.standard.removeObject(forKey: ViewPreferences.overviewKey) }
     let monitoring = MonitoringModule.install(store: store, sections: sections, routes: routes, router: router,
                                               debugTimelinePausedOffset: debug.timelinePausedOffset)
     #else

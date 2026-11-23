@@ -25,12 +25,16 @@ struct FacetSheet: View {
                   .accessibilityIdentifier("alerts.facet.\(facet.rawValue).value.\(index)")
               }
             } header: {
+              // On the header, not the Section: a Section is not an element, so its identifier would replace the
+              // value rows' own.
               Text(MonitoringStrings.facetTitle(facet)).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("alerts.facet.\(facet.rawValue)")
             }
-            .accessibilityIdentifier("alerts.facet.\(facet.rawValue)")
           }
         }
       }
+      // On the list (an element), so it does not replace the rows' or the toolbar buttons' identifiers.
+      .accessibilityIdentifier("alerts.facetSheet")
       .navigationTitle(Text(MonitoringStrings.filtersTitle(selection.activeCount)))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -46,7 +50,6 @@ struct FacetSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
-    .accessibilityIdentifier("alerts.facetSheet")
   }
 
   private func binding(_ value: String, in facet: Facet) -> Binding<Bool> {

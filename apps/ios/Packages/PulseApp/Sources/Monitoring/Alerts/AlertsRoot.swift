@@ -13,6 +13,8 @@ public struct AlertsRoot: View {
     SessionReader { session in
       AlertsScreen(session: session)
     }
+    // A container element, so the root's identifier does not replace the tab picker's and the lists' own.
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("alerts.root")
     .monitoringDestinations()
   }

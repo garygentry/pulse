@@ -67,6 +67,122 @@ enum Identifiers {
   static let estateRoot = "estate.root"
   /// Monitoring, `Timeline/TimelineRoot.swift`: the Timeline section root.
   static let timelineRoot = "timeline.root"
+  /// Monitoring, `Detail/TargetDetailView.swift`: the target detail root.
+  static let targetDetailRoot = "targetDetail.root"
+
+  // MARK: Overview
+
+  /// Monitoring, `Overview/OverviewHeader.swift`: the header container.
+  static let overviewHeader = "overview.header"
+  /// Monitoring, `Overview/OverviewHeader.swift`: the estate name (the screen's one header).
+  static let overviewEstateName = "overview.estateName"
+  /// Monitoring, `Overview/OverviewHeader.swift`: "Time zone: <zone>".
+  static let overviewTimezone = "overview.timezone"
+  /// Monitoring, `Overview/OverviewHeader.swift`: the time-zone fallback marker.
+  static let overviewTzFallback = "overview.tzFallback"
+  /// Monitoring, `Overview/OverviewHeader.swift`: the server's generation time.
+  static let overviewGeneratedAt = "overview.generatedAt"
+  /// Monitoring, `Overview/StatHeader.swift`: the stat cards container.
+  static let overviewStats = "overview.stats"
+  /// Monitoring, `Overview/StatHeader.swift`: one stat card, `overview.stat.<hosts|services|firing|coverage|engine>`.
+  static func overviewStat(_ kind: String) -> String { "overview.stat.\(kind)" }
+  /// Monitoring, `Overview/FiringStripView.swift`: the firing strip.
+  static let overviewFiring = "overview.firing"
+  /// Monitoring, `Overview/FiringStripView.swift`: "No firing alerts" (only when the alert source is current).
+  static let overviewFiringEmpty = "overview.firing.empty"
+  /// Monitoring, `Overview/FiringStripView.swift`: the not-current notice.
+  static let overviewFiringNotCurrent = "overview.firing.notCurrent"
+  /// Monitoring, `Overview/FiringStripView.swift`: a firing row, `overview.firing.row.<i>`.
+  static func overviewFiringRow(_ index: Int) -> String { "overview.firing.row.\(index)" }
+  /// Monitoring, `Overview/OverviewGridView.swift`: the grid.
+  static let overviewGrid = "overview.grid"
+  /// Monitoring, `Overview/OverviewGridView.swift`: the no-hosts state.
+  static let overviewGridEmpty = "overview.grid.empty"
+  /// Monitoring, `Overview/OverviewGridView.swift`: a group's disclosure, `overview.group.<gi>`.
+  static func overviewGroup(_ index: Int) -> String { "overview.group.\(index)" }
+  /// Monitoring, `Overview/HostCell.swift`: the prefix of a host cell, `overview.host.<gi>.<hi>`.
+  static let overviewHostPrefix = "overview.host."
+  /// Monitoring, `Overview/HostCell.swift`: the prefix of a service chip, `overview.service.<gi>.<hi>.<si>`.
+  static let overviewServicePrefix = "overview.service."
+  /// Monitoring, `Overview/GroupControls.swift`: the "Group by" and "Sort by" pickers.
+  static let overviewGroupBy = "overview.groupBy"
+  static let overviewSortBy = "overview.sortBy"
+
+  // MARK: Alerts
+
+  /// Monitoring, `Alerts/AlertsRoot.swift`: the Firing / Catalog / Silences picker.
+  static let alertsTabs = "alerts.tabs"
+  /// Monitoring, `Alerts/FiringTab.swift`: the filter toolbar button ("Filters" / "Filters (N)").
+  static let alertsFilters = "alerts.filters"
+  /// Monitoring, `Alerts/FiringTab.swift`: the active-filters row and its "Clear all".
+  static let alertsActiveFilters = "alerts.activeFilters"
+  static let alertsClearFilters = "alerts.clearFilters"
+  /// Monitoring, `Alerts/FiringTab.swift`: the Firing list.
+  static let alertsFiringList = "alerts.firing.list"
+  /// Monitoring, `Alerts/FiringTab.swift`: a Firing row, `alerts.firing.row.<i>`.
+  static func alertsFiringRow(_ index: Int) -> String { "alerts.firing.row.\(index)" }
+  /// Monitoring, `Alerts/FiringTab.swift`: the no-firing-alerts state.
+  static let alertsFiringEmpty = "alerts.firing.empty"
+  /// Monitoring, `Alerts/FiringTab.swift`: the filtered-empty state and its Clear (`EmptyListView`, `<id>.clear`).
+  static let alertsFiringFilteredEmpty = "alerts.firing.filteredEmpty"
+  static let alertsFiringFilteredEmptyClear = "alerts.firing.filteredEmpty.clear"
+  /// Monitoring, `Alerts/FacetSheet.swift`: the sheet, Clear all and Done.
+  static let alertsFacetSheet = "alerts.facetSheet"
+  static let alertsFacetSheetClearAll = "alerts.facetSheet.clearAll"
+  static let alertsFacetSheetDone = "alerts.facetSheet.done"
+  /// Monitoring, `Alerts/FacetSheet.swift`: a facet's value row, `alerts.facet.<facet>.value.<i>`.
+  static func alertsFacetValue(_ facet: String, _ index: Int) -> String { "alerts.facet.\(facet).value.\(index)" }
+  /// Monitoring, `Alerts/FacetSheet.swift`: the prefix of every value row of `facet`.
+  static func alertsFacetValuePrefix(_ facet: String) -> String { "alerts.facet.\(facet).value." }
+  /// Monitoring, `Alerts/CatalogTab.swift`: the Catalog list, a rule row (`alerts.catalog.row.<i>`) and the empty state.
+  static let alertsCatalogList = "alerts.catalog.list"
+  static func alertsCatalogRow(_ index: Int) -> String { "alerts.catalog.row.\(index)" }
+  static let alertsCatalogEmpty = "alerts.catalog.empty"
+  /// Monitoring, `Alerts/SilencesTab.swift`: the Silences list, a silence row (`alerts.silences.row.<i>`) and the
+  /// empty state.
+  static let alertsSilencesList = "alerts.silences.list"
+  static func alertsSilencesRow(_ index: Int) -> String { "alerts.silences.row.\(index)" }
+  static let alertsSilencesEmpty = "alerts.silences.empty"
+
+  // MARK: Alert detail
+
+  /// Monitoring, `Alerts/AlertDetailView.swift`: the detail root.
+  static let alertDetailRoot = "alertDetail.root"
+  /// Monitoring, `Alerts/AlertDetailView.swift`: the "No longer active" banner and its "Show firing alerts".
+  static let alertDetailNoLongerActive = "alertDetail.noLongerActive"
+  static let alertDetailOpenAlerts = "alertDetail.noLongerActive.openAlerts"
+  /// Monitoring, `Alerts/AlertDetailSections.swift`: identity rows.
+  static let alertDetailName = "alertDetail.name"
+  static let alertDetailSeverity = "alertDetail.severity"
+  static let alertDetailState = "alertDetail.state"
+  static let alertDetailTarget = "alertDetail.target"
+  static let alertDetailStarted = "alertDetail.started"
+  static let alertDetailSummary = "alertDetail.summary"
+  /// Monitoring, `Alerts/AlertDetailSections.swift`: the acknowledgement section and its "By" row.
+  static let alertDetailAck = "alertDetail.ack"
+  static let alertDetailAckBy = "alertDetail.ack.by"
+  /// Monitoring, `Alerts/AlertDetailSections.swift`: the labels section, a label row and an annotation row.
+  static let alertDetailLabels = "alertDetail.labels"
+  static func alertDetailLabel(_ index: Int) -> String { "alertDetail.label.\(index)" }
+  static func alertDetailAnnotation(_ index: Int) -> String { "alertDetail.annotation.\(index)" }
+  /// Monitoring, `Alerts/AlertDetailSections.swift`: the routing section and its parts.
+  static let alertDetailRouting = "alertDetail.routing"
+  static let alertDetailRoutingExpected = "alertDetail.routing.expected"
+  static let alertDetailRoutingNotDeclared = "alertDetail.routing.notDeclared"
+  static let alertDetailRoutingActual = "alertDetail.routing.actual"
+  static let alertDetailRoutingMismatch = "alertDetail.routing.mismatch"
+  /// Monitoring, `Alerts/AlertDetailSections.swift`: the matching-silences section, a silence card and the
+  /// missing-silences count.
+  static let alertDetailSilences = "alertDetail.silences"
+  static func alertDetailSilence(_ index: Int) -> String { "alertDetail.silence.\(index)" }
+  static let alertDetailSilencesMissing = "alertDetail.silences.missing"
+  /// Monitoring, `Alerts/AlertDetailSections.swift`: the firing-history section.
+  static let alertDetailHistory = "alertDetail.history"
+  /// Monitoring, `Alerts/AlertDetailSections.swift`: the related-alerts section and its states.
+  static let alertDetailRelated = "alertDetail.related"
+  static let alertDetailRelatedNoTarget = "alertDetail.related.noTarget"
+  static let alertDetailRelatedEmpty = "alertDetail.related.empty"
+  static func alertDetailRelatedRow(_ index: Int) -> String { "alertDetail.related.row.\(index)" }
 
   // MARK: Server list and switcher
 

@@ -1,0 +1,179 @@
+import Foundation
+import XCTest
+import PulseKit
+import PulseMock
+
+/// Shared steps for the monitoring UI suites: edited fixture bodies, launching live, opening routes and details,
+/// and the waits the suites repeat. Every wait is an element expectation or a deadline poll, never a fixed sleep.
+@MainActor
+enum MonitoringUI {
+  // MARK: Fixtures
+
+  /// The `typical` (or `scenario`) response fixture for `operation` as a mutable JSON object.
+  nonisolated static func fixture(_ operation: MockOperation, scenario: String = "typical",
+                      file: StaticString = #filePath, line: UInt = #line) throws -> [String: Any] {
+    let catalog = try FixtureCatalog.locate()
+    let entry = try catalog.entry(operation: operation.contractOperation, kind: .response, scenario: scenario)
+    let object = try JSONSerialization.jsonObject(with: catalog.data(for: entry))
+    return try XCTUnwrap(object as? [String: Any], "\(entry.path) is not a JSON object", file: file, line: line)
+  }
+
+  /// The fixture for `operation` after `edit`, serialised for `overrideBody`.
+  nonisolated static func edited(_ operation: MockOperation, scenario: String = "typical",
+                     _ edit: (inout [String: Any]) throws -> Void) throws -> Data {
+    var object = try fixture(operation, scenario: scenario)
+    try edit(&object)
+    return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+  }
+
+  /// Edits the array of objects at `key` in place.
+  nonisolated static func editEach(_ object: inout [String: Any], _ key: String,
+                       _ edit: (Int, inout [String: Any]) -> Void) {
+    var items = object[key] as? [[String: Any]] ?? []
+    for index in items.indices { edit(index, &items[index]) }
+    object[key] = items
+  }
+
+  /// The fingerprints of the `typical` alerts fixture, in server order.
+  nonisolated static func typicalAlertFingerprints() throws -> [String] {
+    let alerts = try fixture(.alerts)["alerts"] as? [[String: Any]] ?? []
+    return alerts.compactMap { $0["fingerprint"] as? String }
+  }
+
+  // MARK: Launch
+
+  /// Launches against `harness` (every mock, the last one active) and waits for the Overview with the chrome live.
+  static func launchLive(_ harness: MockHarness, configure: (inout LaunchConfiguration) -> Void = { _ in },
+                         file: StaticString = #filePath, line: UInt = #line) async throws -> XCUIApplication {
+    var configuration = LaunchConfiguration(mockServers: harness.mocks.map(\.baseURL))
+    configure(&configuration)
+    let app = AppLauncher.launch(configuration)
+    try await waitForLive(app, file: file, line: line)
+    return app
+  }
+
+  /// Waits for the Overview root and the chrome's live state.
+  static func waitForLive(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) async throws {
+    XCTAssertTrue(app.element(Identifiers.overviewRoot).waitForExistence(timeout: 20), "the Overview is not shown",
+                  file: file, line: line)
+    let chrome = app.element(Identifiers.chromeServer)
+    XCTAssertTrue(chrome.waitForExistence(timeout: 5), "the chrome has no server button", file: file, line: line)
+    try await expectAttribute(chrome, NSPredicate(format: "label CONTAINS %@", StateText.live), timeout: 15,
+                              description: "contain '\(StateText.live)'", file: file, line: line)
+  }
+
+  // MARK: Navigation
+
+  /// Opens `pulse://open/<pathAndQuery>`.
+  static func open(_ app: XCUIApplication, _ pathAndQuery: String, file: StaticString = #filePath,
+                   line: UInt = #line) throws {
+    app.open(try XCTUnwrap(URL(string: "pulse://open/\(pathAndQuery)"), file: file, line: line))
+  }
+
+  /// Opens alert detail for `fingerprint` through its route and waits for the detail root.
+  static func openAlertDetail(_ app: XCUIApplication, fingerprint: String, file: StaticString = #filePath,
+                              line: UInt = #line) throws {
+    try open(app, "alert?fp=\(fingerprint)", file: file, line: line)
+    expect(app, Identifiers.alertDetailRoot, timeout: 10, file: file, line: line)
+  }
+
+  /// Shows the Alerts section on `tab` ("Firing", "Catalog" or "Silences") and waits for its list.
+  static func showAlerts(_ app: XCUIApplication, tab: String = "Firing", list: String = Identifiers.alertsFiringList,
+                         file: StaticString = #filePath, line: UInt = #line) throws {
+    try app.sectionTab("alerts", file: file, line: line).tap()
+    expect(app, Identifiers.alertsRoot, timeout: 10, file: file, line: line)
+    let segment = app.segmentedControls.firstMatch.buttons[tab]
+    XCTAssertTrue(segment.waitForExistence(timeout: 5), "no '\(tab)' tab", file: file, line: line)
+    if !segment.isSelected { segment.tap() }
+    expect(app, list, timeout: 10, file: file, line: line)
+  }
+
+  /// Taps the back button of the frontmost navigation bar.
+  static func back(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let button = app.navigationBars.buttons.element(boundBy: 0)
+    XCTAssertTrue(button.waitForExistence(timeout: 5), "no back button", file: file, line: line)
+    button.tap()
+  }
+
+  /// Switches the active server through the chrome's quick switcher to the mock on `port`.
+  static func switchServer(_ app: XCUIApplication, toPort port: Int, file: StaticString = #filePath,
+                           line: UInt = #line) {
+    let chrome = app.element(Identifiers.chromeServer)
+    XCTAssertTrue(chrome.waitForExistence(timeout: 5), "the chrome has no server button", file: file, line: line)
+    chrome.tap()
+    XCTAssertTrue(app.buttons[Identifiers.switcherDone].waitForExistence(timeout: 5), "the switcher did not open",
+                  file: file, line: line)
+    let rows = app.serverRows(port: port)
+    XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "no row for port \(port)", file: file, line: line)
+    (rows.allElementsBoundByIndex.first { $0.isHittable } ?? rows.firstMatch).tap()
+    XCTAssertTrue(app.buttons[Identifiers.switcherDone].waitForNonExistence(timeout: 15),
+                  "the switcher did not close after switching", file: file, line: line)
+  }
+
+  // MARK: Queries and waits
+
+  /// Fails with `identifier` in the message unless the element appears within `timeout`.
+  @discardableResult
+  static func expect(_ app: XCUIApplication, _ identifier: String, timeout: TimeInterval = 10,
+                     file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+    let element = app.element(identifier)
+    XCTAssertTrue(element.waitForExistence(timeout: timeout), "\(identifier) did not appear", file: file, line: line)
+    return element
+  }
+
+  /// Scrolls the frontmost scroll view until `identifier` is on screen (lazy stacks build rows only near the visible
+  /// area) and returns it; fails with the identifier when it never appears.
+  @discardableResult
+  static func reveal(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath,
+                     line: UInt = #line) -> XCUIElement {
+    reveal(app, app.element(identifier), named: identifier, file: file, line: line)
+  }
+
+  /// `reveal(_:_:)` for an element from any query.
+  @discardableResult
+  static func reveal(_ app: XCUIApplication, _ element: XCUIElement, named name: String,
+                     file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+    for _ in 0..<10 {
+      if element.exists && element.isHittable { return element }
+      app.swipeUp()
+    }
+    XCTAssertTrue(element.waitForExistence(timeout: 5), "\(name) did not appear", file: file, line: line)
+    return element
+  }
+
+  /// Elements whose identifier starts with `prefix`.
+  static func elements(_ app: XCUIApplication, prefix: String) -> XCUIElementQuery {
+    app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
+  }
+
+  /// The number of distinct identifiers starting with `prefix` (SwiftUI can expose one row as nested elements).
+  static func distinctCount(_ app: XCUIApplication, prefix: String) -> Int {
+    Set(elements(app, prefix: prefix).allElementsBoundByIndex.map(\.identifier)).count
+  }
+
+  /// Waits until exactly `count` distinct identifiers start with `prefix`.
+  static func expectCount(_ app: XCUIApplication, prefix: String, _ count: Int, timeout: TimeInterval = 10,
+                          file: StaticString = #filePath, line: UInt = #line) async {
+    let deadline = ContinuousClock.now + .seconds(timeout)
+    var seen = distinctCount(app, prefix: prefix)
+    while seen != count && ContinuousClock.now < deadline {
+      await Task.yield()
+      seen = distinctCount(app, prefix: prefix)
+    }
+    XCTAssertEqual(seen, count, "\(prefix)* count", file: file, line: line)
+  }
+
+  /// Any element whose label contains `text`.
+  static func label(_ app: XCUIApplication, containing text: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+  }
+
+  /// Waits for the chrome banner in `tone` and returns it.
+  static func expectBanner(_ app: XCUIApplication, tone: String, timeout: TimeInterval,
+                           file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+    let banner = app.element(Identifiers.chromeBanner(tone: tone))
+    XCTAssertTrue(banner.waitForExistence(timeout: timeout), "no chrome banner in the \(tone) tone",
+                  file: file, line: line)
+    return banner
+  }
+}
