@@ -42,6 +42,7 @@ final class DebugArgumentsInertTests: XCTestCase {
       "-PulseDebugStateOverride", "certificateNotTrusted",
       "-PulseStubScanner", "pulse://connect?v=1&url=https%3A%2F%2Fpulse.example.com",
       "-PulseStubCameraPermission", "authorized",
+      "-PulseDebugTimelinePausedOffset", "90000",
     ]
     app.launch()
 

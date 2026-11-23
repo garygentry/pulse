@@ -13,10 +13,14 @@ public struct DebugLaunchArguments: Sendable, Equatable {
   public static let stubScannerFlag = "-PulseStubScanner"
   public static let stubCameraPermissionFlag = "-PulseStubCameraPermission"
   public static let resetStateFlag = "-PulseResetState"
+  /// `-PulseDebugTimelinePausedOffset <seconds>`: seeds each new monitoring session's paused Timeline window this far
+  /// in the past, so UI tests can reach the out-of-history state without waiting. Debug only.
+  public static let timelinePausedOffsetFlag = "-PulseDebugTimelinePausedOffset"
 
   /// Every debug flag name, in declaration order.
   public static let allFlags = [
     mockServerFlag, stateOverrideFlag, stubScannerFlag, stubCameraPermissionFlag, resetStateFlag,
+    timelinePausedOffsetFlag,
   ]
 
   /// Canonical `http://127.0.0.1:<port>` URLs, in argument order, de-duplicated.
@@ -30,6 +34,8 @@ public struct DebugLaunchArguments: Sendable, Equatable {
   public let stubCameraPermission: String?
   /// `-PulseResetState` was present.
   public let resetState: Bool
+  /// The parsed `-PulseDebugTimelinePausedOffset` offset, or `nil` when the flag is absent or refused.
+  public let timelinePausedOffset: Duration?
   /// Arguments that named a debug flag but were refused; each is logged once at launch.
   public let ignored: [IgnoredArgument]
 
@@ -65,6 +71,8 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     case extraComponents
     /// Not a `DebugStateOverride` name.
     case unknownState
+    /// Not a positive whole number of seconds.
+    case notPositiveSeconds
   }
 
   /// Memberwise initialiser.
@@ -74,7 +82,8 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     stubScannerPayloads: [String] = [],
     stubCameraPermission: String? = nil,
     resetState: Bool = false,
-    ignored: [IgnoredArgument] = []
+    ignored: [IgnoredArgument] = [],
+    timelinePausedOffset: Duration? = nil
   ) {
     self.mockServers = mockServers
     self.stateOverride = stateOverride
@@ -82,6 +91,7 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     self.stubCameraPermission = stubCameraPermission
     self.resetState = resetState
     self.ignored = ignored
+    self.timelinePausedOffset = timelinePausedOffset
   }
 
   /// Parses `arguments` (the first element, the executable path, is skipped). Never throws; refusals go to `ignored`.
@@ -92,13 +102,19 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     var stubs: [String] = []
     var cameraPermission: String?
     var reset = false
+    var pausedOffset: Duration?
     guard !arguments.isEmpty else { return DebugLaunchArguments() }
     var i = arguments.index(after: arguments.startIndex)  // skip argv[0]
 
     // Does not consume a following "-…" token.
-    func value(after flag: String) -> String? {
+    // `acceptingNegativeNumbers` lets a numeric flag read "-5" as its (refused) value rather than as a missing one.
+    func value(after flag: String, acceptingNegativeNumbers: Bool = false) -> String? {
       let next = arguments.index(after: i)
-      guard next < arguments.endIndex, !arguments[next].hasPrefix("-") else {
+      guard next < arguments.endIndex,
+            !arguments[next].hasPrefix("-")
+              || (acceptingNegativeNumbers && arguments[next].dropFirst().first?.isASCII == true
+                  && arguments[next].dropFirst().first?.isNumber == true)
+      else {
         ignored.append(IgnoredArgument(flag: flag, value: nil, reason: .missingValue))
         return nil
       }
@@ -129,6 +145,15 @@ public struct DebugLaunchArguments: Sendable, Equatable {
         if let raw = value(after: stubCameraPermissionFlag) { cameraPermission = raw }
       case resetStateFlag:
         reset = true
+      case timelinePausedOffsetFlag:
+        if let raw = value(after: timelinePausedOffsetFlag, acceptingNegativeNumbers: true) {
+          if let seconds = positiveSeconds(raw) {
+            pausedOffset = .seconds(seconds)
+          } else {
+            pausedOffset = nil
+            ignored.append(IgnoredArgument(flag: timelinePausedOffsetFlag, value: raw, reason: .notPositiveSeconds))
+          }
+        }
       default:
         break  // every other argument is not ours
       }
@@ -136,7 +161,16 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     }
     return DebugLaunchArguments(
       mockServers: servers, stateOverride: override, stubScannerPayloads: stubs,
-      stubCameraPermission: cameraPermission, resetState: reset, ignored: ignored)
+      stubCameraPermission: cameraPermission, resetState: reset, ignored: ignored,
+      timelinePausedOffset: pausedOffset)
+  }
+
+  /// A positive decimal integer written as 1…9 ASCII digits, or `nil`.
+  static func positiveSeconds(_ raw: String) -> Int64? {
+    guard (1...9).contains(raw.utf8.count), raw.utf8.allSatisfy({ (0x30...0x39).contains($0) }),
+          let value = Int64(raw), value > 0
+    else { return nil }
+    return value
   }
 
   /// `parse(ProcessInfo.processInfo.arguments)`.

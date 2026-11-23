@@ -8,7 +8,7 @@ struct LaunchFlagParityTests {
     let launcher = try SourceTree.read("PulseUITests/Support/AppLauncher.swift")
     for flag in [DebugLaunchArguments.mockServerFlag, DebugLaunchArguments.stateOverrideFlag,
                  DebugLaunchArguments.stubScannerFlag, DebugLaunchArguments.stubCameraPermissionFlag,
-                 DebugLaunchArguments.resetStateFlag] {
+                 DebugLaunchArguments.resetStateFlag, DebugLaunchArguments.timelinePausedOffsetFlag] {
       #expect(launcher.contains("\"\(flag)\""), "AppLauncher lacks \(flag)")
     }
   }

@@ -14,7 +14,7 @@ import PulseKit
     #expect(DebugSupport.isAvailable)
     #expect(Args.allFlags == [
       "-PulseDebugMockServer", "-PulseDebugStateOverride", "-PulseStubScanner",
-      "-PulseStubCameraPermission", "-PulseResetState",
+      "-PulseStubCameraPermission", "-PulseResetState", "-PulseDebugTimelinePausedOffset",
     ])
   }
 
@@ -183,6 +183,33 @@ import PulseKit
     let parsed = parse("-PulseResetState", "-PulseDebugStateOverride", "live")
     #expect(parsed.resetState)
     #expect(parsed.stateOverride == .live)
+  }
+
+  // MARK: -PulseDebugTimelinePausedOffset
+
+  @Test("A positive whole number of seconds parses")
+  func pausedOffsetParses() {
+    let parsed = parse("-PulseDebugTimelinePausedOffset", "90000")
+    #expect(parsed.timelinePausedOffset == .seconds(90000))
+    #expect(parsed.ignored.isEmpty)
+    #expect(parse().timelinePausedOffset == nil)
+  }
+
+  @Test("Refused paused offsets are notPositiveSeconds", arguments: ["0", "-5", "1.5", "abc", "1234567890"])
+  func pausedOffsetRefused(raw: String) {
+    let parsed = parse("-PulseDebugTimelinePausedOffset", raw)
+    #expect(parsed.timelinePausedOffset == nil)
+    #expect(parsed.ignored == [.init(flag: Args.timelinePausedOffsetFlag, value: raw, reason: .notPositiveSeconds)])
+  }
+
+  @Test("A paused offset flag with no value is missingValue, last or before another flag")
+  func pausedOffsetMissing() {
+    let last = parse("-PulseDebugTimelinePausedOffset")
+    #expect(last.timelinePausedOffset == nil)
+    #expect(last.ignored == [.init(flag: Args.timelinePausedOffsetFlag, value: nil, reason: .missingValue)])
+    let beforeFlag = parse("-PulseDebugTimelinePausedOffset", "-PulseResetState")
+    #expect(beforeFlag.resetState)
+    #expect(beforeFlag.ignored == [.init(flag: Args.timelinePausedOffsetFlag, value: nil, reason: .missingValue)])
   }
 
   // MARK: Mixed

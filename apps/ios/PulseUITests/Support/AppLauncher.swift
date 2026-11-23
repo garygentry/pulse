@@ -9,6 +9,7 @@ struct LaunchConfiguration {
     static let stubScanner = "-PulseStubScanner"
     static let stubCameraPermission = "-PulseStubCameraPermission"
     static let resetState = "-PulseResetState"
+    static let timelinePausedOffset = "-PulseDebugTimelinePausedOffset"
   }
   enum ContentSize: String {
     case standard = "UICTContentSizeCategoryL"
@@ -23,6 +24,8 @@ struct LaunchConfiguration {
   /// Every PulseUITests launch resets by default. A cold-relaunch test sets it to `false`.
   var resetState = true
   var contentSize: ContentSize = .standard
+  /// Seconds to seed each monitoring session's paused Timeline window into the past, or `nil` for live.
+  var timelinePausedOffset: Int? = nil
 
   var arguments: [String] {
     var a: [String] = []
@@ -31,6 +34,7 @@ struct LaunchConfiguration {
     if let s = stateOverride { a += [Flag.stateOverride, s] }
     for p in stubScannerPayloads { a += [Flag.stubScanner, p] }
     if let c = stubCameraPermission { a += [Flag.stubCameraPermission, c] }
+    if let n = timelinePausedOffset { a += [Flag.timelinePausedOffset, String(n)] }
     a += ["-UIPreferredContentSizeCategoryName", contentSize.rawValue]
     return a
   }
