@@ -1,4 +1,5 @@
 import Foundation
+import MonitoringCore
 import OSLog
 import PulseKit
 
@@ -11,6 +12,15 @@ enum MonitoringLog {
     logger.notice("""
       monitoring.read.failed view=\(view.rawValue, privacy: .public) screen=\(screen, privacy: .public) \
       error=\(error.monitoringCaseName, privacy: .public)
+      """)
+  }
+
+  /// `monitoring.history.failed source=<failureKey> screen=<screen> error=<case> code=<code|none>`, level
+  /// `.notice`. `source` is the chart's failure key, which carries no target identity.
+  static func historyFailed(source: String, screen: String, error: PulseError, failure: HistoryFailure) {
+    logger.notice("""
+      monitoring.history.failed source=\(source, privacy: .public) screen=\(screen, privacy: .public) \
+      error=\(error.monitoringCaseName, privacy: .public) code=\(failure.code ?? "none", privacy: .public)
       """)
   }
 }

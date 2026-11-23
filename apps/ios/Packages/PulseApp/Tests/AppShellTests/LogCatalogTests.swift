@@ -64,6 +64,7 @@ struct LogCatalogTests {
     .init("debug.state-override", "store", debugOnly: true),
     .init("home.refetch", "connection"),
     .init("monitoring.read.failed", "monitoring"),
+    .init("monitoring.history.failed", "monitoring"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
