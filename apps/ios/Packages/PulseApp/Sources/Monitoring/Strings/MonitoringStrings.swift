@@ -1047,3 +1047,202 @@ extension MonitoringStrings {
                             comment: "Endpoint check latency chart: a check that failed.")
   }
 }
+
+// MARK: Alert detail
+
+extension MonitoringStrings {
+  /// Navigation title when the alert name is unknown.
+  static var alertTitleFallback: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.titleFallback", defaultValue: "Alert", bundle: bundle,
+                            comment: "Alert detail title when the alert name is unknown. Pinned web copy.")
+  }
+  /// Label beside the alert's start time.
+  static var alertStarted: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.started", defaultValue: "Started", bundle: bundle,
+                            comment: "Label beside the time an alert started firing.")
+  }
+  /// An alert whose start time cannot be read.
+  static var startUnavailable: LocalizedStringResource {
+    LocalizedStringResource("overview.startUnavailable", defaultValue: "Start time unavailable", bundle: bundle,
+                            comment: "Shown when an alert's start time cannot be parsed. Pinned web copy.")
+  }
+  /// Acknowledgement section header.
+  static var ackHeader: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.ack", defaultValue: "Acknowledgement", bundle: bundle,
+                            comment: "Header of the acknowledgement section on alert detail.")
+  }
+  /// The alert has been acknowledged.
+  static var ackAcknowledged: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.ack.acknowledged", defaultValue: "Acknowledged", bundle: bundle,
+                            comment: "Alert detail: the alert has been acknowledged.")
+  }
+  /// The alert has not been acknowledged.
+  static var ackNotAcknowledged: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.ack.notAcknowledged", defaultValue: "Not acknowledged", bundle: bundle,
+                            comment: "Alert detail: nobody has acknowledged the alert.")
+  }
+  /// Label beside who acknowledged the alert.
+  static var ackBy: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.ack.by", defaultValue: "By", bundle: bundle,
+                            comment: "Label beside the name of whoever acknowledged the alert. Pinned web copy.")
+  }
+  /// Label beside when the alert was acknowledged.
+  static var ackAt: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.ack.at", defaultValue: "At", bundle: bundle,
+                            comment: "Label beside the time the alert was acknowledged. Pinned web copy.")
+  }
+  /// Label beside the acknowledgement note.
+  static var ackNote: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.ack.note", defaultValue: "Note", bundle: bundle,
+                            comment: "Label beside the acknowledgement note. Pinned web copy.")
+  }
+  /// Labels and annotations section header.
+  static var labelsHeader: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.labels", defaultValue: "Labels and annotations", bundle: bundle,
+                            comment: "Header of the labels and annotations section. Pinned web copy.")
+  }
+  /// The tag after an annotation key.
+  static var annotationTag: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.annotationTag", defaultValue: "annotation", bundle: bundle,
+                            comment: "Tag shown after an annotation key to tell it from a label. Pinned web copy.")
+  }
+  /// An annotation key followed by its tag.
+  static func annotationKey(_ key: String) -> LocalizedStringResource {
+    LocalizedStringResource("alertDetail.annotationKey %@", defaultValue: "\(key) (annotation)", bundle: bundle,
+                            comment: "An annotation key followed by the word annotation. The argument is the key.")
+  }
+  /// Firing history section header.
+  static var historyHeader: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.history", defaultValue: "Firing history", bundle: bundle,
+                            comment: "Header of the firing history chart section. Pinned web copy.")
+  }
+  /// Related alerts section header.
+  static var relatedHeader: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.related", defaultValue: "Related alerts on this target", bundle: bundle,
+                            comment: "Header of the related alerts section. Pinned web copy.")
+  }
+  /// Related alerts: the alert has no target.
+  static var relatedNoTargetMessage: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.related.noTarget.message",
+                            defaultValue: "This alert is not attributed to a host, service, or endpoint, so it has no related alerts.",
+                            bundle: bundle, comment: "Related alerts for an alert with no target. Pinned web copy.")
+  }
+  /// Matching silences section header.
+  static var silencesHeader: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.silences", defaultValue: "Matching silences", bundle: bundle,
+                            comment: "Header of the silences that match the alert. Pinned web copy.")
+  }
+  /// Silences named by the alert but absent from the snapshot.
+  static func silencesMissing(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("alertDetail.silences.missing %lld",
+                            defaultValue: "\(count) referenced silences not present in the current silences snapshot.",
+                            bundle: bundle, comment: "Count of silence ids the alert names that are not in the silences list. Pinned web copy.")
+  }
+  /// A silence's time window.
+  static func silenceWindow(_ start: String, _ end: String) -> LocalizedStringResource {
+    LocalizedStringResource("alertDetail.silence.window %1$@ %2$@", defaultValue: "\(start) – \(end)", bundle: bundle,
+                            comment: "A silence's time window: start and end in the estate time zone.")
+  }
+  /// Label beside a silence's window.
+  static var silenceWindowLabel: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.silence.windowLabel", defaultValue: "Window", bundle: bundle,
+                            comment: "Label beside a silence's start and end time.")
+  }
+  /// Routing section header.
+  static var routingHeader: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing", defaultValue: "Routing", bundle: bundle,
+                            comment: "Header of the routing section on alert detail. Pinned web copy.")
+  }
+  static var routingPolicy: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.policy", defaultValue: "Severity policy", bundle: bundle,
+                            comment: "Routing row label: the response policy for the severity. Pinned web copy.")
+  }
+  static var routingChannels: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.channels", defaultValue: "Channels", bundle: bundle,
+                            comment: "Routing row label: notification channels. Pinned web copy.")
+  }
+  static var routingRepeat: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.repeat", defaultValue: "Repeat interval", bundle: bundle,
+                            comment: "Routing row label: how often a notification repeats. Pinned web copy.")
+  }
+  static var routingGroupWindow: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.groupWindow", defaultValue: "Group window", bundle: bundle,
+                            comment: "Routing row label: the grouping window. Pinned web copy.")
+  }
+  static var routingQuietHours: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.quietHours", defaultValue: "Bypasses quiet hours", bundle: bundle,
+                            comment: "Routing row label: whether quiet hours are bypassed. Pinned web copy.")
+  }
+  static var routingSendsResolved: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.sendsResolved", defaultValue: "Sends resolved", bundle: bundle,
+                            comment: "Routing row label: whether a resolved notification is sent. Pinned web copy.")
+  }
+  static var routingWebhookMirror: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.webhookMirror", defaultValue: "Webhook mirror", bundle: bundle,
+                            comment: "Routing row label: the webhook mirror policy. Pinned web copy.")
+  }
+  /// A yes value in a routing row.
+  static var routingYes: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.answerYes", defaultValue: "yes", bundle: bundle,
+                            comment: "A routing row value meaning yes. Pinned web copy.")
+  }
+  /// A no value in a routing row.
+  static var routingNo: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.answerNo", defaultValue: "no", bundle: bundle,
+                            comment: "A routing row value meaning no. Pinned web copy.")
+  }
+  static var routingHeartbeat: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.heartbeat",
+                            defaultValue: "This is the heartbeat. It is not routed by severity: it goes to the external deadman receiver, which raises the alarm when the heartbeat stops arriving.",
+                            bundle: bundle, comment: "Routing explanation for the heartbeat alert. Pinned web copy.")
+  }
+  static func routingUnmatched(_ severity: String, _ version: Int) -> LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.unmatched %1$@ %2$lld",
+                            defaultValue: "No routing policy defined for severity \(severity) in the vendored taxonomy (contract v\(version)).",
+                            bundle: bundle, comment: "Routing for a severity the taxonomy does not define. Arguments: the raw severity and the contract version. Pinned web copy.")
+  }
+  static var routingExpected: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.expected", defaultValue: "Expected receivers", bundle: bundle,
+                            comment: "Header for the receivers the estate declares for this severity.")
+  }
+  static var routingActual: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.actual", defaultValue: "Actual receivers", bundle: bundle,
+                            comment: "Header for the receivers Alertmanager matched.")
+  }
+  static var routingNotDeclared: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.notDeclared",
+                            defaultValue: "Routing for this severity is not declared in the estate.", bundle: bundle,
+                            comment: "The estate declares no routing override for this severity.")
+  }
+  static var routingMismatch: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.mismatch", defaultValue: "Routing mismatch", bundle: bundle,
+                            comment: "Status label: the actual receivers differ from the expected ones.")
+  }
+  static func routingMissing(_ names: String) -> LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.missing %@", defaultValue: "Expected but not reached: \(names)",
+                            bundle: bundle, comment: "Receivers the estate expected that the alert did not reach. The argument is a list of names.")
+  }
+  static var routingNoReceivers: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.routing.noReceivers", defaultValue: "This alert reached no receivers.",
+                            bundle: bundle, comment: "Routing mismatch detail: the alert reached no receivers at all.")
+  }
+  /// The alert is not in current data.
+  static var noLongerActive: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.noLongerActive", defaultValue: "No longer active", bundle: bundle,
+                            comment: "Status label for an alert that is not in current data.")
+  }
+  static var noLongerFiringTitle: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.noLongerFiring.title", defaultValue: "This alert is no longer firing",
+                            bundle: bundle, comment: "Title of the banner for an alert that is not in current data. Pinned web copy.")
+  }
+  static var noLongerFiringMessage: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.noLongerFiring.message",
+                            defaultValue: "It may have resolved, or its fingerprint changed after an Alertmanager restart or rule edit.",
+                            bundle: bundle, comment: "Explains why an alert may be missing from current data. Pinned web copy.")
+  }
+  /// Button that opens the Firing list.
+  static var openFiring: LocalizedStringResource {
+    LocalizedStringResource("alertDetail.openFiring", defaultValue: "Show firing alerts", bundle: bundle,
+                            comment: "Button on an unknown alert that opens the list of firing alerts.")
+  }
+}

@@ -193,6 +193,198 @@
         }
       }
     },
+    "alertDetail.ack" : {
+      "comment" : "Header of the acknowledgement section on alert detail.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledgement"
+          }
+        }
+      }
+    },
+    "alertDetail.ack.acknowledged" : {
+      "comment" : "Alert detail: the alert has been acknowledged.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledged"
+          }
+        }
+      }
+    },
+    "alertDetail.ack.at" : {
+      "comment" : "Label beside the time the alert was acknowledged. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At"
+          }
+        }
+      }
+    },
+    "alertDetail.ack.by" : {
+      "comment" : "Label beside the name of whoever acknowledged the alert. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By"
+          }
+        }
+      }
+    },
+    "alertDetail.ack.notAcknowledged" : {
+      "comment" : "Alert detail: nobody has acknowledged the alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not acknowledged"
+          }
+        }
+      }
+    },
+    "alertDetail.ack.note" : {
+      "comment" : "Label beside the acknowledgement note. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "alertDetail.annotationKey %@" : {
+      "comment" : "An annotation key followed by the word annotation. The argument is the key.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (annotation)"
+          }
+        }
+      }
+    },
+    "alertDetail.annotationTag" : {
+      "comment" : "Tag shown after an annotation key to tell it from a label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "annotation"
+          }
+        }
+      }
+    },
+    "alertDetail.history" : {
+      "comment" : "Header of the firing history chart section. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing history"
+          }
+        }
+      }
+    },
+    "alertDetail.labels" : {
+      "comment" : "Header of the labels and annotations section. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labels and annotations"
+          }
+        }
+      }
+    },
+    "alertDetail.noLongerActive" : {
+      "comment" : "Status label for an alert that is not in current data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No longer active"
+          }
+        }
+      }
+    },
+    "alertDetail.noLongerFiring.message" : {
+      "comment" : "Explains why an alert may be missing from current data. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It may have resolved, or its fingerprint changed after an Alertmanager restart or rule edit."
+          }
+        }
+      }
+    },
+    "alertDetail.noLongerFiring.title" : {
+      "comment" : "Title of the banner for an alert that is not in current data. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This alert is no longer firing"
+          }
+        }
+      }
+    },
+    "alertDetail.openFiring" : {
+      "comment" : "Button on an unknown alert that opens the list of firing alerts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show firing alerts"
+          }
+        }
+      }
+    },
+    "alertDetail.related" : {
+      "comment" : "Header of the related alerts section. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Related alerts on this target"
+          }
+        }
+      }
+    },
+    "alertDetail.related.noTarget.message" : {
+      "comment" : "Related alerts for an alert with no target. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This alert is not attributed to a host, service, or endpoint, so it has no related alerts."
+          }
+        }
+      }
+    },
     "alertDetail.related.none.message" : {
       "comment" : "Empty related-alerts message.",
       "extractionState" : "manual",
@@ -213,6 +405,306 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No related alerts"
+          }
+        }
+      }
+    },
+    "alertDetail.routing" : {
+      "comment" : "Header of the routing section on alert detail. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routing"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.actual" : {
+      "comment" : "Header for the receivers Alertmanager matched.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual receivers"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.answerNo" : {
+      "comment" : "A routing row value meaning no. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.answerYes" : {
+      "comment" : "A routing row value meaning yes. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yes"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.channels" : {
+      "comment" : "Routing row label: notification channels. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channels"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.expected" : {
+      "comment" : "Header for the receivers the estate declares for this severity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected receivers"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.groupWindow" : {
+      "comment" : "Routing row label: the grouping window. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group window"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.heartbeat" : {
+      "comment" : "Routing explanation for the heartbeat alert. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the heartbeat. It is not routed by severity: it goes to the external deadman receiver, which raises the alarm when the heartbeat stops arriving."
+          }
+        }
+      }
+    },
+    "alertDetail.routing.mismatch" : {
+      "comment" : "Status label: the actual receivers differ from the expected ones.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routing mismatch"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.missing %@" : {
+      "comment" : "Receivers the estate expected that the alert did not reach. The argument is a list of names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected but not reached: %@"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.noReceivers" : {
+      "comment" : "Routing mismatch detail: the alert reached no receivers at all.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This alert reached no receivers."
+          }
+        }
+      }
+    },
+    "alertDetail.routing.notDeclared" : {
+      "comment" : "The estate declares no routing override for this severity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routing for this severity is not declared in the estate."
+          }
+        }
+      }
+    },
+    "alertDetail.routing.policy" : {
+      "comment" : "Routing row label: the response policy for the severity. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Severity policy"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.quietHours" : {
+      "comment" : "Routing row label: whether quiet hours are bypassed. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bypasses quiet hours"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.repeat" : {
+      "comment" : "Routing row label: how often a notification repeats. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat interval"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.sendsResolved" : {
+      "comment" : "Routing row label: whether a resolved notification is sent. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends resolved"
+          }
+        }
+      }
+    },
+    "alertDetail.routing.unmatched %1$@ %2$lld" : {
+      "comment" : "Routing for a severity the taxonomy does not define. Arguments: the raw severity and the contract version. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No routing policy defined for severity %1$@ in the vendored taxonomy (contract v%2$lld)."
+          }
+        }
+      }
+    },
+    "alertDetail.routing.webhookMirror" : {
+      "comment" : "Routing row label: the webhook mirror policy. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook mirror"
+          }
+        }
+      }
+    },
+    "alertDetail.silence.window %1$@ %2$@" : {
+      "comment" : "A silence's time window: start and end in the estate time zone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "alertDetail.silence.windowLabel" : {
+      "comment" : "Label beside a silence's start and end time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Window"
+          }
+        }
+      }
+    },
+    "alertDetail.silences" : {
+      "comment" : "Header of the silences that match the alert. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matching silences"
+          }
+        }
+      }
+    },
+    "alertDetail.silences.missing %lld" : {
+      "comment" : "Count of silence ids the alert names that are not in the silences list. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld referenced silence not present in the current silences snapshot."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld referenced silences not present in the current silences snapshot."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "alertDetail.started" : {
+      "comment" : "Label beside the time an alert started firing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started"
+          }
+        }
+      }
+    },
+    "alertDetail.titleFallback" : {
+      "comment" : "Alert detail title when the alert name is unknown. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert"
           }
         }
       }
@@ -2217,6 +2709,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sort by"
+          }
+        }
+      }
+    },
+    "overview.startUnavailable" : {
+      "comment" : "Shown when an alert's start time cannot be parsed. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start time unavailable"
           }
         }
       }
