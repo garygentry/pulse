@@ -1246,3 +1246,395 @@ extension MonitoringStrings {
                             comment: "Button on an unknown alert that opens the list of firing alerts.")
   }
 }
+
+// MARK: Estate
+
+extension MonitoringStrings {
+  /// The accessibility label of the Inventory / Coverage / Findings picker.
+  static var estateTabsLabel: LocalizedStringResource {
+    LocalizedStringResource("estate.tabs.label", defaultValue: "Estate view", bundle: bundle,
+                            comment: "Accessibility label of the Estate tab picker.")
+  }
+  /// One Estate tab title.
+  static func estateTab(_ tab: EstateTab) -> LocalizedStringResource {
+    switch tab {
+    case .inventory:
+      LocalizedStringResource("estate.tab.inventory", defaultValue: "Inventory", bundle: bundle,
+                              comment: "Estate tab: declared hosts and services. Pinned web copy.")
+    case .coverage:
+      LocalizedStringResource("estate.tab.coverage", defaultValue: "Coverage", bundle: bundle,
+                              comment: "Estate tab: monitoring coverage. Pinned web copy.")
+    case .findings:
+      LocalizedStringResource("estate.tab.findings", defaultValue: "Findings", bundle: bundle,
+                              comment: "Estate tab: estate render findings. Pinned web copy.")
+    }
+  }
+  /// Inventory search field prompt.
+  static var inventorySearchPrompt: LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.searchPrompt", defaultValue: "Search hosts and services", bundle: bundle,
+                            comment: "Placeholder of the Inventory search field.")
+  }
+  /// The search hides every host.
+  static var inventoryFilteredEmpty: LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.filteredEmpty", defaultValue: "No matching hosts or services",
+                            bundle: bundle, comment: "Inventory title when the search matches nothing. Pinned web copy.")
+  }
+  /// Under the filtered-empty title.
+  static var inventoryFilteredEmptyMessage: LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.filteredEmpty.message",
+                            defaultValue: "Clear the search to see every host and service.", bundle: bundle,
+                            comment: "Inventory message when the search matches nothing.")
+  }
+  /// Button: empties the Inventory search.
+  static var inventoryClearSearch: LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.clearSearch", defaultValue: "Clear search", bundle: bundle,
+                            comment: "Button label: clears the Inventory search.")
+  }
+  /// "N hosts" under a class header.
+  static func inventoryHostCount(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.hostCount %lld", defaultValue: "\(count) hosts", bundle: bundle,
+                            comment: "Number of hosts in an Inventory class group.")
+  }
+  /// "N services" on a host row.
+  static func inventoryServiceCount(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.serviceCount %lld", defaultValue: "\(count) services", bundle: bundle,
+                            comment: "Number of services declared on a host.")
+  }
+  /// Disclosure button: expand a host's services.
+  static var inventoryShowServices: LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.showServices", defaultValue: "Show services", bundle: bundle,
+                            comment: "Button label: shows a host's services in the Inventory.")
+  }
+  /// Disclosure button: collapse a host's services.
+  static var inventoryHideServices: LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.hideServices", defaultValue: "Hide services", bundle: bundle,
+                            comment: "Button label: hides a host's services in the Inventory.")
+  }
+  /// The live badge: "Live <status label>".
+  static func inventoryLive(_ status: String) -> LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.liveStatus %@", defaultValue: "Live \(status)", bundle: bundle,
+                            comment: "Live-health badge. The argument is a status label, such as Unknown. Pinned web copy.")
+  }
+  /// The note under a live badge whose live state is not current.
+  static func inventoryLiveNote(_ staleness: CoverageStaleness) -> LocalizedStringResource {
+    switch staleness {
+    case .stale:
+      LocalizedStringResource("estate.inventory.liveNote.stale", defaultValue: "Live state is stale", bundle: bundle,
+                              comment: "Note beside a live badge whose live state is stale. Pinned web copy.")
+    case .unavailable:
+      LocalizedStringResource("estate.inventory.liveNote.unavailable", defaultValue: "Live state unavailable",
+                              bundle: bundle, comment: "Note beside a live badge whose live state is unavailable.")
+    case .notConfigured:
+      LocalizedStringResource("estate.inventory.liveNote.notConfigured", defaultValue: "Live state not configured",
+                              bundle: bundle, comment: "Note beside a live badge whose live state is not configured.")
+    }
+  }
+  /// A coverage badge's text.
+  static func inventoryCoverage(_ key: CoverageLabelKey) -> LocalizedStringResource {
+    switch key {
+    case .covered:
+      LocalizedStringResource("estate.inventory.coverage.covered", defaultValue: "Covered", bundle: bundle,
+                              comment: "Coverage badge: the entity is monitored. Pinned web copy.")
+    case .gap:
+      LocalizedStringResource("estate.inventory.coverage.gap", defaultValue: "Coverage gap", bundle: bundle,
+                              comment: "Coverage badge: the entity is not monitored. Pinned web copy.")
+    case .suppressed:
+      LocalizedStringResource("estate.inventory.coverage.suppressed", defaultValue: "Suppressed", bundle: bundle,
+                              comment: "Coverage badge: the entity is suppressed. Pinned web copy.")
+    case .unknown:
+      LocalizedStringResource("estate.inventory.coverage.unknown", defaultValue: "Coverage unknown", bundle: bundle,
+                              comment: "Coverage badge: coverage is not known. Pinned web copy.")
+    case .staleCoverage:
+      LocalizedStringResource("estate.inventory.staleCoverage", defaultValue: "Stale coverage", bundle: bundle,
+                              comment: "Coverage badge: covered, but the coverage data is stale. Pinned web copy.")
+    case .noCoverage:
+      LocalizedStringResource("estate.inventory.coverage.noCoverage", defaultValue: "No coverage", bundle: bundle,
+                              comment: "Coverage badge: covered, but coverage data is unavailable. Pinned web copy.")
+    case .coverageOff:
+      LocalizedStringResource("estate.inventory.coverage.off", defaultValue: "Coverage off", bundle: bundle,
+                              comment: "Coverage badge: covered, but coverage is not configured. Pinned web copy.")
+    }
+  }
+  /// "Suppressed: <class> — <rationale>".
+  static func inventorySuppression(_ suppressionClass: String, _ rationale: String) -> LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.suppression %1$@ %2$@",
+                            defaultValue: "Suppressed: \(suppressionClass) — \(rationale)", bundle: bundle,
+                            comment: "Suppression line on an Inventory row: the suppression class, then its rationale.")
+  }
+  /// The header of the host-less group of services whose host is not declared.
+  static var inventoryOrphaned: LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.orphaned", defaultValue: "Orphaned services", bundle: bundle,
+                            comment: "Inventory group of services whose host is not declared. Pinned web copy.")
+  }
+  /// Part marker source name: live target state.
+  static var sourceLiveTargets: LocalizedStringResource {
+    LocalizedStringResource("estate.source.liveTargets", defaultValue: "Live targets", bundle: bundle,
+                            comment: "Data source name in a part marker: the live target state.")
+  }
+  /// Part marker source name: coverage.
+  static var sourceCoverage: LocalizedStringResource {
+    LocalizedStringResource("estate.source.coverage", defaultValue: "Coverage", bundle: bundle,
+                            comment: "Data source name in a part marker: estate coverage.")
+  }
+  /// Part marker source name: findings.
+  static var sourceFindings: LocalizedStringResource {
+    LocalizedStringResource("estate.source.findings", defaultValue: "Findings", bundle: bundle,
+                            comment: "Data source name in a part marker: estate findings.")
+  }
+  /// A collection class label; an unknown class reads "Generic host".
+  static func collectionClass(_ value: OpenEnum<CollectionClass>) -> LocalizedStringResource {
+    switch value.known {
+    case .managedLinux:
+      LocalizedStringResource("estate.class.managedLinux", defaultValue: "Managed Linux", bundle: bundle,
+                              comment: "Collection class label. Pinned web copy.")
+    case .hypervisorAPI:
+      LocalizedStringResource("estate.class.hypervisorAPI", defaultValue: "Hypervisor API", bundle: bundle,
+                              comment: "Collection class label. Pinned web copy.")
+    case .nasAPI:
+      LocalizedStringResource("estate.class.nasAPI", defaultValue: "NAS API", bundle: bundle,
+                              comment: "Collection class label. Pinned web copy.")
+    case .probeOnly:
+      LocalizedStringResource("estate.class.probeOnly", defaultValue: "Probe-only", bundle: bundle,
+                              comment: "Collection class label. Pinned web copy.")
+    case .excluded:
+      LocalizedStringResource("estate.class.excluded", defaultValue: "Excluded", bundle: bundle,
+                              comment: "Collection class label. Pinned web copy.")
+    case nil:
+      LocalizedStringResource("estate.class.generic", defaultValue: "Generic host", bundle: bundle,
+                              comment: "Collection class label for a class this app does not know.")
+    }
+  }
+  /// The relationships picker's accessibility label.
+  static var relationshipsLabel: LocalizedStringResource {
+    LocalizedStringResource("estate.relationships.label", defaultValue: "Relationships", bundle: bundle,
+                            comment: "Accessibility label of the Inventory relationships picker.")
+  }
+  /// One relationships list title.
+  static func relationshipsList(_ list: RelationshipList) -> LocalizedStringResource {
+    switch list {
+    case .channels:
+      LocalizedStringResource("estate.relationships.channels", defaultValue: "Channels", bundle: bundle,
+                              comment: "Relationships list: notification channels. Pinned web copy.")
+    case .routing:
+      LocalizedStringResource("estate.relationships.routing", defaultValue: "Routing overrides", bundle: bundle,
+                              comment: "Relationships list: severity routing overrides. Pinned web copy.")
+    case .suppressions:
+      LocalizedStringResource("estate.relationships.suppressions", defaultValue: "Suppressions", bundle: bundle,
+                              comment: "Relationships list: suppression rules. Pinned web copy.")
+    }
+  }
+  /// The empty text of one relationships list.
+  static func relationshipsEmpty(_ list: RelationshipList) -> LocalizedStringResource {
+    switch list {
+    case .channels:
+      LocalizedStringResource("estate.relationships.noChannels", defaultValue: "No channels declared", bundle: bundle,
+                              comment: "Empty channels list. Pinned web copy.")
+    case .routing:
+      LocalizedStringResource("estate.relationships.noRouting", defaultValue: "No routing overrides declared",
+                              bundle: bundle, comment: "Empty routing overrides list. Pinned web copy.")
+    case .suppressions:
+      LocalizedStringResource("estate.relationships.noSuppressions", defaultValue: "No suppressions declared",
+                              bundle: bundle, comment: "Empty suppressions list. Pinned web copy.")
+    }
+  }
+  /// Field label: a channel's kind.
+  static var fieldKind: LocalizedStringResource {
+    LocalizedStringResource("estate.field.kind", defaultValue: "Kind", bundle: bundle,
+                            comment: "Label beside a technical identifier: the kind of a channel or entity.")
+  }
+  /// Field label: a channel's credential reference.
+  static var fieldCredential: LocalizedStringResource {
+    LocalizedStringResource("estate.field.credential", defaultValue: "Credential", bundle: bundle,
+                            comment: "Label beside a credential reference (never the secret itself).")
+  }
+  /// Field label: where a declaration comes from.
+  static var fieldSource: LocalizedStringResource {
+    LocalizedStringResource("estate.field.source", defaultValue: "Source", bundle: bundle,
+                            comment: "Label beside a source file and line reference.")
+  }
+  /// Field label: a routing override's severity.
+  static var fieldSeverity: LocalizedStringResource {
+    LocalizedStringResource("estate.field.severity", defaultValue: "Severity", bundle: bundle,
+                            comment: "Label beside a raw alert severity.")
+  }
+  /// Field label: a routing override's channels.
+  static var fieldChannels: LocalizedStringResource {
+    LocalizedStringResource("estate.field.channels", defaultValue: "Channels", bundle: bundle,
+                            comment: "Label beside a list of channel names.")
+  }
+  /// Field label: a suppression's target.
+  static var fieldTarget: LocalizedStringResource {
+    LocalizedStringResource("estate.field.target", defaultValue: "Target", bundle: bundle,
+                            comment: "Label beside a suppression target name.")
+  }
+  /// Field label: a class (collection or suppression class).
+  static var fieldClass: LocalizedStringResource {
+    LocalizedStringResource("estate.field.class", defaultValue: "Class", bundle: bundle,
+                            comment: "Label beside a collection or suppression class.")
+  }
+  /// Field label: a suppression's rationale.
+  static var fieldRationale: LocalizedStringResource {
+    LocalizedStringResource("estate.field.rationale", defaultValue: "Rationale", bundle: bundle,
+                            comment: "Label beside a suppression rationale.")
+  }
+  /// Field label: monitoring artifacts.
+  static var fieldArtifacts: LocalizedStringResource {
+    LocalizedStringResource("estate.field.artifacts", defaultValue: "Artifacts", bundle: bundle,
+                            comment: "Label beside a list of monitoring artifact names.")
+  }
+  /// Field label: the declared entity of a comparison row.
+  static var fieldEntity: LocalizedStringResource {
+    LocalizedStringResource("estate.field.entity", defaultValue: "Entity", bundle: bundle,
+                            comment: "Label beside a declared entity identifier.")
+  }
+  /// Field label: a scrape target.
+  static var fieldScrapeTarget: LocalizedStringResource {
+    LocalizedStringResource("estate.field.scrapeTarget", defaultValue: "Scrape target", bundle: bundle,
+                            comment: "Label beside a scrape target address.")
+  }
+  /// Field label: a scrape job.
+  static var fieldJob: LocalizedStringResource {
+    LocalizedStringResource("estate.field.scrapeJob", defaultValue: "Job", bundle: bundle,
+                            comment: "Label beside a scrape job name.")
+  }
+  /// Field label: a scrape target's health.
+  static var fieldScrapeHealth: LocalizedStringResource {
+    LocalizedStringResource("estate.field.scrapeHealth", defaultValue: "Scrape health", bundle: bundle,
+                            comment: "Label beside a scrape target's health status.")
+  }
+  /// Coverage heading: per-class totals.
+  static var coverageClassTotals: LocalizedStringResource {
+    LocalizedStringResource("estate.coverage.classTotals", defaultValue: "Class totals", bundle: bundle,
+                            comment: "Coverage heading of the per-class totals. Pinned web copy.")
+  }
+  /// One coverage bucket's name.
+  static func coverageBucket(_ bucket: CoverageBucket) -> LocalizedStringResource {
+    switch bucket {
+    case .covered:
+      LocalizedStringResource("estate.coverage.covered", defaultValue: "Covered", bundle: bundle,
+                              comment: "Coverage bucket and column: monitored entities. Pinned web copy.")
+    case .gaps:
+      LocalizedStringResource("estate.coverage.gaps", defaultValue: "Gaps", bundle: bundle,
+                              comment: "Coverage bucket and column: unmonitored entities. Pinned web copy.")
+    case .suppressed:
+      LocalizedStringResource("estate.coverage.suppressed", defaultValue: "Suppressed", bundle: bundle,
+                              comment: "Coverage bucket and column: suppressed entities. Pinned web copy.")
+    }
+  }
+  /// Class totals column: the sum.
+  static var coverageTotal: LocalizedStringResource {
+    LocalizedStringResource("estate.coverage.total", defaultValue: "Total", bundle: bundle,
+                            comment: "Class totals column: all entities of the class. Pinned web copy.")
+  }
+  /// A bucket title: "<bucket> (N)".
+  static func coverageBucketTitle(_ bucket: String, _ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("estate.coverage.bucketTitle %1$@ %2$lld", defaultValue: "\(bucket) (\(count))",
+                            bundle: bundle, comment: "Coverage bucket title: the bucket name, then its row count.")
+  }
+  /// VoiceOver text of one class totals row.
+  static func coverageClassTotalA11y(_ name: String, _ covered: Int, _ gaps: Int, _ suppressed: Int,
+                                     _ total: Int) -> LocalizedStringResource {
+    LocalizedStringResource("estate.coverage.classTotal.a11y %1$@ %2$lld %3$lld %4$lld %5$lld",
+                            defaultValue: "\(name): \(covered) covered, \(gaps) gaps, \(suppressed) suppressed, \(total) total",
+                            bundle: bundle, comment: "VoiceOver label of a class totals row: the class, then counts.")
+  }
+  /// Declared-versus-scraped heading.
+  static var coverageDeclaredVsScraped: LocalizedStringResource {
+    LocalizedStringResource("estate.coverage.declaredVsScraped", defaultValue: "Declared vs scraped", bundle: bundle,
+                            comment: "Coverage heading of the declared-versus-scraped comparison. Pinned web copy.")
+  }
+  /// One declared-versus-scraped outcome heading.
+  static func coverageOutcome(_ outcome: DiffOutcome) -> LocalizedStringResource {
+    switch outcome {
+    case .missing:
+      LocalizedStringResource("estate.coverage.missing", defaultValue: "Missing — declared, not scraped",
+                              bundle: bundle, comment: "Comparison group heading. Pinned web copy.")
+    case .unexpected:
+      LocalizedStringResource("estate.coverage.unexpected", defaultValue: "Unexpected — scraped, not declared",
+                              bundle: bundle, comment: "Comparison group heading. Pinned web copy.")
+    case .matched:
+      LocalizedStringResource("estate.coverage.outcome.matched", defaultValue: "Matched", bundle: bundle,
+                              comment: "Comparison group heading: declared and scraped.")
+    case .engine:
+      LocalizedStringResource("estate.coverage.outcome.engine", defaultValue: "Engine", bundle: bundle,
+                              comment: "Comparison group heading: the monitoring engine's own targets.")
+    case .unknown:
+      LocalizedStringResource("estate.coverage.outcome.unknown", defaultValue: "Unknown", bundle: bundle,
+                              comment: "Comparison group heading: a state this app does not know.")
+    }
+  }
+  /// The clean comparison state's title.
+  static var coverageAgree: LocalizedStringResource {
+    LocalizedStringResource("estate.coverage.agree", defaultValue: "Declared and scraped agree", bundle: bundle,
+                            comment: "Comparison clean-state title. Pinned web copy.")
+  }
+  /// The clean comparison state's detail.
+  static var coverageAgreeDetail: LocalizedStringResource {
+    LocalizedStringResource("estate.coverage.agreeDetail", defaultValue: "No gaps or unexpected targets.",
+                            bundle: bundle, comment: "Comparison clean-state detail. Pinned web copy.")
+  }
+  /// Part marker source name: the declared-versus-scraped comparison.
+  static var sourceDeclaredVsScraped: LocalizedStringResource {
+    LocalizedStringResource("estate.source.declaredVsScraped", defaultValue: "Declared vs scraped", bundle: bundle,
+                            comment: "Data source name in a part marker: the declared-versus-scraped comparison.")
+  }
+  /// "Filter (N)" on the Findings tab.
+  static func findingsFilter(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("estate.findings.filter %lld", defaultValue: "Filter (\(count))", bundle: bundle,
+                            comment: "Button label: opens the Findings filter; the count of active filters.")
+  }
+  /// Button: clears the Findings filter.
+  static var findingsClear: LocalizedStringResource {
+    LocalizedStringResource("estate.findings.clearFilter", defaultValue: "Clear", bundle: bundle,
+                            comment: "Button label: clears the Findings filter.")
+  }
+  /// The Findings filter sheet's title.
+  static var findingsSheetTitle: LocalizedStringResource {
+    LocalizedStringResource("estate.findings.sheetTitle", defaultValue: "Filter findings", bundle: bundle,
+                            comment: "Title of the Findings filter sheet.")
+  }
+  /// Filter sheet section: severities.
+  static var findingsSeverity: LocalizedStringResource {
+    LocalizedStringResource("estate.findings.severityHeader", defaultValue: "Severity", bundle: bundle,
+                            comment: "Findings filter section header: finding severities.")
+  }
+  /// Filter sheet section: finding codes.
+  static var findingsCode: LocalizedStringResource {
+    LocalizedStringResource("estate.findings.codeHeader", defaultValue: "Code", bundle: bundle,
+                            comment: "Findings filter section header: finding codes.")
+  }
+  /// One finding severity's label.
+  static func findingSeverity(_ severity: FindingSeverity) -> LocalizedStringResource {
+    switch severity {
+    case .error:
+      LocalizedStringResource("estate.findings.severityError", defaultValue: "Error", bundle: bundle,
+                              comment: "Finding severity label. Pinned web copy.")
+    case .warning:
+      LocalizedStringResource("estate.findings.severityWarning", defaultValue: "Warning", bundle: bundle,
+                              comment: "Finding severity label. Pinned web copy.")
+    case .info:
+      LocalizedStringResource("estate.findings.severityInfo", defaultValue: "Info", bundle: bundle,
+                              comment: "Finding severity label. Pinned web copy.")
+    }
+  }
+  /// The filter hides every finding.
+  static var findingsFilteredEmpty: LocalizedStringResource {
+    LocalizedStringResource("estate.findings.filteredEmpty", defaultValue: "No findings match the current filter",
+                            bundle: bundle, comment: "Findings title when the filter matches nothing. Pinned web copy.")
+  }
+  /// Under the filtered-empty title.
+  static var findingsFilteredEmptyMessage: LocalizedStringResource {
+    LocalizedStringResource("estate.findings.filteredEmpty.message", defaultValue: "Clear the filters to see every finding.",
+                            bundle: bundle, comment: "Findings message when the filter matches nothing.")
+  }
+  /// An unavailable findings part whose retained value is empty.
+  static var findingsLastRenderEmpty: LocalizedStringResource {
+    LocalizedStringResource("estate.findings.lastRenderEmpty", defaultValue: "No findings in the last available render",
+                            bundle: bundle, comment: "Findings text when only an older, empty render is available. Pinned web copy.")
+  }
+  /// "Fix: <text>" under a finding.
+  static func findingsFix(_ fix: String) -> LocalizedStringResource {
+    LocalizedStringResource("estate.findings.fixText %@", defaultValue: "Fix: \(fix)", bundle: bundle,
+                            comment: "The suggested fix of a finding. The argument is server text.")
+  }
+}

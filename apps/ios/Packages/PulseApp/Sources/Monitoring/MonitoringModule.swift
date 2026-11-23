@@ -41,9 +41,7 @@ public enum MonitoringModule {
   static func registerSections(in sections: SectionRegistry, coordinator: MonitoringCoordinator) {
     sections.register(.overview) { overviewRoot() }
     sections.register(.alerts, badge: { [coordinator] in coordinator.session?.badgeCount }) { alertsRoot() }
-    sections.register(.estate) {
-      MonitoringHost(section: .estate) { _ in SectionPlaceholderView(.estate) }
-    }
+    sections.register(.estate) { estateRoot() }
     sections.register(.timeline) {
       MonitoringHost(section: .timeline) { _ in SectionPlaceholderView(.timeline) }
     }
@@ -52,6 +50,11 @@ public enum MonitoringModule {
   /// The registered Alerts root.
   static func alertsRoot() -> some View {
     MonitoringHost(section: .alerts) { _ in AlertsRoot() }
+  }
+
+  /// The registered Estate root.
+  static func estateRoot() -> some View {
+    MonitoringHost(section: .estate) { _ in EstateRoot() }
   }
 
   /// The registered Overview root.

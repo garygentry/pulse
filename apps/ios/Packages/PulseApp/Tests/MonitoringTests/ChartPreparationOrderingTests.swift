@@ -87,4 +87,62 @@ struct ChartPreparationOrderingTests {
     await preparation.prepare(nil, current: { current.value }) { PreparedChart($0, alertKey: nil) }
     #expect(preparation.prepared == nil)
   }
+
+  @Test func heldEstateDerivationDiscarded() async throws {
+    let typical = try TestPayloads.estate()
+    let empty = try TestPayloads.estate("empty")
+    #expect(typical != empty)
+    let derivation = HeldDerivation<InventoryKey, InventoryDerived>()
+    let older = InventoryKey(payload: typical, search: "")
+    let newer = InventoryKey(payload: typical, search: "web")
+    let current = CurrentKey(older)
+    let gate = PreparationGate()
+    let first = Task {
+      await derivation.derive(older, current: { current.value }) { input in
+        await gate.wait()
+        return InventoryDerived.make(input)
+      }
+    }
+    #expect(await settle { await gate.started })
+    current.value = newer
+    await derivation.derive(newer, current: { current.value }) { InventoryDerived.make($0) }
+    #expect(derivation.key == newer)
+    await gate.release()
+    await first.value
+    #expect(derivation.key == newer)
+    #expect(derivation.value == InventoryDerived.make(newer))
+
+    // A changed store value discards a held findings derivation too.
+    let findings = HeldDerivation<FindingsKey, FindingsDerived>()
+    let heldFindings = FindingsKey(payload: typical, filter: .none)
+    let findingsGate = PreparationGate()
+    let currentFindings = CurrentFindingsKey(heldFindings)
+    let held = Task {
+      await findings.derive(heldFindings, current: { currentFindings.value }) { input in
+        await findingsGate.wait()
+        return FindingsDerived.make(input)
+      }
+    }
+    #expect(await settle { await findingsGate.started })
+    currentFindings.value = FindingsKey(payload: empty, filter: .none)
+    await findingsGate.release()
+    await held.value
+    #expect(findings.value == nil)
+    #expect(HeldDerivation<FindingsKey, FindingsDerived>.shouldApply(cancelled: true, derivedFrom: heldFindings,
+                                                                    current: heldFindings) == false)
+  }
+}
+
+/// The current inventory key as the tab sees it.
+@MainActor
+private final class CurrentKey {
+  var value: InventoryKey?
+  init(_ value: InventoryKey?) { self.value = value }
+}
+
+/// The current findings key as the tab sees it.
+@MainActor
+private final class CurrentFindingsKey {
+  var value: FindingsKey?
+  init(_ value: FindingsKey?) { self.value = value }
 }

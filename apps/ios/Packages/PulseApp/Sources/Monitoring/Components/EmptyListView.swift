@@ -26,6 +26,8 @@ struct EmptyListView: View {
   let identifier: String
   /// Screen-specific copy for `.filteredEmpty`; `nil` uses the generic text.
   var filteredCopy: (title: LocalizedStringResource, message: LocalizedStringResource)? = nil
+  /// Screen-specific clear button label and identifier; `nil` uses "Clear filters" and `<identifier>.clear`.
+  var clearButton: (label: LocalizedStringResource, identifier: String)? = nil
 
   var body: some View {
     ContentUnavailableView {
@@ -34,9 +36,9 @@ struct EmptyListView: View {
       if let message { Text(message) }
     } actions: {
       if case .filteredEmpty = kind, let onClearFilters {
-        Button { onClearFilters() } label: { Text(MonitoringStrings.clearFilters) }
+        Button { onClearFilters() } label: { Text(clearButton?.label ?? MonitoringStrings.clearFilters) }
           .buttonStyle(.bordered)
-          .accessibilityIdentifier("\(identifier).clear")
+          .accessibilityIdentifier(clearButton?.identifier ?? "\(identifier).clear")
       }
     }
     .accessibilityElement(children: .contain)

@@ -394,4 +394,12 @@ struct CoordinatorTests {
     #expect(sections.badge(for: .overview) == nil)
     #expect(String(describing: type(of: MonitoringModule.alertsRoot())).contains("AlertsRoot"))
   }
+
+  @Test func estateRootRegistered() {
+    let sections = SectionRegistry()
+    let h = CoordinatorHarness(reader: nil)
+    MonitoringModule.registerSections(in: sections, coordinator: h.coordinator)
+    #expect(sections.isRegistered(.estate))
+    #expect(String(describing: type(of: MonitoringModule.estateRoot())).contains("EstateRoot"))
+  }
 }

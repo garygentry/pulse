@@ -2317,6 +2317,438 @@
         }
       }
     },
+    "estate.class.excluded" : {
+      "comment" : "Collection class label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded"
+          }
+        }
+      }
+    },
+    "estate.class.generic" : {
+      "comment" : "Collection class label for a class this app does not know.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generic host"
+          }
+        }
+      }
+    },
+    "estate.class.hypervisorAPI" : {
+      "comment" : "Collection class label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hypervisor API"
+          }
+        }
+      }
+    },
+    "estate.class.managedLinux" : {
+      "comment" : "Collection class label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Managed Linux"
+          }
+        }
+      }
+    },
+    "estate.class.nasAPI" : {
+      "comment" : "Collection class label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS API"
+          }
+        }
+      }
+    },
+    "estate.class.probeOnly" : {
+      "comment" : "Collection class label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probe-only"
+          }
+        }
+      }
+    },
+    "estate.coverage.agree" : {
+      "comment" : "Comparison clean-state title. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declared and scraped agree"
+          }
+        }
+      }
+    },
+    "estate.coverage.agreeDetail" : {
+      "comment" : "Comparison clean-state detail. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No gaps or unexpected targets."
+          }
+        }
+      }
+    },
+    "estate.coverage.bucketTitle %1$@ %2$lld" : {
+      "comment" : "Coverage bucket title: the bucket name, then its row count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$lld)"
+          }
+        }
+      }
+    },
+    "estate.coverage.classTotal.a11y %1$@ %2$lld %3$lld %4$lld %5$lld" : {
+      "comment" : "VoiceOver label of a class totals row: the class, then counts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$lld covered, %3$lld gaps, %4$lld suppressed, %5$lld total"
+          }
+        }
+      }
+    },
+    "estate.coverage.classTotals" : {
+      "comment" : "Coverage heading of the per-class totals. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Class totals"
+          }
+        }
+      }
+    },
+    "estate.coverage.covered" : {
+      "comment" : "Coverage bucket and column: monitored entities. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Covered"
+          }
+        }
+      }
+    },
+    "estate.coverage.declaredVsScraped" : {
+      "comment" : "Coverage heading of the declared-versus-scraped comparison. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declared vs scraped"
+          }
+        }
+      }
+    },
+    "estate.coverage.gaps" : {
+      "comment" : "Coverage bucket and column: unmonitored entities. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gaps"
+          }
+        }
+      }
+    },
+    "estate.coverage.missing" : {
+      "comment" : "Comparison group heading. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missing — declared, not scraped"
+          }
+        }
+      }
+    },
+    "estate.coverage.outcome.engine" : {
+      "comment" : "Comparison group heading: the monitoring engine's own targets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine"
+          }
+        }
+      }
+    },
+    "estate.coverage.outcome.matched" : {
+      "comment" : "Comparison group heading: declared and scraped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matched"
+          }
+        }
+      }
+    },
+    "estate.coverage.outcome.unknown" : {
+      "comment" : "Comparison group heading: a state this app does not know.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "estate.coverage.suppressed" : {
+      "comment" : "Coverage bucket and column: suppressed entities. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppressed"
+          }
+        }
+      }
+    },
+    "estate.coverage.total" : {
+      "comment" : "Class totals column: all entities of the class. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        }
+      }
+    },
+    "estate.coverage.unexpected" : {
+      "comment" : "Comparison group heading. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unexpected — scraped, not declared"
+          }
+        }
+      }
+    },
+    "estate.field.artifacts" : {
+      "comment" : "Label beside a list of monitoring artifact names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artifacts"
+          }
+        }
+      }
+    },
+    "estate.field.channels" : {
+      "comment" : "Label beside a list of channel names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channels"
+          }
+        }
+      }
+    },
+    "estate.field.class" : {
+      "comment" : "Label beside a collection or suppression class.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Class"
+          }
+        }
+      }
+    },
+    "estate.field.credential" : {
+      "comment" : "Label beside a credential reference (never the secret itself).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credential"
+          }
+        }
+      }
+    },
+    "estate.field.entity" : {
+      "comment" : "Label beside a declared entity identifier.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entity"
+          }
+        }
+      }
+    },
+    "estate.field.kind" : {
+      "comment" : "Label beside a technical identifier: the kind of a channel or entity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind"
+          }
+        }
+      }
+    },
+    "estate.field.rationale" : {
+      "comment" : "Label beside a suppression rationale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rationale"
+          }
+        }
+      }
+    },
+    "estate.field.scrapeHealth" : {
+      "comment" : "Label beside a scrape target's health status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrape health"
+          }
+        }
+      }
+    },
+    "estate.field.scrapeJob" : {
+      "comment" : "Label beside a scrape job name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Job"
+          }
+        }
+      }
+    },
+    "estate.field.scrapeTarget" : {
+      "comment" : "Label beside a scrape target address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrape target"
+          }
+        }
+      }
+    },
+    "estate.field.severity" : {
+      "comment" : "Label beside a raw alert severity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Severity"
+          }
+        }
+      }
+    },
+    "estate.field.source" : {
+      "comment" : "Label beside a source file and line reference.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source"
+          }
+        }
+      }
+    },
+    "estate.field.target" : {
+      "comment" : "Label beside a suppression target name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target"
+          }
+        }
+      }
+    },
+    "estate.findings.clearFilter" : {
+      "comment" : "Button label: clears the Findings filter.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        }
+      }
+    },
+    "estate.findings.codeHeader" : {
+      "comment" : "Findings filter section header: finding codes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
     "estate.findings.empty" : {
       "comment" : "Empty Findings tab title.",
       "extractionState" : "manual",
@@ -2329,6 +2761,210 @@
         }
       }
     },
+    "estate.findings.filter %lld" : {
+      "comment" : "Button label: opens the Findings filter; the count of active filters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter (%lld)"
+          }
+        }
+      }
+    },
+    "estate.findings.filteredEmpty" : {
+      "comment" : "Findings title when the filter matches nothing. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No findings match the current filter"
+          }
+        }
+      }
+    },
+    "estate.findings.filteredEmpty.message" : {
+      "comment" : "Findings message when the filter matches nothing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear the filters to see every finding."
+          }
+        }
+      }
+    },
+    "estate.findings.fixText %@" : {
+      "comment" : "The suggested fix of a finding. The argument is server text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fix: %@"
+          }
+        }
+      }
+    },
+    "estate.findings.lastRenderEmpty" : {
+      "comment" : "Findings text when only an older, empty render is available. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No findings in the last available render"
+          }
+        }
+      }
+    },
+    "estate.findings.severityError" : {
+      "comment" : "Finding severity label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error"
+          }
+        }
+      }
+    },
+    "estate.findings.severityHeader" : {
+      "comment" : "Findings filter section header: finding severities.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Severity"
+          }
+        }
+      }
+    },
+    "estate.findings.severityInfo" : {
+      "comment" : "Finding severity label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        }
+      }
+    },
+    "estate.findings.severityWarning" : {
+      "comment" : "Finding severity label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warning"
+          }
+        }
+      }
+    },
+    "estate.findings.sheetTitle" : {
+      "comment" : "Title of the Findings filter sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter findings"
+          }
+        }
+      }
+    },
+    "estate.inventory.clearSearch" : {
+      "comment" : "Button label: clears the Inventory search.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear search"
+          }
+        }
+      }
+    },
+    "estate.inventory.coverage.covered" : {
+      "comment" : "Coverage badge: the entity is monitored. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Covered"
+          }
+        }
+      }
+    },
+    "estate.inventory.coverage.gap" : {
+      "comment" : "Coverage badge: the entity is not monitored. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage gap"
+          }
+        }
+      }
+    },
+    "estate.inventory.coverage.noCoverage" : {
+      "comment" : "Coverage badge: covered, but coverage data is unavailable. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coverage"
+          }
+        }
+      }
+    },
+    "estate.inventory.coverage.off" : {
+      "comment" : "Coverage badge: covered, but coverage is not configured. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage off"
+          }
+        }
+      }
+    },
+    "estate.inventory.coverage.suppressed" : {
+      "comment" : "Coverage badge: the entity is suppressed. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppressed"
+          }
+        }
+      }
+    },
+    "estate.inventory.coverage.unknown" : {
+      "comment" : "Coverage badge: coverage is not known. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage unknown"
+          }
+        }
+      }
+    },
     "estate.inventory.empty" : {
       "comment" : "Empty Inventory title.",
       "extractionState" : "manual",
@@ -2337,6 +2973,378 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hosts declared"
+          }
+        }
+      }
+    },
+    "estate.inventory.filteredEmpty" : {
+      "comment" : "Inventory title when the search matches nothing. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching hosts or services"
+          }
+        }
+      }
+    },
+    "estate.inventory.filteredEmpty.message" : {
+      "comment" : "Inventory message when the search matches nothing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear the search to see every host and service."
+          }
+        }
+      }
+    },
+    "estate.inventory.hideServices" : {
+      "comment" : "Button label: hides a host's services in the Inventory.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide services"
+          }
+        }
+      }
+    },
+    "estate.inventory.hostCount %lld" : {
+      "comment" : "Number of hosts in an Inventory class group.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld host"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hosts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "estate.inventory.liveNote.notConfigured" : {
+      "comment" : "Note beside a live badge whose live state is not configured.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live state not configured"
+          }
+        }
+      }
+    },
+    "estate.inventory.liveNote.stale" : {
+      "comment" : "Note beside a live badge whose live state is stale. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live state is stale"
+          }
+        }
+      }
+    },
+    "estate.inventory.liveNote.unavailable" : {
+      "comment" : "Note beside a live badge whose live state is unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live state unavailable"
+          }
+        }
+      }
+    },
+    "estate.inventory.liveStatus %@" : {
+      "comment" : "Live-health badge. The argument is a status label, such as Unknown. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live %@"
+          }
+        }
+      }
+    },
+    "estate.inventory.orphaned" : {
+      "comment" : "Inventory group of services whose host is not declared. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orphaned services"
+          }
+        }
+      }
+    },
+    "estate.inventory.searchPrompt" : {
+      "comment" : "Placeholder of the Inventory search field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search hosts and services"
+          }
+        }
+      }
+    },
+    "estate.inventory.serviceCount %lld" : {
+      "comment" : "Number of services declared on a host.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld service"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld services"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "estate.inventory.showServices" : {
+      "comment" : "Button label: shows a host's services in the Inventory.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show services"
+          }
+        }
+      }
+    },
+    "estate.inventory.staleCoverage" : {
+      "comment" : "Coverage badge: covered, but the coverage data is stale. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stale coverage"
+          }
+        }
+      }
+    },
+    "estate.inventory.suppression %1$@ %2$@" : {
+      "comment" : "Suppression line on an Inventory row: the suppression class, then its rationale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppressed: %1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "estate.relationships.channels" : {
+      "comment" : "Relationships list: notification channels. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channels"
+          }
+        }
+      }
+    },
+    "estate.relationships.label" : {
+      "comment" : "Accessibility label of the Inventory relationships picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relationships"
+          }
+        }
+      }
+    },
+    "estate.relationships.noChannels" : {
+      "comment" : "Empty channels list. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No channels declared"
+          }
+        }
+      }
+    },
+    "estate.relationships.noRouting" : {
+      "comment" : "Empty routing overrides list. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No routing overrides declared"
+          }
+        }
+      }
+    },
+    "estate.relationships.noSuppressions" : {
+      "comment" : "Empty suppressions list. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No suppressions declared"
+          }
+        }
+      }
+    },
+    "estate.relationships.routing" : {
+      "comment" : "Relationships list: severity routing overrides. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routing overrides"
+          }
+        }
+      }
+    },
+    "estate.relationships.suppressions" : {
+      "comment" : "Relationships list: suppression rules. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppressions"
+          }
+        }
+      }
+    },
+    "estate.source.coverage" : {
+      "comment" : "Data source name in a part marker: estate coverage.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage"
+          }
+        }
+      }
+    },
+    "estate.source.declaredVsScraped" : {
+      "comment" : "Data source name in a part marker: the declared-versus-scraped comparison.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declared vs scraped"
+          }
+        }
+      }
+    },
+    "estate.source.findings" : {
+      "comment" : "Data source name in a part marker: estate findings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Findings"
+          }
+        }
+      }
+    },
+    "estate.source.liveTargets" : {
+      "comment" : "Data source name in a part marker: the live target state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live targets"
+          }
+        }
+      }
+    },
+    "estate.tab.coverage" : {
+      "comment" : "Estate tab: monitoring coverage. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage"
+          }
+        }
+      }
+    },
+    "estate.tab.findings" : {
+      "comment" : "Estate tab: estate render findings. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Findings"
+          }
+        }
+      }
+    },
+    "estate.tab.inventory" : {
+      "comment" : "Estate tab: declared hosts and services. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventory"
+          }
+        }
+      }
+    },
+    "estate.tabs.label" : {
+      "comment" : "Accessibility label of the Estate tab picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estate view"
           }
         }
       }
