@@ -54,21 +54,19 @@ enum Identifiers {
   /// AppShell, `StateView.swift`: the state view's Retry.
   static let stateViewRetry = "stateView.retry"
 
-  // MARK: Home (AppShell, `HomePlaceholderView.swift`)
+  // MARK: Monitoring
 
-  static let homeRoot = "home"
-  static let homeNickname = "home.nickname"
-  static let homeAddress = "home.address"
-  static let homeState = "home.state"
-  static let homeContract = "home.contract"
-  static let homeCapabilities = "home.capabilities"
-  static let homeLastEvent = "home.lastEvent"
-  static let homeRefreshed = "home.refreshed"
-
-  // MARK: Sections
-
-  /// AppShell, `SectionPlaceholderView.swift`: a section's placeholder, `placeholder.<AppSection rawValue>`.
-  static func placeholder(_ section: String) -> String { "placeholder.\(section)" }
+  /// Monitoring, `Overview/OverviewRoot.swift`: the Overview section root.
+  static let overviewRoot = "overview.root"
+  /// Monitoring, `Overview/OverviewHeader.swift`: the header's "Updated <age>" text, shown once overview data has
+  /// loaded.
+  static let overviewLastUpdated = "overview.lastUpdated"
+  /// Monitoring, `Alerts/AlertsRoot.swift`: the Alerts section root.
+  static let alertsRoot = "alerts.root"
+  /// Monitoring, `Estate/EstateRoot.swift`: the Estate section root.
+  static let estateRoot = "estate.root"
+  /// Monitoring, `Timeline/TimelineRoot.swift`: the Timeline section root.
+  static let timelineRoot = "timeline.root"
 
   // MARK: Server list and switcher
 

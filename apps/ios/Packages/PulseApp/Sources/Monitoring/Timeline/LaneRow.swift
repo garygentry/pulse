@@ -69,14 +69,15 @@ struct LaneRow: View {
       if let disclosure {
         Button(action: disclosure.toggle) {
           Image(systemName: disclosure.isExpanded ? "chevron.down" : "chevron.right")
-            .frame(minWidth: 28, minHeight: 28)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
         .accessibilityLabel(Text(disclosure.isExpanded ? MonitoringStrings.inventoryHideServices
                                                        : MonitoringStrings.inventoryShowServices))
         .accessibilityIdentifier(disclosure.identifier)
       } else {
-        Color.clear.frame(width: 28, height: 1).accessibilityHidden(true)
+        Color.clear.frame(width: 44, height: 1).accessibilityHidden(true)
       }
       switch subject {
       case .target(_, let key):

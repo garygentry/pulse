@@ -155,7 +155,7 @@ struct TimelineToolbar: View {
     .padding(.horizontal)
     .padding(.vertical, 8)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(.bar)
+    .background(.background)
   }
 
   @ViewBuilder

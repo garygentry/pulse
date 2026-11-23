@@ -1,6 +1,7 @@
 import SwiftUI
 import AppShell
 import Onboarding
+import Monitoring
 
 /// The app entry point. One `WindowGroup`; multiple scenes are disabled in Info.plist, so there is exactly one
 /// `AppEnvironment`, one `Router` and one navigation state per process.
@@ -27,6 +28,7 @@ struct PulseApp: App {
       .environment(env.onboarding)
       .environment(env.store)
       .environment(env.router)
+      .environment(env.monitoring)
       .environment(\.sectionRegistry, env.sections)
       .environment(\.addServerAction, AddServerAction { [env] in env.presentAddFlow() })
     }

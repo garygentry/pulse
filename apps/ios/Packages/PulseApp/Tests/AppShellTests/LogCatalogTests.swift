@@ -62,7 +62,6 @@ struct LogCatalogTests {
     .init("shell.section.missing", "routing"),
     .init("debug.mock-allowance", "store", debugOnly: true),
     .init("debug.state-override", "store", debugOnly: true),
-    .init("home.refetch", "connection"),
     .init("monitoring.read.failed", "monitoring"),
     .init("monitoring.history.failed", "monitoring"),
     .init("monitoring.route.rejected", "monitoring"),

@@ -1270,6 +1270,10 @@ extension MonitoringStrings {
     }
   }
   /// Inventory search field prompt.
+  static var inventorySearchPromptShort: LocalizedStringResource {
+    LocalizedStringResource("estate.inventory.searchPromptShort", defaultValue: "Search", bundle: bundle,
+                            comment: "Placeholder of the Inventory search field at the largest text sizes, where the full prompt would be cut off.")
+  }
   static var inventorySearchPrompt: LocalizedStringResource {
     LocalizedStringResource("estate.inventory.searchPrompt", defaultValue: "Search hosts and services", bundle: bundle,
                             comment: "Placeholder of the Inventory search field.")

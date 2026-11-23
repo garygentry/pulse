@@ -3109,6 +3109,18 @@
         }
       }
     },
+    "estate.inventory.searchPromptShort" : {
+      "comment" : "Placeholder of the Inventory search field at the largest text sizes, where the full prompt would be cut off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
+          }
+        }
+      }
+    },
     "estate.inventory.serviceCount %lld" : {
       "comment" : "Number of services declared on a host.",
       "extractionState" : "manual",

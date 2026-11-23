@@ -29,41 +29,36 @@ final class SmokeTests: XCTestCase {
     let eventsRecord = try XCTUnwrap(events, "the mock received no GET /api/events")
     XCTAssertEqual(eventsRecord.method, "GET")
 
-    // 3. The home shows the live state, the server and its handshake.
-    let state = app.descendants(matching: .any)[Identifiers.homeState]
-    XCTAssertTrue(state.waitForExistence(timeout: 10), "the home's connection state is missing")
-    wait(for: state, labelMatching: "label CONTAINS 'Live'", timeout: 10)
+    // 3. The chrome shows the live state and the server; the Overview reads from this mock and shows its data.
+    let chrome = app.descendants(matching: .any)[Identifiers.chromeServer]
+    XCTAssertTrue(chrome.waitForExistence(timeout: 10), "the chrome's server button is missing")
+    wait(for: chrome, labelMatching: "label CONTAINS %@", argument: StateText.live, timeout: 10)
     let host = try XCTUnwrap(mock.baseURL.host)
-    let address = app.descendants(matching: .any)[Identifiers.homeAddress]
-    XCTAssertTrue(address.label.contains(host), "home address \(address.label) lacks \(host)")
-    XCTAssertTrue(app.descendants(matching: .any)[Identifiers.homeNickname].exists)
-    let contract = app.descendants(matching: .any)[Identifiers.homeContract]
-    XCTAssertTrue(contract.label.contains("1."), "home contract row \(contract.label) shows no version")
-    XCTAssertTrue(app.descendants(matching: .any)[Identifiers.homeCapabilities].exists)
+    XCTAssertTrue(chrome.label.contains(host), "the chrome \(chrome.label) lacks the nickname \(host)")
+    XCTAssertTrue(app.descendants(matching: .any)[Identifiers.overviewRoot].waitForExistence(timeout: 5),
+                  "the Overview is not shown")
+    let overview = try await harness.waitForRequest(.overview, timeout: 10)
+    XCTAssertNotNil(overview, "the mock received no GET /api/overview")
+    let lastUpdated = app.descendants(matching: .any)[Identifiers.overviewLastUpdated]
+    XCTAssertTrue(lastUpdated.waitForExistence(timeout: 10), "the Overview shows no data")
 
-    // 4. A tick that changes the overview refreshes it and the last-event time within 5 s.
-    let refreshed = app.descendants(matching: .any)[Identifiers.homeRefreshed]
-    XCTAssertTrue(refreshed.waitForExistence(timeout: 5))
-    // The stream's opening tick refreshes the overview once; start from that settled value.
-    wait(for: refreshed, labelMatching: "label BEGINSWITH 'Overview refreshed at'", timeout: 10)
-    let lastEvent = app.descendants(matching: .any)[Identifiers.homeLastEvent]
-    wait(for: lastEvent, labelMatching: "label BEGINSWITH 'Last event at'", timeout: 10)
+    // 4. A tick that changes the overview makes the app read it again, and the Overview still shows data.
     harness.clearRecordedRequests()
-    let before = refreshed.label
-    let eventBefore = lastEvent.label
     _ = try await mock.emitTick(changing: [.overview])
-    wait(for: refreshed,
-         labelMatching: "label BEGINSWITH 'Overview refreshed at' AND label != %@", argument: before, timeout: 5)
-    wait(for: lastEvent,
-         labelMatching: "label BEGINSWITH 'Last event at' AND label != %@", argument: eventBefore, timeout: 5)
-    let refetch = try await harness.waitForRequest(.overview, timeout: 1)
-    XCTAssertNotNil(refetch, "the refresh was not caused by a GET /api/overview after the tick")
+    let refetch = try await harness.waitForRequest(.overview, timeout: 5)
+    XCTAssertNotNil(refetch, "the tick caused no GET /api/overview")
+    XCTAssertTrue(lastUpdated.waitForExistence(timeout: 5), "the Overview lost its data after the tick")
 
-    // 5. The home shows no monitoring data: nothing from the overview fixture (its alert and host names).
-    for fixtureValue in ["HostDown", "host-002"] {
-      let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", fixtureValue))
-      XCTAssertEqual(shown.count, 0, "the home shows overview data '\(fixtureValue)'")
-    }
+    // 5. Diagnostics shows the handshake: the server's contract version and its capabilities.
+    try app.sectionTab("settings").tap()
+    let row = app.descendants(matching: .any)[Identifiers.settingsDiagnosticsRow]
+    XCTAssertTrue(app.scrollTo(row), "Settings has no Diagnostics row")
+    row.tap()
+    let contract = app.descendants(matching: .any)[Identifiers.diagnosticsServerContract]
+    XCTAssertTrue(contract.waitForExistence(timeout: 5), "Diagnostics shows no server contract")
+    XCTAssertTrue(contract.label.contains("1."), "the server contract row \(contract.label) shows no version")
+    XCTAssertTrue(app.descendants(matching: .any)[Identifiers.diagnosticsCapabilities].exists,
+                  "Diagnostics shows no capabilities")
   }
 
   /// An externally delivered connect link shows the confirm sheet; Cancel saves nothing.
@@ -85,7 +80,7 @@ final class SmokeTests: XCTestCase {
     XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "the confirm sheet did not close")
     XCTAssertTrue(app.descendants(matching: .any)[Identifiers.onboardingRoot].waitForExistence(timeout: 5),
                   "Cancel did not leave onboarding")
-    XCTAssertFalse(app.descendants(matching: .any)[Identifiers.homeRoot].exists, "a server was saved")
+    XCTAssertFalse(app.descendants(matching: .any)[Identifiers.overviewRoot].exists, "a server was saved")
   }
 
   /// The first run is onboarding alone: no tab bar, no Settings.

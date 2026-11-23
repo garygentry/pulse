@@ -2,9 +2,10 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Runs the system accessibility audit on every screen of the app — onboarding, the home, each section placeholder,
-/// Settings and Diagnostics — at the default text size and at the largest accessibility text size (AX5), each screen
-/// in a fresh launch. Manual entry, the confirm sheet, the server switcher and a connection banner are audited at AX5.
+/// Runs the system accessibility audit on every screen of the app — onboarding, the Overview, Alerts Firing, Estate
+/// Inventory, Timeline, Settings and Diagnostics — at the default text size and at the largest accessibility text
+/// size (AX5), each screen in a fresh launch. Manual entry, the confirm sheet, the server switcher and a connection
+/// banner are audited at AX5.
 /// The dark-appearance tests audit the same screens again in dark, walking the shell's screens in one launch per size.
 ///
 /// The text size is pinned by launch argument, so the audit's Dynamic Type probe (which changes the system size) is
@@ -26,16 +27,12 @@ final class AccessibilityAuditTests: XCTestCase {
   // MARK: Default size
 
   @MainActor func testOnboardingAtDefaultSize() async throws { try await audit(.onboarding, at: .standard) }
-  @MainActor func testHomeAtDefaultSize() async throws { try await audit(.home, at: .standard) }
-  @MainActor func testAlertsPlaceholderAtDefaultSize() async throws {
-    try await audit(.placeholder("alerts"), at: .standard)
+  @MainActor func testOverviewAtDefaultSize() async throws { try await audit(.overview, at: .standard) }
+  @MainActor func testAlertsFiringAtDefaultSize() async throws { try await audit(.alertsFiring, at: .standard) }
+  @MainActor func testEstateInventoryAtDefaultSize() async throws {
+    try await audit(.estateInventory, at: .standard)
   }
-  @MainActor func testEstatePlaceholderAtDefaultSize() async throws {
-    try await audit(.placeholder("estate"), at: .standard)
-  }
-  @MainActor func testTimelinePlaceholderAtDefaultSize() async throws {
-    try await audit(.placeholder("timeline"), at: .standard)
-  }
+  @MainActor func testTimelineAtDefaultSize() async throws { try await audit(.timeline, at: .standard) }
   @MainActor func testSettingsAtDefaultSize() async throws { try await audit(.settings, at: .standard) }
   @MainActor func testDiagnosticsAtDefaultSize() async throws { try await audit(.diagnostics, at: .standard) }
 
@@ -44,12 +41,12 @@ final class AccessibilityAuditTests: XCTestCase {
   @MainActor func testOnboardingAtAX5() async throws { try await audit(.onboarding, at: .ax5) }
   @MainActor func testManualEntryAtAX5() async throws { try await audit(.manualEntry, at: .ax5) }
   @MainActor func testConfirmSheetAtAX5() async throws { try await audit(.confirmSheet, at: .ax5) }
-  @MainActor func testHomeAtAX5() async throws { try await audit(.home, at: .ax5) }
+  @MainActor func testOverviewAtAX5() async throws { try await audit(.overview, at: .ax5) }
   @MainActor func testSwitcherAtAX5() async throws { try await audit(.switcher, at: .ax5) }
   @MainActor func testBannerAtAX5() async throws { try await audit(.banner, at: .ax5) }
-  @MainActor func testAlertsPlaceholderAtAX5() async throws { try await audit(.placeholder("alerts"), at: .ax5) }
-  @MainActor func testEstatePlaceholderAtAX5() async throws { try await audit(.placeholder("estate"), at: .ax5) }
-  @MainActor func testTimelinePlaceholderAtAX5() async throws { try await audit(.placeholder("timeline"), at: .ax5) }
+  @MainActor func testAlertsFiringAtAX5() async throws { try await audit(.alertsFiring, at: .ax5) }
+  @MainActor func testEstateInventoryAtAX5() async throws { try await audit(.estateInventory, at: .ax5) }
+  @MainActor func testTimelineAtAX5() async throws { try await audit(.timeline, at: .ax5) }
   @MainActor func testSettingsAtAX5() async throws { try await audit(.settings, at: .ax5) }
   @MainActor func testDiagnosticsAtAX5() async throws { try await audit(.diagnostics, at: .ax5) }
 
@@ -72,17 +69,20 @@ final class AccessibilityAuditTests: XCTestCase {
   // MARK: Steps
 
   enum Screen {
-    case onboarding, manualEntry, confirmSheet, home, switcher, banner, placeholder(String), settings, diagnostics
+    case onboarding, manualEntry, confirmSheet, overview, switcher, banner, alertsFiring, estateInventory, timeline
+    case settings, diagnostics
 
     var name: String {
       switch self {
       case .onboarding: "onboarding"
       case .manualEntry: "manual entry"
       case .confirmSheet: "confirm sheet"
-      case .home: "home"
+      case .overview: "overview"
       case .switcher: "switcher"
       case .banner: "banner"
-      case .placeholder(let section): "\(section) placeholder"
+      case .alertsFiring: "alerts firing"
+      case .estateInventory: "estate inventory"
+      case .timeline: "timeline"
       case .settings: "settings"
       case .diagnostics: "diagnostics"
       }
@@ -101,9 +101,21 @@ final class AccessibilityAuditTests: XCTestCase {
     /// `AuditAllowlist.underTabBar`). Every other screen gets no element-less exemption.
     var elementlessUnderTabBar: XCUIAccessibilityAuditType {
       switch self {
-      case .home, .settings: .contrast
+      case .overview, .alertsFiring, .estateInventory, .timeline, .settings: .contrast
       case .diagnostics: .textClipped
       default: []
+      }
+    }
+
+    /// For a monitoring section: its tab (`AppSection` raw value) and root identifier. The Alerts and Estate roots
+    /// open on their first tab, Firing and Inventory.
+    var monitoringSection: (tab: String, root: String)? {
+      switch self {
+      case .overview: ("overview", Identifiers.overviewRoot)
+      case .alertsFiring: ("alerts", Identifiers.alertsRoot)
+      case .estateInventory: ("estate", Identifiers.estateRoot)
+      case .timeline: ("timeline", Identifiers.timelineRoot)
+      default: nil
       }
     }
 
@@ -118,7 +130,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
   /// The shell's screens in an order one launch can walk: tabs first, Diagnostics (pushed from Settings) last.
   private static let shellWalk: [Screen] = [
-    .home, .placeholder("alerts"), .placeholder("estate"), .placeholder("timeline"), .settings, .diagnostics,
+    .overview, .alertsFiring, .estateInventory, .timeline, .settings, .diagnostics,
   ]
 
   /// Opens `screen` in a fresh launch at `contentSize` and audits it.
@@ -133,7 +145,7 @@ final class AccessibilityAuditTests: XCTestCase {
   @MainActor
   private func auditShellInDark(at contentSize: LaunchConfiguration.ContentSize) async throws {
     useDarkAppearance()
-    let app = try await open(.home, at: contentSize)
+    let app = try await open(.overview, at: contentSize)
     for screen in Self.shellWalk {
       try show(screen, in: app)
       try audit(app, name: "dark \(screen.name)", contentSize: contentSize,
@@ -165,13 +177,12 @@ final class AccessibilityAuditTests: XCTestCase {
     configuration.mockServers = [harness.primary.baseURL]
     if case .banner = screen { configuration.stateOverride = "unreachable" }
     let app = AppLauncher.launch(configuration)
-    let state = app.element(Identifiers.homeState)
-    XCTAssertTrue(state.waitForExistence(timeout: 15), "the home's connection state is missing")
-    if case .banner = screen {
-      try await expectLabel(state, equals: StateText.unreachable, timeout: 15)
-    } else {
-      try await expectLabel(state, equals: StateText.live, timeout: 15)
-    }
+    let chrome = app.element(Identifiers.chromeServer)
+    XCTAssertTrue(chrome.waitForExistence(timeout: 15), "the chrome is missing")
+    var expected = StateText.live
+    if case .banner = screen { expected = StateText.unreachable }
+    try await expectAttribute(chrome, NSPredicate(format: "label CONTAINS %@", expected), timeout: 15,
+                              description: "contain '\(expected)'")
     try show(screen, in: app)
     return app
   }
@@ -196,13 +207,22 @@ final class AccessibilityAuditTests: XCTestCase {
       // Audit the settled sheet, after the handshake attempt has finished.
       XCTAssertTrue(app.element(Identifiers.confirmChecking).waitForNonExistence(timeout: 15),
                     "the confirm sheet is still checking")
-    case .home:
-      try app.sectionTab("overview").tap()
-      let state = app.element(Identifiers.homeState)
-      XCTAssertTrue(state.waitForExistence(timeout: 5), "the home is not shown")
-      // The tone is announced as text: the state element's label is the state text, with no colour word.
+    case .overview, .alertsFiring, .estateInventory, .timeline:
+      let (tab, root) = try XCTUnwrap(screen.monitoringSection)
+      try app.sectionTab(tab).tap()
+      XCTAssertTrue(app.element(root).waitForExistence(timeout: 10), "the \(screen.name) screen is not shown")
+      // Audit the screen with its data, not its loading state.
+      XCTAssertTrue(app.activityIndicators.firstMatch.waitForNonExistence(timeout: 15),
+                    "the \(screen.name) screen is still loading")
+      if case .overview = screen {
+        XCTAssertTrue(app.element(Identifiers.overviewLastUpdated).waitForExistence(timeout: 10),
+                      "the Overview shows no data")
+      }
+      // The tone is announced as text: the chrome's state is the state text, with no colour word.
+      let chrome = app.element(Identifiers.chromeServer)
+      XCTAssertTrue(chrome.exists, "the \(screen.name) screen has no chrome")
       for colour in ["green", "red", "yellow", "orange", "blue", "grey", "gray"] {
-        XCTAssertFalse(state.label.lowercased().contains(colour), "the state label names a colour: \(state.label)")
+        XCTAssertFalse(chrome.label.lowercased().contains(colour), "the chrome names a colour: \(chrome.label)")
       }
     case .switcher:
       let chrome = app.element(Identifiers.chromeServer)
@@ -211,10 +231,6 @@ final class AccessibilityAuditTests: XCTestCase {
       XCTAssertTrue(app.buttons[Identifiers.switcherDone].waitForExistence(timeout: 5), "the switcher did not open")
     case .banner:
       XCTAssertTrue(app.element(Identifiers.chromeBanner).waitForExistence(timeout: 5), "no connection banner")
-    case .placeholder(let section):
-      try app.sectionTab(section).tap()
-      XCTAssertTrue(app.element(Identifiers.placeholder(section)).waitForExistence(timeout: 5),
-                    "the \(section) placeholder is not shown")
     case .settings, .diagnostics:
       try app.sectionTab("settings").tap()
       XCTAssertTrue(app.element(Identifiers.settingsRoot).waitForExistence(timeout: 5), "Settings is not shown")

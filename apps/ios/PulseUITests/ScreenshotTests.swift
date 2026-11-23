@@ -2,13 +2,13 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// The review screenshot set: onboarding, the placeholder home, every connection state, a section placeholder,
-/// Settings and Diagnostics. Each screen is attached with a stable name (`<screen>` or `<screen>-<state>`) and kept.
+/// The review screenshot set: onboarding, the live Overview, every connection state, the Alerts section, Settings
+/// and Diagnostics. Each screen is attached with a stable name (`<screen>` or `<screen>-<state>`) and kept.
 ///
 /// Runs only in the Screenshots plan (Verify skips this class). `apps/ios/scripts/screenshots` runs it once per
 /// device, appearance and text size: the appearance is the simulator's (`simctl ui appearance`), and the text size
 /// comes from `PULSE_SCREENSHOT_SIZE` (`default` or `ax5`, passed to the runner as `TEST_RUNNER_PULSE_SCREENSHOT_SIZE`).
-/// The landscape tests repeat onboarding, the home, the switcher, Settings and a banner state in landscape (the
+/// The landscape tests repeat onboarding, the Overview, the switcher, Settings and a banner state in landscape (the
 /// chrome's strip layout), named `<screen>-landscape`. Judging truncation in them is a human review.
 /// The tests assert only that each screen was reached; they never compare pixels.
 final class ScreenshotTests: XCTestCase {
@@ -30,23 +30,22 @@ final class ScreenshotTests: XCTestCase {
     capture(app, "onboarding")
   }
 
-  /// The live home, then a section placeholder, Settings and Diagnostics in the same launch.
+  /// The live Overview, then the Alerts section, Settings and Diagnostics in the same launch.
   @MainActor
-  func testLiveHomeAndSettings() async throws {
+  func testLiveOverviewAndSettings() async throws {
     let harness = try await MockHarness.start(self)
     var config = configuration()
     config.mockServers = [harness.primary.baseURL]
     let app = AppLauncher.launch(config)
-    let state = app.element(Identifiers.homeState)
-    XCTAssertTrue(state.waitForExistence(timeout: 15), "the home's connection state is missing")
-    try await expectLabel(state, equals: StateText.live, timeout: 15)
-    XCTAssertTrue(app.element(Identifiers.homeRefreshed).waitForExistence(timeout: 10), "the home has no data yet")
-    capture(app, "home-live")
+    try await expectLive(app)
+    XCTAssertTrue(app.element(Identifiers.overviewLastUpdated).waitForExistence(timeout: 10),
+                  "the Overview has no data yet")
+    capture(app, "overview-live")
 
     try app.sectionTab("alerts").tap()
-    XCTAssertTrue(app.element(Identifiers.placeholder("alerts")).waitForExistence(timeout: 5),
-                  "the alerts placeholder is not shown")
-    capture(app, "alerts-placeholder")
+    XCTAssertTrue(app.element(Identifiers.alertsRoot).waitForExistence(timeout: 5), "the Alerts section is not shown")
+    XCTAssertTrue(app.activityIndicators.firstMatch.waitForNonExistence(timeout: 10), "the Alerts section is loading")
+    capture(app, "alerts-live")
 
     try app.sectionTab("settings").tap()
     XCTAssertTrue(app.element(Identifiers.settingsRoot).waitForExistence(timeout: 5), "Settings is not shown")
@@ -69,19 +68,18 @@ final class ScreenshotTests: XCTestCase {
     capture(app, "onboarding-landscape")
   }
 
-  /// The live home, the switcher and Settings in landscape, in one launch.
+  /// The live Overview, the switcher and Settings in landscape, in one launch.
   @MainActor
-  func testLiveHomeAndSettingsLandscape() async throws {
+  func testLiveOverviewAndSettingsLandscape() async throws {
     let harness = try await MockHarness.start(self)
     var config = configuration()
     config.mockServers = [harness.primary.baseURL]
     let app = AppLauncher.launch(config)
-    let state = app.element(Identifiers.homeState)
-    XCTAssertTrue(state.waitForExistence(timeout: 15), "the home's connection state is missing")
-    try await expectLabel(state, equals: StateText.live, timeout: 15)
+    try await expectLive(app)
     try await rotateToLandscape()
-    XCTAssertTrue(app.element(Identifiers.homeRefreshed).waitForExistence(timeout: 10), "the home has no data yet")
-    capture(app, "home-live-landscape")
+    XCTAssertTrue(app.element(Identifiers.overviewLastUpdated).waitForExistence(timeout: 10),
+                  "the Overview has no data yet")
+    capture(app, "overview-live-landscape")
 
     // Landscape uses the chrome's strip layout, whose switcher entry is the toolbar's "Servers" button.
     let servers = app.buttons[Identifiers.chromeSwitcherButton]
@@ -169,6 +167,15 @@ final class ScreenshotTests: XCTestCase {
   }
 
   // MARK: Steps
+
+  /// Waits for the chrome to name the live state.
+  @MainActor
+  private func expectLive(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) async throws {
+    let chrome = app.element(Identifiers.chromeServer)
+    XCTAssertTrue(chrome.waitForExistence(timeout: 15), "the chrome is missing", file: file, line: line)
+    try await expectAttribute(chrome, NSPredicate(format: "label CONTAINS %@", StateText.live), timeout: 15,
+                              description: "contain '\(StateText.live)'", file: file, line: line)
+  }
 
   /// Launches against a mock with `state` forced and captures the Overview section once the chrome names it.
   @MainActor

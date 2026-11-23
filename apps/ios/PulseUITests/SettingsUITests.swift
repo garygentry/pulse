@@ -4,7 +4,8 @@ import PulseMock
 
 /// Settings manages several saved servers: switching the active one (from Settings and from the chrome's quick
 /// switcher), renaming, removing after confirmation, starting the add flow, and the About section. Two mocks are
-/// supplied by repeating the mock-server launch argument; the second is active after launch.
+/// supplied by repeating the mock-server launch argument; the second is active after launch. Which server is active
+/// is read from the mocks' request logs.
 final class SettingsUITests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -21,21 +22,23 @@ final class SettingsUITests: XCTestCase {
     try app.sectionTab("settings").tap()
     let firstRow = try row(app, port: first)
     XCTAssertFalse(firstRow.isSelected, "the first server is active before switching")
+    harness.clearRecordedRequests()
     firstRow.tap()
     try await expectAttribute(firstRow, NSPredicate(format: "selected == true"), timeout: 15,
                               description: "be the active row")
     try app.sectionTab("overview").tap()
-    try await expectHome(app, port: first)
+    try await expectActive(app, harness, harness.mocks[0], others: [harness.mocks[1]])
 
     // From the chrome's quick switcher on a top-level screen.
     let chrome = app.element(Identifiers.chromeServer)
     XCTAssertTrue(chrome.waitForExistence(timeout: 5), "the chrome has no server button")
     chrome.tap()
     XCTAssertTrue(app.buttons[Identifiers.switcherDone].waitForExistence(timeout: 5), "the switcher did not open")
+    harness.clearRecordedRequests()
     try row(app, port: second).tap()
     XCTAssertTrue(app.buttons[Identifiers.switcherDone].waitForNonExistence(timeout: 15),
                   "the switcher did not close after switching")
-    try await expectHome(app, port: second)
+    try await expectActive(app, harness, harness.mocks[1], others: [harness.mocks[0]])
 
     // The server switched away from shows its last handshake, and the app does not contact it to show that.
     harness.clearRecordedRequests()
@@ -68,7 +71,7 @@ final class SettingsUITests: XCTestCase {
     let harness = try await MockHarness.start(self, count: 20)
     let ports = harness.mocks.map(\.baseURL.mockPort)
     let app = AppLauncher.launch(LaunchConfiguration(mockServers: harness.mocks.map(\.baseURL)))
-    try await expectHome(app, port: ports[19], appearTimeout: 90)
+    try await expectActive(app, harness, harness.mocks[19], others: [harness.mocks[18]], appearTimeout: 90)
 
     try app.sectionTab("settings").tap()
     let last = app.serverRows(port: ports[19]).firstMatch
@@ -76,40 +79,46 @@ final class SettingsUITests: XCTestCase {
     let target = app.serverRows(port: ports[18]).firstMatch
     XCTAssertTrue(app.scrollTo(target, attempts: 12), "the list does not scroll to the 19th server")
     XCTAssertFalse(target.isSelected, "the 19th server is active before switching")
+    harness.clearRecordedRequests()
     target.tap()
     try await expectAttribute(target, NSPredicate(format: "selected == true"), timeout: 15,
                               description: "be the active row")
     try app.sectionTab("overview").tap()
-    try await expectHome(app, port: ports[18])
+    try await expectActive(app, harness, harness.mocks[18], others: [harness.mocks[19]])
   }
 
-  /// Right after a switch the home reads "not refreshed yet": it never shows the previous server's refresh time,
-  /// and changes only with the new server's first tick.
+  /// Right after a switch the Overview shows no data: it never shows the previous server's data or its last-updated
+  /// time, and shows data only once the new server answers an overview read.
   @MainActor
-  func testHomeAfterSwitchIsNotRefreshedYet() async throws {
+  func testOverviewAfterSwitchShowsNoPreviousData() async throws {
     let (harness, app) = try await launchTwo()
     let first = harness.mocks[0].baseURL.mockPort
-    let refreshed = app.element(Identifiers.homeRefreshed)
-    try await expectAttribute(refreshed, NSPredicate(format: "label BEGINSWITH %@", "Overview refreshed at"),
-                              timeout: 15, description: "show the active server's refresh")
+    let lastUpdated = app.element(Identifiers.overviewLastUpdated)
+    XCTAssertTrue(lastUpdated.waitForExistence(timeout: 15), "the Overview shows no data for the active server")
 
-    // A starting server sends no tick until it is ready.
-    try await harness.mocks[0].apply(.notReady)
+    // The first server answers overview reads with "not ready" (the Overview keeps loading) until it is restored.
+    try await harness.select(scenario: "error-not-ready", for: .overview, on: harness.mocks[0])
     try app.sectionTab("settings").tap()
     let target = try row(app, port: first)
+    harness.clearRecordedRequests()
     target.tap()
     try await expectAttribute(target, NSPredicate(format: "selected == true"), timeout: 15,
                               description: "be the active row")
     try app.sectionTab("overview").tap()
-    let address = app.element(Identifiers.homeAddress)
-    try await expectAttribute(address, NSPredicate(format: "label CONTAINS %@", "127.0.0.1:\(first)"), timeout: 15,
-                              description: "name port \(first)")
-    try await expectLabel(refreshed, equals: "Overview not refreshed yet", timeout: 10)
+    XCTAssertTrue(app.element(Identifiers.overviewRoot).waitForExistence(timeout: 10), "the Overview is not shown")
+    let refused = try await harness.waitForRequest(.overview, on: harness.mocks[0], timeout: 15)
+    XCTAssertNotNil(refused, "the Overview did not read from the new server")
+    XCTAssertFalse(lastUpdated.exists, "the Overview shows data the new server has not served")
+    let previous = try await harness.waitForRequest(.overview, on: harness.mocks[1], timeout: 2)
+    XCTAssertNil(previous, "the app read the overview from the previous server after the switch")
+    XCTAssertFalse(lastUpdated.exists, "the Overview shows data the new server has not served")
 
-    try await harness.mocks[0].apply(.normal)
-    _ = try await harness.mocks[0].emitTick(changing: nil)
-    try await expectAttribute(refreshed, NSPredicate(format: "label BEGINSWITH %@", "Overview refreshed at"),
-                              timeout: 30, description: "refresh on the new server's first tick")
+    // Restoring the overview changes its identity, so the app reads it again and shows the new server's data.
+    harness.clearRecordedRequests()
+    try await harness.select(scenario: "typical", for: .overview, on: harness.mocks[0])
+    let read = try await harness.waitForRequest(.overview, on: harness.mocks[0], timeout: 30)
+    XCTAssertNotNil(read, "the new server's overview was not read again once it was restored")
+    XCTAssertTrue(lastUpdated.waitForExistence(timeout: 15), "the Overview shows no data after the new server's read")
   }
 
   /// Diagnostics shows the required and server contracts, the capabilities, the state and a growing time in state;
@@ -119,18 +128,16 @@ final class SettingsUITests: XCTestCase {
     let harness = try await MockHarness.start(self)
     let mock = harness.primary
     let app = AppLauncher.launch(LaunchConfiguration(mockServers: [mock.baseURL]))
-    try await expectHome(app, port: mock.baseURL.mockPort)
-    let homeCapabilities = app.element(Identifiers.homeCapabilities)
-    XCTAssertTrue(homeCapabilities.exists, "the home has no capabilities row")
-    let capabilities = rowValue(homeCapabilities.label)
+    try await expectActive(app, harness, mock, others: [])
 
     try openDiagnostics(app)
     XCTAssertTrue(app.element(Identifiers.diagnosticsRequiredContract).label.contains("1.0"),
                   "required contract: \(app.element(Identifiers.diagnosticsRequiredContract).label)")
     let serverContract = app.element(Identifiers.diagnosticsServerContract)
     XCTAssertTrue(serverContract.label.contains("1.1"), "server contract: \(serverContract.label)")
-    XCTAssertEqual(rowValue(app.element(Identifiers.diagnosticsCapabilities).label), capabilities,
-                   "Diagnostics and the home disagree on the capabilities")
+    // The session fixture advertises no contract capabilities, which Diagnostics shows as "None".
+    XCTAssertEqual(rowValue(app.element(Identifiers.diagnosticsCapabilities).label), "None",
+                   "Diagnostics disagrees with the session fixture's capabilities")
     try await expectAttribute(app.element(Identifiers.diagnosticsState),
                               NSPredicate(format: "label CONTAINS %@", StateText.live), timeout: 10,
                               description: "show the live state")
@@ -149,7 +156,9 @@ final class SettingsUITests: XCTestCase {
     try app.sectionTab("overview").tap()
     try await mock.apply(.unhealthy)
     _ = try await mock.emitTick(changing: [.overview])
-    try await expectLabel(app.element(Identifiers.homeState), equals: StateText.unhealthy, timeout: 10)
+    try await expectAttribute(app.element(Identifiers.chromeServer),
+                              NSPredicate(format: "label CONTAINS %@", StateText.unhealthy), timeout: 10,
+                              description: "contain '\(StateText.unhealthy)'")
     try openDiagnostics(app)
     try await expectAttribute(app.element(Identifiers.diagnosticsState),
                               NSPredicate(format: "label CONTAINS %@", StateText.unhealthy), timeout: 10,
@@ -174,7 +183,7 @@ final class SettingsUITests: XCTestCase {
     let handshakeDeadline = tappedAt + .seconds(2)
     while handshake == nil, ContinuousClock.now < handshakeDeadline {
       handshake = try await mock.recordedRequests().first { $0.operation == .session && $0.receivedAt > tappedAt }
-      if handshake == nil { try await Task.sleep(for: .milliseconds(50)) }
+      if handshake == nil { await Task.yield() }
     }
     XCTAssertNotNil(handshake, "Retry sent no handshake within 2 s of the tap")
     let state = app.element(Identifiers.diagnosticsState)
@@ -183,7 +192,7 @@ final class SettingsUITests: XCTestCase {
                               description: "return to live after Retry")
   }
 
-  /// Renames a server from a prefilled sheet; the row and, once active, the home show the new nickname, and an
+  /// Renames a server from a prefilled sheet; the row and, once active, the chrome show the new nickname, and an
   /// empty rename restores the host.
   @MainActor
   func testRenameAndRestoreHost() async throws {
@@ -196,13 +205,14 @@ final class SettingsUITests: XCTestCase {
     try await expectAttribute(renamed, NSPredicate(format: "label BEGINSWITH %@", "Lab bench,"), timeout: 10,
                               description: "show the new nickname")
 
-    // Switching to it shows the nickname on the home.
+    // Switching to it shows the nickname in the chrome.
+    harness.clearRecordedRequests()
     renamed.tap()
     try await expectAttribute(renamed, NSPredicate(format: "selected == true"), timeout: 15,
                               description: "be the active row")
     try app.sectionTab("overview").tap()
-    try await expectHome(app, port: first)
-    try await expectAttribute(app.element(Identifiers.homeNickname), NSPredicate(format: "label CONTAINS %@",
+    try await expectActive(app, harness, harness.mocks[0], others: [harness.mocks[1]])
+    try await expectAttribute(app.element(Identifiers.chromeServer), NSPredicate(format: "label CONTAINS %@",
                               "Lab bench"), timeout: 10, description: "show the nickname")
 
     try app.sectionTab("settings").tap()
@@ -230,6 +240,7 @@ final class SettingsUITests: XCTestCase {
 
     // Remove deletes it.
     try requestRemoval(app, port: second)
+    harness.clearRecordedRequests()
     try tapDialogButton(app, identifier: Identifiers.settingsRemoveConfirm, label: "Remove server")
     XCTAssertTrue(app.serverRows(port: second).firstMatch.waitForNonExistence(timeout: 15),
                   "the confirmed removal left the row")
@@ -238,7 +249,7 @@ final class SettingsUITests: XCTestCase {
                               description: "be the active row")
     XCTAssertEqual(app.allServerRows.count, 1)
     try app.sectionTab("overview").tap()
-    try await expectHome(app, port: first)
+    try await expectActive(app, harness, harness.mocks[0], others: [harness.mocks[1]])
 
     // Removing the last server returns to onboarding.
     try app.sectionTab("settings").tap()
@@ -306,26 +317,38 @@ final class SettingsUITests: XCTestCase {
 
   // MARK: Steps
 
-  /// Starts two mocks, launches with both and waits until the second is live on the home.
+  /// Starts two mocks, launches with both and waits until the second is the live, active server.
   @MainActor
   private func launchTwo(file: StaticString = #filePath,
                          line: UInt = #line) async throws -> (MockHarness, XCUIApplication) {
     let harness = try await MockHarness.start(self, count: 2)
     let app = AppLauncher.launch(LaunchConfiguration(mockServers: harness.mocks.map(\.baseURL)))
-    try await expectHome(app, port: harness.mocks[1].baseURL.mockPort, file: file, line: line)
+    try await expectActive(app, harness, harness.mocks[1], others: [harness.mocks[0]], file: file, line: line)
     return (harness, app)
   }
 
-  /// Waits for the home to show the server on `port`, live.
+  /// Waits for the Overview with the chrome live, and checks which server is active by the request logs: `active`
+  /// has received a `GET /api/overview` (the caller clears the logs before switching to it), and after the logs are
+  /// cleared none of `others` receives one.
   @MainActor
-  private func expectHome(_ app: XCUIApplication, port: Int, appearTimeout: TimeInterval = 20,
-                          file: StaticString = #filePath, line: UInt = #line) async throws {
-    let address = app.element(Identifiers.homeAddress)
-    XCTAssertTrue(address.waitForExistence(timeout: appearTimeout), "the home is not shown", file: file, line: line)
-    try await expectAttribute(address, NSPredicate(format: "label CONTAINS %@", "127.0.0.1:\(port)"), timeout: 15,
-                              description: "name port \(port)", file: file, line: line)
-    try await expectLabel(app.element(Identifiers.homeState), equals: StateText.live, timeout: 15,
-                          file: file, line: line)
+  private func expectActive(_ app: XCUIApplication, _ harness: MockHarness, _ active: any MockControlling,
+                            others: [any MockControlling], appearTimeout: TimeInterval = 20,
+                            file: StaticString = #filePath, line: UInt = #line) async throws {
+    XCTAssertTrue(app.element(Identifiers.overviewRoot).waitForExistence(timeout: appearTimeout),
+                  "the Overview is not shown", file: file, line: line)
+    let chrome = app.element(Identifiers.chromeServer)
+    XCTAssertTrue(chrome.waitForExistence(timeout: 5), "the chrome has no server button", file: file, line: line)
+    try await expectAttribute(chrome, NSPredicate(format: "label CONTAINS %@", StateText.live), timeout: 15,
+                              description: "contain '\(StateText.live)'", file: file, line: line)
+    let read = try await harness.waitForRequest(.overview, on: active, timeout: 15)
+    XCTAssertNotNil(read, "the server on port \(active.baseURL.mockPort) is not the one the Overview reads",
+                    file: file, line: line)
+    guard !others.isEmpty else { return }
+    harness.clearRecordedRequests()
+    for other in others {
+      let stray = try await harness.waitForRequest(.overview, on: other, timeout: 1)
+      XCTAssertNil(stray, "the inactive server on port \(other.baseURL.mockPort) was read", file: file, line: line)
+    }
   }
 
   /// The hittable row for `port` (the Settings list or the switcher, whichever is in front).

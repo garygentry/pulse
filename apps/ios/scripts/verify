@@ -279,6 +279,7 @@ stage_release_build() {
     release_plist="$RELEASE_BUILD_PLIST"
   fi
   check_plists "$release_plist" "$DEBUG_PLIST"
+  check_privacy_manifest "$(dirname "$release_plist")"
   check_debug_strings "$(dirname "$release_plist")" "$(dirname "$DEBUG_PLIST")"
   check_simulated_entitlements "$(dirname "$release_plist")/Pulse" "$(dirname "$DEBUG_PLIST")/Pulse"
 }
@@ -302,6 +303,26 @@ check_simulated_entitlements() {
   (apps/ios/$debug), so the Release check above proves nothing. Check OTHER_LDFLAGS in Config/Debug.xcconfig."
   fi
   pulse_info "simulated entitlements section: absent in device Release, present in Debug simulator"
+}
+
+# check_privacy_manifest APP — the built app's PrivacyInfo.xcprivacy declares UserDefaults with reason CA92.1.
+check_privacy_manifest() {
+  local manifest="$1/PrivacyInfo.xcprivacy" i=0 type reasons found=0
+  if [ ! -f "$manifest" ]; then
+    pulse_die 1 "privacy manifest not found at apps/ios/$manifest; Pulse/PrivacyInfo.xcprivacy must be in the app target"
+  fi
+  while type="$(plutil -extract "NSPrivacyAccessedAPITypes.$i.NSPrivacyAccessedAPIType" raw -o - "$manifest" 2>/dev/null)"; do
+    if [ "$type" = NSPrivacyAccessedAPICategoryUserDefaults ]; then
+      reasons="$(plutil -extract "NSPrivacyAccessedAPITypes.$i.NSPrivacyAccessedAPITypeReasons" json -o - "$manifest" 2>/dev/null)" || reasons=""
+      case "$reasons" in *'"CA92.1"'*) found=1 ;; esac
+    fi
+    i=$((i + 1))
+  done
+  if [ "$found" != 1 ]; then
+    pulse_die 1 "the Release app's privacy manifest does not declare NSPrivacyAccessedAPICategoryUserDefaults with reason CA92.1
+  (apps/ios/$manifest, $i accessed-API entries). Monitoring's view preferences use UserDefaults; add the entry to Pulse/PrivacyInfo.xcprivacy."
+  fi
+  pulse_info "privacy manifest: UserDefaults declared with CA92.1"
 }
 
 check_plists() {

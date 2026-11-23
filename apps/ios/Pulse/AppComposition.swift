@@ -5,6 +5,7 @@ import ConnectionStore
 import AppShell
 import Onboarding
 import Settings
+import Monitoring
 #if DEBUG
 import DebugSupport
 #endif
@@ -25,6 +26,8 @@ final class AppEnvironment {
   /// Onboarding's app-wide owner: the add pipeline, the link-parameter broker, the scanner factory and the
   /// presenter for external connect links. Later features call `onboarding.broker.claim(_:handler:)` here.
   let onboarding: OnboardingCoordinator
+  /// Monitoring's coordinator: the one session for the active server. Injected with `.environment`.
+  let monitoring: MonitoringCoordinator
 
   /// Drives the add-server sheet opened from the server switcher or Settings.
   var isAddFlowPresented = false
@@ -35,12 +38,13 @@ final class AppEnvironment {
   #endif
 
   private init(store: ConnectionStore, routes: RouteRegistry, sections: SectionRegistry,
-               router: Router, onboarding: OnboardingCoordinator) {
+               router: Router, onboarding: OnboardingCoordinator, monitoring: MonitoringCoordinator) {
     self.store = store
     self.routes = routes
     self.sections = sections
     self.router = router
     self.onboarding = onboarding
+    self.monitoring = monitoring
   }
 
   /// Builds and wires the graph. Never performs I/O; `start()` does.
@@ -73,18 +77,22 @@ final class AppEnvironment {
     let onboarding = OnboardingCoordinator(store: store, pipeline: pipeline, broker: broker,
                                            makeScanner: makeScanner)
 
-    // 3. Registries. RouteRegistry.init registers `home` and `settings`.
+    // 3. Registries and router. RouteRegistry.init registers `home` and `settings`.
     let routes = RouteRegistry()
     let sections = SectionRegistry()
-    sections.register(.overview) { HomePlaceholderView() }
-    sections.register(.alerts) { SectionPlaceholderView(.alerts) }
-    sections.register(.estate) { SectionPlaceholderView(.estate) }
-    sections.register(.timeline) { SectionPlaceholderView(.timeline) }
+    let router = Router(store: store, routes: routes)
+    // Registers overview, alerts (with its badge), estate and timeline, the five monitoring routes and the
+    // preferences removal participant.
+    #if DEBUG
+    let monitoring = MonitoringModule.install(store: store, sections: sections, routes: routes, router: router,
+                                              debugTimelinePausedOffset: debug.timelinePausedOffset)
+    #else
+    let monitoring = MonitoringModule.install(store: store, sections: sections, routes: routes, router: router)
+    #endif
     sections.register(.settings) { SettingsRoot() }
     // Later features register their routes and claim connect-link parameters here.
 
-    // 4. Router and its injected hooks. AppShell cannot import Onboarding, so both hooks are closures.
-    let router = Router(store: store, routes: routes)
+    // 4. Router hooks. AppShell cannot import Onboarding, so both hooks are closures.
     router.connectLinkHandler = { [onboarding] link, origin in
       onboarding.presentConnectLink(link, origin: origin)
     }
@@ -94,7 +102,7 @@ final class AppEnvironment {
     }
 
     let env = AppEnvironment(store: store, routes: routes, sections: sections, router: router,
-                             onboarding: onboarding)
+                             onboarding: onboarding, monitoring: monitoring)
     #if DEBUG
     env.debug = debug
     // Every section must be registered; a missing one renders a placeholder in Release.
@@ -124,11 +132,15 @@ final class AppEnvironment {
     #endif
   }
 
-  /// Forwards scene phase changes to the store.
+  /// Forwards scene phase changes to the store, then to Monitoring.
   func scenePhaseChanged(to phase: ScenePhase) {
     switch phase {
-    case .active: store.sceneDidBecomeActive()
-    case .background: store.sceneDidEnterBackground()
+    case .active:
+      store.sceneDidBecomeActive()
+      monitoring.sceneBecameActive()
+    case .background:
+      store.sceneDidEnterBackground()
+      monitoring.sceneEnteredBackground()
     default: break
     }
   }

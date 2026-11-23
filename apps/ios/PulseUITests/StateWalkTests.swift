@@ -3,7 +3,7 @@ import PulseKit
 import PulseMock
 
 /// Walks the app through every connection state by driving the in-process mock, one test per mock condition, and
-/// back to live. States are read from the home's state label and the chrome banner (text and tone, never colour).
+/// back to live. States are read from the chrome's server label and the chrome banner (text and tone, never colour).
 /// Recovery uses the operator retry, so no test waits out a reconnect backoff.
 final class StateWalkTests: XCTestCase {
   override func setUp() {
@@ -26,16 +26,16 @@ final class StateWalkTests: XCTestCase {
   func testNotReadyShowsServerStarting() async throws {
     let harness = try await MockHarness.start(self, condition: .notReady)
     let app = AppLauncher.launch(LaunchConfiguration(mockServers: [harness.primary.baseURL]))
-    let state = homeState(app)
-    XCTAssertTrue(state.waitForExistence(timeout: 15), "the home's connection state is missing")
-    try await expectLabel(state, equals: StateText.serverStarting, timeout: 10)
+    let state = chromeState(app)
+    XCTAssertTrue(state.waitForExistence(timeout: 15), "the chrome's server button is missing")
+    try await expectState(state, StateText.serverStarting, timeout: 10)
     XCTAssertFalse(element(app, Identifiers.chromeBanner(tone: StateText.Tone.danger)).exists,
                    "a not-ready server is shown as failing")
     XCTAssertFalse(element(app, Identifiers.chromeBanner).exists, "the starting state shows a banner")
 
     try await harness.primary.apply(.normal)
     _ = try await harness.primary.emitTick(changing: nil)
-    try await expectLabel(state, equals: StateText.live, timeout: 20)
+    try await expectState(state, StateText.live, timeout: 20)
   }
 
   /// `.silent` after live data: stale (warn) inside the stale window, with the last-updated age; recovers after a
@@ -44,11 +44,11 @@ final class StateWalkTests: XCTestCase {
   func testSilentStreamGoesStaleThenRecovers() async throws {
     let harness = try await MockHarness.start(self)
     let app = try await launchLive(harness)
-    let state = homeState(app)
+    let state = chromeState(app)
 
     let silentAt = ContinuousClock.now
     try await harness.primary.apply(.silent)
-    try await expectLabel(state, equals: StateText.stale, timeout: 25)
+    try await expectState(state, StateText.stale, timeout: 25)
     let elapsed = silentAt.duration(to: .now)
     XCTAssertGreaterThanOrEqual(elapsed, .seconds(9), "stale too early: \(elapsed)")
     XCTAssertLessThanOrEqual(elapsed, .seconds(20), "stale too late: \(elapsed)")
@@ -56,7 +56,7 @@ final class StateWalkTests: XCTestCase {
     XCTAssertTrue(banner.label.contains("Last updated"), "the stale banner shows no age: \(banner.label)")
 
     try await harness.primary.apply(.displaceStream)  // ends the silent stream
-    try await expectLabel(state, equals: StateText.live, timeout: 30)
+    try await expectState(state, StateText.live, timeout: 30)
     XCTAssertTrue(element(app, Identifiers.chromeBanner).waitForNonExistence(timeout: 5), "the banner stayed")
   }
 
@@ -65,10 +65,10 @@ final class StateWalkTests: XCTestCase {
   func testUnreachableThenRecovers() async throws {
     let harness = try await MockHarness.start(self)
     let app = try await launchLive(harness)
-    let state = homeState(app)
+    let state = chromeState(app)
 
     try await harness.primary.apply(.unreachable)
-    try await expectLabel(state, equals: StateText.unreachable, timeout: 40)
+    try await expectState(state, StateText.unreachable, timeout: 40)
     _ = try await expectBanner(app, tone: StateText.Tone.danger,
                                containing: [StateText.unreachableTitle, StateText.unreachableNetworkCause,
                                             StateText.unreachableDownCause])
@@ -83,11 +83,11 @@ final class StateWalkTests: XCTestCase {
   func testUnhealthyShowsReason() async throws {
     let harness = try await MockHarness.start(self)
     let app = try await launchLive(harness)
-    let state = homeState(app)
+    let state = chromeState(app)
 
     try await harness.primary.apply(.unhealthy)
     _ = try await harness.primary.emitTick(changing: [.overview])
-    try await expectLabel(state, equals: StateText.unhealthy, timeout: 10)
+    try await expectState(state, StateText.unhealthy, timeout: 10)
     let banner = try await expectBanner(app, tone: StateText.Tone.danger,
                                         containing: [StateText.unhealthyTitle, StateText.unhealthyBundlePrefix])
     // The mock's bundle-error fixture message.
@@ -135,7 +135,7 @@ final class StateWalkTests: XCTestCase {
   func testDisplacedStreamStaysLiveAndReconnectsAtFloor() async throws {
     let harness = try await MockHarness.start(self)
     let app = try await launchLive(harness)
-    let state = homeState(app)
+    let state = chromeState(app)
 
     harness.clearRecordedRequests()
     let displacedAt = ContinuousClock.now
@@ -144,7 +144,7 @@ final class StateWalkTests: XCTestCase {
     let record = try XCTUnwrap(reconnect, "the app did not reconnect after displacement")
     let gap = displacedAt.duration(to: record.receivedAt)
     XCTAssertGreaterThanOrEqual(gap, .seconds(9), "reconnected before the displacement floor: \(gap)")
-    XCTAssertEqual(state.label, StateText.live, "displacement left live")
+    XCTAssertTrue(state.label.contains(StateText.live), "displacement left live: \(state.label)")
     XCTAssertFalse(element(app, Identifiers.chromeBanner).exists, "displacement shows a banner")
   }
 
@@ -156,9 +156,9 @@ final class StateWalkTests: XCTestCase {
     var configuration = LaunchConfiguration(mockServers: [harness.primary.baseURL])
     configuration.stateOverride = "certificateNotTrusted"
     let app = AppLauncher.launch(configuration)
-    let state = homeState(app)
-    XCTAssertTrue(state.waitForExistence(timeout: 15), "the home's connection state is missing")
-    try await expectLabel(state, equals: StateText.certificate, timeout: 10)
+    let state = chromeState(app)
+    XCTAssertTrue(state.waitForExistence(timeout: 15), "the chrome's server button is missing")
+    try await expectState(state, StateText.certificate, timeout: 10)
     let banner = try await expectBanner(app, tone: StateText.Tone.danger,
                                         containing: [StateText.certificateTitle, "Certificate Trust Settings"])
     let controls = element(app, Identifiers.chromeBanner).buttons.allElementsBoundByIndex.map(\.identifier)
@@ -172,10 +172,10 @@ final class StateWalkTests: XCTestCase {
   private func launchLive(_ harness: MockHarness, file: StaticString = #filePath,
                           line: UInt = #line) async throws -> XCUIApplication {
     let app = AppLauncher.launch(LaunchConfiguration(mockServers: [harness.primary.baseURL]))
-    let state = homeState(app)
-    XCTAssertTrue(state.waitForExistence(timeout: 15), "the home's connection state is missing",
+    let state = chromeState(app)
+    XCTAssertTrue(state.waitForExistence(timeout: 15), "the chrome's server button is missing",
                   file: file, line: line)
-    try await expectLabel(state, equals: StateText.live, timeout: 15, file: file, line: line)
+    try await expectState(state, StateText.live, timeout: 15, file: file, line: line)
     return app
   }
 
@@ -200,7 +200,9 @@ final class StateWalkTests: XCTestCase {
       XCTAssertTrue(gate.staticTexts.allElementsBoundByIndex.contains { $0.label.contains(message) },
                     "the \(section) gate does not say '\(message)'")
     }
-    XCTAssertFalse(homeState(app).exists, "the home's content is built for an incompatible server")
+    for root in [Identifiers.overviewRoot, Identifiers.alertsRoot, Identifiers.estateRoot, Identifiers.timelineRoot] {
+      XCTAssertFalse(element(app, root).exists, "\(root) is built for an incompatible server")
+    }
 
     // Settings and Diagnostics stay usable. The Settings tab still shows the Diagnostics screen the retry used.
     try tab(app, "settings").tap()
@@ -226,7 +228,7 @@ final class StateWalkTests: XCTestCase {
     try await recoverWithBannerRetry(app, harness: harness)
   }
 
-  /// Taps the banner's Retry and waits for live on the home.
+  /// Taps the banner's Retry and waits for live in the chrome with the Overview back.
   ///
   /// The app may reconnect on its own once the mock is healthy again (a network path change brings the retry
   /// forward), and then the banner and its Retry are already gone. That still is recovery to live, so the tap is
@@ -250,9 +252,11 @@ final class StateWalkTests: XCTestCase {
         retry.tap()
       }
     }
-    let state = homeState(app)
-    XCTAssertTrue(state.waitForExistence(timeout: 20), "the home did not come back", file: file, line: line)
-    try await expectLabel(state, equals: StateText.live, timeout: 20, file: file, line: line)
+    let state = chromeState(app)
+    XCTAssertTrue(state.waitForExistence(timeout: 20), "the chrome did not come back", file: file, line: line)
+    try await expectState(state, StateText.live, timeout: 20, file: file, line: line)
+    XCTAssertTrue(element(app, Identifiers.overviewRoot).waitForExistence(timeout: 20),
+                  "the Overview did not come back", file: file, line: line)
     XCTAssertTrue(element(app, Identifiers.chromeBanner).waitForNonExistence(timeout: 5), "the banner stayed",
                   file: file, line: line)
   }
@@ -298,8 +302,17 @@ final class StateWalkTests: XCTestCase {
     app.descendants(matching: .any)[identifier]
   }
 
-  private func homeState(_ app: XCUIApplication) -> XCUIElement {
-    element(app, Identifiers.homeState)
+  /// The chrome's server button, whose label contains the connection-state text.
+  private func chromeState(_ app: XCUIApplication) -> XCUIElement {
+    element(app, Identifiers.chromeServer)
+  }
+
+  /// Waits for `element`'s label to contain `state` (the chrome's label also names the server).
+  @MainActor
+  private func expectState(_ element: XCUIElement, _ state: String, timeout: TimeInterval,
+                           file: StaticString = #filePath, line: UInt = #line) async throws {
+    try await expectAttribute(element, NSPredicate(format: "label CONTAINS %@", state), timeout: timeout,
+                              description: "contain '\(state)'", file: file, line: line)
   }
 
   /// A section's tab-bar button. SwiftUI does not always carry a `Tab`'s identifier onto the tab-bar button, so the
@@ -313,14 +326,6 @@ final class StateWalkTests: XCTestCase {
     XCTAssertTrue(button.waitForExistence(timeout: 5), "no tab for \(section)")
     return button
   }
-}
-
-/// Waits for `element.label == text` through XCTest's predicate polling (no fixed sleep).
-@MainActor
-func expectLabel(_ element: XCUIElement, equals text: String, timeout: TimeInterval,
-                 file: StaticString = #filePath, line: UInt = #line) async throws {
-  try await expectAttribute(element, NSPredicate(format: "label == %@", text), timeout: timeout,
-                            description: "equal '\(text)'", file: file, line: line)
 }
 
 /// Waits until `element` satisfies `predicate`.

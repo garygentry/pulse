@@ -35,7 +35,7 @@ final class RejectionTests: XCTestCase {
     app.buttons[Identifiers.confirmCancel].tap()
     XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "the confirm sheet did not close")
     XCTAssertTrue(app.element(Identifiers.scanViewfinder).waitForExistence(timeout: 5), "Cancel did not return to scanning")
-    XCTAssertFalse(app.element(Identifiers.homeRoot).exists, "a server was saved")
+    XCTAssertFalse(app.element(Identifiers.overviewRoot).exists, "a server was saved")
     XCTAssertFalse(app.tabBars.firstMatch.exists, "the shell is shown, so a server was saved")
   }
 
@@ -126,7 +126,7 @@ final class RejectionTests: XCTestCase {
     XCTAssertEqual(field.value as? String, input, "the entry was not kept for correction", file: file, line: line)
     XCTAssertFalse(app.descendants(matching: .any)[Identifiers.confirmSheet].exists,
                    "a refused entry went on to confirmation", file: file, line: line)
-    XCTAssertFalse(app.descendants(matching: .any)[Identifiers.homeRoot].exists, "a server was saved",
+    XCTAssertFalse(app.descendants(matching: .any)[Identifiers.overviewRoot].exists, "a server was saved",
                    file: file, line: line)
   }
 
@@ -150,7 +150,7 @@ final class RejectionTests: XCTestCase {
     XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the rejection alert did not close", file: file, line: line)
     XCTAssertTrue(app.descendants(matching: .any)[Identifiers.onboardingRoot].waitForExistence(timeout: 5),
                   "onboarding is gone after a rejected link", file: file, line: line)
-    XCTAssertFalse(app.descendants(matching: .any)[Identifiers.homeRoot].exists, "a server was saved",
+    XCTAssertFalse(app.descendants(matching: .any)[Identifiers.overviewRoot].exists, "a server was saved",
                    file: file, line: line)
   }
 

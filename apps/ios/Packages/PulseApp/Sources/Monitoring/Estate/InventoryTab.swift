@@ -88,7 +88,8 @@ struct InventoryTab: View {
     }
     .scrollPosition(id: $anchor)
     .searchable(text: $session.estateSearch, placement: .navigationBarDrawer(displayMode: .always),
-                prompt: Text(MonitoringStrings.inventorySearchPrompt))
+                prompt: Text(dynamicTypeSize.isAccessibilitySize ? MonitoringStrings.inventorySearchPromptShort
+                                                                  : MonitoringStrings.inventorySearchPrompt))
     .refreshable { await session.estate.refresh() }
     .task(id: key) {
       let key = self.key
