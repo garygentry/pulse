@@ -105,6 +105,40 @@ extension WebParityTests {
   }
 
   /// `args.window` (epoch seconds) as a `DateInterval`.
+  /// The app's Timeline route keys (`range`, `sel`) are a subset of the web's; the app uses no `end`/`zoom`.
+  /// `outside` cases equal `TimelineWindow.outsideHistory(now:)` (epoch-second arguments).
+  @Test(arguments: ParityCorpus.cases("timelineRoutes"))
+  func timelineRoutes(_ c: ParityCase) throws {
+    if c.id == "keys" {
+      let keys = try c.expected.decode([String: String].self)
+      for key in ["range", "sel"] {
+        #expect(keys[key] == key, "\(c) key \(key)")
+      }
+      return
+    }
+    let rangeRaw = try #require(c.args["range"]).decode(String.self)
+    let range = try #require(RangeID(rawValue: rangeRaw))
+    let now = Date(timeIntervalSince1970: try #require(c.args["now"]).decode(Double.self))
+    let endSeconds = try #require(c.args["end"]).decode(Double?.self)
+    let window = TimelineWindow(range: range, end: endSeconds.map(Date.init(timeIntervalSince1970:)))
+    let expected = try #require(c.expected["outside"]).decode(Bool.self)
+    let outside = window.outsideHistory(now: now)
+    #expect(outside == expected, "\(c)")
+  }
+
+  /// Only the `rangeMs` case for now: the lane-matching cases are added with the alert-lane matching port, which
+  /// also removes `alertLanes` from `ParityCorpus.pendingAreas`.
+  @Test(arguments: ParityCorpus.cases("alertLanes").filter { $0.id == "rangeMs" })
+  func alertLanes(_ c: ParityCase) throws {
+    let expected = try c.expected.decode([String: Int64].self)
+    #expect(Set(expected.keys) == Set(RangeID.allCases.map(\.rawValue)), "\(c)")
+    for range in RangeID.allCases {
+      let duration = TimelineWindow.duration(of: range)
+      let expectedMs = try #require(expected[range.rawValue])
+      #expect(duration == .milliseconds(expectedMs), "\(c) \(range.rawValue)")
+    }
+  }
+
   static func window(_ args: ParityJSON) throws -> DateInterval {
     let window = try #require(args["window"])
     let start = try #require(window["start"]).decode(Double.self)

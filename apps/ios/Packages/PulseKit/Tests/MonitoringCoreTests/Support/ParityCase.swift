@@ -135,7 +135,7 @@ enum ParityCorpus {
     "alertLanes",
     "alertRoutes", "safeLinks",
     "swimHref",
-    "timelineRoutes", "historyErrors", "chartValue",
+    "historyErrors", "chartValue",
   ]
 }
 
