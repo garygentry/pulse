@@ -154,6 +154,35 @@ They are read only in Debug builds; the Release build does not compile the parse
 | `-PulseStubCameraPermission` | `notDetermined`, `authorized`, `denied`, `restricted`, `unavailable` | The camera permission the stub scanner reports (default `authorized`) |
 | `-PulseResetState` | none | Removes every saved server before the first load |
 
+## Deep links
+
+Pulse opens `pulse://open/<path>?<params>` links. Add `server=<server-id>` to name a saved server. A link for another
+server asks before switching, unless you raised it inside the app, and a malformed link shows "Couldn't open link"
+and lands on Overview. Values are percent-encoded. Facet lists are comma-separated. Keys the app does not use are
+ignored.
+
+| Path | Parameters | Opens |
+|---|---|---|
+| `alert` | `fp`: 16 lowercase hex characters (required) | Alert detail over Alerts |
+| `target` | `kind`: `host` or `service`; `id`: the drilldown id, 1–512 bytes (both required) | Target detail over Estate |
+| `alerts` | `tab`: `firing` (default), `catalog`, `silences`; `sev`, `state`, `group`, `hs`, `family`, `ack` (`acked`, `unacked`): comma lists; `target`: a drilldown id | The Alerts tab with exactly these filters |
+| `estate` | `tab`: `inventory` (default), `coverage`, `findings` | The Estate tab |
+| `timeline` | `range`: `1h`, `6h`, `24h` (default), `7d`; `sel`: a lane ref such as `host:web01` | The Timeline, live, with that lane highlighted |
+
+Examples:
+
+    pulse://open/alert?fp=0123456789abcdef
+    pulse://open/target?kind=service&id=svc:web01/nginx
+    pulse://open/alerts?tab=firing&sev=critical,warning&hs=host:web01
+    pulse://open/timeline?range=6h&sel=host:web01&server=<server-id>
+
+An alert or target that no longer exists opens its "no longer active" or "not in the current estate" state. A list
+link replaces that tab's filters, so a link with no filters clears them.
+
+A list link for another server keeps its tab, filters, range and selection for 10 seconds while you confirm the
+switch. If you confirm later than that, Pulse opens the section without them. If you decline and then switch to that
+server yourself within 10 seconds, the link's filters still apply.
+
 ## Screenshots
 
 ```sh

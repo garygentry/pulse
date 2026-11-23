@@ -14,6 +14,7 @@ public struct AlertsRoot: View {
       AlertsScreen(session: session)
     }
     .accessibilityIdentifier("alerts.root")
+    .monitoringDestinations()
   }
 }
 
@@ -21,7 +22,10 @@ public struct AlertsRoot: View {
 /// pops and live updates, and reset with a new session.
 struct AlertsScreen: View {
   @Bindable var session: MonitoringSession
+  @Environment(MonitoringCoordinator.self) private var coordinator
   @State private var showsFacets = false
+  /// Filters a route applied before the first alerts value; their `target` alias resolves when the value arrives.
+  @State private var aliasPendingFilters: FacetSelection?
   @State private var announcer = LiveAnnouncer(section: .alerts)
 
   var body: some View {
@@ -64,6 +68,14 @@ struct AlertsScreen: View {
     }
     .sheet(isPresented: $showsFacets) {
       FacetSheet(payload: session.alerts.value, selection: $session.alertFilters)
+    }
+    .monitoringRouteIntents(.alerts, session: session, inbox: coordinator.inbox) { intent, session in
+      aliasPendingFilters = RouteIntentApplication.applyAlerts(intent, to: session)
+    }
+    .onChange(of: session.alerts.value != nil) { _, hasValue in
+      guard hasValue, let applied = aliasPendingFilters else { return }
+      aliasPendingFilters = nil
+      RouteIntentApplication.resolveDeferredAlias(applied, in: session)
     }
     .task { session.alerts.ensureStarted() }
     .onAppear {

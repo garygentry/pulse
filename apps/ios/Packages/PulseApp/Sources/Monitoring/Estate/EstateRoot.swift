@@ -12,13 +12,19 @@ public struct EstateRoot: View {
   public init() {}
 
   public var body: some View {
-    if let session = coordinator.session {
-      // A new server gives a new identity, so search expansion, sheets and scroll anchors start clean.
-      EstateContent(session: session)
-        .id(session.server.id)
-    } else {
-      StateView.loading
+    Group {
+      if let session = coordinator.session {
+        // A new server gives a new identity, so search expansion, sheets and scroll anchors start clean.
+        EstateContent(session: session)
+          .id(session.server.id)
+      } else {
+        StateView.loading
+      }
     }
+    .monitoringRouteIntents(.estate, session: coordinator.session, inbox: coordinator.inbox) { intent, session in
+      RouteIntentApplication.applyEstate(intent, to: session)
+    }
+    .monitoringDestinations()
   }
 }
 

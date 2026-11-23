@@ -1,4 +1,5 @@
 import AppShell
+import ConnectionStore
 import MonitoringCore
 import PulseKit
 import SwiftUI
@@ -49,6 +50,7 @@ struct TargetDetailContent: View {
   let key: TargetKey
   let session: MonitoringSession
   @Environment(Router.self) private var router
+  @Environment(ConnectionStore.self) private var store
   @Environment(\.dismiss) private var dismiss
   @State private var collapsed: Set<TargetDetailSection> = []
   @State private var visibleLoaders: [String: HistoryLoader] = [:]
@@ -129,10 +131,9 @@ struct TargetDetailContent: View {
             })
   }
 
-  /// The Firing list filtered to this target, through the `alerts` route.
+  /// The Firing list filtered to this target, through the `alerts` route; a no-op once the server changed.
   private func showInAlerts() {
-    router.open(path: "alerts", server: session.server.id, params: Self.showInAlertsParams(key),
-                origin: .inApp(operatorInitiated: true))
+    MonitoringJump.open(MonitoringJump.firing(for: key), session: session, store: store, router: router)
   }
 
   /// Pull to refresh: overview, estate and timeline concurrently, then every chart on screen.
@@ -186,8 +187,7 @@ struct TargetDetailContent: View {
 
   /// The `alerts` route parameters for the Firing tab filtered to this target's host/service value.
   static func showInAlertsParams(_ key: TargetKey) -> [String: String] {
-    MonitoringRouteGrammar.encode(.alerts(tab: .firing, filters: FacetSelection(values: [.hostService: [key.id]])))
-      .params
+    MonitoringRouteGrammar.encode(MonitoringJump.firing(for: key)).params
   }
 
   /// A section header, suffixed "(last seen)" for remembered content.

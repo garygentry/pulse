@@ -1,4 +1,5 @@
 import AppShell
+import ConnectionStore
 import Foundation
 import MonitoringCore
 import PulseKit
@@ -13,13 +14,16 @@ public struct TimelineRoot: View {
   public init() {}
 
   public var body: some View {
-    if let session = coordinator.session {
-      // A new server gives a new identity, so expansion, pause controls and pushes start clean.
-      TimelineContent(session: session)
-        .id(session.server.id)
-    } else {
-      StateView.loading
+    Group {
+      if let session = coordinator.session {
+        // A new server gives a new identity, so expansion, pause controls and pushes start clean.
+        TimelineContent(session: session, inbox: coordinator.inbox)
+          .id(session.server.id)
+      } else {
+        StateView.loading
+      }
     }
+    .monitoringDestinations()
   }
 }
 
@@ -80,12 +84,17 @@ final class LaneEvidenceCache {
 /// The Timeline for one session.
 struct TimelineContent: View {
   @Bindable var session: MonitoringSession
+  let inbox: MonitoringRouteInbox
   @Environment(Router.self) private var router
+  @Environment(ConnectionStore.self) private var store
   @State private var loaders: TimelineLoaders
   @State private var expanded: Set<LaneKey> = []
   @State private var domainsExpanded = false
-  /// An alert opened from a swimlane interval; consumed by the destination the navigation wiring adds.
+  /// An alert opened from a swimlane interval, pushed in place on the Timeline stack.
   @State private var pushed: MonitoringDestination?
+  /// The lane a route selected, outlined for a moment after it is scrolled into view.
+  @State private var highlightedLane: LaneKey?
+  @AccessibilityFocusState private var focusedLane: LaneKey?
   @State private var derivation = HeldDerivation<LaneTreeKey, TimelineDerived>()
   @State private var hostOrder = HostOrderMemo()
   @State private var orderedHosts: (inputs: HostOrderInputs, hosts: [LaneNode])?
@@ -95,8 +104,9 @@ struct TimelineContent: View {
   /// The live window's end, advanced every minute.
   @State private var now: Date
 
-  init(session: MonitoringSession) {
+  init(session: MonitoringSession, inbox: MonitoringRouteInbox) {
     self.session = session
+    self.inbox = inbox
     _loaders = State(initialValue: TimelineLoaders(session: session))
     _now = State(initialValue: session.wallClock())
   }
@@ -110,17 +120,38 @@ struct TimelineContent: View {
     return LaneTreeKey(overview: overview, timeline: timeline)
   }
 
+  /// A route selection becomes showable when the selection or the lane tree changes.
+  private struct SelectionTrigger: Equatable {
+    let selection: String?
+    let tree: LaneTree?
+  }
+
   var body: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-        Section {
-          content
-        } header: {
-          TimelineToolbar(session: session, onPause: pause, onResume: resume)
+    ScrollViewReader { proxy in
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+          Section {
+            content
+          } header: {
+            TimelineToolbar(session: session, onPause: pause, onResume: resume)
+          }
         }
       }
+      .refreshable { await refreshAll() }
+      .onChange(of: SelectionTrigger(selection: session.timelineSelection, tree: derivation.value?.tree),
+                initial: true) {
+        showSelection(proxy)
+      }
     }
-    .refreshable { await refreshAll() }
+    .monitoringRouteIntents(.timeline, session: session, inbox: inbox) { intent, session in
+      if RouteIntentApplication.applyTimeline(intent, to: session) { loaders.resume() }
+    }
+    .navigationDestination(item: $pushed) { MonitoringDestinationView($0) }
+    .task(id: highlightedLane) {
+      guard highlightedLane != nil else { return }
+      try? await Task.sleep(for: .seconds(2))
+      if !Task.isCancelled { highlightedLane = nil }
+    }
     .task(id: treeKey) {
       guard let key = treeKey else { return }
       await derivation.derive(key, current: { [session] in
@@ -214,7 +245,9 @@ struct TimelineContent: View {
     return LaneRow(subject: .target(host, LaneTree.destination(host)),
                    evidence: evidence(host, expanded: isExpanded, window: window, noData: noData),
                    window: window, range: session.timelineRange, clock: session.clock, status: host.status, level: 1,
-                   disclosure: disclosure, identifier: "timeline.lane.host.\(index)")
+                   disclosure: disclosure, identifier: "timeline.lane.host.\(index)",
+                   highlighted: highlightedLane == host.id)
+      .accessibilityFocused($focusedLane, equals: host.id)
       .id(host.id)
   }
 
@@ -225,7 +258,9 @@ struct TimelineContent: View {
                    evidence: evidence(service, expanded: false, window: window, noData: noData), window: window,
                    range: session.timelineRange, clock: session.clock, status: service.status, level: 2,
                    checkHistoryUnavailable: derived.noCheckHistory.contains(service.id),
-                   identifier: "timeline.lane.service.\(host).\(index)")
+                   identifier: "timeline.lane.service.\(host).\(index)",
+                   highlighted: highlightedLane == service.id)
+      .accessibilityFocused($focusedLane, equals: service.id)
       .id(service.id)
       .onAppear { if available { for endpoint in service.endpoints { loaders.show(checkSpec(endpoint)) } } }
       .onDisappear { for endpoint in service.endpoints { loaders.hide(checkSpec(endpoint)) } }
@@ -394,9 +429,23 @@ struct TimelineContent: View {
     case .alertDetail(let fingerprint):
       pushed = .alert(fingerprint: fingerprint)
     case .firing(let selection):
-      let route = MonitoringRouteGrammar.encode(.alerts(tab: .firing, filters: selection))
-      router.open(path: route.path, server: session.server.id, params: route.params,
-                  origin: .inApp(operatorInitiated: true))
+      MonitoringJump.open(.alerts(tab: .firing, filters: selection), session: session, store: store, router: router)
+    }
+  }
+
+  /// Shows the lane a route selected: expands its host, scrolls to it, moves VoiceOver focus and outlines it, then
+  /// clears the selection. Waits while the tree is not known; a selection naming no lane is dropped silently.
+  private func showSelection(_ proxy: ScrollViewProxy) {
+    guard let selected = session.timelineSelection, let tree = derivation.value?.tree else { return }
+    session.timelineSelection = nil
+    guard let match = RouteIntentApplication.resolveSelection(selected, in: tree) else { return }
+    if let parent = match.parent { expanded.insert(parent) }
+    highlightedLane = match.lane
+    Task { @MainActor in
+      // One turn so an expanded host's services are in the stack before scrolling.
+      await Task.yield()
+      withAnimation { proxy.scrollTo(match.lane, anchor: .center) }
+      focusedLane = match.lane
     }
   }
 

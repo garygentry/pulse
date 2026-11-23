@@ -15,6 +15,7 @@ public struct OverviewRoot: View {
       OverviewScreen(session: session)
     }
     .accessibilityIdentifier("overview.root")
+    .monitoringDestinations()
   }
 }
 
