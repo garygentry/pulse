@@ -37,14 +37,12 @@ public enum MonitoringModule {
   }
 
   /// Registers the four section roots; Alerts carries the tab badge, which follows the session's Overview firing
-  /// count. Sections still showing `SectionPlaceholderView` get their screens as those land.
+  /// count.
   static func registerSections(in sections: SectionRegistry, coordinator: MonitoringCoordinator) {
     sections.register(.overview) { overviewRoot() }
     sections.register(.alerts, badge: { [coordinator] in coordinator.session?.badgeCount }) { alertsRoot() }
     sections.register(.estate) { estateRoot() }
-    sections.register(.timeline) {
-      MonitoringHost(section: .timeline) { _ in SectionPlaceholderView(.timeline) }
-    }
+    sections.register(.timeline) { timelineRoot() }
   }
 
   /// The registered Alerts root.
@@ -55,6 +53,11 @@ public enum MonitoringModule {
   /// The registered Estate root.
   static func estateRoot() -> some View {
     MonitoringHost(section: .estate) { _ in EstateRoot() }
+  }
+
+  /// The registered Timeline root.
+  static func timelineRoot() -> some View {
+    MonitoringHost(section: .timeline) { _ in TimelineRoot() }
   }
 
   /// The registered Overview root.

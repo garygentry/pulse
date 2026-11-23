@@ -42,3 +42,12 @@ enum MonitoringA11y {
 
   private static func string(_ resource: LocalizedStringResource) -> String { String(localized: resource) }
 }
+
+extension MonitoringA11y {
+  /// A swimlane interval: "<alertname> — <target> — <start> → <end>" in estate time.
+  static func swimIntervalText(_ interval: SwimInterval, tree: LaneTree?, clock: EstateClock) -> String {
+    let parts = SeverityRows.describe(interval, tree: tree)
+    return String(localized: MonitoringStrings.swimInterval(parts.alertname, parts.target, clock.format(parts.start),
+                                                            clock.format(parts.end)))
+  }
+}

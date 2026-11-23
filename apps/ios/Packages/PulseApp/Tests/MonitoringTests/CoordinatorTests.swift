@@ -402,4 +402,12 @@ struct CoordinatorTests {
     #expect(sections.isRegistered(.estate))
     #expect(String(describing: type(of: MonitoringModule.estateRoot())).contains("EstateRoot"))
   }
+
+  @Test func timelineRootRegistered() {
+    let sections = SectionRegistry()
+    let h = CoordinatorHarness(reader: nil)
+    MonitoringModule.registerSections(in: sections, coordinator: h.coordinator)
+    #expect(sections.isRegistered(.timeline))
+    #expect(String(describing: type(of: MonitoringModule.timelineRoot())).contains("TimelineRoot"))
+  }
 }

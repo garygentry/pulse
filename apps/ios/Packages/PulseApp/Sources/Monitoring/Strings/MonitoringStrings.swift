@@ -1638,3 +1638,206 @@ extension MonitoringStrings {
                             comment: "The suggested fix of a finding. The argument is server text.")
   }
 }
+
+// MARK: Timeline
+
+extension MonitoringStrings {
+  /// The toolbar's live state while live.
+  static var timelineLive: LocalizedStringResource {
+    LocalizedStringResource("timeline.liveLabel", defaultValue: "Live", bundle: bundle,
+                            comment: "Timeline live-state label while following now. Pinned web copy.")
+  }
+  /// The toolbar's live state while paused.
+  static func timelineShowingUntil(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.showingUntil %@", defaultValue: "Showing until \(time)", bundle: bundle,
+                            comment: "Timeline live-state label while paused. The argument is an estate time. Pinned web copy.")
+  }
+  /// The live-state element's spoken value while live.
+  static var timelineStateValueLive: LocalizedStringResource {
+    LocalizedStringResource("timeline.liveState.valueLive", defaultValue: "live", bundle: bundle,
+                            comment: "VoiceOver value of the Timeline live-state label while live.")
+  }
+  /// The live-state element's spoken value while paused.
+  static var timelineStateValuePaused: LocalizedStringResource {
+    LocalizedStringResource("timeline.liveState.valuePaused", defaultValue: "paused", bundle: bundle,
+                            comment: "VoiceOver value of the Timeline live-state label while paused.")
+  }
+  /// The pause button while live.
+  static var timelinePause: LocalizedStringResource {
+    LocalizedStringResource("timeline.pause", defaultValue: "Pause", bundle: bundle,
+                            comment: "Timeline button that freezes the window. Pinned web copy.")
+  }
+  /// The pause button while paused.
+  static var timelineResume: LocalizedStringResource {
+    LocalizedStringResource("timeline.resume", defaultValue: "Paused — resume live", bundle: bundle,
+                            comment: "Timeline button that resumes following now. Pinned web copy.")
+  }
+  /// Announced when the Timeline pauses.
+  static var timelinePausedAnnouncement: LocalizedStringResource {
+    LocalizedStringResource("timeline.paused.announce", defaultValue: "Live updates paused", bundle: bundle,
+                            comment: "VoiceOver announcement when the Timeline pauses. Pinned web copy.")
+  }
+  /// Announced when the Timeline resumes.
+  static var timelineResumedAnnouncement: LocalizedStringResource {
+    LocalizedStringResource("timeline.resumed.announce", defaultValue: "Live updates resumed", bundle: bundle,
+                            comment: "VoiceOver announcement when the Timeline resumes live.")
+  }
+  /// "Times in <zone>".
+  static func timelineTimesIn(_ zone: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.timesIn %@", defaultValue: "Times in \(zone)", bundle: bundle,
+                            comment: "Timeline note naming the estate time zone. Pinned web copy.")
+  }
+  /// The Timeline range picker's label.
+  static var timelineRangeLabel: LocalizedStringResource {
+    LocalizedStringResource("timeline.range.label", defaultValue: "Time range", bundle: bundle,
+                            comment: "Label of the Timeline range picker.")
+  }
+  /// "Domains (N)".
+  static func timelineDomains(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.domains %lld", defaultValue: "Domains (\(count))", bundle: bundle,
+                            comment: "Timeline group header for DNS-domain check lanes. The argument is the count.")
+  }
+  /// The partial-evidence note on a lane.
+  static var timelinePartialEvidence: LocalizedStringResource {
+    LocalizedStringResource("timeline.partialEvidence", defaultValue: "partial evidence", bundle: bundle,
+                            comment: "Note on a timeline lane drawn from incomplete evidence. Pinned web copy.")
+  }
+  /// Why a lane's evidence is partial.
+  static func timelinePartial(_ reason: PartialReason, since: String?) -> LocalizedStringResource {
+    switch reason {
+    case .notLoaded:
+      LocalizedStringResource("timeline.partial.notLoaded", defaultValue: "not loaded", bundle: bundle,
+                              comment: "Partial-evidence reason: check history not loaded. Pinned web copy.")
+    case .loading:
+      LocalizedStringResource("timeline.partial.loading", defaultValue: "loading", bundle: bundle,
+                              comment: "Partial-evidence reason: check history loading. Pinned web copy.")
+    case .evidenceUnavailable:
+      LocalizedStringResource("timeline.partial.evidenceUnavailable", defaultValue: "evidence unavailable",
+                              bundle: bundle, comment: "Partial-evidence reason: check history failed. Pinned web copy.")
+    case .coverageLimited:
+      timelineCoverageLimited(since ?? EstateClock.unparseable)
+    }
+  }
+  /// "check history covers only since <time>".
+  static func timelineCoverageLimited(_ since: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.partial.coverageLimited %@",
+                            defaultValue: "check history covers only since \(since)", bundle: bundle,
+                            comment: "Partial-evidence reason. The argument is an estate time. Pinned web copy.")
+  }
+  /// A lane segment with no evidence.
+  static var timelineNoData: LocalizedStringResource {
+    LocalizedStringResource("timeline.noData", defaultValue: "no data", bundle: bundle,
+                            comment: "A timeline time span with no evidence. Pinned web copy.")
+  }
+  /// A service whose checks have no history.
+  static var timelineCheckHistoryUnavailable: LocalizedStringResource {
+    LocalizedStringResource("timeline.checkHistoryUnavailable", defaultValue: "check history not available",
+                            bundle: bundle, comment: "Note on a service lane whose checks keep no history. Pinned web copy.")
+  }
+  /// A lane whose target does not keep the selected range.
+  static var timelineRangeNotAvailable: LocalizedStringResource {
+    LocalizedStringResource("timeline.rangeNotAvailable", defaultValue: "Not available at this range", bundle: bundle,
+                            comment: "Shown instead of a lane plot when the target does not keep the selected range.")
+  }
+  /// The swimlane heading.
+  static var timelineAlertHistory: LocalizedStringResource {
+    LocalizedStringResource("timeline.alertHistory", defaultValue: "Alert history", bundle: bundle,
+                            comment: "Heading of the Timeline alert-history swimlane.")
+  }
+  /// A swimlane row's heading.
+  static func swimRow(_ severity: SeverityKey) -> LocalizedStringResource {
+    switch severity {
+    case .critical:
+      LocalizedStringResource("timeline.swim.critical", defaultValue: "Critical", bundle: bundle,
+                              comment: "Swimlane row heading. Pinned web copy.")
+    case .warning:
+      LocalizedStringResource("timeline.swim.warning", defaultValue: "Warning", bundle: bundle,
+                              comment: "Swimlane row heading. Pinned web copy.")
+    case .info:
+      LocalizedStringResource("timeline.swim.infoRow", defaultValue: "Info", bundle: bundle,
+                              comment: "Swimlane row heading. Pinned web copy.")
+    case .unknown:
+      LocalizedStringResource("timeline.swim.unknown", defaultValue: "Unknown severity", bundle: bundle,
+                              comment: "Swimlane row heading for severities outside the contract. Pinned web copy.")
+    }
+  }
+  /// "+k overlapping" at the end of the last sub-lane.
+  static func swimOverlapping(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.swim.overlapping %lld", defaultValue: "+\(count) overlapping", bundle: bundle,
+                            comment: "Swimlane badge: intervals not drawn because the sub-lanes are full. Pinned web copy.")
+  }
+  /// The legend entry for unmatched intervals.
+  static var swimUnmatched: LocalizedStringResource {
+    LocalizedStringResource("timeline.swim.unmatched", defaultValue: "unmatched target", bundle: bundle,
+                            comment: "Swimlane legend: an interval whose target is not in the estate. Pinned web copy.")
+  }
+  /// A swimlane row with nothing in the window.
+  static var swimNoneInWindow: LocalizedStringResource {
+    LocalizedStringResource("timeline.swim.noneInWindow", defaultValue: "No alerts in the window", bundle: bundle,
+                            comment: "VoiceOver value of a swimlane row with no intervals in the window.")
+  }
+  /// "<row heading>, <status>" for a swimlane row.
+  static func swimRowLabel(_ row: String, _ status: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.swim.rowLabel %1$@ %2$@", defaultValue: "\(row), \(status)", bundle: bundle,
+                            comment: "VoiceOver label of a swimlane row. Arguments: row heading, status label.")
+  }
+  /// "<alertname> — <target> — <start> → <end>".
+  static func swimInterval(_ alertname: String, _ target: String, _ start: String,
+                           _ end: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.swim.interval %1$@ %2$@ %3$@ %4$@",
+                            defaultValue: "\(alertname) — \(target) — \(start) → \(end)", bundle: bundle,
+                            comment: "A swimlane interval. Arguments: alert name, target, start and end times. Pinned web copy.")
+  }
+  /// "No problems in the last <range>".
+  static func laneNoProblems(_ range: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.noProblems %@", defaultValue: "No problems in the last \(range)",
+                            bundle: bundle, comment: "VoiceOver value of a healthy lane. The argument is a spoken range.")
+  }
+  /// The lane VoiceOver hint for lanes that do not open anything.
+  static var laneAdjustHint: LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.adjustHint", defaultValue: "Swipe up or down to step through the lane",
+                            bundle: bundle, comment: "VoiceOver hint on a timeline lane.")
+  }
+  /// "<name>, <status>".
+  static func laneLabel(_ name: String, _ status: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.label %1$@ %2$@", defaultValue: "\(name), \(status)", bundle: bundle,
+                            comment: "VoiceOver label of a lane. Arguments: lane name, status label.")
+  }
+  /// "<name>, <status>, partial evidence".
+  static func laneLabelPartial(_ name: String, _ status: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.labelPartial %1$@ %2$@", defaultValue: "\(name), \(status), partial evidence",
+                            bundle: bundle, comment: "VoiceOver label of a lane with partial evidence. Arguments: name, status.")
+  }
+  /// One problem interval in a lane summary: "<status> <start> to <end>".
+  static func laneInterval(_ status: String, _ start: String, _ end: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.interval %1$@ %2$@ %3$@", defaultValue: "\(status) \(start) to \(end)",
+                            bundle: bundle, comment: "One problem interval in a lane's VoiceOver value. Arguments: status, start, end.")
+  }
+  /// "and N more" after the listed intervals.
+  static func laneAndMore(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.andMore %lld", defaultValue: "and \(count) more", bundle: bundle,
+                            comment: "Ends a lane summary that lists only the first intervals. The argument is the rest.")
+  }
+  /// One adjustable step: "<status> from <start> to <end>".
+  static func laneStep(_ status: String, _ start: String, _ end: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.step %1$@ %2$@ %3$@", defaultValue: "\(status) from \(start) to \(end)",
+                            bundle: bundle, comment: "VoiceOver value of one lane segment. Arguments: status, start, end.")
+  }
+  /// One adjustable step with alerts: "<status> from <start> to <end>: <names>".
+  static func laneStepNames(_ status: String, _ start: String, _ end: String,
+                            _ names: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.stepNames %1$@ %2$@ %3$@ %4$@",
+                            defaultValue: "\(status) from \(start) to \(end): \(names)", bundle: bundle,
+                            comment: "VoiceOver value of one lane segment. Arguments: status, start, end, alert names.")
+  }
+  /// The scrub readout: "<status> at <time>".
+  static func laneReadout(_ status: String, _ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.readout %1$@ %2$@", defaultValue: "\(status) at \(time)", bundle: bundle,
+                            comment: "Lane scrub readout. Arguments: status, estate time.")
+  }
+  /// The scrub readout with alerts: "<status>: <names> at <time>".
+  static func laneReadoutNames(_ status: String, _ names: String, _ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("timeline.lane.readoutNames %1$@ %2$@ %3$@", defaultValue: "\(status): \(names) at \(time)",
+                            bundle: bundle, comment: "Lane scrub readout. Arguments: status, alert names, estate time.")
+  }
+}

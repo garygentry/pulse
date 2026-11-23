@@ -133,6 +133,40 @@ struct ChartPreparationOrderingTests {
   }
 }
 
+extension ChartPreparationOrderingTests {
+  @Test func heldLaneTreeDerivationDiscarded() async throws {
+    let timeline = try TestPayloads.timeline()
+    let older = LaneTreeKey(overview: try TestPayloads.overview(), timeline: timeline)
+    let newer = LaneTreeKey(overview: try TestPayloads.overview("empty"), timeline: timeline)
+    #expect(older != newer)
+    let derivation = HeldDerivation<LaneTreeKey, TimelineDerived>()
+    let current = CurrentLaneTreeKey(older)
+    let gate = PreparationGate()
+    let first = Task {
+      await derivation.derive(older, current: { current.value }) { input in
+        await gate.wait()
+        return TimelineDerived.make(input)
+      }
+    }
+    #expect(await settle { await gate.started })
+    current.value = newer
+    await derivation.derive(newer, current: { current.value }) { TimelineDerived.make($0) }
+    #expect(derivation.key == newer)
+    await gate.release()
+    await first.value
+    #expect(derivation.key == newer)
+    #expect(derivation.value == TimelineDerived.make(newer))
+    #expect(derivation.value != TimelineDerived.make(older))
+  }
+}
+
+/// The current lane-tree key as the Timeline sees it.
+@MainActor
+private final class CurrentLaneTreeKey {
+  var value: LaneTreeKey?
+  init(_ value: LaneTreeKey?) { self.value = value }
+}
+
 /// The current inventory key as the tab sees it.
 @MainActor
 private final class CurrentKey {

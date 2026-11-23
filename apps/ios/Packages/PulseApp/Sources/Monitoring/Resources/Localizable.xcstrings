@@ -4033,6 +4033,42 @@
         }
       }
     },
+    "timeline.alertHistory" : {
+      "comment" : "Heading of the Timeline alert-history swimlane.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert history"
+          }
+        }
+      }
+    },
+    "timeline.checkHistoryUnavailable" : {
+      "comment" : "Note on a service lane whose checks keep no history. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "check history not available"
+          }
+        }
+      }
+    },
+    "timeline.domains %lld" : {
+      "comment" : "Timeline group header for DNS-domain check lanes. The argument is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domains (%lld)"
+          }
+        }
+      }
+    },
     "timeline.empty" : {
       "comment" : "Empty Timeline title.",
       "extractionState" : "manual",
@@ -4045,6 +4081,174 @@
         }
       }
     },
+    "timeline.lane.adjustHint" : {
+      "comment" : "VoiceOver hint on a timeline lane.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe up or down to step through the lane"
+          }
+        }
+      }
+    },
+    "timeline.lane.andMore %lld" : {
+      "comment" : "Ends a lane summary that lists only the first intervals. The argument is the rest.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %lld more"
+          }
+        }
+      }
+    },
+    "timeline.lane.interval %1$@ %2$@ %3$@" : {
+      "comment" : "One problem interval in a lane's VoiceOver value. Arguments: status, start, end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ to %3$@"
+          }
+        }
+      }
+    },
+    "timeline.lane.label %1$@ %2$@" : {
+      "comment" : "VoiceOver label of a lane. Arguments: lane name, status label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "timeline.lane.labelPartial %1$@ %2$@" : {
+      "comment" : "VoiceOver label of a lane with partial evidence. Arguments: name, status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, partial evidence"
+          }
+        }
+      }
+    },
+    "timeline.lane.noProblems %@" : {
+      "comment" : "VoiceOver value of a healthy lane. The argument is a spoken range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No problems in the last %@"
+          }
+        }
+      }
+    },
+    "timeline.lane.readout %1$@ %2$@" : {
+      "comment" : "Lane scrub readout. Arguments: status, estate time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "timeline.lane.readoutNames %1$@ %2$@ %3$@" : {
+      "comment" : "Lane scrub readout. Arguments: status, alert names, estate time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ at %3$@"
+          }
+        }
+      }
+    },
+    "timeline.lane.step %1$@ %2$@ %3$@" : {
+      "comment" : "VoiceOver value of one lane segment. Arguments: status, start, end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ from %2$@ to %3$@"
+          }
+        }
+      }
+    },
+    "timeline.lane.stepNames %1$@ %2$@ %3$@ %4$@" : {
+      "comment" : "VoiceOver value of one lane segment. Arguments: status, start, end, alert names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ from %2$@ to %3$@: %4$@"
+          }
+        }
+      }
+    },
+    "timeline.liveLabel" : {
+      "comment" : "Timeline live-state label while following now. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
+    },
+    "timeline.liveState.valueLive" : {
+      "comment" : "VoiceOver value of the Timeline live-state label while live.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "live"
+          }
+        }
+      }
+    },
+    "timeline.liveState.valuePaused" : {
+      "comment" : "VoiceOver value of the Timeline live-state label while paused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "paused"
+          }
+        }
+      }
+    },
+    "timeline.noData" : {
+      "comment" : "A timeline time span with no evidence. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no data"
+          }
+        }
+      }
+    },
     "timeline.outOfHistory %@" : {
       "comment" : "Timeline notice. The argument is a range such as 24h. Pinned web copy.",
       "extractionState" : "manual",
@@ -4053,6 +4257,270 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "History is only available for the latest %@; the paused window is older"
+          }
+        }
+      }
+    },
+    "timeline.partial.coverageLimited %@" : {
+      "comment" : "Partial-evidence reason. The argument is an estate time. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "check history covers only since %@"
+          }
+        }
+      }
+    },
+    "timeline.partial.evidenceUnavailable" : {
+      "comment" : "Partial-evidence reason: check history failed. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "evidence unavailable"
+          }
+        }
+      }
+    },
+    "timeline.partial.loading" : {
+      "comment" : "Partial-evidence reason: check history loading. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "loading"
+          }
+        }
+      }
+    },
+    "timeline.partial.notLoaded" : {
+      "comment" : "Partial-evidence reason: check history not loaded. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not loaded"
+          }
+        }
+      }
+    },
+    "timeline.partialEvidence" : {
+      "comment" : "Note on a timeline lane drawn from incomplete evidence. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "partial evidence"
+          }
+        }
+      }
+    },
+    "timeline.pause" : {
+      "comment" : "Timeline button that freezes the window. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "timeline.paused.announce" : {
+      "comment" : "VoiceOver announcement when the Timeline pauses. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live updates paused"
+          }
+        }
+      }
+    },
+    "timeline.range.label" : {
+      "comment" : "Label of the Timeline range picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time range"
+          }
+        }
+      }
+    },
+    "timeline.rangeNotAvailable" : {
+      "comment" : "Shown instead of a lane plot when the target does not keep the selected range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available at this range"
+          }
+        }
+      }
+    },
+    "timeline.resume" : {
+      "comment" : "Timeline button that resumes following now. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused — resume live"
+          }
+        }
+      }
+    },
+    "timeline.resumed.announce" : {
+      "comment" : "VoiceOver announcement when the Timeline resumes live.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live updates resumed"
+          }
+        }
+      }
+    },
+    "timeline.showingUntil %@" : {
+      "comment" : "Timeline live-state label while paused. The argument is an estate time. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Showing until %@"
+          }
+        }
+      }
+    },
+    "timeline.swim.critical" : {
+      "comment" : "Swimlane row heading. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Critical"
+          }
+        }
+      }
+    },
+    "timeline.swim.infoRow" : {
+      "comment" : "Swimlane row heading. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        }
+      }
+    },
+    "timeline.swim.interval %1$@ %2$@ %3$@ %4$@" : {
+      "comment" : "A swimlane interval. Arguments: alert name, target, start and end times. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@ — %3$@ → %4$@"
+          }
+        }
+      }
+    },
+    "timeline.swim.noneInWindow" : {
+      "comment" : "VoiceOver value of a swimlane row with no intervals in the window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No alerts in the window"
+          }
+        }
+      }
+    },
+    "timeline.swim.overlapping %lld" : {
+      "comment" : "Swimlane badge: intervals not drawn because the sub-lanes are full. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld overlapping"
+          }
+        }
+      }
+    },
+    "timeline.swim.rowLabel %1$@ %2$@" : {
+      "comment" : "VoiceOver label of a swimlane row. Arguments: row heading, status label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "timeline.swim.unknown" : {
+      "comment" : "Swimlane row heading for severities outside the contract. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown severity"
+          }
+        }
+      }
+    },
+    "timeline.swim.unmatched" : {
+      "comment" : "Swimlane legend: an interval whose target is not in the estate. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unmatched target"
+          }
+        }
+      }
+    },
+    "timeline.swim.warning" : {
+      "comment" : "Swimlane row heading. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warning"
+          }
+        }
+      }
+    },
+    "timeline.timesIn %@" : {
+      "comment" : "Timeline note naming the estate time zone. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Times in %@"
           }
         }
       }
