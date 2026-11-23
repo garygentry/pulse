@@ -132,7 +132,7 @@ enum ParityCorpus {
 
   /// Areas whose `@Test` in `WebParityTests` is not written yet. Remove a name when its @Test lands.
   nonisolated static let pendingAreas: Set<String> = [
-    "routingTaxonomy", "firingRows", "facets", "related", "alertLanes", "silences", "alertRows",
+    "routingTaxonomy", "alertLanes", "alertRows",
     "alertRoutes", "safeLinks", "estateSearch", "inventory",
     "coverage", "findings", "laneTree", "problemHosts", "severityRows", "swimHref",
     "timelineRoutes", "historyErrors", "chartValue", "indirections",

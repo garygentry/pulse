@@ -12,6 +12,7 @@ struct WebParityTests {
   /// The areas this suite has an `@Test` for (the complement of `ParityCorpus.pendingAreas`).
   static let implementedAreas: Set<String> = [
     "collator", "clock", "overviewEffectiveStatus", "estateEffectiveStatus", "wire", "overviewModel",
+    "firingRows", "facets", "related", "silences",
   ]
 
   @Test("The parity file loads with format 1, the contract version and exactly the known areas")
@@ -128,6 +129,78 @@ struct WebParityTests {
     let engine = try #require(expectedStats["engine"])
     #expect(try Self.coverageStat(coverage) == stats.coverage, "\(c) coverage")
     #expect(try Self.engineStat(engine) == stats.engine, "\(c) engine")
+  }
+
+  // MARK: Alerts
+
+  @Test(arguments: ParityCorpus.cases("firingRows"))
+  func firingRows(_ c: ParityCase) throws {
+    let payload = try ParityInputs.payload(c.input, as: AlertsPayload.self)
+    let rows = FiringList.rows(payload)
+    let expectedRows = try #require(c.expected["rows"]).decode([String].self)
+    let webRows = try #require(c.expected["webRows"]).decode([String].self)
+    let positions = try #require(c.expected["heartbeatPositions"]).decode([Int].self)
+    #expect(rows.map(\.fingerprint) == expectedRows, "\(c) rows")
+    let heartbeat = Set(positions)
+    let withoutHeartbeat = rows.indices.filter { !heartbeat.contains($0) }.map { rows[$0].fingerprint }
+    #expect(withoutHeartbeat == webRows, "\(c) webRows")
+    let names = FiringList.heartbeatNames(payload)
+    for position in positions {
+      #expect(rows.indices.contains(position) && names.contains(rows[position].name), "\(c) heartbeat \(position)")
+    }
+  }
+
+  @Test(arguments: ParityCorpus.cases("facets"))
+  func facets(_ c: ParityCase) throws {
+    if c.id == "defs" {
+      let keys = try c.expected.decode([[String: String]].self).map { $0["key"] }
+      #expect(keys == Facet.allCases.map(\.rawValue), "\(c)")
+      return
+    }
+    let payload = try ParityInputs.payload(c.input, as: AlertsPayload.self)
+    if c.id.hasSuffix("/values") {
+      let expected = try c.expected.decode([String: [String]].self)
+      let values = AlertFacets.values(payload)
+      #expect(Set(expected.keys) == Set(Facet.allCases.map(\.rawValue)), "\(c) keys")
+      for facet in Facet.allCases {
+        #expect(values[facet] == expected[facet.rawValue], "\(c) \(facet)")
+      }
+    } else if c.id.hasSuffix("/families") {
+      let expected = try c.expected.decode([String: String].self)
+      let index = RuleFamilyIndex(payload.rules)
+      var actual: [String: String] = [:]
+      for alert in payload.alerts { actual[alert.fingerprint] = index.family(of: alert.name) }
+      #expect(actual == expected, "\(c)")
+    } else if c.id.contains("/matches/") {
+      let selection = try FacetSelection(parity: try #require(c.args["selection"]))
+      let expected = try #require(c.expected["fingerprints"]).decode([String].self)
+      let visible = FiringList.visibleRows(payload, selection: selection).map(\.fingerprint)
+      #expect(visible == expected, "\(c)")
+      let single = payload.alerts.filter { AlertFacets.matches($0, selection, in: payload) }.map(\.fingerprint)
+      #expect(single == expected, "\(c) per-alert")
+    } else {
+      Issue.record("\(c): unknown facets case")
+    }
+  }
+
+  @Test(arguments: ParityCorpus.cases("related"))
+  func related(_ c: ParityCase) throws {
+    let payload = try ParityInputs.payload(c.input, as: AlertsPayload.self)
+    let target = try #require(c.args["target"]).decode(TargetRef?.self)
+    let expected = try c.expected.decode([String].self)
+    let actual = RelatedAlerts.sameTarget(target, in: payload.alerts).map(\.fingerprint)
+    #expect(actual == expected, "\(c)")
+  }
+
+  @Test(arguments: ParityCorpus.cases("silences"))
+  func silences(_ c: ParityCase) throws {
+    let payload = try ParityInputs.payload(c.input, as: AlertsPayload.self)
+    let expected = try c.expected.decode([String: [String]].self)
+    var actual: [String: [String]] = [:]
+    for silence in payload.silences {
+      actual[silence.id] = silence.matchers.map(SilenceResolution.matcherExpression)
+    }
+    #expect(actual == expected, "\(c)")
   }
 
   /// The web's availability projection `{state, lastGoodAt, message}` as the app's `PartState`.
