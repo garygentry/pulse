@@ -129,9 +129,6 @@ enum ParityCorpus {
     "coverage", "estateEffectiveStatus", "findings", "laneTree", "problemHosts", "severityRows", "swimHref",
     "timelineRoutes", "clock", "collator", "historyErrors", "chartValue", "indirections", "wire",
   ]
-
-  /// Areas whose `@Test` in `WebParityTests` is not written yet. Remove a name when its @Test lands.
-  nonisolated static let pendingAreas: Set<String> = []
 }
 
 /// Why the parity file could not be loaded.
