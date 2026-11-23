@@ -126,17 +126,40 @@ extension WebParityTests {
     #expect(outside == expected, "\(c)")
   }
 
-  /// Only the `rangeMs` case for now: the lane-matching cases are added with the alert-lane matching port, which
-  /// also removes `alertLanes` from `ParityCorpus.pendingAreas`.
-  @Test(arguments: ParityCorpus.cases("alertLanes").filter { $0.id == "rangeMs" })
+  /// `rangeMs`: every range's duration equals the web's RANGE_MS. Lane cases: for each alert of the alerts fixture,
+  /// the own lanes equal `isAlertOwnLane` and the full order equals `buildLanes`. The key is built as alert detail
+  /// builds it (target from `historyRef?.target`), for every alert, as the web runs its predicate for every alert.
+  @Test(arguments: ParityCorpus.cases("alertLanes"))
   func alertLanes(_ c: ParityCase) throws {
-    let expected = try c.expected.decode([String: Int64].self)
-    #expect(Set(expected.keys) == Set(RangeID.allCases.map(\.rawValue)), "\(c)")
-    for range in RangeID.allCases {
-      let duration = TimelineWindow.duration(of: range)
-      let expectedMs = try #require(expected[range.rawValue])
-      #expect(duration == .milliseconds(expectedMs), "\(c) \(range.rawValue)")
+    if c.id == "rangeMs" {
+      let expected = try c.expected.decode([String: Int64].self)
+      #expect(Set(expected.keys) == Set(RangeID.allCases.map(\.rawValue)), "\(c)")
+      for range in RangeID.allCases {
+        let duration = TimelineWindow.duration(of: range)
+        let expectedMs = try #require(expected[range.rawValue])
+        #expect(duration == .milliseconds(expectedMs), "\(c) \(range.rawValue)")
+      }
+      return
     }
+    let fingerprint = try #require(c.args["fingerprint"]).decode(String.self)
+    let alerts = try #require(try ParityInputs.part(c.input, "alerts", as: AlertsPayload.self))
+    let history = try #require(try ParityInputs.part(c.input, "history", as: IntervalHistoryPayload.self))
+    let alert = try #require(alerts.alerts.first { $0.fingerprint == fingerprint })
+    let key = AlertLaneKey(
+      alertname: alert.name, target: alert.historyRef?.target,
+      labels: LaneLabels(alertname: alert.name, host: alert.labels["host"], instance: alert.labels["instance"],
+                         service: alert.labels["service"], severity: alert.severity))
+    let expectedOwn = try #require(c.expected["ownLaneIds"]).decode([String].self)
+    let expectedOrdered = try #require(c.expected["orderedLaneIds"]).decode([String].self)
+    let match = AlertLaneMatching.lanes(for: key, in: history)
+    let own: [String]
+    switch match {
+    case .none: own = []
+    case .lanes(let lanes): own = lanes.map(\.id)
+    }
+    let ordered = AlertLaneMatching.ordered(history, for: key).map(\.id)
+    #expect(own == expectedOwn, "\(c)")
+    #expect(ordered == expectedOrdered, "\(c)")
   }
 
   static func window(_ args: ParityJSON) throws -> DateInterval {
