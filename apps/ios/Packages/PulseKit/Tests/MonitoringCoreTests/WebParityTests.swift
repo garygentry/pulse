@@ -12,7 +12,7 @@ struct WebParityTests {
   /// The areas this suite has an `@Test` for (the complement of `ParityCorpus.pendingAreas`).
   static let implementedAreas: Set<String> = [
     "collator", "clock", "overviewEffectiveStatus", "estateEffectiveStatus", "wire", "overviewModel",
-    "firingRows", "facets", "related", "silences", "routingTaxonomy", "alertRows",
+    "firingRows", "facets", "related", "silences", "routingTaxonomy", "alertRows", "estateSearch", "inventory",
   ]
 
   @Test("The parity file loads with format 1, the contract version and exactly the known areas")
@@ -247,6 +247,84 @@ struct WebParityTests {
     #expect(actual == expected, "\(c)")
   }
 
+  // MARK: Estate
+
+  @Test(arguments: ParityCorpus.cases("estateSearch"))
+  func estateSearch(_ c: ParityCase) throws {
+    let payload = try ParityInputs.payload(c.input, as: EstatePayload.self)
+    let query = try #require(c.args["query"]).decode(String.self)
+    let expected = try c.expected.decode(ParitySearch.self)
+    let filtered = EstateSearch.filter(payload.estate, query: query)
+    let needle = EstateSearch.normalise(query)
+    let actual = ParitySearch(
+      isFiltered: filtered.isFiltered,
+      hosts: filtered.hosts.map { host in
+        ParitySearch.Host(id: host.drilldownId,
+                          matchedSelf: EstateSearch.hostMatchesSelf(host, needle: needle),
+                          services: filtered.services.filter { $0.host == host.name }.map(\.drilldownId))
+      },
+      services: filtered.services.map(\.drilldownId))
+    #expect(actual == expected, "\(c)")
+    // The tree's own matchedSelf agrees for every host it renders.
+    let rows = InventoryTree.rows(payload, search: query)
+    let selfByID = Dictionary(expected.hosts.map { ($0.id, $0.matchedSelf) }, uniquingKeysWith: { first, _ in first })
+    for row in rows {
+      #expect(row.matchedSelf == selfByID[row.id], "\(c) \(row.id)")
+    }
+  }
+
+  /// The web renders a host of an unknown collection class as an error row; the app shows it as a generic host in
+  /// a trailing group (a documented difference). The comparison is therefore: the web's rows without its error
+  /// rows equal the app's known-class groups, and the app's trailing groups hold exactly the error-row hosts.
+  @Test(arguments: ParityCorpus.cases("inventory"))
+  func inventory(_ c: ParityCase) throws {
+    let payload = try ParityInputs.payload(c.input, as: EstatePayload.self)
+    let expected = try c.expected.decode(ParityInventory.self)
+    let model = InventoryTree.model(payload, search: "")
+
+    var knownRows: [ParityInventory.Row] = []
+    var trailingHostIDs: [String] = []
+    for group in model.groups {
+      guard group.collectionClass.known != nil else {
+        trailingHostIDs += group.hosts.map(\.id)
+        continue
+      }
+      knownRows.append(.init(id: group.id, kind: "group", depth: 0))
+      for host in group.hosts {
+        knownRows.append(.init(id: host.id, kind: "host", depth: 1))
+        knownRows += host.services.map { .init(id: $0.id, kind: "service", depth: 2) }
+      }
+    }
+    let webRows = expected.rows.filter { $0.kind != "error" }
+    #expect(knownRows == webRows, "\(c)")
+    let errorHostIDs = expected.rows.filter { $0.kind == "error" }.compactMap { row -> String? in
+      guard row.id.hasPrefix("error:host:"), let index = Int(row.id.dropFirst("error:host:".count)),
+            payload.estate.hosts.indices.contains(index) else { return nil }
+      return payload.estate.hosts[index].drilldownId
+    }
+    #expect(Set(trailingHostIDs) == Set(errorHostIDs), "\(c)")
+
+    var hostCoverage: [String: String] = [:]
+    for host in payload.estate.hosts where hostCoverage[host.drilldownId] == nil {
+      hostCoverage[host.drilldownId] =
+        InventoryTree.classify(kind: "host", name: host.name, in: payload.coverage).rawValue
+    }
+    var serviceCoverage: [String: String] = [:]
+    for service in payload.estate.services where serviceCoverage[service.drilldownId] == nil {
+      serviceCoverage[service.drilldownId] = InventoryTree.classify(
+        kind: "service", name: "\(service.host)/\(service.name)", in: payload.coverage).rawValue
+    }
+    #expect(hostCoverage == expected.coverage, "\(c)")
+    #expect(serviceCoverage == expected.serviceCoverage, "\(c)")
+    // The rendered rows carry the same classification.
+    for host in model.groups.flatMap(\.hosts) {
+      #expect(host.coverage.rawValue == expected.coverage[host.id], "\(c) \(host.id)")
+      for service in host.services {
+        #expect(service.coverage.rawValue == expected.serviceCoverage[service.id], "\(c) \(service.id)")
+      }
+    }
+  }
+
   /// The web's availability projection `{state, lastGoodAt, message}` as the app's `PartState`.
   static func part(_ json: ParityJSON?) throws -> PartState {
     let availability = try #require(json)
@@ -326,4 +404,28 @@ struct ParityIntent: Decodable, Equatable {
     webhookMirror = intent.webhookMirror?.rawValue
     contractVersion = intent.contractVersion
   }
+}
+
+/// The web's `estateSearch` projection.
+struct ParitySearch: Decodable, Equatable {
+  struct Host: Decodable, Equatable {
+    let id: String
+    let matchedSelf: Bool
+    let services: [String]
+  }
+  let isFiltered: Bool
+  let hosts: [Host]
+  let services: [String]
+}
+
+/// The web's `inventory` projection.
+struct ParityInventory: Decodable, Equatable {
+  struct Row: Decodable, Equatable {
+    let id: String
+    let kind: String
+    let depth: Int
+  }
+  let rows: [Row]
+  let coverage: [String: String]
+  let serviceCoverage: [String: String]
 }
