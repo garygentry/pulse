@@ -63,6 +63,8 @@ struct EstateContent: View {
     }
     .task { session.estate.ensureStarted() }
     .onAppear { session.visibleSection = .estate }
+    // A container element, so the root's identifier does not replace the picker's and the tabs' own.
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("estate.root")
   }
 

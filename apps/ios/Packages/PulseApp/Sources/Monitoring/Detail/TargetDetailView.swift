@@ -19,6 +19,8 @@ public struct TargetDetailView: View {
     }
     .pulseChrome()
     .navigationBarTitleDisplayMode(.inline)
+    // A container element, so the root's identifier does not replace the sections' and the absent state's own.
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("targetDetail.root")
   }
 }
@@ -112,7 +114,9 @@ struct TargetDetailContent: View {
 
   private var absentView: some View {
     ContentUnavailableView {
+      // The identifier sits on the title: on the view itself it merges into the detail root's element.
       Label { Text(MonitoringStrings.targetNotInEstate) } icon: { Image(systemName: "questionmark.circle") }
+        .accessibilityIdentifier("targetDetail.notInEstate")
     } description: {
       Text(MonitoringStrings.targetNotInEstateDetail)
     } actions: {
@@ -121,7 +125,6 @@ struct TargetDetailContent: View {
         .accessibilityIdentifier("targetDetail.showEstate")
     }
     .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("targetDetail.notInEstate")
   }
 
   private func binding(for section: TargetDetailSection) -> Binding<Bool> {

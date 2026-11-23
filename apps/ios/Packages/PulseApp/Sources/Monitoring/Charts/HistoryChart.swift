@@ -46,7 +46,11 @@ public struct HistoryChart: View {
     }
     .onAppear { loader.appear() }
     .onDisappear { loader.disappear() }
-    .task(id: loader.data) { await prepare() }
+    .task(id: loader.data) {
+      // New data starts without a selection, so the readout returns to the latest value.
+      selectedDate = nil
+      await prepare()
+    }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier(root)
   }
@@ -159,6 +163,12 @@ public struct HistoryChart: View {
     }
   }
 
+  /// The scrub selection. Swift Charts clears it when the finger lifts; the last scrubbed point is kept instead, so
+  /// the readout stays legible once the finger no longer covers the plot. New data clears it.
+  private var stickySelection: Binding<Date?> {
+    Binding(get: { selectedDate }, set: { date in if let date { selectedDate = date } })
+  }
+
   private func emptyText(_ prepared: PreparedChart) -> LocalizedStringResource {
     guard prepared.noMatchingLane else { return MonitoringStrings.chartNoData }
     let range = prepared.range ?? loader.effectiveRange ?? .h24
@@ -194,7 +204,7 @@ public struct HistoryChart: View {
           }
         }
       }
-      .chartXSelection(value: $selectedDate)
+      .chartXSelection(value: stickySelection)
       .frame(height: plotHeight)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(Text(verbatim: title))

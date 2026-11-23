@@ -184,6 +184,126 @@ enum Identifiers {
   static let alertDetailRelatedEmpty = "alertDetail.related.empty"
   static func alertDetailRelatedRow(_ index: Int) -> String { "alertDetail.related.row.\(index)" }
 
+  // MARK: Estate
+
+  /// Monitoring, `Estate/EstateRoot.swift`: the Inventory / Coverage / Findings picker, the freshness row and the
+  /// time-zone fallback marker.
+  static let estateTabs = "estate.tabs"
+  static let estateFreshness = "estate.freshness"
+  static let estateTzFallback = "estate.tzFallback"
+  /// Monitoring, `Estate/InventoryTab.swift`: a class-run header, `estate.inventory.classHeader.<n>`.
+  static func estateClassHeader(_ index: Int) -> String { "estate.inventory.classHeader.\(index)" }
+  /// Monitoring, `Estate/InventoryTab.swift`: a host row (`estate.inventory.host.<n>`) and its services chevron.
+  static func estateHost(_ index: Int) -> String { "estate.inventory.host.\(index)" }
+  static func estateHostDisclosure(_ index: Int) -> String { "estate.inventory.host.\(index).disclosure" }
+  /// Monitoring, `Estate/InventoryTab.swift`: a service row under host `n`, `estate.inventory.service.<n>.<m>`.
+  static func estateService(_ host: Int, _ index: Int) -> String { "estate.inventory.service.\(host).\(index)" }
+  /// Monitoring, `Estate/InventoryTab.swift`: the prefix of every host row.
+  static let estateHostPrefix = "estate.inventory.host."
+  /// Monitoring, `Estate/InventoryTab.swift`: the coverage and live part markers.
+  static let estateInventoryCoveragePart = "estate.inventory.partMarker.coverage"
+  static let estateInventoryLivePart = "estate.inventory.partMarker.live"
+  /// Monitoring, `Estate/InventoryTab.swift`: the incomplete marker and the list states.
+  static let estateInventoryIncomplete = "estate.inventory.incomplete"
+  static let estateInventoryEmpty = "estate.inventory.empty"
+  static let estateInventoryFilteredEmpty = "estate.inventory.filteredEmpty"
+  static let estateInventoryClearSearch = "estate.inventory.clearSearch"
+  /// Monitoring, `Estate/InventoryTab.swift`: the relationships picker and a channel row
+  /// (`estate.relationships.channel.<n>`, with `.credential` for its credential display).
+  static let estateRelationshipsPicker = "estate.relationships.picker"
+  static func estateChannel(_ index: Int) -> String { "estate.relationships.channel.\(index)" }
+  static func estateChannelCredential(_ index: Int) -> String { "estate.relationships.channel.\(index).credential" }
+  /// Monitoring, `Estate/CoverageTab.swift`: the part marker, a class total, a bucket and the empty state.
+  static let estateCoveragePart = "estate.coverage.partMarker"
+  static func estateCoverageClassTotal(_ index: Int) -> String { "estate.coverage.classTotal.\(index)" }
+  static func estateCoverageBucket(_ bucket: String) -> String { "estate.coverage.bucket.\(bucket)" }
+  static let estateCoverageEmpty = "estate.coverage.empty"
+  /// Monitoring, `Estate/CoverageTab.swift`: the declared-versus-scraped part marker, a row (`…declared.<n>`) and the
+  /// all-agree state.
+  static let estateDeclaredPart = "estate.coverage.declared.partMarker"
+  static func estateDeclared(_ index: Int) -> String { "estate.coverage.declared.\(index)" }
+  static let estateDeclaredAgree = "estate.coverage.declared.agree"
+  /// Monitoring, `Estate/FindingsTab.swift`: Filter, Clear, the filter sheet and its severity toggles
+  /// (`estate.findings.severity.<raw>`), a row (`estate.findings.row.<n>`), the part marker and the states.
+  static let estateFindingsFilter = "estate.findings.filter"
+  static let estateFindingsClear = "estate.findings.clear"
+  static let estateFindingsSheet = "estate.findings.sheet"
+  static func estateFindingsSeverity(_ raw: String) -> String { "estate.findings.severity.\(raw)" }
+  static func estateFindingsRow(_ index: Int) -> String { "estate.findings.row.\(index)" }
+  static let estateFindingsPart = "estate.findings.partMarker"
+  static let estateFindingsEmpty = "estate.findings.empty"
+  static let estateFindingsFilteredEmpty = "estate.findings.filteredEmpty"
+  static let estateFindingsFilteredEmptyClear = "estate.findings.filteredEmpty.clear"
+
+  // MARK: Timeline
+
+  /// Monitoring, `Timeline/TimelineToolbar.swift`: the range picker, the live state, the pause toggle, the
+  /// out-of-history notice and the time-zone fallback marker.
+  static let timelineRange = "timeline.range"
+  static let timelineLiveState = "timeline.liveState"
+  static let timelinePauseToggle = "timeline.pauseToggle"
+  static let timelineOutOfHistory = "timeline.outOfHistory"
+  static let timelineTzFallback = "timeline.tzFallback"
+  /// Monitoring, `Timeline/TimelineRoot.swift`: the no-lanes state.
+  static let timelineEmpty = "timeline.empty"
+  /// Monitoring, `Timeline/LaneRow.swift`: a host lane (`timeline.lane.host.<n>`) and its services chevron.
+  static func timelineHostLane(_ index: Int) -> String { "timeline.lane.host.\(index)" }
+  static func timelineHostDisclosure(_ index: Int) -> String { "timeline.lane.host.\(index).disclosure" }
+  /// Monitoring, `Timeline/LaneRow.swift`: a service lane under host `n`, `timeline.lane.service.<n>.<m>`.
+  static func timelineServiceLane(_ host: Int, _ index: Int) -> String { "timeline.lane.service.\(host).\(index)" }
+  /// Monitoring, `Timeline/LaneRow.swift`: the prefixes of every host lane and every domain lane.
+  static let timelineHostLanePrefix = "timeline.lane.host."
+  static let timelineDomainLanePrefix = "timeline.lane.domain."
+  /// Monitoring, `Timeline/LaneRow.swift`: the Domains header, its chevron and a domain lane.
+  static let timelineDomains = "timeline.domains"
+  static let timelineDomainsDisclosure = "timeline.domains.disclosure"
+  static func timelineDomainLane(_ index: Int) -> String { "timeline.lane.domain.\(index)" }
+  /// Monitoring, `Timeline/SwimlaneView.swift`: the swimlane, a severity row and an interval
+  /// (`timeline.swimlane.interval.<severity>.<n>`).
+  static let timelineSwimlane = "timeline.swimlane"
+  static func timelineSwimRow(_ severity: String) -> String { "timeline.swimlane.row.\(severity)" }
+  static func timelineInterval(_ severity: String, _ index: Int) -> String {
+    "timeline.swimlane.interval.\(severity).\(index)"
+  }
+  /// Monitoring, `Timeline/SwimlaneView.swift`: the prefix of every swimlane interval element.
+  static let timelineIntervalPrefix = "timeline.swimlane.interval."
+
+  // MARK: Target detail
+
+  /// Monitoring, `Detail/TargetDetailView.swift`: the absent state and its "Show Estate".
+  static let targetDetailNotInEstate = "targetDetail.notInEstate"
+  static let targetDetailShowEstate = "targetDetail.showEstate"
+  /// Monitoring, `Detail/TargetDetailView.swift`: a section's header, `targetDetail.section.<TargetDetailSection>`.
+  static func targetDetailSection(_ section: String) -> String { "targetDetail.section.\(section)" }
+  /// Monitoring, `Detail/TargetDetailSections.swift`: the status section.
+  static let targetDetailStatus = "targetDetail.status"
+  static let targetDetailLive = "targetDetail.live"
+  /// Monitoring, `Detail/TargetDetailSections.swift`: signals, alerts and "Show in Alerts", checks
+  /// (`targetDetail.check.<n>`), facts, the owning-host link, services and artifacts.
+  static let targetDetailSignals = "targetDetail.signals"
+  static let targetDetailAlerts = "targetDetail.alerts"
+  static func targetDetailAlert(_ index: Int) -> String { "targetDetail.alert.\(index)" }
+  static let targetDetailShowInAlerts = "targetDetail.alerts.showInAlerts"
+  static let targetDetailChecks = "targetDetail.checks"
+  static func targetDetailCheck(_ index: Int) -> String { "targetDetail.check.\(index)" }
+  static let targetDetailFacts = "targetDetail.facts"
+  static let targetDetailHostLink = "targetDetail.hostLink"
+  static let targetDetailServices = "targetDetail.services"
+  static func targetDetailService(_ index: Int) -> String { "targetDetail.service.\(index)" }
+  static let targetDetailArtifacts = "targetDetail.artifacts"
+  /// Monitoring, `Detail/TargetDetailSections.swift`: the charts section, a link button
+  /// (`targetDetail.link.<grafana|ingress>`) and "Link unavailable".
+  static let targetDetailCharts = "targetDetail.charts"
+  static func targetDetailLink(_ kind: String) -> String { "targetDetail.link.\(kind)" }
+  static let targetDetailLinkUnavailable = "targetDetail.link.unavailable"
+
+  // MARK: Charts
+
+  /// Monitoring, `Charts/HistoryChart.swift` and `Charts/ChartFailureView.swift`: a chart's parts,
+  /// `chart.<query>[.<part>]`, where `query` is the query raw value, `alerts` or `checks`.
+  static func chart(_ query: String) -> String { "chart.\(query)" }
+  static func chart(_ query: String, _ part: String) -> String { "chart.\(query).\(part)" }
+
   // MARK: Server list and switcher
 
   /// AppShell, `ServerRow.swift`: the prefix of a saved server's row, `server.row.<ServerID>`.

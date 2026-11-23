@@ -34,6 +34,41 @@ enum MonitoringUI {
     object[key] = items
   }
 
+  /// The contract fixtures' generation instant, `2026-01-01T00:00:00Z`, which their timestamps are relative to.
+  nonisolated static let fixtureEpoch = Date(timeIntervalSince1970: 1_767_225_600)
+
+  /// `value` with every ISO-8601 timestamp string moved by `seconds` (whole minutes keep windows aligned). Used to
+  /// bring alert-history intervals into the live Timeline window, which follows the wall clock.
+  nonisolated static func shiftingTimestamps(_ value: Any, by seconds: TimeInterval) -> Any {
+    switch value {
+    case let string as String:
+      let parser = ISO8601DateFormatter()
+      parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+      guard string.count == 24, let date = parser.date(from: string) else { return string }
+      return parser.string(from: date.addingTimeInterval(seconds))
+    case let array as [Any]:
+      return array.map { shiftingTimestamps($0, by: seconds) }
+    case let object as [String: Any]:
+      return object.mapValues { shiftingTimestamps($0, by: seconds) }
+    default:
+      return value
+    }
+  }
+
+  /// Seconds from the fixture epoch to the current minute, so a shifted fixture's `fetchedAt` reads as now.
+  nonisolated static func secondsToNow() -> TimeInterval {
+    (Date.now.timeIntervalSince(fixtureEpoch) / 60).rounded(.down) * 60
+  }
+
+  /// The `scenario` fixture for `operation`, edited, with every timestamp moved to now, serialised.
+  nonisolated static func editedNow(_ operation: MockOperation, scenario: String = "typical",
+                                    _ edit: (inout [String: Any]) throws -> Void = { _ in }) throws -> Data {
+    var object = try fixture(operation, scenario: scenario)
+    try edit(&object)
+    let shifted = shiftingTimestamps(object, by: secondsToNow())
+    return try JSONSerialization.data(withJSONObject: shifted, options: [.sortedKeys])
+  }
+
   /// The fingerprints of the `typical` alerts fixture, in server order.
   nonisolated static func typicalAlertFingerprints() throws -> [String] {
     let alerts = try fixture(.alerts)["alerts"] as? [[String: Any]] ?? []
@@ -86,6 +121,37 @@ enum MonitoringUI {
     XCTAssertTrue(segment.waitForExistence(timeout: 5), "no '\(tab)' tab", file: file, line: line)
     if !segment.isSelected { segment.tap() }
     expect(app, list, timeout: 10, file: file, line: line)
+  }
+
+  /// Opens target detail for `kind` (`host` or `service`) and `id` through its route and waits for the detail root.
+  static func openTarget(_ app: XCUIApplication, kind: String, id: String, file: StaticString = #filePath,
+                         line: UInt = #line) throws {
+    try open(app, "target?kind=\(kind)&id=\(id)", file: file, line: line)
+    expect(app, Identifiers.targetDetailRoot, timeout: 10, file: file, line: line)
+  }
+
+  /// Shows the Estate section on `tab` ("Inventory", "Coverage" or "Findings").
+  static func showEstate(_ app: XCUIApplication, tab: String = "Inventory", file: StaticString = #filePath,
+                         line: UInt = #line) throws {
+    try app.sectionTab("estate", file: file, line: line).tap()
+    expect(app, Identifiers.estateRoot, timeout: 10, file: file, line: line)
+    selectSegment(app, Identifiers.estateTabs, tab, file: file, line: line)
+  }
+
+  /// Taps `segment` of the segmented picker `identifier` unless it is already selected.
+  static func selectSegment(_ app: XCUIApplication, _ identifier: String, _ segment: String,
+                            file: StaticString = #filePath, line: UInt = #line) {
+    let button = app.segmentedControls[identifier].buttons[segment]
+    XCTAssertTrue(button.waitForExistence(timeout: 10), "no '\(segment)' in \(identifier)", file: file, line: line)
+    if !button.isSelected { button.tap() }
+  }
+
+  /// Shows the Timeline section and waits for its first host lane (or `lane`).
+  static func showTimeline(_ app: XCUIApplication, lane: String? = Identifiers.timelineHostLane(0),
+                           file: StaticString = #filePath, line: UInt = #line) throws {
+    try app.sectionTab("timeline", file: file, line: line).tap()
+    expect(app, Identifiers.timelineRoot, timeout: 10, file: file, line: line)
+    if let lane { expect(app, lane, timeout: 15, file: file, line: line) }
   }
 
   /// Taps the back button of the frontmost navigation bar.
@@ -166,6 +232,22 @@ enum MonitoringUI {
   /// Any element whose label contains `text`.
   static func label(_ app: XCUIApplication, containing text: String) -> XCUIElement {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+  }
+
+  /// Waits until no element's label contains `text`.
+  static func expectNoLabel(_ app: XCUIApplication, containing text: String, timeout: TimeInterval = 10,
+                            file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(label(app, containing: text).waitForNonExistence(timeout: timeout),
+                  "an element still reads '\(text)'", file: file, line: line)
+  }
+
+  /// Waits until `element`'s attributes match `predicate`.
+  static func expectMatch(_ element: XCUIElement, _ predicate: NSPredicate, timeout: TimeInterval = 10,
+                          file: StaticString = #filePath, line: UInt = #line) {
+    let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+    let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
+    XCTAssertEqual(result, .completed, "\(element.identifier) never matched \(predicate): \(element.label) / "
+                   + "\(String(describing: element.value))", file: file, line: line)
   }
 
   /// Waits for the chrome banner in `tone` and returns it.

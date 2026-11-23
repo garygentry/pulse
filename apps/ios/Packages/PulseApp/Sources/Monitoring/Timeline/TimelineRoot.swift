@@ -187,6 +187,8 @@ struct TimelineContent: View {
       if session.timeline.value != nil { showSectionLoaders() }
     }
     .onDisappear { loaders.leave() }
+    // A container element, so the root's identifier does not replace the toolbar's and the lanes' own.
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("timeline.root")
   }
 
