@@ -1841,3 +1841,319 @@ extension MonitoringStrings {
                             bundle: bundle, comment: "Lane scrub readout. Arguments: status, alert names, estate time.")
   }
 }
+
+// MARK: Target detail
+
+extension MonitoringStrings {
+  /// A target detail section header.
+  static func targetDetailSection(_ section: TargetDetailSection) -> LocalizedStringResource {
+    switch section {
+    case .status:
+      LocalizedStringResource("targetDetail.section.status", defaultValue: "Status", bundle: bundle,
+                              comment: "Target detail section header.")
+    case .signals:
+      LocalizedStringResource("targetDetail.section.signals", defaultValue: "Live signals", bundle: bundle,
+                              comment: "Target detail section header. Pinned web copy.")
+    case .alerts:
+      LocalizedStringResource("targetDetail.section.alerts", defaultValue: "Firing alerts", bundle: bundle,
+                              comment: "Target detail section header. Pinned web copy.")
+    case .checks:
+      LocalizedStringResource("targetDetail.section.checks", defaultValue: "Recent checks", bundle: bundle,
+                              comment: "Target detail section header. Pinned web copy.")
+    case .facts:
+      LocalizedStringResource("targetDetail.section.facts", defaultValue: "Declared facts", bundle: bundle,
+                              comment: "Target detail section header. Pinned web copy.")
+    case .artifacts:
+      LocalizedStringResource("targetDetail.section.artifacts", defaultValue: "Monitoring artifacts", bundle: bundle,
+                              comment: "Target detail section header. Pinned web copy.")
+    case .services:
+      LocalizedStringResource("targetDetail.section.services", defaultValue: "Services", bundle: bundle,
+                              comment: "Target detail section header: a host's services. Pinned web copy.")
+    case .charts:
+      LocalizedStringResource("targetDetail.section.charts", defaultValue: "History", bundle: bundle,
+                              comment: "Target detail section header for the history charts.")
+    case .links:
+      LocalizedStringResource("targetDetail.section.links", defaultValue: "Links", bundle: bundle,
+                              comment: "Target detail section header for external links.")
+    }
+  }
+  /// A section header for last-seen content: "<header> (last seen)".
+  static func targetDetailLastSeenHeader(_ header: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.lastSeenHeader %@", defaultValue: "\(header) (last seen)", bundle: bundle,
+                            comment: "Section header for content remembered from earlier data. The argument is the header.")
+  }
+  static var targetDetailTitleFallback: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.titleFallback", defaultValue: "Target", bundle: bundle,
+                            comment: "Navigation title of target detail before its name is known.")
+  }
+  static var targetNotInEstate: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.notInEstate", defaultValue: "Not in the current estate", bundle: bundle,
+                            comment: "Status shown for a target missing from current data. Pinned web copy.")
+  }
+  static var targetNotInEstateDetail: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.notInEstate.detail",
+                            defaultValue: "This target is not present in the current estate. It may have been removed, renamed, or never declared.",
+                            bundle: bundle, comment: "Explains why a target is shown as not in the current estate.")
+  }
+  static var targetShowEstate: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.showEstate", defaultValue: "Show Estate", bundle: bundle,
+                            comment: "Button: returns to the Estate list from an unknown target.")
+  }
+  static var targetShowInAlerts: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.showInAlerts", defaultValue: "Show in Alerts", bundle: bundle,
+                            comment: "Button: opens the Firing list filtered to this target.")
+  }
+  static var targetSuppression: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.fact.suppression", defaultValue: "Suppression", bundle: bundle,
+                            comment: "Label beside a target's suppression class and rationale. Pinned web copy.")
+  }
+  static var targetNotSuppressed: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.notSuppressed", defaultValue: "Not suppressed", bundle: bundle,
+                            comment: "Suppression value for a target that is not suppressed. Pinned web copy.")
+  }
+  /// "<class> — <rationale>".
+  static func targetSuppressionValue(_ suppressionClass: String, _ rationale: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.suppressionValue %1$@ %2$@", defaultValue: "\(suppressionClass) — \(rationale)",
+                            bundle: bundle, comment: "Suppression value. Arguments: suppression class, rationale.")
+  }
+  static var targetLiveLabel: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.liveLabel", defaultValue: "Live", bundle: bundle,
+                            comment: "Label beside a target's liveness status.")
+  }
+  static var targetStatusLabel: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.statusLabel", defaultValue: "Status", bundle: bundle,
+                            comment: "Label beside a target's status.")
+  }
+  static var targetEvidence: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.evidence", defaultValue: "Status evidence", bundle: bundle,
+                            comment: "Source name of a target's status evidence, used in a not-current marker.")
+  }
+  static var targetRemembered: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.remembered", defaultValue: "Remembered data", bundle: bundle,
+                            comment: "Source name of a last-seen section, used in its unavailable marker.")
+  }
+  /// "Started <time> (<relative>)".
+  static func targetStarted(_ time: String, _ relative: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.started %1$@ %2$@", defaultValue: "Started \(time) (\(relative))",
+                            bundle: bundle, comment: "When an alert started. Arguments: estate time, relative age. Pinned web copy.")
+  }
+  static var targetStartTimeUnavailable: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.startTimeUnavailable", defaultValue: "Start time unavailable", bundle: bundle,
+                            comment: "Shown when an alert start time cannot be read. Pinned web copy.")
+  }
+  static var targetCheckSucceeded: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.check.succeeded", defaultValue: "Succeeded", bundle: bundle,
+                            comment: "Result of a passing check. Pinned web copy.")
+  }
+  static var targetCheckFailed: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.check.failed", defaultValue: "Failed", bundle: bundle,
+                            comment: "Result of a failing check. Pinned web copy.")
+  }
+  static var targetCheckUnavailable: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.check.unavailable", defaultValue: "Result unavailable", bundle: bundle,
+                            comment: "Result of a check with no result yet. Pinned web copy.")
+  }
+  static var targetCheckTimeUnavailable: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.check.timeUnavailable", defaultValue: "Observation time unavailable",
+                            bundle: bundle, comment: "Shown when a check observation time cannot be read. Pinned web copy.")
+  }
+  /// "<n> ms".
+  static func targetCheckDuration(_ milliseconds: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.check.duration %@", defaultValue: "\(milliseconds) ms", bundle: bundle,
+                            comment: "A check's response time. The argument is a number of milliseconds.")
+  }
+  static var targetCheckNoDuration: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.check.noDuration", defaultValue: "no duration", bundle: bundle,
+                            comment: "VoiceOver text for a check without a response time.")
+  }
+  static var targetNoneDeclared: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.noneDeclared", defaultValue: "None declared.", bundle: bundle,
+                            comment: "An empty declared list. Pinned web copy.")
+  }
+  static var targetScrapeTargets: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.artifacts.scrapeTargets", defaultValue: "Scrape targets", bundle: bundle,
+                            comment: "Sub-header for a host's declared scrape targets. Pinned web copy.")
+  }
+  static var targetGatusEndpoints: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.artifacts.gatusEndpoints", defaultValue: "Gatus endpoints", bundle: bundle,
+                            comment: "Sub-header for a service's Gatus endpoints. Pinned web copy.")
+  }
+  static var targetEndpointAlerts: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.artifacts.endpointAlerts", defaultValue: "Declared endpoint alerts",
+                            bundle: bundle, comment: "Sub-header for a service's endpoint alert bindings. Pinned web copy.")
+  }
+  static var targetRenderedArtifacts: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.artifacts.rendered", defaultValue: "Rendered artifacts", bundle: bundle,
+                            comment: "Sub-header for rendered monitoring artifacts. Pinned web copy.")
+  }
+  /// "<job> — <instance>".
+  static func targetScrapeTarget(_ job: String, _ instance: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.scrapeTarget %1$@ %2$@", defaultValue: "\(job) — \(instance)", bundle: bundle,
+                            comment: "One declared scrape target. Arguments: job, instance.")
+  }
+  /// A scrape health label.
+  static func targetScrapeHealth(_ label: ScrapeHealthLabel) -> LocalizedStringResource {
+    switch label {
+    case .up:
+      LocalizedStringResource("targetDetail.scrape.up", defaultValue: "Up", bundle: bundle,
+                              comment: "Scrape health of a scraped target. Pinned web copy.")
+    case .down:
+      LocalizedStringResource("targetDetail.scrape.down", defaultValue: "Down", bundle: bundle,
+                              comment: "Scrape health of a target whose scrape fails. Pinned web copy.")
+    case .notDiscovered:
+      LocalizedStringResource("targetDetail.scrape.notDiscovered", defaultValue: "Not discovered", bundle: bundle,
+                              comment: "Scrape health of a declared target the engine has not discovered. Pinned web copy.")
+    case .unknown:
+      LocalizedStringResource("targetDetail.scrape.unknown", defaultValue: "Unknown", bundle: bundle,
+                              comment: "Scrape health that cannot be determined. Pinned web copy.")
+    }
+  }
+  /// "<description> (disabled)".
+  static func targetEndpointAlertDisabledText(_ text: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.endpointAlert.disabledText %@", defaultValue: "\(text) (disabled)",
+                            bundle: bundle, comment: "A disabled endpoint alert binding. The argument is its description.")
+  }
+  static var targetFactCanonicalID: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.fact.canonicalId", defaultValue: "Canonical id", bundle: bundle,
+                            comment: "Label beside a target's canonical id. Pinned web copy.")
+  }
+  static var targetFactDeclaredAt: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.fact.declaredAt", defaultValue: "Declared at", bundle: bundle,
+                            comment: "Label beside the file and line that declares a target. Pinned web copy.")
+  }
+  static var targetFactOwningHost: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.fact.owningHost", defaultValue: "Owning host", bundle: bundle,
+                            comment: "Label beside a service's host. Pinned web copy.")
+  }
+  static var targetGenericHost: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.genericHost", defaultValue: "Generic host", bundle: bundle,
+                            comment: "Collection class shown for a class this app does not know.")
+  }
+  /// The label of one declared fact term.
+  static func targetFactTerm(_ term: DeclaredTerm) -> LocalizedStringResource {
+    switch term {
+    case .host:
+      LocalizedStringResource("targetDetail.fact.host", defaultValue: "Host", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .collectionClass:
+      LocalizedStringResource("targetDetail.fact.collectionClass", defaultValue: "Collection class", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .addresses:
+      LocalizedStringResource("targetDetail.fact.addresses", defaultValue: "Addresses", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .service:
+      LocalizedStringResource("targetDetail.fact.service", defaultValue: "Service", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .kind:
+      LocalizedStringResource("targetDetail.fact.kind", defaultValue: "Kind", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .exporterPorts:
+      LocalizedStringResource("targetDetail.fact.exporterPorts", defaultValue: "Exporter ports", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .cadvisor:
+      LocalizedStringResource("targetDetail.fact.cadvisor", defaultValue: "cAdvisor", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .heartbeat:
+      LocalizedStringResource("targetDetail.fact.heartbeat", defaultValue: "Heartbeat", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .deliveryForm:
+      LocalizedStringResource("targetDetail.fact.deliveryForm", defaultValue: "Delivery form", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .commandSignals:
+      LocalizedStringResource("targetDetail.fact.commandSignals", defaultValue: "Command signals", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .apiEndpoint:
+      LocalizedStringResource("targetDetail.fact.apiEndpoint", defaultValue: "API endpoint", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .credential:
+      LocalizedStringResource("targetDetail.fact.credential", defaultValue: "Credential", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .api:
+      LocalizedStringResource("targetDetail.fact.api", defaultValue: "API", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .probeKind:
+      LocalizedStringResource("targetDetail.fact.probeKind", defaultValue: "Probe kind", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .probeTarget:
+      LocalizedStringResource("targetDetail.fact.probeTarget", defaultValue: "Probe target", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .probeExpects:
+      LocalizedStringResource("targetDetail.fact.probeExpects", defaultValue: "Probe expects", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .managed:
+      LocalizedStringResource("targetDetail.fact.managed", defaultValue: "Managed", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .deepHealth:
+      LocalizedStringResource("targetDetail.fact.deepHealth", defaultValue: "Deep health", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .ingress:
+      LocalizedStringResource("targetDetail.fact.ingress", defaultValue: "Ingress", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .healthEndpoint:
+      LocalizedStringResource("targetDetail.fact.healthEndpoint", defaultValue: "Health endpoint", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .healthMetrics:
+      LocalizedStringResource("targetDetail.fact.healthMetrics", defaultValue: "Health metrics", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .healthCredential:
+      LocalizedStringResource("targetDetail.fact.healthCredential", defaultValue: "Health credential", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    case .backupFreshness:
+      LocalizedStringResource("targetDetail.fact.backupFreshness", defaultValue: "Backup freshness", bundle: bundle,
+                              comment: "Declared fact label. Pinned web copy.")
+    }
+  }
+  static var targetFactNone: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.value.none", defaultValue: "none", bundle: bundle,
+                            comment: "Declared fact value: nothing declared. Pinned web copy.")
+  }
+  static var targetFactNotConfigured: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.value.notConfigured", defaultValue: "not configured", bundle: bundle,
+                            comment: "Declared fact value: the API is not configured. Pinned web copy.")
+  }
+  static var targetFactNotDeclared: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.value.notDeclared", defaultValue: "not declared", bundle: bundle,
+                            comment: "Declared fact value: backup freshness is not declared. Pinned web copy.")
+  }
+  /// "<signal> within <threshold> (checked every <interval><suffix>)".
+  static func targetBackupFreshness(_ signal: String, _ threshold: String, _ interval: String,
+                                    _ suffix: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.backupFreshness %1$@ %2$@ %3$@ %4$@",
+                            defaultValue: "\(signal) within \(threshold) (checked every \(interval)\(suffix))",
+                            bundle: bundle,
+                            comment: "Backup freshness value. Arguments: signal, threshold, interval, an optional delivery-command suffix. Pinned web copy.")
+  }
+  static var targetBackupWithCommand: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.backupFreshness.withCommand", defaultValue: ", with delivery command",
+                            bundle: bundle, comment: "Suffix of the backup freshness value when a delivery command is declared. Pinned web copy.")
+  }
+  /// "<name> every <interval> — <command>".
+  static func targetCommandSignal(_ name: String, _ interval: String, _ command: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.commandSignal %1$@ %2$@ %3$@", defaultValue: "\(name) every \(interval) — \(command)",
+                            bundle: bundle, comment: "One declared command signal. Arguments: name, interval, command. Pinned web copy.")
+  }
+  /// " (credential <display>)".
+  static func targetCommandCredential(_ display: String) -> LocalizedStringResource {
+    LocalizedStringResource("targetDetail.commandSignal.credential %@", defaultValue: " (credential \(display))",
+                            bundle: bundle, comment: "Suffix naming a command signal's credential display text. Pinned web copy.")
+  }
+  /// An external link's label.
+  static func targetLinkLabel(_ kind: ExternalLink.Kind) -> LocalizedStringResource {
+    switch kind {
+    case .grafana:
+      LocalizedStringResource("targetDetail.link.grafana", defaultValue: "Grafana dashboard", bundle: bundle,
+                              comment: "Button that opens the target's Grafana dashboard in the browser.")
+    case .ingress:
+      LocalizedStringResource("targetDetail.link.ingress", defaultValue: "Ingress", bundle: bundle,
+                              comment: "Button that opens the service's ingress address in the browser.")
+    }
+  }
+  static var targetLinkUnavailable: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.linkUnavailable", defaultValue: "Link unavailable", bundle: bundle,
+                            comment: "Shown instead of a link whose address cannot be opened safely.")
+  }
+  static var targetOpensInBrowser: LocalizedStringResource {
+    LocalizedStringResource("targetDetail.opensInBrowser", defaultValue: "Opens in the browser", bundle: bundle,
+                            comment: "VoiceOver hint for an external link button.")
+  }
+}

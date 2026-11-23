@@ -4009,6 +4009,594 @@
         }
       }
     },
+    "targetDetail.artifacts.endpointAlerts" : {
+      "comment" : "Sub-header for a service's endpoint alert bindings. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declared endpoint alerts"
+          }
+        }
+      }
+    },
+    "targetDetail.artifacts.gatusEndpoints" : {
+      "comment" : "Sub-header for a service's Gatus endpoints. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gatus endpoints"
+          }
+        }
+      }
+    },
+    "targetDetail.artifacts.rendered" : {
+      "comment" : "Sub-header for rendered monitoring artifacts. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendered artifacts"
+          }
+        }
+      }
+    },
+    "targetDetail.artifacts.scrapeTargets" : {
+      "comment" : "Sub-header for a host's declared scrape targets. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrape targets"
+          }
+        }
+      }
+    },
+    "targetDetail.backupFreshness %1$@ %2$@ %3$@ %4$@" : {
+      "comment" : "Backup freshness value. Arguments: signal, threshold, interval, an optional delivery-command suffix. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ within %2$@ (checked every %3$@%4$@)"
+          }
+        }
+      }
+    },
+    "targetDetail.backupFreshness.withCommand" : {
+      "comment" : "Suffix of the backup freshness value when a delivery command is declared. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", with delivery command"
+          }
+        }
+      }
+    },
+    "targetDetail.check.duration %@" : {
+      "comment" : "A check's response time. The argument is a number of milliseconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ms"
+          }
+        }
+      }
+    },
+    "targetDetail.check.failed" : {
+      "comment" : "Result of a failing check. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        }
+      }
+    },
+    "targetDetail.check.noDuration" : {
+      "comment" : "VoiceOver text for a check without a response time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no duration"
+          }
+        }
+      }
+    },
+    "targetDetail.check.succeeded" : {
+      "comment" : "Result of a passing check. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Succeeded"
+          }
+        }
+      }
+    },
+    "targetDetail.check.timeUnavailable" : {
+      "comment" : "Shown when a check observation time cannot be read. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Observation time unavailable"
+          }
+        }
+      }
+    },
+    "targetDetail.check.unavailable" : {
+      "comment" : "Result of a check with no result yet. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result unavailable"
+          }
+        }
+      }
+    },
+    "targetDetail.commandSignal %1$@ %2$@ %3$@" : {
+      "comment" : "One declared command signal. Arguments: name, interval, command. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ every %2$@ — %3$@"
+          }
+        }
+      }
+    },
+    "targetDetail.commandSignal.credential %@" : {
+      "comment" : "Suffix naming a command signal's credential display text. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (credential %@)"
+          }
+        }
+      }
+    },
+    "targetDetail.endpointAlert.disabledText %@" : {
+      "comment" : "A disabled endpoint alert binding. The argument is its description.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (disabled)"
+          }
+        }
+      }
+    },
+    "targetDetail.evidence" : {
+      "comment" : "Source name of a target's status evidence, used in a not-current marker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status evidence"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.addresses" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Addresses"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.api" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.apiEndpoint" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API endpoint"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.backupFreshness" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup freshness"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.cadvisor" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cAdvisor"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.canonicalId" : {
+      "comment" : "Label beside a target's canonical id. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canonical id"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.collectionClass" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collection class"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.commandSignals" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command signals"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.credential" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credential"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.declaredAt" : {
+      "comment" : "Label beside the file and line that declares a target. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declared at"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.deepHealth" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep health"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.deliveryForm" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivery form"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.exporterPorts" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter ports"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.healthCredential" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health credential"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.healthEndpoint" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health endpoint"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.healthMetrics" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health metrics"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.heartbeat" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heartbeat"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.host" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.ingress" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingress"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.kind" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.managed" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Managed"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.owningHost" : {
+      "comment" : "Label beside a service's host. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owning host"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.probeExpects" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probe expects"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.probeKind" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probe kind"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.probeTarget" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probe target"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.service" : {
+      "comment" : "Declared fact label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service"
+          }
+        }
+      }
+    },
+    "targetDetail.fact.suppression" : {
+      "comment" : "Label beside a target's suppression class and rationale. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression"
+          }
+        }
+      }
+    },
+    "targetDetail.genericHost" : {
+      "comment" : "Collection class shown for a class this app does not know.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generic host"
+          }
+        }
+      }
+    },
+    "targetDetail.lastSeenHeader %@" : {
+      "comment" : "Section header for content remembered from earlier data. The argument is the header.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (last seen)"
+          }
+        }
+      }
+    },
+    "targetDetail.link.grafana" : {
+      "comment" : "Button that opens the target's Grafana dashboard in the browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafana dashboard"
+          }
+        }
+      }
+    },
+    "targetDetail.link.ingress" : {
+      "comment" : "Button that opens the service's ingress address in the browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingress"
+          }
+        }
+      }
+    },
+    "targetDetail.linkUnavailable" : {
+      "comment" : "Shown instead of a link whose address cannot be opened safely.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link unavailable"
+          }
+        }
+      }
+    },
+    "targetDetail.liveLabel" : {
+      "comment" : "Label beside a target's liveness status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
+    },
     "targetDetail.noChecks" : {
       "comment" : "Empty recent-checks list on target detail.",
       "extractionState" : "manual",
@@ -4029,6 +4617,366 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No live signals"
+          }
+        }
+      }
+    },
+    "targetDetail.noneDeclared" : {
+      "comment" : "An empty declared list. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None declared."
+          }
+        }
+      }
+    },
+    "targetDetail.notInEstate" : {
+      "comment" : "Status shown for a target missing from current data. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in the current estate"
+          }
+        }
+      }
+    },
+    "targetDetail.notInEstate.detail" : {
+      "comment" : "Explains why a target is shown as not in the current estate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This target is not present in the current estate. It may have been removed, renamed, or never declared."
+          }
+        }
+      }
+    },
+    "targetDetail.notSuppressed" : {
+      "comment" : "Suppression value for a target that is not suppressed. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not suppressed"
+          }
+        }
+      }
+    },
+    "targetDetail.opensInBrowser" : {
+      "comment" : "VoiceOver hint for an external link button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens in the browser"
+          }
+        }
+      }
+    },
+    "targetDetail.remembered" : {
+      "comment" : "Source name of a last-seen section, used in its unavailable marker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remembered data"
+          }
+        }
+      }
+    },
+    "targetDetail.scrape.down" : {
+      "comment" : "Scrape health of a target whose scrape fails. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Down"
+          }
+        }
+      }
+    },
+    "targetDetail.scrape.notDiscovered" : {
+      "comment" : "Scrape health of a declared target the engine has not discovered. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not discovered"
+          }
+        }
+      }
+    },
+    "targetDetail.scrape.unknown" : {
+      "comment" : "Scrape health that cannot be determined. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "targetDetail.scrape.up" : {
+      "comment" : "Scrape health of a scraped target. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up"
+          }
+        }
+      }
+    },
+    "targetDetail.scrapeTarget %1$@ %2$@" : {
+      "comment" : "One declared scrape target. Arguments: job, instance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "targetDetail.section.alerts" : {
+      "comment" : "Target detail section header. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing alerts"
+          }
+        }
+      }
+    },
+    "targetDetail.section.artifacts" : {
+      "comment" : "Target detail section header. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monitoring artifacts"
+          }
+        }
+      }
+    },
+    "targetDetail.section.charts" : {
+      "comment" : "Target detail section header for the history charts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        }
+      }
+    },
+    "targetDetail.section.checks" : {
+      "comment" : "Target detail section header. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent checks"
+          }
+        }
+      }
+    },
+    "targetDetail.section.facts" : {
+      "comment" : "Target detail section header. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declared facts"
+          }
+        }
+      }
+    },
+    "targetDetail.section.links" : {
+      "comment" : "Target detail section header for external links.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links"
+          }
+        }
+      }
+    },
+    "targetDetail.section.services" : {
+      "comment" : "Target detail section header: a host's services. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Services"
+          }
+        }
+      }
+    },
+    "targetDetail.section.signals" : {
+      "comment" : "Target detail section header. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live signals"
+          }
+        }
+      }
+    },
+    "targetDetail.section.status" : {
+      "comment" : "Target detail section header.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
+    "targetDetail.showEstate" : {
+      "comment" : "Button: returns to the Estate list from an unknown target.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Estate"
+          }
+        }
+      }
+    },
+    "targetDetail.showInAlerts" : {
+      "comment" : "Button: opens the Firing list filtered to this target.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Alerts"
+          }
+        }
+      }
+    },
+    "targetDetail.startTimeUnavailable" : {
+      "comment" : "Shown when an alert start time cannot be read. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start time unavailable"
+          }
+        }
+      }
+    },
+    "targetDetail.started %1$@ %2$@" : {
+      "comment" : "When an alert started. Arguments: estate time, relative age. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "targetDetail.statusLabel" : {
+      "comment" : "Label beside a target's status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
+    "targetDetail.suppressionValue %1$@ %2$@" : {
+      "comment" : "Suppression value. Arguments: suppression class, rationale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "targetDetail.titleFallback" : {
+      "comment" : "Navigation title of target detail before its name is known.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target"
+          }
+        }
+      }
+    },
+    "targetDetail.value.none" : {
+      "comment" : "Declared fact value: nothing declared. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "none"
+          }
+        }
+      }
+    },
+    "targetDetail.value.notConfigured" : {
+      "comment" : "Declared fact value: the API is not configured. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not configured"
+          }
+        }
+      }
+    },
+    "targetDetail.value.notDeclared" : {
+      "comment" : "Declared fact value: backup freshness is not declared. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not declared"
           }
         }
       }
