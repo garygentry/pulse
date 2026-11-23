@@ -32,10 +32,20 @@ public final class MonitoringSession {
   public var estateSearch: String = ""
   /// The Findings filter.
   public var findingsFilter: FindingsFilter = .none
-  /// The Timeline range.
-  public var timelineRange: RangeID = .h24
-  /// The paused window end; `nil` is live.
-  public var timelinePausedAt: Date?
+  /// The Timeline range. A change is copied into every timeline-scope history loader.
+  public var timelineRange: RangeID = .h24 {
+    didSet {
+      guard timelineRange != oldValue else { return }
+      for loader in loaders.values where loader.scope == .timeline { loader.range = timelineRange }
+    }
+  }
+  /// The paused window end; `nil` is live. Pausing stops every timeline-scope loader's refresh; resuming restarts it.
+  public var timelinePausedAt: Date? {
+    didSet {
+      guard (timelinePausedAt == nil) != (oldValue == nil) else { return }
+      for loader in loaders.values where loader.scope == .timeline { loader.pauseChanged() }
+    }
+  }
   /// The lane to scroll to after a timeline route, cleared once shown.
   public var timelineSelection: String?
 
@@ -56,6 +66,8 @@ public final class MonitoringSession {
   private(set) var isBackgrounded = false
   /// Set by `cancel()`; nothing issues or applies afterwards.
   private(set) var isDiscarded = false
+  /// History loaders for the session, keyed `"<scope>|<spec.id>"`. In memory only; dies with the session.
+  @ObservationIgnored private var loaders: [String: HistoryLoader] = [:]
 
   /// Builds every store and starts `overview` at once (landing section, badge, estate clock).
   /// `backgrounded: true` suspends every store first, so nothing is issued until the app is active.
@@ -162,22 +174,68 @@ public final class MonitoringSession {
     }
   }
 
+  // MARK: History
+
+  /// The loader for `spec` on a detail screen, created on first request and cached for the session.
+  public func history(_ spec: ChartSpec) -> HistoryLoader { history(spec, scope: .detail) }
+
+  /// The loader for `spec` in `scope`. A timeline-scope loader starts at the Timeline range and follows it.
+  func history(_ spec: ChartSpec, scope: HistoryScope) -> HistoryLoader {
+    let key = "\(scope.rawValue)|\(spec.id)"
+    if let loader = loaders[key] { return loader }
+    let loader = HistoryLoader(spec: spec, scope: scope, host: self)
+    if scope == .timeline { loader.range = timelineRange }
+    loaders[key] = loader
+    return loader
+  }
+
   // MARK: Actions
 
-  /// Pull to refresh: refreshes the visible stores concurrently; completes when all finish.
+  /// Pull to refresh: refreshes the visible stores concurrently, then the visible history loaders; completes when
+  /// every store refresh finishes.
   func refreshVisible() async {
     let tasks = visibleStores.refreshers(in: self).map { refresh in Task { @MainActor in await refresh() } }
+    for loader in loaders.values where loader.isVisible { loader.refresh() }
     for task in tasks { await task.value }
   }
 
-  /// Called by the coordinator when the session is discarded. Cancels every store; nothing applies afterwards.
+  /// Called by the coordinator when the session is discarded. Cancels every store and loader; nothing applies
+  /// afterwards.
   func cancel() {
     isDiscarded = true
     for cancel in [overview.cancel, alerts.cancel, estate.cancel, timeline.cancel] as [@MainActor () -> Void] {
       cancel()
     }
+    for loader in loaders.values { loader.cancel() }
+    loaders = [:]
+  }
+
+  // MARK: Foreground
+
+  /// Background: cancels identity tasks, in-flight fetches and history timers; keeps every value.
+  func enterBackground() {
+    isBackgrounded = true
+    for suspend in [overview.suspend, alerts.suspend, estate.suspend, timeline.suspend] as [@MainActor () -> Void] {
+      suspend()
+    }
+    for loader in loaders.values { loader.suspend() }
+  }
+
+  /// Foreground return: restarts every started store, refetching the visible ones at once, and restarts the visible
+  /// loaders (fetch and timer).
+  func enterForeground() {
+    isBackgrounded = false
+    let visible = visibleStores
+    overview.resume(refetch: visible.contains(.overview))
+    alerts.resume(refetch: visible.contains(.alerts))
+    estate.resume(refetch: visible.contains(.estate))
+    timeline.resume(refetch: visible.contains(.timeline))
+    for loader in loaders.values where loader.isVisible { loader.resumeVisible() }
   }
 }
+
+/// The session is the history loaders' host: same server, context, reader, clocks and lifecycle flags.
+extension MonitoringSession: HistoryLoaderHost {}
 
 /// Lets the stores' screen closures reach the session that owns them without a retain cycle.
 @MainActor

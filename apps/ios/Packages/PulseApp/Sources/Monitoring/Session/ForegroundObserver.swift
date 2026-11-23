@@ -20,3 +20,26 @@ struct StoreSet: OptionSet, Sendable, Hashable {
     return result
   }
 }
+
+/// Applies scene phase to the current session. Owned by the coordinator.
+///
+/// Concurrency: `@MainActor`.
+@MainActor
+final class ForegroundObserver {
+  /// `true` after `enteredBackground` until `becameActive`. Starts `false`: launch is foreground.
+  private(set) var isBackgrounded = false
+
+  /// The scene entered the background: suspend the session's stores and loaders, keeping their values.
+  func enteredBackground(_ session: MonitoringSession?) {
+    guard !isBackgrounded else { return }
+    isBackgrounded = true
+    session?.enterBackground()
+  }
+
+  /// The scene became active. The first `.active` after launch is a no-op, as in the connection store.
+  func becameActive(_ session: MonitoringSession?) {
+    guard isBackgrounded else { return }
+    isBackgrounded = false
+    session?.enterForeground()
+  }
+}

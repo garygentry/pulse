@@ -70,4 +70,36 @@ struct ClientResolutionTests {
     #expect(store.lastFailure == nil)
     #expect(h.context.reports.isEmpty)
   }
+
+  @Test("Through the coordinator: session B never reads through A; after the resolver swaps and B yields, B applies")
+  func activationRaceThroughCoordinator() async throws {
+    let typical = try TestPayloads.overview()
+    let readerA = StubReader(baseURL: Fixtures.a.baseURL)
+    await readerA.script("overview", [.success(typical)])
+    let h = CoordinatorHarness(reader: readerA)
+    defer { h.tearDown() }
+
+    await h.coordinator.activeServerChanged()
+    let sessionA = try #require(h.coordinator.session)
+    _ = await settle { sessionA.overview.value != nil }
+
+    // Active changed; the resolver still returns A while it deactivates.
+    h.context.active = Fixtures.b
+    await h.coordinator.activeServerChanged()
+    let sessionB = try #require(h.coordinator.session)
+    #expect(sessionB.server == Fixtures.b)
+    await drain()
+    #expect(await readerA.calls == ["overview"])
+    #expect(sessionB.overview.value == nil)
+
+    let readerB = StubReader(baseURL: Fixtures.b.baseURL)
+    await readerB.script("overview", [.success(typical)])
+    h.box.current = readerB
+    h.context.yield(.overview)
+    #expect(await settle { sessionB.overview.value != nil })
+    await drain()
+    #expect(await readerB.calls == ["overview"])
+    #expect(await readerA.calls == ["overview"])
+    #expect(sessionB.overview.value == typical)
+  }
 }
