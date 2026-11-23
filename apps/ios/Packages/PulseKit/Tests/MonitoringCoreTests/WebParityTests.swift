@@ -11,7 +11,7 @@ import Testing
 struct WebParityTests {
   /// The areas this suite has an `@Test` for (the complement of `ParityCorpus.pendingAreas`).
   static let implementedAreas: Set<String> = [
-    "collator", "clock", "overviewEffectiveStatus", "estateEffectiveStatus", "wire",
+    "collator", "clock", "overviewEffectiveStatus", "estateEffectiveStatus", "wire", "overviewModel",
   ]
 
   @Test("The parity file loads with format 1, the contract version and exactly the known areas")
@@ -91,6 +91,72 @@ struct WebParityTests {
     let expected = try #require(c.expected["status"]).decode(String.self)
     let actual = EffectiveStatus.estate(base: base, stale: stale).rawValue
     #expect(actual == expected, "\(c)")
+  }
+
+  // MARK: Overview
+
+  @Test(arguments: ParityCorpus.cases("overviewModel"))
+  func overviewModel(_ c: ParityCase) throws {
+    let snapshot = try ParityInputs.payload(c.input, as: OverviewSnapshotV2.self)
+    let groupRaw = try #require(c.args["groupBy"]).decode(String.self)
+    let sortRaw = try #require(c.args["sortBy"]).decode(String.self)
+    let groupBy = try #require(GroupMode(rawValue: groupRaw))
+    let sortBy = try #require(SortMode(rawValue: sortRaw))
+
+    let groups = OverviewGrid.groups(snapshot, groupBy: groupBy, sortBy: sortBy)
+    let actualGroups = ParityJSON.array(groups.map { group in
+      .object([
+        "id": .string(group.id),
+        "hosts": .array(group.hosts.map { host in
+          .object(["id": .string(host.id), "services": .array(host.services.map { .string($0.id) })])
+        }),
+      ])
+    })
+    #expect(actualGroups == c.expected["groups"], "\(c) groups")
+
+    let firing = ParityJSON.array(FiringStrip.rows(snapshot).map { .string($0.fingerprint) })
+    #expect(firing == c.expected["firing"], "\(c) firing")
+
+    let stats = OverviewSummary.stats(snapshot)
+    let expectedStats = try #require(c.expected["stats"])
+    #expect(try expectedStats["hosts"]?.decode(StatusCounts.self) == stats.hosts, "\(c) hosts")
+    #expect(try expectedStats["services"]?.decode(StatusCounts.self) == stats.services, "\(c) services")
+    #expect(try expectedStats["firing"]?.decode(SeverityCounts.self) == stats.firing, "\(c) firing counts")
+    #expect(try expectedStats["silenced"]?.decode(Int.self) == stats.silenced, "\(c) silenced")
+    #expect(try expectedStats["inhibited"]?.decode(Int.self) == stats.inhibited, "\(c) inhibited")
+    let coverage = try #require(expectedStats["coverage"])
+    let engine = try #require(expectedStats["engine"])
+    #expect(try Self.coverageStat(coverage) == stats.coverage, "\(c) coverage")
+    #expect(try Self.engineStat(engine) == stats.engine, "\(c) engine")
+  }
+
+  /// The web's availability projection `{state, lastGoodAt, message}` as the app's `PartState`.
+  static func part(_ json: ParityJSON?) throws -> PartState {
+    let availability = try #require(json)
+    let state = try #require(availability["state"]).decode(String.self)
+    let lastGoodAt = try availability["lastGoodAt"]?.decode(String?.self) ?? nil
+    let message = try availability["message"]?.decode(String?.self) ?? nil
+    return PartState(DataAvailability(lastGoodAt: lastGoodAt, message: message,
+                                      source: OpenEnum(rawValue: "parity"), state: OpenEnum(rawValue: state)))
+  }
+
+  static func coverageStat(_ json: ParityJSON) throws -> CoverageStat {
+    let part = try part(json["availability"])
+    if try #require(json["status"]).decode(String.self) == "available" {
+      return .available(covered: try #require(json["covered"]).decode(Int.self),
+                        gaps: try #require(json["gaps"]).decode(Int.self),
+                        extras: try #require(json["extras"]).decode(Int.self), part: part)
+    }
+    return .unavailable(part: part, message: try #require(json["message"]).decode(String.self))
+  }
+
+  static func engineStat(_ json: ParityJSON) throws -> EngineStat {
+    let part = try part(json["availability"])
+    if try #require(json["status"]).decode(String.self) == "available" {
+      return .available(ok: try #require(json["ok"]).decode(Bool.self),
+                        problems: try #require(json["problems"]).decode([String].self), part: part)
+    }
+    return .unavailable(part: part)
   }
 
   /// The web's limit names, mapped explicitly to the `ContractLimits` members.
