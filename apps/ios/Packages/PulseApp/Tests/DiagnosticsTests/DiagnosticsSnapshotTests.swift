@@ -146,6 +146,66 @@ struct DiagnosticsSnapshotTests {
     #expect(snapshot.statePresentation == state.presentation)
   }
 
+  static func withReadFailures(_ entries: [ReadFailureLog.Entry]) -> DiagnosticsSnapshot {
+    DiagnosticsSnapshot.make(
+      version: version, requirement: .current, active: server(handshake: nil), savedHosts: ["pulse.example.com"],
+      capabilities: [], state: nil, stateSince: nil, lastError: nil, now: now,
+      redactedToken: token, readFailures: entries)
+  }
+
+  @Test("Read failures map view and history entries to rows")
+  func readFailuresMapped() {
+    let viewAt = Self.now.addingTimeInterval(-5)
+    let historyAt = Self.now.addingTimeInterval(-10)
+    let entries = [
+      ReadFailureLog.Entry(source: .view(.alerts), screen: "alerts.firing",
+                           error: .server(status: 500, code: .unknown("SOURCE_UNAVAILABLE"), message: "down",
+                                          retryAfter: nil),
+                           at: viewAt),
+      ReadFailureLog.Entry(source: .history("host.cpu.utilization"), screen: "targetDetail",
+                           error: .timeout, at: historyAt),
+    ]
+    let rows = Self.withReadFailures(entries).readFailures
+    #expect(rows == [
+      .init(id: "view.alerts", source: "alerts", isHistory: false, screen: "alerts.firing", caseName: "server",
+            cause: "500 SOURCE_UNAVAILABLE: down", at: viewAt),
+      .init(id: "history.host.cpu.utilization", source: "host.cpu.utilization", isHistory: true,
+            screen: "targetDetail", caseName: "timeout", cause: "", at: historyAt),
+    ])
+  }
+
+  @Test("A read failure cause is address-redacted")
+  func readFailureCauseRedacted() {
+    let error = PulseError.server(status: 503, code: .known(.historyOverloaded),
+                                  message: "busy at https://pulse.example.com:8443/x and 192.0.2.7",
+                                  retryAfter: .seconds(1))
+    let entry = ReadFailureLog.Entry(source: .history("alerts"), screen: "timeline", error: error, at: Self.now)
+    let cause = Self.withReadFailures([entry]).readFailures.first?.cause ?? ""
+    #expect(cause.components(separatedBy: Self.token).count - 1 == 2)
+    #expect(!cause.contains("pulse.example.com"))
+    #expect(!cause.contains("192.0.2.7"))
+    #expect(cause == "503 HISTORY_OVERLOADED: busy at ‹address› and ‹address› retryAfter=1s")
+  }
+
+  @Test("Read failure rows keep the given order")
+  func readFailuresKeepOrder() {
+    let entries = [
+      ReadFailureLog.Entry(source: .view(.overview), screen: "overview", error: .timeout,
+                           at: Self.now.addingTimeInterval(-1)),
+      ReadFailureLog.Entry(source: .history("checks"), screen: "targetDetail", error: .timeout,
+                           at: Self.now.addingTimeInterval(-2)),
+      ReadFailureLog.Entry(source: .view(.estate), screen: "estate.inventory", error: .timeout,
+                           at: Self.now.addingTimeInterval(-3)),
+    ]
+    let ids = Self.withReadFailures(entries).readFailures.map(\.id)
+    #expect(ids == ["view.overview", "history.checks", "view.estate"])
+  }
+
+  @Test("make without read failures gives no rows")
+  func readFailuresEmptyByDefault() {
+    #expect(Self.make().readFailures.isEmpty)
+  }
+
   @MainActor
   @Test("The model reads the store: no servers gives an empty snapshot and no retry")
   func modelWithEmptyStore() async {

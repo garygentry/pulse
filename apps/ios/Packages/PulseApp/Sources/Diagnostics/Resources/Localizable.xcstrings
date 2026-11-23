@@ -73,6 +73,42 @@
         }
       }
     },
+    "diagnostics.readFailures.header" : {
+      "comment" : "Section header: recent read failures; each row below shows technical identifiers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent read failures"
+          }
+        }
+      }
+    },
+    "diagnostics.readFailures.history" : {
+      "comment" : "Label beside a technical source identifier, marking it as a history read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "history"
+          }
+        }
+      }
+    },
+    "diagnostics.readFailures.screen" : {
+      "comment" : "Label beside a technical screen identifier in a read failure row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen"
+          }
+        }
+      }
+    },
     "diagnostics.redacted" : {
       "comment" : "Replaces a server address in diagnostic text.",
       "extractionState" : "manual",

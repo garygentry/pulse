@@ -139,6 +139,18 @@ enum DiagnosticsStrings {
     LocalizedStringResource("diagnostics.value.unknown", defaultValue: "Unknown", bundle: bundle,
                             comment: "Value shown when a value is not known.")
   }
+  static var readFailuresHeader: LocalizedStringResource {
+    LocalizedStringResource("diagnostics.readFailures.header", defaultValue: "Recent read failures", bundle: bundle,
+                            comment: "Section header: recent read failures; each row below shows technical identifiers.")
+  }
+  static var readFailureHistory: LocalizedStringResource {
+    LocalizedStringResource("diagnostics.readFailures.history", defaultValue: "history", bundle: bundle,
+                            comment: "Label beside a technical source identifier, marking it as a history read.")
+  }
+  static var readFailureScreen: LocalizedStringResource {
+    LocalizedStringResource("diagnostics.readFailures.screen", defaultValue: "Screen", bundle: bundle,
+                            comment: "Label beside a technical screen identifier in a read failure row.")
+  }
   static var redacted: LocalizedStringResource {
     LocalizedStringResource("diagnostics.redacted", defaultValue: "‹address›", bundle: bundle,
                             comment: "Replaces a server address in diagnostic text.")
@@ -177,12 +189,15 @@ struct DiagnosticsSnapshot: Equatable, Sendable {
   /// `now - stateSince`, clamped to ≥ 0; `nil` when `stateSince` is `nil`.
   let timeInState: Duration?
   let lastError: ErrorSummary?
+  /// Recent current-view and history read failures for the active server, in the order given to `make`
+  /// (newest first). Defaulted so the memberwise initialiser keeps its earlier shape.
+  var readFailures: [ReadFailureRow] = []
 
   static func make(
     version: AppVersionInfo, requirement: ContractRequirement,
     active: SavedServer?, savedHosts: [String], capabilities: [ServerCapability],
     state: ConnectionState?, stateSince: Date?, lastError: PulseError?, now: Date,
-    redactedToken: String
+    redactedToken: String, readFailures: [ReadFailureLog.Entry] = []
   ) -> DiagnosticsSnapshot {
     func redact(_ text: String) -> String {
       ServerAddressRedactor.redact(text, knownHosts: savedHosts, token: redactedToken)
@@ -203,7 +218,15 @@ struct DiagnosticsSnapshot: Equatable, Sendable {
       statePresentation: state?.presentation,
       stateDetail: state.flatMap(Self.detail(for:)).map(redact),
       timeInState: stateSince.map { .seconds(max(0, now.timeIntervalSince($0))) },
-      lastError: error)
+      lastError: error,
+      readFailures: readFailures.map { entry in
+        let parts = entry.error.diagnosticParts
+        return ReadFailureRow(
+          id: entry.source.key,
+          source: { switch entry.source { case .view(let view): view.rawValue; case .history(let key): key } }(),
+          isHistory: { if case .history = entry.source { true } else { false } }(),
+          screen: entry.screen, caseName: parts.caseName, cause: redact(parts.cause), at: entry.at)
+      })
   }
 
   /// The detail line for states that carry one.
@@ -216,6 +239,25 @@ struct DiagnosticsSnapshot: Equatable, Sendable {
     case .loading(serverStarting: true): String(localized: DiagnosticsStrings.stateServerStarting)
     case .loading, .live, .stale, .unreachable, .certificateNotTrusted, .incompatible: nil
     }
+  }
+}
+
+extension DiagnosticsSnapshot {
+  /// One "Recent read failures" row. Technical text only.
+  struct ReadFailureRow: Equatable, Sendable, Identifiable {
+    /// `ReadFailureLog.Source.key`, e.g. `view.alerts`, `history.host.cpu.utilization`.
+    let id: String
+    /// What failed: the view raw value (`alerts`) or the history key (`host.cpu.utilization`, `alerts`, `checks`).
+    let source: String
+    /// `true` for history sources, so the row can say "history".
+    let isHistory: Bool
+    /// The screen id as recorded.
+    let screen: String
+    /// `PulseError.diagnosticParts.caseName`, the same names "Last error" uses (`unreachable`, `server`, …).
+    let caseName: String
+    /// `diagnosticParts.cause`, address-redacted; empty hides the cause line.
+    let cause: String
+    let at: Date
   }
 }
 
@@ -322,7 +364,8 @@ final class DiagnosticsModel {
       savedHosts: store.servers.compactMap { $0.baseURL.host(percentEncoded: false) },
       capabilities: active.map { store.capabilities(of: $0.id) } ?? [],
       state: store.state, stateSince: store.stateSince, lastError: store.lastError, now: now,
-      redactedToken: String(localized: DiagnosticsStrings.redacted))
+      redactedToken: String(localized: DiagnosticsStrings.redacted),
+      readFailures: store.readFailures.newestFirst)
   }
 
   /// Whether Retry is offered (there is an active server).

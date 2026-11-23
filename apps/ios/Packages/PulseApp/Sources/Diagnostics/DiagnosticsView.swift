@@ -140,7 +140,59 @@ private struct DiagnosticsList: View {
         Text(DiagnosticsStrings.errorHeader)
           .foregroundStyle(Tone.supportingText)
       }
+
+      Section {
+        if snapshot.readFailures.isEmpty {
+          Text(DiagnosticsStrings.valueNone)
+            .foregroundStyle(Tone.supportingText)
+            .accessibilityIdentifier("diagnostics.readFailures.none")
+        } else {
+          ForEach(snapshot.readFailures) { row in
+            ReadFailureRowView(row: row)
+              .accessibilityIdentifier("diagnostics.readFailure.\(row.id)")
+          }
+        }
+      } header: {
+        Text(DiagnosticsStrings.readFailuresHeader)
+          .foregroundStyle(Tone.supportingText)
+      }
+      .accessibilityIdentifier("diagnostics.readFailures")
     }
+  }
+}
+
+/// One recent read failure: source, error kind and time, screen, and the redacted cause. Technical identifiers are
+/// shown verbatim; the row reads as one VoiceOver element.
+private struct ReadFailureRowView: View {
+  let row: DiagnosticsSnapshot.ReadFailureRow
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      AdaptiveStack(spacing: 8) {
+        Text(verbatim: row.source)
+        if row.isHistory {
+          Text(DiagnosticsStrings.readFailureHistory)
+            .foregroundStyle(Tone.supportingText)
+        }
+      }
+      AdaptiveStack(spacing: 8) {
+        Text(verbatim: row.caseName)
+        Spacer(minLength: 8)
+        Text(row.at.formatted(date: .omitted, time: .standard))
+      }
+      .foregroundStyle(Tone.supportingText)
+      AdaptiveStack(spacing: 8) {
+        Text(DiagnosticsStrings.readFailureScreen)
+        Text(verbatim: row.screen)
+      }
+      .foregroundStyle(Tone.supportingText)
+      if !row.cause.isEmpty {
+        Text(verbatim: row.cause)
+          .foregroundStyle(Tone.supportingText)
+          .textSelection(.enabled)
+      }
+    }
+    .accessibilityElement(children: .combine)
   }
 }
 
