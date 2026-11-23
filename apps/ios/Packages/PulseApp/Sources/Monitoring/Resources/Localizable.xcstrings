@@ -1,7 +1,78 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "a11y.firing.fewer %lld" : {
+      "comment" : "VoiceOver announcement: the number of firing alerts fell by the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fewer firing alert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fewer firing alerts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "a11y.firing.new %lld" : {
+      "comment" : "VoiceOver announcement: the number of firing alerts rose by the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new firing alert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new firing alerts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "a11y.worst.severity %@" : {
+      "comment" : "VoiceOver announcement. The argument is an alert severity label, such as Warning.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Worst firing severity now %@"
+          }
+        }
+      }
+    },
+    "a11y.worst.status %@" : {
+      "comment" : "VoiceOver announcement. The argument is a target status label, such as Critical.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Worst status now %@"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }
