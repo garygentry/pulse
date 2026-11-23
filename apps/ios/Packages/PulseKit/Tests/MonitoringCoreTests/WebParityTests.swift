@@ -14,7 +14,7 @@ struct WebParityTests {
     "collator", "clock", "overviewEffectiveStatus", "estateEffectiveStatus", "wire", "overviewModel",
     "firingRows", "facets", "related", "silences", "routingTaxonomy", "alertRows", "estateSearch", "inventory",
     "coverage", "findings", "laneTree", "problemHosts", "severityRows", "indirections", "timelineRoutes",
-    "alertLanes", "historyErrors", "chartValue",
+    "alertLanes", "historyErrors", "chartValue", "safeLinks",
   ]
 
   @Test("The parity file loads with format 1, the contract version and exactly the known areas")

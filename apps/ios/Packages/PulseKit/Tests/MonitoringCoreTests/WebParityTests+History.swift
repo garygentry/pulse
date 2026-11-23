@@ -57,3 +57,20 @@ extension WebParityTests {
     #expect(text == expected, "\(c)")
   }
 }
+
+// MARK: Links
+
+extension WebParityTests {
+  /// The app accepts a URL exactly when the pinned `app` flag says so (the web's acceptance minus URLs with
+  /// userinfo). An accepted Grafana URL is opened as received; the web's href normalisation is not compared.
+  @Test(arguments: ParityCorpus.cases("safeLinks"))
+  func safeLinks(_ c: ParityCase) throws {
+    let raw = try #require(c.args["url"]).decode(String.self)
+    let app = try #require(c.expected["app"]).decode(Bool.self)
+    let url = ExternalLinkPolicy.openable(raw)
+    #expect((url != nil) == app, "\(c)")
+    if let url, try #require(c.expected["safeGrafanaHref"]) != .null {
+      #expect(url.absoluteString == raw, "\(c)")
+    }
+  }
+}
