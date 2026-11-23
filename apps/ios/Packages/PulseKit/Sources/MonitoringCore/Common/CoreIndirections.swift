@@ -11,4 +11,13 @@ enum CoreIndirections {
     "suppressed": .suppressed,
     "unknown": .unknown,
   ]
+
+  /// The web's `DIFF_STATUS`: a declared-versus-scraped outcome to its base status.
+  static let declaredScrape: [String: TargetStatus] = [
+    "matched": .ok,
+    "missing": .warning,
+    "unexpected": .warning,
+    "engine": .ok,
+    "unknown": .unknown,
+  ]
 }

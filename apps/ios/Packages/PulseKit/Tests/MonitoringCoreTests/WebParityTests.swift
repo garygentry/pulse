@@ -13,6 +13,7 @@ struct WebParityTests {
   static let implementedAreas: Set<String> = [
     "collator", "clock", "overviewEffectiveStatus", "estateEffectiveStatus", "wire", "overviewModel",
     "firingRows", "facets", "related", "silences", "routingTaxonomy", "alertRows", "estateSearch", "inventory",
+    "coverage", "findings",
   ]
 
   @Test("The parity file loads with format 1, the contract version and exactly the known areas")
@@ -325,6 +326,63 @@ struct WebParityTests {
     }
   }
 
+  @Test(arguments: ParityCorpus.cases("coverage"))
+  func coverage(_ c: ParityCase) throws {
+    let payload = try ParityInputs.payload(c.input, as: EstatePayload.self)
+    let expected = try c.expected.decode(ParityCoverage.self)
+    let model = CoverageModel.make(payload)
+    let totals = model.classTotals?.map {
+      ParityCoverage.Total(class: $0.collectionClass.rawValue, covered: $0.covered, gaps: $0.gaps,
+                           suppressed: $0.suppressed)
+    }
+    #expect(totals == expected.classTotals, "\(c)")
+    if let report = payload.coverage.value {
+      let direct = CoverageModel.classTotals(report)
+      #expect(direct == model.classTotals, "\(c)")
+    }
+    var rationales: [String: String] = [:]
+    for entry in payload.coverage.value?.suppressed ?? [] {
+      let key = "\(entry.kind.rawValue)|\(entry.name)"
+      if rationales[key] == nil { rationales[key] = CoverageModel.rationaleText(entry) }
+    }
+    #expect(rationales == expected.rationales, "\(c)")
+  }
+
+  /// The web sorts and filters on the raw severity, so a severity outside the contract enum keeps its wire place
+  /// and matches no severity filter. The app resolves it through the contract fallback (`info`): it ranks with
+  /// info rows and matches an `info` filter (a documented difference). Every other row is compared for equality.
+  @Test(arguments: ParityCorpus.cases("findings"))
+  func findings(_ c: ParityCase) throws {
+    let payload = try ParityInputs.payload(c.input, as: EstatePayload.self)
+    let expected = try c.expected.decode(ParityFindings.self)
+    let all = payload.findings.value?.findings ?? []
+    let unknownIDs = Set(all.filter { $0.severity.known == nil }.map(FindingsModel.id))
+    let filter: FindingsFilter
+    let webIDs: [ParityFindingID]
+    if let bucketed = expected.bucketed {
+      filter = .none
+      webIDs = bucketed
+    } else {
+      let raw = try #require(c.args["filter"]).decode(ParityFindingsFilter.self)
+      filter = FindingsFilter(severities: Set(try raw.severity.map { try #require(FindingSeverity(rawValue: $0)) }),
+                              codes: Set(raw.code))
+      webIDs = try #require(expected.filtered)
+    }
+    let model = FindingsModel.make(payload, filter: filter)
+    let appIDs = (model.rows ?? []).map(FindingsModel.id)
+    let webKnown = webIDs.map(\.id).filter { !unknownIDs.contains($0) }
+    let appKnown = appIDs.filter { !unknownIDs.contains($0) }
+    #expect(appKnown == webKnown, "\(c)")
+    // The difference: unknown-severity rows are info rows in the app.
+    for finding in all where finding.severity.known == nil {
+      let shown = appIDs.contains(FindingsModel.id(finding))
+      #expect(shown == FindingsModel.matches(finding, filter), "\(c)")
+      #expect(FindingsModel.rank(finding.severity) == 2, "\(c)")
+    }
+    let ranks = (model.rows ?? []).map { FindingsModel.rank($0.severity) }
+    #expect(ranks == ranks.sorted(), "\(c)")
+  }
+
   /// The web's availability projection `{state, lastGoodAt, message}` as the app's `PartState`.
   static func part(_ json: ParityJSON?) throws -> PartState {
     let availability = try #require(json)
@@ -428,4 +486,36 @@ struct ParityInventory: Decodable, Equatable {
   let rows: [Row]
   let coverage: [String: String]
   let serviceCoverage: [String: String]
+}
+
+/// The `coverage` area projection.
+struct ParityCoverage: Decodable, Equatable {
+  struct Total: Decodable, Equatable {
+    let `class`: String
+    let covered: Int
+    let gaps: Int
+    let suppressed: Int
+  }
+  let classTotals: [Total]?
+  let rationales: [String: String]
+}
+
+/// The `findings` area FindingID projection.
+struct ParityFindingID: Decodable, Equatable {
+  let code: String
+  let file: String
+  let path: String
+  var id: FindingID { FindingID(code: code, file: file, path: path) }
+}
+
+/// The `findings` area projection: either `bucketed` or `filtered`.
+struct ParityFindings: Decodable, Equatable {
+  let bucketed: [ParityFindingID]?
+  let filtered: [ParityFindingID]?
+}
+
+/// A `findings` filter case's `args.filter`.
+struct ParityFindingsFilter: Decodable, Equatable {
+  let severity: [String]
+  let code: [String]
 }
