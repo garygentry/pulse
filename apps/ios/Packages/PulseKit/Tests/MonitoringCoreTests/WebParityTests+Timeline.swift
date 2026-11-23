@@ -111,8 +111,17 @@ extension WebParityTests {
   func timelineRoutes(_ c: ParityCase) throws {
     if c.id == "keys" {
       let keys = try c.expected.decode([String: String].self)
-      for key in ["range", "sel"] {
+      let grammarKeys = MonitoringRouteGrammar.canonicalKeys(for: MonitoringRouteGrammar.Path.timeline)
+      #expect(grammarKeys == [MonitoringRouteGrammar.Key.range, MonitoringRouteGrammar.Key.sel], "\(c)")
+      for key in grammarKeys {
         #expect(keys[key] == key, "\(c) key \(key)")
+      }
+      // The web's ranges (every `outside` case's range) are exactly the grammar's `range` values.
+      let ranges = Set(ParityCorpus.cases("timelineRoutes").compactMap { try? $0.args["range"]?.decode(String.self) })
+      #expect(ranges == Set(RangeID.allCases.map(\.rawValue)), "\(c) ranges")
+      for range in RangeID.allCases {
+        let parsed = MonitoringRouteGrammar.parse(path: "timeline", params: ["range": range.rawValue])
+        #expect(parsed == .success(.timeline(range: range, selected: nil)), "\(c) \(range)")
       }
       return
     }
