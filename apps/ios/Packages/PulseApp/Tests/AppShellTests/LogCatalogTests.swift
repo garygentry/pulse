@@ -65,6 +65,7 @@ struct LogCatalogTests {
     .init("home.refetch", "connection"),
     .init("monitoring.read.failed", "monitoring"),
     .init("monitoring.history.failed", "monitoring"),
+    .init("monitoring.route.rejected", "monitoring"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same

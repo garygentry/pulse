@@ -214,6 +214,30 @@ struct MonitoringRouteInboxTests {
     #expect(ticks.count == 0)
     #expect(inbox.pending.count == 1)
   }
+
+  @Test("V-017: a detail route for the same server supersedes an earlier list intent")
+  func v017DetailSupersedes() throws {
+    inbox.post(Self.alertsIntent, server: Self.x)
+    let request = RouteRequest(
+      path: "alert", server: Self.x, params: ["fp": "0000000000000001"], origin: .external)
+    _ = try MonitoringRoutes.handle(request, inbox: inbox)
+    inbox.noteSessionBuilt(server: Self.x)
+    #expect(inbox.pending.isEmpty)
+    let taken = inbox.take(section: .alerts, server: Self.x)
+    #expect(taken == nil)
+  }
+
+  @Test("A malformed route posts nothing and keeps an earlier entry")
+  func malformedKeepsEarlierEntry() {
+    inbox.post(Self.estateIntent, server: Self.x)
+    let request = RouteRequest(path: "alerts", server: Self.x, params: ["tab": "bogus"], origin: .external)
+    #expect(throws: RouteError.invalidParameters("tab")) {
+      try MonitoringRoutes.handle(request, inbox: inbox)
+    }
+    expectAtMostOne()
+    let taken = inbox.take(section: .estate, server: Self.x)
+    #expect(taken == Self.estateIntent)
+  }
 }
 
 /// Counts observation change callbacks, which may arrive on any thread.
