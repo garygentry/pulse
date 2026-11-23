@@ -334,6 +334,224 @@ enum MonitoringStrings {
                             bundle: bundle, comment: "Timeline notice. The argument is a range such as 24h. Pinned web copy.")
   }
 
+  // MARK: Overview
+
+  /// "Time zone: <zone>".
+  static func timezone(_ zone: String) -> LocalizedStringResource {
+    LocalizedStringResource("overview.timezone %@", defaultValue: "Time zone: \(zone)", bundle: bundle,
+                            comment: "Overview header line. The argument is an IANA time zone name.")
+  }
+  /// "Generated <time>".
+  static func generatedAt(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("overview.generatedAt %@", defaultValue: "Generated \(time)", bundle: bundle,
+                            comment: "Overview header line. The argument is the server generation time in estate time.")
+  }
+  /// The stat grid's accessibility label.
+  static var estateStatistics: LocalizedStringResource {
+    LocalizedStringResource("overview.stats", defaultValue: "Estate statistics", bundle: bundle,
+                            comment: "VoiceOver label of the Overview stat cards group.")
+  }
+  /// Stat card title: Hosts.
+  static var statHosts: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.hosts", defaultValue: "Hosts", bundle: bundle,
+                            comment: "Overview stat card title.")
+  }
+  /// Stat card title: Services.
+  static var statServices: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.services", defaultValue: "Services", bundle: bundle,
+                            comment: "Overview stat card title.")
+  }
+  /// Stat card title: Firing alerts.
+  static var statFiring: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.firing", defaultValue: "Firing alerts", bundle: bundle,
+                            comment: "Overview stat card title.")
+  }
+  /// Stat card title: Coverage.
+  static var statCoverage: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.coverage", defaultValue: "Coverage", bundle: bundle,
+                            comment: "Overview stat card title.")
+  }
+  /// Stat card title: Engine.
+  static var statEngine: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.engine", defaultValue: "Engine", bundle: bundle,
+                            comment: "Overview stat card title.")
+  }
+  /// The Hosts card note.
+  static var hostsRollup: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.hostsRollup", defaultValue: "Worst of each host and its services",
+                            bundle: bundle, comment: "Note under the Hosts stat card. Pinned web copy.")
+  }
+  /// "<status label> <count>".
+  static func statusCount(_ label: String, _ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("overview.stat.count %1$@ %2$lld", defaultValue: "\(label) \(count)", bundle: bundle,
+                            comment: "A stat count. First argument a status or severity label, second the count.")
+  }
+  /// "<count> <status label>", the host and service stat order.
+  static func countStatus(_ count: Int, _ label: String) -> LocalizedStringResource {
+    LocalizedStringResource("overview.stat.countStatus %1$lld %2$@", defaultValue: "\(count) \(label)", bundle: bundle,
+                            comment: "A host or service stat count. First argument the count, second a status label.")
+  }
+  /// "Silenced <count>".
+  static func silencedCount(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("overview.stat.silenced %lld", defaultValue: "Silenced \(count)", bundle: bundle,
+                            comment: "Firing stat: the number of silenced alerts.")
+  }
+  /// "Inhibited <count>".
+  static func inhibitedCount(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("overview.stat.inhibited %lld", defaultValue: "Inhibited \(count)", bundle: bundle,
+                            comment: "Firing stat: the number of inhibited alerts.")
+  }
+  /// Coverage stat title when no value is usable.
+  static var coverageUnavailable: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.coverageUnavailable", defaultValue: "Coverage unavailable", bundle: bundle,
+                            comment: "Coverage stat when the coverage value is unavailable. Pinned web copy.")
+  }
+  /// "Gaps <count>".
+  static func gapsCount(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("overview.stat.gaps %lld", defaultValue: "Gaps \(count)", bundle: bundle,
+                            comment: "Coverage stat: the number of coverage gaps.")
+  }
+  /// "Covered <n> · Extras <n>".
+  static func coveredExtras(_ covered: Int, _ extras: Int) -> LocalizedStringResource {
+    LocalizedStringResource("overview.stat.coveredExtras %1$lld %2$lld",
+                            defaultValue: "Covered \(covered) · Extras \(extras)", bundle: bundle,
+                            comment: "Coverage stat detail: covered and extra target counts.")
+  }
+  /// Engine stat: OK.
+  static var engineOK: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.engineOK", defaultValue: "Engine OK", bundle: bundle,
+                            comment: "Engine stat when the engine reports ok. Pinned web copy.")
+  }
+  /// Engine stat: degraded.
+  static var engineDegraded: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.engineDegraded", defaultValue: "Engine degraded", bundle: bundle,
+                            comment: "Engine stat when the engine reports problems. Pinned web copy.")
+  }
+  /// Engine stat: not configured.
+  static var engineNotConfigured: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.engineNotConfigured", defaultValue: "Engine not configured", bundle: bundle,
+                            comment: "Engine stat when the engine source is not configured. Pinned web copy.")
+  }
+  /// Engine stat: unavailable.
+  static var engineUnavailable: LocalizedStringResource {
+    LocalizedStringResource("overview.stat.engineUnavailable", defaultValue: "Engine unavailable", bundle: bundle,
+                            comment: "Engine stat when no engine value is usable. Pinned web copy.")
+  }
+  /// "Firing alerts (<count>)".
+  static func firingAlertsHeading(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("overview.firing.heading %lld", defaultValue: "Firing alerts (\(count))", bundle: bundle,
+                            comment: "Heading of the Overview firing list. The argument is the row count.")
+  }
+  /// Marker on an acknowledged alert.
+  static var acknowledged: LocalizedStringResource {
+    LocalizedStringResource("overview.acknowledged", defaultValue: "Acknowledged", bundle: bundle,
+                            comment: "Marker on a firing alert that has been acknowledged.")
+  }
+  /// "Group by".
+  static var groupBy: LocalizedStringResource {
+    LocalizedStringResource("overview.groupBy", defaultValue: "Group by", bundle: bundle,
+                            comment: "Overview grid grouping picker label. Pinned web copy.")
+  }
+  /// "Sort by".
+  static var sortBy: LocalizedStringResource {
+    LocalizedStringResource("overview.sortBy", defaultValue: "Sort by", bundle: bundle,
+                            comment: "Overview grid sort picker label. Pinned web copy.")
+  }
+  /// Grouping or sort option: Class.
+  static var modeClass: LocalizedStringResource {
+    LocalizedStringResource("overview.mode.class", defaultValue: "Class", bundle: bundle,
+                            comment: "Group or sort option: by collection class. Pinned web copy.")
+  }
+  /// Grouping or sort option: Status.
+  static var modeStatus: LocalizedStringResource {
+    LocalizedStringResource("overview.mode.status", defaultValue: "Status", bundle: bundle,
+                            comment: "Group or sort option: by status. Pinned web copy.")
+  }
+  /// Grouping or sort option: Name.
+  static var modeName: LocalizedStringResource {
+    LocalizedStringResource("overview.mode.name", defaultValue: "Name", bundle: bundle,
+                            comment: "Group or sort option: by host name. Pinned web copy.")
+  }
+  /// The host is live.
+  static var live: LocalizedStringResource {
+    LocalizedStringResource("overview.live", defaultValue: "Live", bundle: bundle,
+                            comment: "Host liveness: the host answers. Pinned web copy.")
+  }
+  /// The host is not live.
+  static var notLive: LocalizedStringResource {
+    LocalizedStringResource("overview.notLive", defaultValue: "Not live", bundle: bundle,
+                            comment: "Host liveness: the host does not answer. Pinned web copy.")
+  }
+  /// Liveness is unknown.
+  static var liveUnknown: LocalizedStringResource {
+    LocalizedStringResource("overview.liveUnknown", defaultValue: "Liveness unknown", bundle: bundle,
+                            comment: "Host liveness is not known. Pinned web copy.")
+  }
+  /// "<count> hosts" beside a group header.
+  static func hostCount(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("overview.group.hostCount %lld", defaultValue: "\(count) hosts", bundle: bundle,
+                            comment: "Host count beside an Overview group header.")
+  }
+  /// The label for a collection class this build does not know.
+  static var unknownCollectionClass: LocalizedStringResource {
+    LocalizedStringResource("overview.class.unknown", defaultValue: "Host", bundle: bundle,
+                            comment: "Group header or class label for a collection class this app does not know.")
+  }
+  /// The label for a suppression class this build does not know.
+  static var unknownSuppressionClass: LocalizedStringResource {
+    LocalizedStringResource("overview.suppression.unknown", defaultValue: "Suppressed", bundle: bundle,
+                            comment: "Suppression class label for a class this app does not know.")
+  }
+
+  // MARK: Overview VoiceOver labels
+
+  /// "Host <name>, <status word>".
+  static func a11yHost(_ name: String, _ status: String) -> LocalizedStringResource {
+    LocalizedStringResource("a11y.host %1$@ %2$@", defaultValue: "Host \(name), \(status)", bundle: bundle,
+                            comment: "VoiceOver label of a host cell. First argument the host name, second a status word.")
+  }
+  /// "<host> / <service>, <status word>".
+  static func a11yService(_ host: String, _ service: String, _ status: String) -> LocalizedStringResource {
+    LocalizedStringResource("a11y.service %1$@ %2$@ %3$@", defaultValue: "\(host) / \(service), \(status)",
+                            bundle: bundle,
+                            comment: "VoiceOver label of a service. Host name, service name, then a status word.")
+  }
+  /// "<label> — <detail>".
+  static func a11yWithDetail(_ label: String, _ detail: String) -> LocalizedStringResource {
+    LocalizedStringResource("a11y.withDetail %1$@ %2$@", defaultValue: "\(label) — \(detail)", bundle: bundle,
+                            comment: "A VoiceOver label followed by its reason or suppression detail.")
+  }
+  /// "<suppression class>: <rationale>".
+  static func a11ySuppression(_ suppressionClass: String, _ rationale: String) -> LocalizedStringResource {
+    LocalizedStringResource("a11y.suppression %1$@ %2$@", defaultValue: "\(suppressionClass): \(rationale)",
+                            bundle: bundle, comment: "Suppression detail: the suppression class then its rationale.")
+  }
+  /// "<n> of <total> services <status word>".
+  static func a11yRollupReason(_ contributing: String, _ total: String, _ status: String) -> LocalizedStringResource {
+    LocalizedStringResource("a11y.rollupReason %1$@ %2$@ %3$@",
+                            defaultValue: "\(contributing) of \(total) services \(status)", bundle: bundle,
+                            comment: "Why a host reads worse than itself: contributing count, service total, status word.")
+  }
+  /// The lower-case status word VoiceOver labels use.
+  static func a11yStatusWord(_ status: TargetStatus) -> LocalizedStringResource {
+    switch status {
+    case .ok:
+      LocalizedStringResource("a11y.status.ok", defaultValue: "OK", bundle: bundle, comment: "Status word in a VoiceOver label.")
+    case .warning:
+      LocalizedStringResource("a11y.status.warning", defaultValue: "warning", bundle: bundle,
+                              comment: "Status word in a VoiceOver label.")
+    case .critical:
+      LocalizedStringResource("a11y.status.critical", defaultValue: "critical", bundle: bundle,
+                              comment: "Status word in a VoiceOver label.")
+    case .unknown:
+      LocalizedStringResource("a11y.status.unknown", defaultValue: "unknown", bundle: bundle,
+                              comment: "Status word in a VoiceOver label.")
+    case .suppressed:
+      LocalizedStringResource("a11y.status.suppressed", defaultValue: "suppressed", bundle: bundle,
+                              comment: "Status word in a VoiceOver label.")
+    }
+  }
+
   // MARK: Empty lists
 
   /// The title for an empty list.

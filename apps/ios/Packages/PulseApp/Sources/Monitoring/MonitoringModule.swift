@@ -30,10 +30,8 @@ public enum MonitoringModule {
   private static func build(store: ConnectionStore, sections: SectionRegistry,
                             routes: RouteRegistry) -> MonitoringCoordinator {
     let coordinator = MonitoringCoordinator(store: store)
-    // Placeholder roots: the section screens replace each `SectionPlaceholderView` as they land.
-    sections.register(.overview) {
-      MonitoringHost(section: .overview) { _ in SectionPlaceholderView(.overview) }
-    }
+    // Sections still showing `SectionPlaceholderView` get their screens as those land.
+    sections.register(.overview) { overviewRoot() }
     sections.register(.alerts, badge: { [coordinator] in coordinator.session?.badgeCount }) {
       MonitoringHost(section: .alerts) { _ in SectionPlaceholderView(.alerts) }
     }
@@ -46,5 +44,10 @@ public enum MonitoringModule {
     MonitoringRoutes.register(in: routes)
     store.register(removalParticipant: PreferencesRemovalParticipant(defaults: { .standard }))
     return coordinator
+  }
+
+  /// The registered Overview root.
+  static func overviewRoot() -> some View {
+    MonitoringHost(section: .overview) { _ in OverviewRoot() }
   }
 }

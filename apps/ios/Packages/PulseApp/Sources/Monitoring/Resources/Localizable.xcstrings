@@ -49,6 +49,126 @@
         }
       }
     },
+    "a11y.host %1$@ %2$@" : {
+      "comment" : "VoiceOver label of a host cell. First argument the host name, second a status word.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "a11y.rollupReason %1$@ %2$@ %3$@" : {
+      "comment" : "Why a host reads worse than itself: contributing count, service total, status word.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ services %3$@"
+          }
+        }
+      }
+    },
+    "a11y.service %1$@ %2$@ %3$@" : {
+      "comment" : "VoiceOver label of a service. Host name, service name, then a status word.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "a11y.status.critical" : {
+      "comment" : "Status word in a VoiceOver label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "critical"
+          }
+        }
+      }
+    },
+    "a11y.status.ok" : {
+      "comment" : "Status word in a VoiceOver label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "a11y.status.suppressed" : {
+      "comment" : "Status word in a VoiceOver label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "suppressed"
+          }
+        }
+      }
+    },
+    "a11y.status.unknown" : {
+      "comment" : "Status word in a VoiceOver label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unknown"
+          }
+        }
+      }
+    },
+    "a11y.status.warning" : {
+      "comment" : "Status word in a VoiceOver label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "warning"
+          }
+        }
+      }
+    },
+    "a11y.suppression %1$@ %2$@" : {
+      "comment" : "Suppression detail: the suppression class then its rationale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "a11y.withDetail %1$@ %2$@" : {
+      "comment" : "A VoiceOver label followed by its reason or suppression detail.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@"
+          }
+        }
+      }
+    },
     "a11y.worst.severity %@" : {
       "comment" : "VoiceOver announcement. The argument is an alert severity label, such as Warning.",
       "extractionState" : "manual",
@@ -805,6 +925,42 @@
         }
       }
     },
+    "overview.acknowledged" : {
+      "comment" : "Marker on a firing alert that has been acknowledged.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledged"
+          }
+        }
+      }
+    },
+    "overview.class.unknown" : {
+      "comment" : "Group header or class label for a collection class this app does not know.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        }
+      }
+    },
+    "overview.firing.heading %lld" : {
+      "comment" : "Heading of the Overview firing list. The argument is the row count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing alerts (%lld)"
+          }
+        }
+      }
+    },
     "overview.firing.none" : {
       "comment" : "Shown only when the alert source is current and nothing fires. Pinned web copy.",
       "extractionState" : "manual",
@@ -837,6 +993,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unnamed alert"
+          }
+        }
+      }
+    },
+    "overview.generatedAt %@" : {
+      "comment" : "Overview header line. The argument is the server generation time in estate time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generated %@"
+          }
+        }
+      }
+    },
+    "overview.group.hostCount %lld" : {
+      "comment" : "Host count beside an Overview group header.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld hosts"
+          }
+        }
+      }
+    },
+    "overview.groupBy" : {
+      "comment" : "Overview grid grouping picker label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group by"
+          }
+        }
+      }
+    },
+    "overview.live" : {
+      "comment" : "Host liveness: the host answers. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
+    },
+    "overview.liveUnknown" : {
+      "comment" : "Host liveness is not known. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liveness unknown"
+          }
+        }
+      }
+    },
+    "overview.mode.class" : {
+      "comment" : "Group or sort option: by collection class. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Class"
+          }
+        }
+      }
+    },
+    "overview.mode.name" : {
+      "comment" : "Group or sort option: by host name. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "overview.mode.status" : {
+      "comment" : "Group or sort option: by status. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
           }
         }
       }
@@ -877,6 +1129,78 @@
         }
       }
     },
+    "overview.notLive" : {
+      "comment" : "Host liveness: the host does not answer. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not live"
+          }
+        }
+      }
+    },
+    "overview.sortBy" : {
+      "comment" : "Overview grid sort picker label. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by"
+          }
+        }
+      }
+    },
+    "overview.stat.count %1$@ %2$lld" : {
+      "comment" : "A stat count. First argument a status or severity label, second the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld"
+          }
+        }
+      }
+    },
+    "overview.stat.countStatus %1$lld %2$@" : {
+      "comment" : "A host or service stat count. First argument the count, second a status label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld %2$@"
+          }
+        }
+      }
+    },
+    "overview.stat.coverage" : {
+      "comment" : "Overview stat card title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage"
+          }
+        }
+      }
+    },
+    "overview.stat.coverageUnavailable" : {
+      "comment" : "Coverage stat when the coverage value is unavailable. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage unavailable"
+          }
+        }
+      }
+    },
     "overview.stat.coverageUnavailableMessage" : {
       "comment" : "Coverage stat message when the server gives none. Pinned web copy.",
       "extractionState" : "manual",
@@ -885,6 +1209,138 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coverage unavailable."
+          }
+        }
+      }
+    },
+    "overview.stat.coveredExtras %1$lld %2$lld" : {
+      "comment" : "Coverage stat detail: covered and extra target counts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Covered %1$lld · Extras %2$lld"
+          }
+        }
+      }
+    },
+    "overview.stat.engine" : {
+      "comment" : "Overview stat card title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine"
+          }
+        }
+      }
+    },
+    "overview.stat.engineDegraded" : {
+      "comment" : "Engine stat when the engine reports problems. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine degraded"
+          }
+        }
+      }
+    },
+    "overview.stat.engineNotConfigured" : {
+      "comment" : "Engine stat when the engine source is not configured. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine not configured"
+          }
+        }
+      }
+    },
+    "overview.stat.engineOK" : {
+      "comment" : "Engine stat when the engine reports ok. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine OK"
+          }
+        }
+      }
+    },
+    "overview.stat.engineUnavailable" : {
+      "comment" : "Engine stat when no engine value is usable. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine unavailable"
+          }
+        }
+      }
+    },
+    "overview.stat.firing" : {
+      "comment" : "Overview stat card title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing alerts"
+          }
+        }
+      }
+    },
+    "overview.stat.gaps %lld" : {
+      "comment" : "Coverage stat: the number of coverage gaps.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gaps %lld"
+          }
+        }
+      }
+    },
+    "overview.stat.hosts" : {
+      "comment" : "Overview stat card title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts"
+          }
+        }
+      }
+    },
+    "overview.stat.hostsRollup" : {
+      "comment" : "Note under the Hosts stat card. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Worst of each host and its services"
+          }
+        }
+      }
+    },
+    "overview.stat.inhibited %lld" : {
+      "comment" : "Firing stat: the number of inhibited alerts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhibited %lld"
           }
         }
       }
@@ -909,6 +1365,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stale — %@"
+          }
+        }
+      }
+    },
+    "overview.stat.services" : {
+      "comment" : "Overview stat card title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Services"
+          }
+        }
+      }
+    },
+    "overview.stat.silenced %lld" : {
+      "comment" : "Firing stat: the number of silenced alerts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenced %lld"
+          }
+        }
+      }
+    },
+    "overview.stats" : {
+      "comment" : "VoiceOver label of the Overview stat cards group.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estate statistics"
+          }
+        }
+      }
+    },
+    "overview.suppression.unknown" : {
+      "comment" : "Suppression class label for a class this app does not know.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppressed"
+          }
+        }
+      }
+    },
+    "overview.timezone %@" : {
+      "comment" : "Overview header line. The argument is an IANA time zone name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time zone: %@"
           }
         }
       }
