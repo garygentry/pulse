@@ -12,7 +12,7 @@ struct WebParityTests {
   /// The areas this suite has an `@Test` for (the complement of `ParityCorpus.pendingAreas`).
   static let implementedAreas: Set<String> = [
     "collator", "clock", "overviewEffectiveStatus", "estateEffectiveStatus", "wire", "overviewModel",
-    "firingRows", "facets", "related", "silences",
+    "firingRows", "facets", "related", "silences", "routingTaxonomy", "alertRows",
   ]
 
   @Test("The parity file loads with format 1, the contract version and exactly the known areas")
@@ -203,6 +203,50 @@ struct WebParityTests {
     #expect(actual == expected, "\(c)")
   }
 
+  @Test(arguments: ParityCorpus.cases("routingTaxonomy"))
+  func routingTaxonomy(_ c: ParityCase) throws {
+    if c.id == "taxonomy" {
+      let taxonomy = try #require(c.expected["taxonomy"])
+      let severities = try #require(taxonomy["severities"]).decode([ParityTaxonomyEntry].self)
+      #expect(severities == RoutingTaxonomy.severities.map(ParityTaxonomyEntry.init), "\(c) severities")
+      let mirror = try #require(taxonomy["webhookMirror"]).decode([String: String].self)
+      #expect(mirror == RoutingTaxonomy.webhookMirror.mapValues(\.rawValue), "\(c) webhookMirror")
+      let version = try #require(taxonomy["contractVersion"]).decode(Int.self)
+      #expect(version == RoutingTaxonomy.contractVersion, "\(c) contractVersion")
+      let range = try #require(c.expected["defaultHistoryRange"]).decode(String.self)
+      #expect(range == RangeID.h24.rawValue, "\(c) defaultHistoryRange")
+      return
+    }
+    let severity = try #require(c.args["severity"]).decode(String.self)
+    let expected = try #require(c.expected["intent"]).decode(ParityIntent.self)
+    let intent = RoutingTaxonomy.intent(for: severity)
+    #expect(ParityIntent(intent) == expected, "\(c) intent")
+    let special = try c.expected["specialCase"]?.decode(String?.self) ?? nil
+    #expect(RoutingTaxonomy.specialCase(for: severity)?.rawValue == special, "\(c) specialCase")
+  }
+
+  @Test(arguments: ParityCorpus.cases("alertRows"))
+  func alertRows(_ c: ParityCase) throws {
+    let nowText = try #require(c.args["now"]).decode(String.self)
+    let now = try #require(nowText.date)
+    if c.id.hasPrefix("synthetic/") {
+      let startsAt = try #require(c.args["startsAt"]).decode(String.self)
+      let expected = try #require(c.expected["age"]).decode(String.self)
+      #expect(AlertRows.ageText(startsAt: startsAt, now: now) == expected, "\(c)")
+      return
+    }
+    let payload = try ParityInputs.payload(c.input, as: AlertsPayload.self)
+    let expected = try c.expected.decode([String: [String: String]].self)
+    var actual: [String: [String: String]] = [:]
+    for alert in payload.alerts {
+      actual[alert.fingerprint] = [
+        "age": AlertRows.ageText(startsAt: alert.startsAt, now: now),
+        "summary": AlertRows.summaryText(alert),
+      ]
+    }
+    #expect(actual == expected, "\(c)")
+  }
+
   /// The web's availability projection `{state, lastGoodAt, message}` as the app's `PartState`.
   static func part(_ json: ParityJSON?) throws -> PartState {
     let availability = try #require(json)
@@ -249,5 +293,37 @@ struct WebParityTests {
   func wire(_ c: ParityCase) throws {
     let expected = try c.expected.decode([String: Int].self)
     #expect(Self.limits == expected, "\(c)")
+  }
+}
+
+/// The web's taxonomy severity entry shape.
+struct ParityTaxonomyEntry: Decodable, Equatable {
+  let name: String
+  let response: String
+  let routing: SeverityRouting
+
+  init(_ entry: RoutingTaxonomy.Entry) {
+    name = entry.name
+    response = entry.response
+    routing = entry.routing
+  }
+}
+
+/// The web's `RoutingIntent` shape.
+struct ParityIntent: Decodable, Equatable {
+  let severity: String
+  let matched: Bool
+  let response: String?
+  let routing: SeverityRouting?
+  let webhookMirror: String?
+  let contractVersion: Int
+
+  init(_ intent: RoutingIntent) {
+    severity = intent.severity
+    matched = intent.matched
+    response = intent.response
+    routing = intent.routing
+    webhookMirror = intent.webhookMirror?.rawValue
+    contractVersion = intent.contractVersion
   }
 }
