@@ -24,6 +24,8 @@ struct EmptyListView: View {
   /// Shown as a "Clear filters" button for `.filteredEmpty`.
   let onClearFilters: (@MainActor () -> Void)?
   let identifier: String
+  /// Screen-specific copy for `.filteredEmpty`; `nil` uses the generic text.
+  var filteredCopy: (title: LocalizedStringResource, message: LocalizedStringResource)? = nil
 
   var body: some View {
     ContentUnavailableView {
@@ -44,7 +46,7 @@ struct EmptyListView: View {
   private var title: LocalizedStringResource {
     switch kind {
     case .empty(let reason): MonitoringStrings.emptyTitle(reason)
-    case .filteredEmpty: MonitoringStrings.filteredEmptyTitle
+    case .filteredEmpty: filteredCopy?.title ?? MonitoringStrings.filteredEmptyTitle
     case .unavailable(let title, _): title
     }
   }
@@ -52,7 +54,7 @@ struct EmptyListView: View {
   private var message: LocalizedStringResource? {
     switch kind {
     case .empty(let reason): MonitoringStrings.emptyMessage(reason)
-    case .filteredEmpty: MonitoringStrings.filteredEmptyMessage
+    case .filteredEmpty: filteredCopy?.message ?? MonitoringStrings.filteredEmptyMessage
     case .unavailable(_, let message): message
     }
   }

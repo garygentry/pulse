@@ -614,3 +614,124 @@ enum MonitoringStrings {
     }
   }
 }
+
+// MARK: Alerts
+
+extension MonitoringStrings {
+  /// The accessibility label of the Firing / Catalog / Silences picker.
+  static var alertsTabsLabel: LocalizedStringResource {
+    LocalizedStringResource("alerts.tabs", defaultValue: "Alert views", bundle: bundle,
+                            comment: "Accessibility label of the Alerts tab picker.")
+  }
+  /// One Alerts tab title.
+  static func alertsTab(_ tab: AlertsTab) -> LocalizedStringResource {
+    switch tab {
+    case .firing:
+      LocalizedStringResource("alerts.tab.firing", defaultValue: "Firing", bundle: bundle,
+                              comment: "Alerts tab: currently firing alerts. Pinned web copy.")
+    case .catalog:
+      LocalizedStringResource("alerts.tab.catalog", defaultValue: "Catalog", bundle: bundle,
+                              comment: "Alerts tab: every alerting rule. Pinned web copy.")
+    case .silences:
+      LocalizedStringResource("alerts.tab.silences", defaultValue: "Silences", bundle: bundle,
+                              comment: "Alerts tab: active silences. Pinned web copy.")
+    }
+  }
+  /// "Filters" with no active filter, otherwise "Filters (N)".
+  static func filtersButton(_ count: Int) -> LocalizedStringResource {
+    if count == 0 {
+      LocalizedStringResource("alerts.filters", defaultValue: "Filters", bundle: bundle,
+                              comment: "Filter button and sheet title with no active filter.")
+    } else {
+      LocalizedStringResource("alerts.filters %lld", defaultValue: "Filters (\(count))", bundle: bundle,
+                              comment: "Filter button and sheet title. The argument is the number of active filter values.")
+    }
+  }
+  /// The facet sheet title: the same text as the filter button.
+  static func filtersTitle(_ count: Int) -> LocalizedStringResource { filtersButton(count) }
+  /// VoiceOver value of the filter button: "3 active".
+  static func activeFilterCount(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("alerts.filters.active %lld", defaultValue: "\(count) active", bundle: bundle,
+                            comment: "VoiceOver value of the filter button: the number of active filter values.")
+  }
+  /// "Showing 4 of 12 firing alerts".
+  static func filtersSummary(_ shown: Int, _ total: Int) -> LocalizedStringResource {
+    LocalizedStringResource("alerts.filters.summary %1$lld %2$lld",
+                            defaultValue: "Showing \(shown) of \(total) firing alerts", bundle: bundle,
+                            comment: "Active-filters row: shown rows, then the total firing alert rows.")
+  }
+  /// One facet section title in the filter sheet.
+  static func facetTitle(_ facet: Facet) -> LocalizedStringResource {
+    switch facet {
+    case .severity:
+      LocalizedStringResource("alerts.facet.severity", defaultValue: "Severity", bundle: bundle,
+                              comment: "Filter facet title. Pinned web copy.")
+    case .state:
+      LocalizedStringResource("alerts.facet.state", defaultValue: "State", bundle: bundle,
+                              comment: "Filter facet title. Pinned web copy.")
+    case .group:
+      LocalizedStringResource("alerts.facet.group", defaultValue: "Group", bundle: bundle,
+                              comment: "Filter facet title. Pinned web copy.")
+    case .hostService:
+      LocalizedStringResource("alerts.facet.hostService", defaultValue: "Host / Service", bundle: bundle,
+                              comment: "Filter facet title. Pinned web copy.")
+    case .ruleFamily:
+      LocalizedStringResource("alerts.facet.ruleFamily", defaultValue: "Rule family", bundle: bundle,
+                              comment: "Filter facet title. Pinned web copy.")
+    case .ack:
+      LocalizedStringResource("alerts.facet.ack", defaultValue: "Acknowledged", bundle: bundle,
+                              comment: "Filter facet title. Pinned web copy.")
+    }
+  }
+  /// The acknowledged option of the ack facet.
+  static var facetAcked: LocalizedStringResource {
+    LocalizedStringResource("alerts.facet.acked", defaultValue: "Acked", bundle: bundle,
+                            comment: "Ack facet option: acknowledged alerts. Pinned web copy.")
+  }
+  /// The not-acknowledged option of the ack facet.
+  static var facetUnacked: LocalizedStringResource {
+    LocalizedStringResource("alerts.facet.unacked", defaultValue: "Not acked", bundle: bundle,
+                            comment: "Ack facet option: unacknowledged alerts. Pinned web copy.")
+  }
+  /// Filtered-empty title on the Firing tab.
+  static var firingFilteredTitle: LocalizedStringResource {
+    LocalizedStringResource("alerts.firing.filtered.title", defaultValue: "No alerts match these filters",
+                            bundle: bundle, comment: "Firing tab when the filters hide every alert. Pinned web copy.")
+  }
+  /// Filtered-empty message on the Firing tab.
+  static var firingFilteredMessage: LocalizedStringResource {
+    LocalizedStringResource("alerts.firing.filtered.message", defaultValue: "Clear the filters to see all firing alerts.",
+                            bundle: bundle, comment: "Firing tab when the filters hide every alert.")
+  }
+  /// Title when there are no alert rows and the alert evidence is not current.
+  static var firingUnavailableTitle: LocalizedStringResource {
+    LocalizedStringResource("alerts.firing.unavailable.title", defaultValue: "Firing alerts unavailable",
+                            bundle: bundle, comment: "Firing tab with no rows while a source is degraded. Pinned web copy.")
+  }
+  /// Message when there are no alert rows and the alert evidence is not current.
+  static var firingUnavailableMessage: LocalizedStringResource {
+    LocalizedStringResource("alerts.firing.unavailable.message",
+                            defaultValue: "A data source is degraded — see the status notice above. This is not an all-clear.",
+                            bundle: bundle, comment: "Firing tab with no rows while a source is degraded. Pinned web copy.")
+  }
+  /// An alert that reached no receiver.
+  static var noReceivers: LocalizedStringResource {
+    LocalizedStringResource("alerts.noReceivers", defaultValue: "No receivers matched", bundle: bundle,
+                            comment: "Firing row when the alert reached no receiver. Pinned web copy.")
+  }
+  /// The acknowledged marker on a firing row.
+  static var acked: LocalizedStringResource {
+    LocalizedStringResource("alerts.acked", defaultValue: "Acked", bundle: bundle,
+                            comment: "Marker on an acknowledged alert row. Pinned web copy.")
+  }
+  /// The raw delivery state word beside the suppressed label.
+  static var stateSilenced: LocalizedStringResource {
+    LocalizedStringResource("alerts.state.silenced", defaultValue: "Silenced", bundle: bundle,
+                            comment: "Delivery state word shown beside the Suppressed label.")
+  }
+  /// The raw delivery state word beside the suppressed label.
+  static var stateInhibited: LocalizedStringResource {
+    LocalizedStringResource("alerts.state.inhibited", defaultValue: "Inhibited", bundle: bundle,
+                            comment: "Delivery state word shown beside the Suppressed label.")
+  }
+}
