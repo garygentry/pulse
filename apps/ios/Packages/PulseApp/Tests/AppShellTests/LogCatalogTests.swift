@@ -5,8 +5,8 @@ import Testing
 /// Source scan of every structured log entry in the shipped modules against the observability catalog.
 ///
 /// Protection set: logger calls (`<…log|Log|logger|Logger>.<level>(` and `Logger.pulse(.<category>).<level>(`) in
-/// `PulseKit`, `ConnectionStore`, `AppShell`, `Onboarding`, `DebugSupport`, `Diagnostics` and `Settings`
-/// (`Monitoring` joins the scan once it emits its first catalogued event; its category is already known).
+/// `PulseKit`, `ConnectionStore`, `AppShell`, `Onboarding`, `DebugSupport`, `Diagnostics`, `Settings` and
+/// `Monitoring`.
 /// Checked: the literal starts with a catalogued event name; every catalogued event is emitted (Debug-only events
 /// under `#if DEBUG`); the logger's category matches the catalog when it is resolvable in the file; every
 /// interpolation carries `privacy:`; addresses are never `.public`; connect-link extras and claimed parameters
@@ -63,6 +63,7 @@ struct LogCatalogTests {
     .init("debug.mock-allowance", "store", debugOnly: true),
     .init("debug.state-override", "store", debugOnly: true),
     .init("home.refetch", "connection"),
+    .init("monitoring.read.failed", "monitoring"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
@@ -95,6 +96,7 @@ struct LogCatalogTests {
     "Packages/PulseApp/Sources/DebugSupport",
     "Packages/PulseApp/Sources/Diagnostics",
     "Packages/PulseApp/Sources/Settings",
+    "Packages/PulseApp/Sources/Monitoring",
   ]
 
   static let categories: Set<String> = [
