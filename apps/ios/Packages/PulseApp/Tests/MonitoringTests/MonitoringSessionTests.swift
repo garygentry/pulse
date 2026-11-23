@@ -10,7 +10,7 @@ import Testing
 /// One row of the visible-stores table: what is on view and which stores it needs.
 struct VisibleRow: Sendable, CustomTestStringConvertible {
   let section: AppSection?
-  let detail: MonitoringSession.VisibleDetail?
+  let detail: MonitoringDestination?
   let stores: StoreSet
   /// The reads `refreshVisible()` issues, sorted.
   var ops: [String] {
@@ -21,7 +21,15 @@ struct VisibleRow: Sendable, CustomTestStringConvertible {
     if stores.contains(.timeline) { result.append("timeline") }
     return result.sorted()
   }
-  var testDescription: String { "\(section?.rawValue ?? "nil")/\(detail.map { "\($0)" } ?? "none")" }
+  var testDescription: String {
+    let detailName: String
+    switch detail {
+    case .alert?: detailName = "alert"
+    case .target?: detailName = "target"
+    case nil: detailName = "none"
+    }
+    return "\(section?.rawValue ?? "nil")/\(detailName)"
+  }
 }
 
 @MainActor
@@ -169,9 +177,9 @@ struct MonitoringSessionTests {
     #expect(EstateTab.allCases.map(\.rawValue) == ["inventory", "coverage", "findings"])
     session.visibleSection = .timeline
     #expect(session.screenID == "timeline")
-    session.visibleDetail = .alert
+    session.visibleDetail = .alert(fingerprint: "0123456789abcdef")
     #expect(session.screenID == "alertDetail")
-    session.visibleDetail = .target
+    session.visibleDetail = .target(TargetKey(kind: .host, id: "host:web01"))
     #expect(session.screenID == "targetDetail")
     session.visibleDetail = nil
     session.visibleSection = .settings
@@ -189,8 +197,8 @@ struct MonitoringSessionTests {
       .init(section: .timeline, detail: nil, stores: [.overview, .timeline]),
     ]
     for section in [nil, AppSection.overview, .alerts, .estate, .timeline] as [AppSection?] {
-      rows.append(.init(section: section, detail: .alert, stores: [.alerts, .estate, .overview]))
-      rows.append(.init(section: section, detail: .target, stores: [.overview, .estate, .timeline]))
+      rows.append(.init(section: section, detail: .alert(fingerprint: "0123456789abcdef"), stores: [.alerts, .estate, .overview]))
+      rows.append(.init(section: section, detail: .target(TargetKey(kind: .host, id: "host:web01")), stores: [.overview, .estate, .timeline]))
     }
     return rows
   }()

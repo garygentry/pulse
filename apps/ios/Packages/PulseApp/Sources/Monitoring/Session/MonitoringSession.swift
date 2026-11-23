@@ -45,10 +45,7 @@ public final class MonitoringSession {
   public var visibleSection: AppSection?
 
   /// The detail on top of the visible section, set by detail views on appear and cleared on disappear.
-  var visibleDetail: VisibleDetail?
-
-  /// Which detail kind is on view. Temporary until the navigation destination type lands.
-  enum VisibleDetail: Sendable, Equatable { case alert, target }
+  var visibleDetail: MonitoringDestination?
 
   @ObservationIgnored unowned let context: any MonitoringStoreContext
   @ObservationIgnored let readerResolver: ReaderResolver
@@ -136,8 +133,8 @@ public final class MonitoringSession {
   /// Stable screen id for failure entries and logs; never contains user data. A detail wins over the section.
   var screenID: String {
     switch visibleDetail {
-    case .alert: return "alertDetail"
-    case .target: return "targetDetail"
+    case .alert?: return "alertDetail"
+    case .target?: return "targetDetail"
     case nil: break
     }
     switch visibleSection {
@@ -152,8 +149,8 @@ public final class MonitoringSession {
   /// The stores the screen on view needs. A detail wins over the section.
   var visibleStores: StoreSet {
     switch visibleDetail {
-    case .alert: return [.alerts, .estate, .overview]
-    case .target: return [.overview, .estate, .timeline]
+    case .alert?: return [.alerts, .estate, .overview]
+    case .target?: return [.overview, .estate, .timeline]
     case nil: break
     }
     switch visibleSection {
