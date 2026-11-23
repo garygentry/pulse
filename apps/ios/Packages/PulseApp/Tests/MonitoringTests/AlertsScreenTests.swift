@@ -159,4 +159,95 @@ struct AlertsScreenTests {
     #expect(String(localized: MonitoringStrings.activeFilterCount(3)) == "3 active")
     #expect(ActiveFiltersRow.summary(shown: 4, total: 12, count: 3) == "Showing 4 of 12 firing alerts · 3 active")
   }
+
+  // MARK: Catalog
+
+  static func rule(_ name: String, group: String = "g", health: OpenEnum<RuleHealth> = .known(.healthy),
+                   lastError: String? = nil, lastEvaluationAt: WireTimestamp? = nil,
+                   deadman: Bool = false) -> RuleState {
+    RuleState(deadman: deadman, family: "f", group: group, health: health, lastError: lastError,
+              lastEvaluationAt: lastEvaluationAt, name: name, state: "inactive")
+  }
+
+  static func with(_ base: AlertsPayload, rules: [RuleState]? = nil, silences: [ActiveSilence]? = nil) -> AlertsPayload {
+    AlertsPayload(alertmanager: base.alertmanager, alerts: base.alerts, generatedAt: base.generatedAt,
+                  rules: rules ?? base.rules, silences: silences ?? base.silences, vmalert: base.vmalert)
+  }
+
+  @Test("catalog rows are identified by AlertRows.ruleRows ids, unique for a duplicate group and name")
+  func catalogRowIDs() throws {
+    let typical = try TestPayloads.alerts()
+    let ids = AlertRows.ruleRows(typical).map(\.id)
+    #expect(ids.count == typical.rules.count)
+    #expect(Set(ids).count == ids.count)
+    let duplicated = Self.with(typical, rules: [Self.rule("A"), Self.rule("A"), Self.rule("B")])
+    #expect(AlertRows.ruleRows(duplicated).map(\.id) == ["g|A|0", "g|A|1", "g|B|0"])
+  }
+
+  @Test("unhealthy health presents critical, unknown neutral; the last error shows only when unhealthy")
+  func catalogHealth() throws {
+    let unhealthy = Self.rule("A", health: .known(.unhealthy), lastError: "boom")
+    #expect(RuleRowView.health(unhealthy) == StatusTables.targetStatus(.known(.critical)))
+    #expect(RuleRowView.health(Self.rule("B", health: .unknown("future"))) == StatusTables.targetStatus(.known(.unknown)))
+    #expect(RuleRowView.health(Self.rule("C")) == StatusTables.targetStatus(.known(.ok)))
+    #expect(RuleRowView.lastError(RuleRow(rule: unhealthy, ordinal: 0)) == "boom")
+    let healthyWithError = Self.rule("D", lastError: "old")
+    #expect(RuleRowView.lastError(RuleRow(rule: healthyWithError, ordinal: 0)) == nil)
+  }
+
+  @Test("last evaluation is the estate time with its age, or a dash when absent")
+  func catalogLastEvaluation() {
+    let now = Date(timeIntervalSince1970: 1_767_225_660)
+    let never = Self.rule("A")
+    #expect(RuleRowView.lastEvaluationText(never, clock: .utc, now: now) == "—")
+    let evaluated = Self.rule("A", lastEvaluationAt: WireTimestamp("2026-01-01T00:00:00.000Z"))
+    let text = RuleRowView.lastEvaluationText(evaluated, clock: EstateClock(timezone: "UTC", fallback: false), now: now)
+    #expect(text.hasPrefix("2026-01-01 00:00:00 UTC"))
+    #expect(text.hasSuffix("(1m ago)"))
+    let label = RuleRowView.accessibilityLabel(Self.rule("Heartbeat", health: .known(.unhealthy), lastError: "e",
+                                                         deadman: true), clock: .utc, now: now)
+    #expect(label.hasPrefix("Heartbeat, deadman, Critical, group g, family f, state inactive"))
+    #expect(label.hasSuffix(", error e"))
+  }
+
+  @Test("an empty catalog or silence list with a current source is the empty state")
+  func catalogAndSilencesEmpty() throws {
+    let empty = try TestPayloads.alerts("empty")
+    let current = Self.payload(empty, alertmanager: .current, vmalert: .current, alerts: [])
+    let bare = Self.with(current, rules: [], silences: [])
+    #expect(CatalogTab.contentState(bare) == .empty(.noRules))
+    #expect(SilencesTab.contentState(bare) == .empty(.noSilences))
+    #expect(String(localized: MonitoringStrings.emptyTitle(.noSilences)) == "No active silences")
+    #expect(String(localized: try #require(MonitoringStrings.emptyMessage(.noSilences)))
+              == "No silences are currently active.")
+    let typical = try TestPayloads.alerts()
+    #expect(CatalogTab.contentState(typical) == .content)
+  }
+
+  // MARK: Silences
+
+  static func silence(state: OpenEnum<SilenceState>, comment: String = "") -> ActiveSilence {
+    ActiveSilence(comment: comment, createdBy: "ops", endsAt: WireTimestamp("2026-01-01T02:00:00.000Z"), id: "s1",
+                  matchers: [SilenceMatcher(isEqual: true, isRegex: false, name: "alertname", value: "HostDown"),
+                             SilenceMatcher(isEqual: true, isRegex: true, name: "instance", value: "web.*")],
+                  startsAt: WireTimestamp("2026-01-01T00:00:00.000Z"), state: state)
+  }
+
+  @Test("an unknown silence state presents as expired through StatusTables")
+  func silenceState() {
+    #expect(SilenceRowView.state(Self.silence(state: .unknown("future"))) == StatusTables.silence(.known(.expired)))
+    #expect(SilenceRowView.state(Self.silence(state: .known(.active))) == StatusTables.silence(.known(.active)))
+  }
+
+  @Test("silence rows show matcher expressions, a dash for an empty comment and estate times")
+  func silenceText() {
+    let s = Self.silence(state: .known(.active))
+    #expect(SilenceRowView.matchers(s) == ["alertname=\"HostDown\"", "instance=~\"web.*\""])
+    #expect(SilenceRowView.comment(s) == "—")
+    #expect(SilenceRowView.comment(Self.silence(state: .known(.active), comment: "maint")) == "maint")
+    let clock = EstateClock(timezone: "UTC", fallback: false)
+    #expect(SilenceRowView.time(s.startsAt, clock: clock) == "2026-01-01 00:00:00 UTC")
+    let label = SilenceRowView.accessibilityLabel(s, clock: clock)
+    #expect(label.hasPrefix("Silence, Active, matchers alertname=\"HostDown\", instance=~\"web.*\", by ops, —, from"))
+  }
 }

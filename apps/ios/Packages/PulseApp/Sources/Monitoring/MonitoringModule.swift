@@ -30,20 +30,28 @@ public enum MonitoringModule {
   private static func build(store: ConnectionStore, sections: SectionRegistry,
                             routes: RouteRegistry) -> MonitoringCoordinator {
     let coordinator = MonitoringCoordinator(store: store)
-    // Sections still showing `SectionPlaceholderView` get their screens as those land.
+    registerSections(in: sections, coordinator: coordinator)
+    MonitoringRoutes.register(in: routes)
+    store.register(removalParticipant: PreferencesRemovalParticipant(defaults: { .standard }))
+    return coordinator
+  }
+
+  /// Registers the four section roots; Alerts carries the tab badge, which follows the session's Overview firing
+  /// count. Sections still showing `SectionPlaceholderView` get their screens as those land.
+  static func registerSections(in sections: SectionRegistry, coordinator: MonitoringCoordinator) {
     sections.register(.overview) { overviewRoot() }
-    sections.register(.alerts, badge: { [coordinator] in coordinator.session?.badgeCount }) {
-      MonitoringHost(section: .alerts) { _ in SectionPlaceholderView(.alerts) }
-    }
+    sections.register(.alerts, badge: { [coordinator] in coordinator.session?.badgeCount }) { alertsRoot() }
     sections.register(.estate) {
       MonitoringHost(section: .estate) { _ in SectionPlaceholderView(.estate) }
     }
     sections.register(.timeline) {
       MonitoringHost(section: .timeline) { _ in SectionPlaceholderView(.timeline) }
     }
-    MonitoringRoutes.register(in: routes)
-    store.register(removalParticipant: PreferencesRemovalParticipant(defaults: { .standard }))
-    return coordinator
+  }
+
+  /// The registered Alerts root.
+  static func alertsRoot() -> some View {
+    MonitoringHost(section: .alerts) { _ in AlertsRoot() }
   }
 
   /// The registered Overview root.

@@ -228,6 +228,54 @@
         }
       }
     },
+    "alerts.catalog.a11y %1$@ %2$@ %3$@ %4$@ %5$@ %6$@" : {
+      "comment" : "VoiceOver text for one alert rule: name, health word, group, family, state, last evaluation time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, group %3$@, family %4$@, state %5$@, last evaluated %6$@"
+          }
+        }
+      }
+    },
+    "alerts.catalog.a11y.deadman" : {
+      "comment" : "VoiceOver word inserted after a heartbeat rule's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deadman"
+          }
+        }
+      }
+    },
+    "alerts.catalog.a11y.error %@" : {
+      "comment" : "VoiceOver suffix carrying an unhealthy rule's last error text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "error %@"
+          }
+        }
+      }
+    },
+    "alerts.catalog.deadman" : {
+      "comment" : "Outline label beside a heartbeat rule's name in the catalog. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deadman"
+          }
+        }
+      }
+    },
     "alerts.catalog.empty.message" : {
       "comment" : "Empty Catalog tab message.",
       "extractionState" : "manual",
@@ -248,6 +296,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No rules"
+          }
+        }
+      }
+    },
+    "alerts.catalog.family" : {
+      "comment" : "Label beside a rule's family in the catalog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Family"
+          }
+        }
+      }
+    },
+    "alerts.catalog.group" : {
+      "comment" : "Label beside a rule's group name in the catalog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group"
+          }
+        }
+      }
+    },
+    "alerts.catalog.health" : {
+      "comment" : "Label beside a rule's health status in the catalog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health"
+          }
+        }
+      }
+    },
+    "alerts.catalog.lastError" : {
+      "comment" : "Label beside an unhealthy rule's last evaluation error text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last error"
+          }
+        }
+      }
+    },
+    "alerts.catalog.lastEvaluation" : {
+      "comment" : "Label beside the time a rule was last evaluated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last evaluation"
+          }
+        }
+      }
+    },
+    "alerts.catalog.state" : {
+      "comment" : "Label beside a rule's state word in the catalog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State"
           }
         }
       }
@@ -451,6 +571,42 @@
         }
       }
     },
+    "alerts.silences.a11y %1$@ %2$@ %3$@ %4$@ %5$@ %6$@" : {
+      "comment" : "VoiceOver text for one silence: state word, matchers, creator, comment, start and end times.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence, %1$@, matchers %2$@, by %3$@, %4$@, from %5$@ until %6$@"
+          }
+        }
+      }
+    },
+    "alerts.silences.comment" : {
+      "comment" : "Label beside a silence's comment text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment"
+          }
+        }
+      }
+    },
+    "alerts.silences.createdBy" : {
+      "comment" : "Label beside the name of whoever created a silence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created by"
+          }
+        }
+      }
+    },
     "alerts.silences.empty.message" : {
       "comment" : "Empty Silences tab message.",
       "extractionState" : "manual",
@@ -471,6 +627,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No active silences"
+          }
+        }
+      }
+    },
+    "alerts.silences.ends" : {
+      "comment" : "Label beside the time a silence ends.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends"
+          }
+        }
+      }
+    },
+    "alerts.silences.matchers" : {
+      "comment" : "Label above a silence's matcher expressions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matchers"
+          }
+        }
+      }
+    },
+    "alerts.silences.starts" : {
+      "comment" : "Label beside the time a silence starts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts"
           }
         }
       }

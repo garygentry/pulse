@@ -734,4 +734,91 @@ extension MonitoringStrings {
     LocalizedStringResource("alerts.state.inhibited", defaultValue: "Inhibited", bundle: bundle,
                             comment: "Delivery state word shown beside the Suppressed label.")
   }
+
+  // MARK: Catalog and Silences
+
+  /// The outline marker on a deadman (heartbeat) rule.
+  static var catalogDeadman: LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.deadman", defaultValue: "deadman", bundle: bundle,
+                            comment: "Outline label beside a heartbeat rule's name in the catalog. Pinned web copy.")
+  }
+  /// Label beside a rule's health status.
+  static var catalogHealth: LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.health", defaultValue: "Health", bundle: bundle,
+                            comment: "Label beside a rule's health status in the catalog.")
+  }
+  /// Label beside a rule's last evaluation error.
+  static var catalogLastError: LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.lastError", defaultValue: "Last error", bundle: bundle,
+                            comment: "Label beside an unhealthy rule's last evaluation error text.")
+  }
+  /// Label beside a rule's group name.
+  static var catalogGroup: LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.group", defaultValue: "Group", bundle: bundle,
+                            comment: "Label beside a rule's group name in the catalog.")
+  }
+  /// Label beside a rule's family.
+  static var catalogFamily: LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.family", defaultValue: "Family", bundle: bundle,
+                            comment: "Label beside a rule's family in the catalog.")
+  }
+  /// Label beside a rule's state word.
+  static var catalogState: LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.state", defaultValue: "State", bundle: bundle,
+                            comment: "Label beside a rule's state word in the catalog.")
+  }
+  /// Label beside a rule's last evaluation time.
+  static var catalogLastEvaluation: LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.lastEvaluation", defaultValue: "Last evaluation", bundle: bundle,
+                            comment: "Label beside the time a rule was last evaluated.")
+  }
+  /// VoiceOver text for one catalog rule.
+  static func catalogRuleA11y(_ name: String, _ health: String, _ group: String, _ family: String, _ state: String,
+                              _ evaluated: String) -> LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.a11y %1$@ %2$@ %3$@ %4$@ %5$@ %6$@",
+                            defaultValue: "\(name), \(health), group \(group), family \(family), state \(state), last evaluated \(evaluated)",
+                            bundle: bundle, comment: "VoiceOver text for one alert rule: name, health word, group, family, state, last evaluation time.")
+  }
+  /// VoiceOver suffix: the rule is the heartbeat.
+  static var catalogDeadmanA11y: LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.a11y.deadman", defaultValue: "deadman", bundle: bundle,
+                            comment: "VoiceOver word inserted after a heartbeat rule's name.")
+  }
+  /// VoiceOver suffix: the rule's last evaluation error.
+  static func catalogErrorA11y(_ error: String) -> LocalizedStringResource {
+    LocalizedStringResource("alerts.catalog.a11y.error %@", defaultValue: "error \(error)", bundle: bundle,
+                            comment: "VoiceOver suffix carrying an unhealthy rule's last error text.")
+  }
+  /// Label beside a silence's matchers.
+  static var silenceMatchers: LocalizedStringResource {
+    LocalizedStringResource("alerts.silences.matchers", defaultValue: "Matchers", bundle: bundle,
+                            comment: "Label above a silence's matcher expressions.")
+  }
+  /// Label beside a silence's creator.
+  static var silenceCreatedBy: LocalizedStringResource {
+    LocalizedStringResource("alerts.silences.createdBy", defaultValue: "Created by", bundle: bundle,
+                            comment: "Label beside the name of whoever created a silence.")
+  }
+  /// Label beside a silence's comment.
+  static var silenceComment: LocalizedStringResource {
+    LocalizedStringResource("alerts.silences.comment", defaultValue: "Comment", bundle: bundle,
+                            comment: "Label beside a silence's comment text.")
+  }
+  /// Label beside a silence's start time.
+  static var silenceStarts: LocalizedStringResource {
+    LocalizedStringResource("alerts.silences.starts", defaultValue: "Starts", bundle: bundle,
+                            comment: "Label beside the time a silence starts.")
+  }
+  /// Label beside a silence's end time.
+  static var silenceEnds: LocalizedStringResource {
+    LocalizedStringResource("alerts.silences.ends", defaultValue: "Ends", bundle: bundle,
+                            comment: "Label beside the time a silence ends.")
+  }
+  /// VoiceOver text for one silence.
+  static func silenceA11y(_ state: String, _ matchers: String, _ creator: String, _ comment: String, _ start: String,
+                          _ end: String) -> LocalizedStringResource {
+    LocalizedStringResource("alerts.silences.a11y %1$@ %2$@ %3$@ %4$@ %5$@ %6$@",
+                            defaultValue: "Silence, \(state), matchers \(matchers), by \(creator), \(comment), from \(start) until \(end)",
+                            bundle: bundle, comment: "VoiceOver text for one silence: state word, matchers, creator, comment, start and end times.")
+  }
 }

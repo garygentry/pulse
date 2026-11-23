@@ -42,9 +42,10 @@ struct AlertsScreen: View {
         switch session.alertsTab {
         case .firing:
           FiringTab(payload: payload, receivedAt: receivedAt, session: session, showsFacets: $showsFacets)
-        case .catalog, .silences:
-          // The Catalog and Silences tabs are added separately.
-          EmptyView()
+        case .catalog:
+          CatalogTab(session: session, payload: payload, receivedAt: receivedAt, clock: session.clock)
+        case .silences:
+          SilencesTab(session: session, payload: payload, receivedAt: receivedAt, clock: session.clock)
         }
       }
       .frame(maxHeight: .infinity, alignment: .top)

@@ -1,4 +1,4 @@
-import AppShell
+@testable import AppShell
 import ConnectionStore
 import Foundation
 import MonitoringCore
@@ -366,5 +366,32 @@ struct CoordinatorTests {
       #expect(routes.isRegistered(path))
     }
     #expect(coordinator.session == nil)
+  }
+
+  @Test("install registers the Alerts badge: nil with no session, the Overview firing count once loaded")
+  func alertsBadgeRegistered() async throws {
+    // Through install: no session yet, so no badge.
+    let installed = SectionRegistry()
+    let store = ConnectionStore()
+    let routes = RouteRegistry()
+    _ = MonitoringModule.install(store: store, sections: installed, routes: routes,
+                                 router: Router(store: store, routes: routes))
+    #expect(installed.badge(for: .alerts) == nil)
+
+    // The same registration over a test coordinator whose session loads the typical overview.
+    let h = CoordinatorHarness(reader: readerA)
+    defer { h.tearDown() }
+    let sections = SectionRegistry()
+    MonitoringModule.registerSections(in: sections, coordinator: h.coordinator)
+    #expect(sections.badge(for: .alerts) == nil)
+    await readerA.script("overview", [.success(typicalOverview)])
+    await h.coordinator.activeServerChanged()
+    let session = try #require(h.coordinator.session)
+    _ = await settle { session.overview.value != nil }
+    let firing = OverviewSummary.firingCount(typicalOverview)
+    #expect(firing > 0)
+    #expect(sections.badge(for: .alerts) == firing)
+    #expect(sections.badge(for: .overview) == nil)
+    #expect(String(describing: type(of: MonitoringModule.alertsRoot())).contains("AlertsRoot"))
   }
 }
