@@ -30,6 +30,22 @@ struct MonitoringCoreImportTests {
     }
   }
 
+  /// Calls that read the clock, the device locale or zone, the process or the defaults: MonitoringCore is pure, so
+  /// time, locale and zone enter only as arguments.
+  static let nondeterministicSymbols = [
+    "Date()", "ContinuousClock", "Locale.current", "TimeZone.current", "Calendar.current", "ProcessInfo",
+    "UserDefaults",
+  ]
+
+  /// "path:line: uses X" for every nondeterministic symbol on a line that is not a `//` comment.
+  static func determinismViolations(in text: String, path: String) -> [String] {
+    text.components(separatedBy: "\n").enumerated().flatMap { index, line in
+      if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { return [String]() }
+      return nondeterministicSymbols.filter(line.contains)
+        .map { "\(path):\(index + 1): MonitoringCore must not use \($0)" }
+    }
+  }
+
   /// "path:line: @testable import X" for every `@testable import` of a module other than MonitoringCore.
   static func testableViolations(in text: String, path: String) -> [String] {
     text.split(separator: "\n", omittingEmptySubsequences: false).enumerated().compactMap { index, line in
@@ -59,6 +75,34 @@ struct MonitoringCoreImportTests {
         Issue.record(Comment(rawValue: violation))
       }
     }
+  }
+
+  @Test("MonitoringCore sources never read the clock, device locale, zone, process or defaults")
+  func deterministicSources() throws {
+    let files = try SourceTree.swiftFiles(under: Self.sources)
+    #expect(!files.isEmpty, "no Swift files under \(Self.sources)")
+    for file in files {
+      for violation in Self.determinismViolations(in: file.text, path: file.path) {
+        Issue.record(Comment(rawValue: violation))
+      }
+    }
+  }
+
+  @Test("The determinism scan flags code lines and skips comment lines")
+  func flagsNondeterminism() {
+    let sample = """
+      /// Never calls Date() or Locale.current.
+      let now = Date()
+      let zone = TimeZone.current
+        // ProcessInfo is fine in a comment.
+      let clock = ContinuousClock()
+      let pinned = Locale(identifier: "en")
+      """
+    #expect(Self.determinismViolations(in: sample, path: "S.swift") == [
+      "S.swift:2: MonitoringCore must not use Date()",
+      "S.swift:3: MonitoringCore must not use TimeZone.current",
+      "S.swift:5: MonitoringCore must not use ContinuousClock",
+    ])
   }
 
   @Test("MonitoringCoreTests @testable-imports only MonitoringCore")
