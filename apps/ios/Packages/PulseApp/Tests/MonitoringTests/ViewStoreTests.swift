@@ -281,3 +281,54 @@ struct ViewStoreTests {
     #expect(h.context.reports.isEmpty)
   }
 }
+
+extension ViewStoreTests {
+  @Test("Applied alerts feed the session's detail memory: absent alerts are kept, the oldest evicted past 1024")
+  func detailMemoryFed() async throws {
+    let context = FakeStoreContext(active: Fixtures.a)
+    let reader = StubReader(baseURL: Fixtures.a.baseURL)
+    let typicalAlerts = try TestPayloads.alerts()
+    let dropped = try #require(typicalAlerts.alerts.first)
+    let without = try TestPayloads.edited(.alerts, as: AlertsPayload.self) { object in
+      var alerts = try #require(object["alerts"] as? [[String: Any]])
+      alerts.removeFirst()
+      object["alerts"] = alerts
+    }
+    let template = try #require(
+      (try JSONSerialization.jsonObject(with: TestPayloads.data(.alerts)) as? [String: Any])?["alerts"]
+        as? [[String: Any]]).first
+    let overflowCount = DetailMemory.maxAlerts + 1
+    let overflow = try TestPayloads.edited(.alerts, as: AlertsPayload.self) { object in
+      object["alerts"] = (0..<overflowCount).map { index -> [String: Any] in
+        var alert = template ?? [:]
+        alert["fingerprint"] = String(format: "f%015x", index)
+        return alert
+      }
+    }
+    #expect(overflow.alerts.count == 1025)
+
+    await reader.script("overview", [.success(try TestPayloads.overview())])
+    await reader.script("alerts", [.success(typicalAlerts), .success(without), .success(overflow)])
+    let session = MonitoringSession(server: Fixtures.a, context: context, readerResolver: { reader },
+                                    clock: TestClock(), wallClock: { Date(timeIntervalSince1970: 1_795_132_800) })
+
+    await session.alerts.refresh()
+    #expect(session.detailMemory.alert(dropped.fingerprint) == dropped)
+    await session.alerts.refresh()
+    #expect(session.alerts.value == without)
+    #expect(!without.alerts.contains { $0.fingerprint == dropped.fingerprint })
+    #expect(session.detailMemory.alert(dropped.fingerprint) == dropped)
+
+    await session.alerts.refresh()
+    #expect(session.alerts.value == overflow)
+    let first = overflow.alerts[0].fingerprint
+    let second = overflow.alerts[1].fingerprint
+    let last = overflow.alerts[overflowCount - 1].fingerprint
+    #expect(session.detailMemory.alert(first) == nil)
+    #expect(session.detailMemory.alert(second) != nil)
+    #expect(session.detailMemory.alert(last) != nil)
+    #expect(session.detailMemory.alert(dropped.fingerprint) == nil)
+    _ = await settle { session.overview.value != nil }
+    session.cancel()
+  }
+}
