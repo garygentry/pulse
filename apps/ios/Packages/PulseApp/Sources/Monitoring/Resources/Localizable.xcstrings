@@ -72,6 +72,894 @@
           }
         }
       }
+    },
+    "alertDetail.related.none.message" : {
+      "comment" : "Empty related-alerts message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No other alerts are firing on this target."
+          }
+        }
+      }
+    },
+    "alertDetail.related.none.title" : {
+      "comment" : "Empty related-alerts title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No related alerts"
+          }
+        }
+      }
+    },
+    "alerts.catalog.empty.message" : {
+      "comment" : "Empty Catalog tab message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No vmalert rules were reported."
+          }
+        }
+      }
+    },
+    "alerts.catalog.empty.title" : {
+      "comment" : "Empty Catalog tab title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rules"
+          }
+        }
+      }
+    },
+    "alerts.firing.empty.message" : {
+      "comment" : "Empty Firing tab message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All monitored targets are healthy."
+          }
+        }
+      }
+    },
+    "alerts.silences.empty.message" : {
+      "comment" : "Empty Silences tab message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No silences are currently active."
+          }
+        }
+      }
+    },
+    "alerts.silences.empty.title" : {
+      "comment" : "Empty Silences tab title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No active silences"
+          }
+        }
+      }
+    },
+    "bundleError.failedToLoad" : {
+      "comment" : "The estate bundle failed for a reason this build does not know.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estate bundle failed to load"
+          }
+        }
+      }
+    },
+    "bundleError.incoherent" : {
+      "comment" : "Estate bundle error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rendered estate bundle is incoherent."
+          }
+        }
+      }
+    },
+    "bundleError.missing" : {
+      "comment" : "Estate bundle error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rendered estate bundle is unavailable."
+          }
+        }
+      }
+    },
+    "bundleError.structure" : {
+      "comment" : "Estate bundle error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rendered estate bundle is invalid."
+          }
+        }
+      }
+    },
+    "bundleError.unparseable" : {
+      "comment" : "Estate bundle error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rendered estate bundle is unavailable."
+          }
+        }
+      }
+    },
+    "bundleError.unreadable" : {
+      "comment" : "Estate bundle error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rendered estate bundle is unavailable."
+          }
+        }
+      }
+    },
+    "bundleError.version" : {
+      "comment" : "Estate bundle error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rendered estate bundle is incompatible."
+          }
+        }
+      }
+    },
+    "common.age.a11y %@" : {
+      "comment" : "VoiceOver label for an alert age. The argument is a relative time, such as 5 minutes ago.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "started %@"
+          }
+        }
+      }
+    },
+    "common.clearAll" : {
+      "comment" : "Button label: clears every selection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear all"
+          }
+        }
+      }
+    },
+    "common.clearFilters" : {
+      "comment" : "Button label: removes every active filter.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear filters"
+          }
+        }
+      }
+    },
+    "common.copyOrShare" : {
+      "comment" : "Context-menu item that opens the share sheet for a value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy or share"
+          }
+        }
+      }
+    },
+    "common.done" : {
+      "comment" : "Button label: closes a sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "common.filteredEmpty.message" : {
+      "comment" : "Message shown when active filters hide every row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear the filters to see every item."
+          }
+        }
+      }
+    },
+    "common.filteredEmpty.title" : {
+      "comment" : "Title shown when active filters hide every row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing matches these filters"
+          }
+        }
+      }
+    },
+    "common.hint.openAlert" : {
+      "comment" : "VoiceOver hint on a row that opens an alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens alert details"
+          }
+        }
+      }
+    },
+    "common.hint.openTarget" : {
+      "comment" : "VoiceOver hint on a row that opens a host or service.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens target details"
+          }
+        }
+      }
+    },
+    "common.historyUnavailable" : {
+      "comment" : "A history chart failed. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History unavailable"
+          }
+        }
+      }
+    },
+    "common.lastGood %@" : {
+      "comment" : "The last time a part had good data. The argument is an estate time. Pinned.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last good %@"
+          }
+        }
+      }
+    },
+    "common.lastGoodUnavailable" : {
+      "comment" : "A part has no known last-good time. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last good time unavailable"
+          }
+        }
+      }
+    },
+    "common.mayBeIncomplete %lld" : {
+      "comment" : "A list reached its contract cap. The argument is the row count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "May be incomplete — showing %lld"
+          }
+        }
+      }
+    },
+    "common.noSuccessfulObservation" : {
+      "comment" : "A source has never returned data. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No successful observation"
+          }
+        }
+      }
+    },
+    "common.noTarget" : {
+      "comment" : "Stands in for the target of an alert with none. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No target"
+          }
+        }
+      }
+    },
+    "common.noTargetAlerts" : {
+      "comment" : "Empty list of a target's firing alerts. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No firing alerts attributed to this target."
+          }
+        }
+      }
+    },
+    "common.opensTargetDetail" : {
+      "comment" : "VoiceOver hint on a timeline lane that opens a host or service.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens target details"
+          }
+        }
+      }
+    },
+    "common.part.current %@" : {
+      "comment" : "Part headline. The argument is a source name. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ data is current"
+          }
+        }
+      }
+    },
+    "common.part.notConfigured %@" : {
+      "comment" : "Part headline. The argument is a source name. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is not configured"
+          }
+        }
+      }
+    },
+    "common.part.notConfiguredUnnamed" : {
+      "comment" : "Part headline for a nameless part that is not configured.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This source is not configured"
+          }
+        }
+      }
+    },
+    "common.part.stale %1$@ %2$@" : {
+      "comment" : "Part headline. First argument a source name, second an estate time. Pinned.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ data is stale — last updated %2$@"
+          }
+        }
+      }
+    },
+    "common.part.staleUnnamed %@" : {
+      "comment" : "Part headline for a nameless part. The argument is an estate time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data is stale — last updated %@"
+          }
+        }
+      }
+    },
+    "common.part.unavailable %1$@ %2$@" : {
+      "comment" : "Part headline. First argument a source name, second an estate time. Pinned.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ unreachable — showing data as of %2$@"
+          }
+        }
+      }
+    },
+    "common.part.unavailableUnnamed %@" : {
+      "comment" : "Part headline for a nameless part. The argument is an estate time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable — showing data as of %@"
+          }
+        }
+      }
+    },
+    "common.source.alertmanager" : {
+      "comment" : "Name of the alert source. Pinned web copy; product name, not translated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertmanager"
+          }
+        }
+      }
+    },
+    "common.source.estate" : {
+      "comment" : "Name of the rendered estate as a data source.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estate"
+          }
+        }
+      }
+    },
+    "common.source.vmalert" : {
+      "comment" : "Name of the rule source. Pinned web copy; product name, not translated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vmalert"
+          }
+        }
+      }
+    },
+    "common.timeUnknown" : {
+      "comment" : "Stands in for a last-good time that is missing. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "time unknown"
+          }
+        }
+      }
+    },
+    "common.timeWithFallback %@" : {
+      "comment" : "An estate time shown in UTC because the estate zone is invalid. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (TZ not configured — showing UTC)"
+          }
+        }
+      }
+    },
+    "common.tzFallbackMarker" : {
+      "comment" : "Shown beside estate times when the estate time zone is invalid. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TZ not configured — showing UTC"
+          }
+        }
+      }
+    },
+    "common.unavailable" : {
+      "comment" : "A value that cannot be shown. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        }
+      }
+    },
+    "empty.noAlertHistory" : {
+      "comment" : "Alert history chart with no lane for this alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No firing history in this range"
+          }
+        }
+      }
+    },
+    "empty.noCoverageRows" : {
+      "comment" : "Empty Coverage tab title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coverage rows"
+          }
+        }
+      }
+    },
+    "estate.findings.empty" : {
+      "comment" : "Empty Findings tab title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No findings"
+          }
+        }
+      }
+    },
+    "estate.inventory.empty" : {
+      "comment" : "Empty Inventory title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hosts declared"
+          }
+        }
+      }
+    },
+    "historyError.HISTORY_CANCELLED" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The history request was cancelled."
+          }
+        }
+      }
+    },
+    "historyError.HISTORY_LIMIT_EXCEEDED" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The history result exceeded a safety limit."
+          }
+        }
+      }
+    },
+    "historyError.HISTORY_OVERLOADED" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History capacity is temporarily exhausted."
+          }
+        }
+      }
+    },
+    "historyError.INTERNAL_ERROR" : {
+      "comment" : "History error message for an internal error. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History unavailable"
+          }
+        }
+      }
+    },
+    "historyError.INVALID_REQUEST" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The request is invalid."
+          }
+        }
+      }
+    },
+    "historyError.MODEL_CHANGED" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rendered estate changed while history was loading."
+          }
+        }
+      }
+    },
+    "historyError.QUERY_NOT_APPLICABLE" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The history query does not apply to this target."
+          }
+        }
+      }
+    },
+    "historyError.QUERY_NOT_FOUND" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The requested history query does not exist."
+          }
+        }
+      }
+    },
+    "historyError.RANGE_UNSUPPORTED" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The requested range is not supported for this query."
+          }
+        }
+      }
+    },
+    "historyError.SOURCE_TIMEOUT" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The history request exceeded its deadline."
+          }
+        }
+      }
+    },
+    "historyError.SOURCE_UNAVAILABLE" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The required upstream source is unavailable."
+          }
+        }
+      }
+    },
+    "historyError.TARGET_NOT_FOUND" : {
+      "comment" : "History error message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The requested target does not exist."
+          }
+        }
+      }
+    },
+    "overview.firing.none" : {
+      "comment" : "Shown only when the alert source is current and nothing fires. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No firing alerts"
+          }
+        }
+      }
+    },
+    "overview.firing.stale" : {
+      "comment" : "The firing list cannot be trusted as an all-clear. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert state unavailable or stale"
+          }
+        }
+      }
+    },
+    "overview.firing.unnamed" : {
+      "comment" : "Stands in for a missing alert name. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unnamed alert"
+          }
+        }
+      }
+    },
+    "overview.noHosts.message" : {
+      "comment" : "Empty Overview grid message. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rendered estate declares no hosts."
+          }
+        }
+      }
+    },
+    "overview.noHosts.title" : {
+      "comment" : "Empty Overview grid title. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hosts in this estate"
+          }
+        }
+      }
+    },
+    "overview.noRationale" : {
+      "comment" : "A suppression has no recorded rationale. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "— (no rationale recorded)"
+          }
+        }
+      }
+    },
+    "overview.stat.coverageUnavailableMessage" : {
+      "comment" : "Coverage stat message when the server gives none. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage unavailable."
+          }
+        }
+      }
+    },
+    "overview.stat.qualifier.notCurrent %@" : {
+      "comment" : "Stat qualifier. The argument is the Last good text. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not current — %@"
+          }
+        }
+      }
+    },
+    "overview.stat.qualifier.stale %@" : {
+      "comment" : "Stat qualifier. The argument is the Last good text. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stale — %@"
+          }
+        }
+      }
+    },
+    "targetDetail.noChecks" : {
+      "comment" : "Empty recent-checks list on target detail.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recent checks"
+          }
+        }
+      }
+    },
+    "targetDetail.noSignals" : {
+      "comment" : "Empty live-signals list on target detail.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No live signals"
+          }
+        }
+      }
+    },
+    "timeline.empty" : {
+      "comment" : "Empty Timeline title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No lanes to show"
+          }
+        }
+      }
+    },
+    "timeline.outOfHistory %@" : {
+      "comment" : "Timeline notice. The argument is a range such as 24h. Pinned web copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History is only available for the latest %@; the paused window is older"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

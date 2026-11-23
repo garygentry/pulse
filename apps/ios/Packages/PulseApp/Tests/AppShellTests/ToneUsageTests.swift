@@ -8,7 +8,7 @@ struct ToneUsageTests {
   static let scanned = [
     "Packages/PulseApp/Sources/AppShell", "Packages/PulseApp/Sources/Onboarding",
     "Packages/PulseApp/Sources/Diagnostics", "Packages/PulseApp/Sources/Settings",
-    "Packages/PulseApp/Sources/DebugSupport", "Pulse",
+    "Packages/PulseApp/Sources/DebugSupport", "Packages/PulseApp/Sources/Monitoring", "Pulse",
   ]
   /// The only place colour literals and asset colour lookups may appear.
   static let exempt = "Packages/PulseApp/Sources/AppShell/Status/"
@@ -51,6 +51,11 @@ struct ToneUsageTests {
     let files = try SourceTree.swiftFiles(under: "Packages/PulseApp/Sources/AppShell").map(\.path)
     #expect(files.contains("Packages/PulseApp/Sources/AppShell/Components/StatusLabel.swift"))
     #expect(files.contains { $0.hasPrefix(Self.exempt) })
+  }
+
+  @Test func scansMonitoring() throws {
+    let files = try Self.scanned.flatMap { try SourceTree.swiftFiles(under: $0) }.map(\.path)
+    #expect(files.contains { $0.contains("/Sources/Monitoring/") }, "the scan does not reach Sources/Monitoring")
   }
 
   static let flagged: [String] = [
