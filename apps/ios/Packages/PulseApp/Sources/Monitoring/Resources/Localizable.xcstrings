@@ -817,6 +817,618 @@
         }
       }
     },
+    "chart.axis.state" : {
+      "comment" : "Chart category axis title for live/down or firing/failed states.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State"
+          }
+        }
+      }
+    },
+    "chart.axis.time" : {
+      "comment" : "Chart time axis title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "chart.check.failed" : {
+      "comment" : "Endpoint check latency chart: a check that failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed check"
+          }
+        }
+      }
+    },
+    "chart.dataAsOf %@" : {
+      "comment" : "Beside the stale marker. The argument is an estate time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data as of %@"
+          }
+        }
+      }
+    },
+    "chart.failure.a11y %1$@ %2$@" : {
+      "comment" : "VoiceOver text for a failed chart: its title, then the failure message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "chart.latest %@" : {
+      "comment" : "Chart readout with no selection. The argument is a value with its unit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest: %@"
+          }
+        }
+      }
+    },
+    "chart.loading" : {
+      "comment" : "Shown while a chart loads for the first time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading history"
+          }
+        }
+      }
+    },
+    "chart.noData" : {
+      "comment" : "A history chart loaded but has no points in the range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data in this range"
+          }
+        }
+      }
+    },
+    "chart.noFiringHistory %@" : {
+      "comment" : "Alert history chart with no matching lane. The argument is a spoken range, such as 24 hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No firing history in the last %@"
+          }
+        }
+      }
+    },
+    "chart.range.d7" : {
+      "comment" : "Range: seven days.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7d"
+          }
+        }
+      }
+    },
+    "chart.range.h1" : {
+      "comment" : "Range: one hour.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1h"
+          }
+        }
+      }
+    },
+    "chart.range.h24" : {
+      "comment" : "Range: 24 hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24h"
+          }
+        }
+      }
+    },
+    "chart.range.h6" : {
+      "comment" : "Range: six hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6h"
+          }
+        }
+      }
+    },
+    "chart.range.label" : {
+      "comment" : "Label of a chart's range picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range"
+          }
+        }
+      }
+    },
+    "chart.range.spoken.d7" : {
+      "comment" : "Spoken range: seven days.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 days"
+          }
+        }
+      }
+    },
+    "chart.range.spoken.h1" : {
+      "comment" : "Spoken range: one hour.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 hour"
+          }
+        }
+      }
+    },
+    "chart.range.spoken.h24" : {
+      "comment" : "Spoken range: 24 hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 hours"
+          }
+        }
+      }
+    },
+    "chart.range.spoken.h6" : {
+      "comment" : "Spoken range: six hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 hours"
+          }
+        }
+      }
+    },
+    "chart.readout %1$@ %2$@" : {
+      "comment" : "Chart readout: a value with its unit, then an estate time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "chart.readout.interval %1$@ %2$@ %3$@" : {
+      "comment" : "Chart readout for an interval: a state word and two estate times.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ from %2$@ to %3$@"
+          }
+        }
+      }
+    },
+    "chart.refreshing" : {
+      "comment" : "Shown while a chart refetches; the last data stays visible.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refreshing"
+          }
+        }
+      }
+    },
+    "chart.retry" : {
+      "comment" : "Button that refetches a failed chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        }
+      }
+    },
+    "chart.retryingIn %lld" : {
+      "comment" : "History is overloaded; the chart retries after the given number of seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrying in %lld s"
+          }
+        }
+      }
+    },
+    "chart.showRange %@" : {
+      "comment" : "Button switching a chart to a supported range, such as 6h.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show %@"
+          }
+        }
+      }
+    },
+    "chart.span %1$@ %2$@" : {
+      "comment" : "A time span in a chart summary: two estate times.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "chart.stale" : {
+      "comment" : "Marker on a chart whose data is stale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stale"
+          }
+        }
+      }
+    },
+    "chart.state.down" : {
+      "comment" : "Liveness chart: the target was down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Down"
+          }
+        }
+      }
+    },
+    "chart.state.live" : {
+      "comment" : "Liveness chart: the target was live.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
+    },
+    "chart.summary.gaps %lld" : {
+      "comment" : "Part of a chart's spoken summary: the number of gaps in the data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "with %lld gaps"
+          }
+        }
+      }
+    },
+    "chart.summary.noProblems" : {
+      "comment" : "Part of a state or interval chart's spoken summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no problem intervals"
+          }
+        }
+      }
+    },
+    "chart.summary.noValues" : {
+      "comment" : "Part of a chart's spoken summary when the range has no values.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no values"
+          }
+        }
+      }
+    },
+    "chart.summary.problems %@" : {
+      "comment" : "Part of a chart's spoken summary: a list of time spans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "problem intervals: %@"
+          }
+        }
+      }
+    },
+    "chart.summary.stale" : {
+      "comment" : "Part of a chart's spoken summary when the data is stale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stale"
+          }
+        }
+      }
+    },
+    "chart.summary.values %1$@ %2$@ %3$@" : {
+      "comment" : "Part of a chart's spoken summary: three values with units.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimum %1$@, maximum %2$@, latest %3$@"
+          }
+        }
+      }
+    },
+    "chart.title.alerts" : {
+      "comment" : "Title of the alert history chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing history"
+          }
+        }
+      }
+    },
+    "chart.title.checks" : {
+      "comment" : "Title of an endpoint check latency chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check latency"
+          }
+        }
+      }
+    },
+    "chart.title.estate.liveness" : {
+      "comment" : "Title of the liveness chart (live or down over time).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liveness"
+          }
+        }
+      }
+    },
+    "chart.title.generic" : {
+      "comment" : "Title of a history chart whose query this build does not name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        }
+      }
+    },
+    "chart.title.host.cpu.utilization" : {
+      "comment" : "Title of the host CPU utilization chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU utilization"
+          }
+        }
+      }
+    },
+    "chart.title.host.disk.utilization" : {
+      "comment" : "Title of the host disk utilization chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disk utilization"
+          }
+        }
+      }
+    },
+    "chart.title.host.load.1m" : {
+      "comment" : "Title of the host one-minute load average chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load (1 minute)"
+          }
+        }
+      }
+    },
+    "chart.title.host.memory.utilization" : {
+      "comment" : "Title of the host memory utilization chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memory utilization"
+          }
+        }
+      }
+    },
+    "chart.title.service.backup-age" : {
+      "comment" : "Title of the service backup age chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup age"
+          }
+        }
+      }
+    },
+    "chart.title.service.deep-health" : {
+      "comment" : "Title of the service deep-health chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep health"
+          }
+        }
+      }
+    },
+    "chart.unit.bytes" : {
+      "comment" : "Chart unit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bytes"
+          }
+        }
+      }
+    },
+    "chart.unit.count" : {
+      "comment" : "Chart unit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count"
+          }
+        }
+      }
+    },
+    "chart.unit.milliseconds" : {
+      "comment" : "Chart unit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Milliseconds"
+          }
+        }
+      }
+    },
+    "chart.unit.percent" : {
+      "comment" : "Chart unit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percent"
+          }
+        }
+      }
+    },
+    "chart.unit.scalar" : {
+      "comment" : "Chart unit: a plain number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Value"
+          }
+        }
+      }
+    },
+    "chart.unit.seconds" : {
+      "comment" : "Chart unit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seconds"
+          }
+        }
+      }
+    },
+    "chart.unit.state" : {
+      "comment" : "Chart unit: a state such as live or down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State"
+          }
+        }
+      }
+    },
     "common.age.a11y %@" : {
       "comment" : "VoiceOver label for an alert age. The argument is a relative time, such as 5 minutes ago.",
       "extractionState" : "manual",

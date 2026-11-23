@@ -821,4 +821,229 @@ extension MonitoringStrings {
                             defaultValue: "Silence, \(state), matchers \(matchers), by \(creator), \(comment), from \(start) until \(end)",
                             bundle: bundle, comment: "VoiceOver text for one silence: state word, matchers, creator, comment, start and end times.")
   }
+
+  // MARK: Charts
+
+  /// A chart's title, from what it reads. Never contains a target id.
+  static func chartTitle(_ source: ChartSource) -> LocalizedStringResource {
+    switch source {
+    case .target(_, let query): chartTitle(query: query.rawValue)
+    case .estate(let query): chartTitle(query: query.rawValue)
+    case .alerts:
+      LocalizedStringResource("chart.title.alerts", defaultValue: "Firing history", bundle: bundle,
+                              comment: "Title of the alert history chart.")
+    case .checks:
+      LocalizedStringResource("chart.title.checks", defaultValue: "Check latency", bundle: bundle,
+                              comment: "Title of an endpoint check latency chart.")
+    }
+  }
+  /// A chart's title from a history query id.
+  static func chartTitle(query: String) -> LocalizedStringResource {
+    switch query {
+    case "host.cpu.utilization":
+      LocalizedStringResource("chart.title.host.cpu.utilization", defaultValue: "CPU utilization", bundle: bundle,
+                              comment: "Title of the host CPU utilization chart.")
+    case "host.memory.utilization":
+      LocalizedStringResource("chart.title.host.memory.utilization", defaultValue: "Memory utilization",
+                              bundle: bundle, comment: "Title of the host memory utilization chart.")
+    case "host.disk.utilization":
+      LocalizedStringResource("chart.title.host.disk.utilization", defaultValue: "Disk utilization", bundle: bundle,
+                              comment: "Title of the host disk utilization chart.")
+    case "host.load.1m":
+      LocalizedStringResource("chart.title.host.load.1m", defaultValue: "Load (1 minute)", bundle: bundle,
+                              comment: "Title of the host one-minute load average chart.")
+    case "estate.liveness":
+      LocalizedStringResource("chart.title.estate.liveness", defaultValue: "Liveness", bundle: bundle,
+                              comment: "Title of the liveness chart (live or down over time).")
+    case "service.deep-health":
+      LocalizedStringResource("chart.title.service.deep-health", defaultValue: "Deep health", bundle: bundle,
+                              comment: "Title of the service deep-health chart.")
+    case "service.backup-age":
+      LocalizedStringResource("chart.title.service.backup-age", defaultValue: "Backup age", bundle: bundle,
+                              comment: "Title of the service backup age chart.")
+    case "endpoint.check.latency":
+      chartTitle(.checks(endpoint: ""))
+    default:
+      LocalizedStringResource("chart.title.generic", defaultValue: "History", bundle: bundle,
+                              comment: "Title of a history chart whose query this build does not name.")
+    }
+  }
+  /// The unit shown under a chart title.
+  static func chartUnit(_ unit: MetricUnit) -> LocalizedStringResource {
+    switch unit {
+    case .state:
+      LocalizedStringResource("chart.unit.state", defaultValue: "State", bundle: bundle,
+                              comment: "Chart unit: a state such as live or down.")
+    case .percent:
+      LocalizedStringResource("chart.unit.percent", defaultValue: "Percent", bundle: bundle, comment: "Chart unit.")
+    case .count:
+      LocalizedStringResource("chart.unit.count", defaultValue: "Count", bundle: bundle, comment: "Chart unit.")
+    case .seconds:
+      LocalizedStringResource("chart.unit.seconds", defaultValue: "Seconds", bundle: bundle, comment: "Chart unit.")
+    case .milliseconds:
+      LocalizedStringResource("chart.unit.milliseconds", defaultValue: "Milliseconds", bundle: bundle,
+                              comment: "Chart unit.")
+    case .bytes:
+      LocalizedStringResource("chart.unit.bytes", defaultValue: "Bytes", bundle: bundle, comment: "Chart unit.")
+    case .scalar:
+      LocalizedStringResource("chart.unit.scalar", defaultValue: "Value", bundle: bundle,
+                              comment: "Chart unit: a plain number.")
+    }
+  }
+  /// The short range label on a chart's range picker.
+  static func chartRange(_ range: RangeID) -> LocalizedStringResource {
+    switch range {
+    case .h1: LocalizedStringResource("chart.range.h1", defaultValue: "1h", bundle: bundle, comment: "Range: one hour.")
+    case .h6: LocalizedStringResource("chart.range.h6", defaultValue: "6h", bundle: bundle, comment: "Range: six hours.")
+    case .h24:
+      LocalizedStringResource("chart.range.h24", defaultValue: "24h", bundle: bundle, comment: "Range: 24 hours.")
+    case .d7: LocalizedStringResource("chart.range.d7", defaultValue: "7d", bundle: bundle, comment: "Range: seven days.")
+    }
+  }
+  /// The spoken range label (VoiceOver).
+  static func chartRangeSpoken(_ range: RangeID) -> LocalizedStringResource {
+    switch range {
+    case .h1:
+      LocalizedStringResource("chart.range.spoken.h1", defaultValue: "1 hour", bundle: bundle,
+                              comment: "Spoken range: one hour.")
+    case .h6:
+      LocalizedStringResource("chart.range.spoken.h6", defaultValue: "6 hours", bundle: bundle,
+                              comment: "Spoken range: six hours.")
+    case .h24:
+      LocalizedStringResource("chart.range.spoken.h24", defaultValue: "24 hours", bundle: bundle,
+                              comment: "Spoken range: 24 hours.")
+    case .d7:
+      LocalizedStringResource("chart.range.spoken.d7", defaultValue: "7 days", bundle: bundle,
+                              comment: "Spoken range: seven days.")
+    }
+  }
+  /// The range picker's accessibility label.
+  static var chartRangeLabel: LocalizedStringResource {
+    LocalizedStringResource("chart.range.label", defaultValue: "Range", bundle: bundle,
+                            comment: "Label of a chart's range picker.")
+  }
+  /// The readout with no selection: "Latest: <value>".
+  static func chartLatest(_ value: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.latest %@", defaultValue: "Latest: \(value)", bundle: bundle,
+                            comment: "Chart readout with no selection. The argument is a value with its unit.")
+  }
+  /// The readout: "<value> at <time>".
+  static func chartReadout(_ value: String, _ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.readout %1$@ %2$@", defaultValue: "\(value) at \(time)", bundle: bundle,
+                            comment: "Chart readout: a value with its unit, then an estate time.")
+  }
+  /// An interval readout: "<state> from <start> to <end>".
+  static func chartIntervalReadout(_ state: String, _ start: String, _ end: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.readout.interval %1$@ %2$@ %3$@", defaultValue: "\(state) from \(start) to \(end)",
+                            bundle: bundle, comment: "Chart readout for an interval: a state word and two estate times.")
+  }
+  /// The stale marker text.
+  static var chartStale: LocalizedStringResource {
+    LocalizedStringResource("chart.stale", defaultValue: "Stale", bundle: bundle,
+                            comment: "Marker on a chart whose data is stale.")
+  }
+  /// "Data as of <time>".
+  static func chartDataAsOf(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.dataAsOf %@", defaultValue: "Data as of \(time)", bundle: bundle,
+                            comment: "Beside the stale marker. The argument is an estate time.")
+  }
+  /// A loaded chart with nothing to draw.
+  static var chartNoData: LocalizedStringResource {
+    LocalizedStringResource("chart.noData", defaultValue: "No data in this range", bundle: bundle,
+                            comment: "A history chart loaded but has no points in the range.")
+  }
+  /// Alert detail: no history lane matches the alert.
+  static func chartNoFiringHistory(_ range: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.noFiringHistory %@", defaultValue: "No firing history in the last \(range)",
+                            bundle: bundle, comment: "Alert history chart with no matching lane. The argument is a spoken range, such as 24 hours.")
+  }
+  /// The overloaded wait.
+  static func chartRetryingIn(_ seconds: Int) -> LocalizedStringResource {
+    LocalizedStringResource("chart.retryingIn %lld", defaultValue: "Retrying in \(seconds) s", bundle: bundle,
+                            comment: "History is overloaded; the chart retries after the given number of seconds.")
+  }
+  /// "Show <range>" (a shorter range the server supports).
+  static func chartShowRange(_ range: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.showRange %@", defaultValue: "Show \(range)", bundle: bundle,
+                            comment: "Button switching a chart to a supported range, such as 6h.")
+  }
+  /// The Retry button.
+  static var chartRetry: LocalizedStringResource {
+    LocalizedStringResource("chart.retry", defaultValue: "Retry", bundle: bundle,
+                            comment: "Button that refetches a failed chart.")
+  }
+  /// The failure element's spoken text: "<title>: <message>".
+  static func chartFailureA11y(_ title: String, _ message: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.failure.a11y %1$@ %2$@", defaultValue: "\(title): \(message)", bundle: bundle,
+                            comment: "VoiceOver text for a failed chart: its title, then the failure message.")
+  }
+  /// The refreshing indicator's label.
+  static var chartRefreshing: LocalizedStringResource {
+    LocalizedStringResource("chart.refreshing", defaultValue: "Refreshing", bundle: bundle,
+                            comment: "Shown while a chart refetches; the last data stays visible.")
+  }
+  /// The loading placeholder's label.
+  static var chartLoading: LocalizedStringResource {
+    LocalizedStringResource("chart.loading", defaultValue: "Loading history", bundle: bundle,
+                            comment: "Shown while a chart loads for the first time.")
+  }
+  /// Summary: minimum, maximum and latest values.
+  static func chartSummaryValues(_ minimum: String, _ maximum: String, _ latest: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.summary.values %1$@ %2$@ %3$@",
+                            defaultValue: "minimum \(minimum), maximum \(maximum), latest \(latest)", bundle: bundle,
+                            comment: "Part of a chart's spoken summary: three values with units.")
+  }
+  /// Summary: no values in the range.
+  static var chartSummaryNoValues: LocalizedStringResource {
+    LocalizedStringResource("chart.summary.noValues", defaultValue: "no values", bundle: bundle,
+                            comment: "Part of a chart's spoken summary when the range has no values.")
+  }
+  /// Summary: gap count.
+  static func chartSummaryGaps(_ count: Int) -> LocalizedStringResource {
+    LocalizedStringResource("chart.summary.gaps %lld", defaultValue: "with \(count) gaps", bundle: bundle,
+                            comment: "Part of a chart's spoken summary: the number of gaps in the data.")
+  }
+  /// Summary: the data is stale.
+  static var chartSummaryStale: LocalizedStringResource {
+    LocalizedStringResource("chart.summary.stale", defaultValue: "stale", bundle: bundle,
+                            comment: "Part of a chart's spoken summary when the data is stale.")
+  }
+  /// Summary: problem intervals.
+  static func chartSummaryProblems(_ list: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.summary.problems %@", defaultValue: "problem intervals: \(list)", bundle: bundle,
+                            comment: "Part of a chart's spoken summary: a list of time spans.")
+  }
+  /// Summary: no problem intervals.
+  static var chartSummaryNoProblems: LocalizedStringResource {
+    LocalizedStringResource("chart.summary.noProblems", defaultValue: "no problem intervals", bundle: bundle,
+                            comment: "Part of a state or interval chart's spoken summary.")
+  }
+  /// One time span: "<start> to <end>".
+  static func chartSpan(_ start: String, _ end: String) -> LocalizedStringResource {
+    LocalizedStringResource("chart.span %1$@ %2$@", defaultValue: "\(start) to \(end)", bundle: bundle,
+                            comment: "A time span in a chart summary: two estate times.")
+  }
+  /// Audio graph axis title for time.
+  static var chartAxisTime: LocalizedStringResource {
+    LocalizedStringResource("chart.axis.time", defaultValue: "Time", bundle: bundle, comment: "Chart time axis title.")
+  }
+  /// Audio graph axis title for a state category.
+  static var chartAxisState: LocalizedStringResource {
+    LocalizedStringResource("chart.axis.state", defaultValue: "State", bundle: bundle,
+                            comment: "Chart category axis title for live/down or firing/failed states.")
+  }
+  /// Liveness band words.
+  static var chartStateLive: LocalizedStringResource {
+    LocalizedStringResource("chart.state.live", defaultValue: "Live", bundle: bundle,
+                            comment: "Liveness chart: the target was live.")
+  }
+  static var chartStateDown: LocalizedStringResource {
+    LocalizedStringResource("chart.state.down", defaultValue: "Down", bundle: bundle,
+                            comment: "Liveness chart: the target was down.")
+  }
+  /// An endpoint check that failed.
+  static var chartCheckFailed: LocalizedStringResource {
+    LocalizedStringResource("chart.check.failed", defaultValue: "Failed check", bundle: bundle,
+                            comment: "Endpoint check latency chart: a check that failed.")
+  }
 }
