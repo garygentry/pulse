@@ -57,6 +57,10 @@ public final class ConnectionStore {
   /// Namespaced per-server secure storage for later features.
   public let attachments: ServerAttachmentStore
 
+  /// The last read failure per source for the active server. Screens record into it; Diagnostics reads it.
+  /// One instance for the store's life.
+  public let readFailures = ReadFailureLog()
+
   /// The transport policy every `PulseClient` (and so every `EventStream`) the store creates uses.
   public nonisolated let transport: TransportPolicy
 
@@ -460,6 +464,7 @@ extension ConnectionStore {
       return server
     }
     active = servers.first { $0.id == snapshot.activeID }
+    readFailures.noteActiveServer(active?.id)
     let changed = desiredActiveID != snapshot.activeID
     desiredActiveID = snapshot.activeID
     #if DEBUG

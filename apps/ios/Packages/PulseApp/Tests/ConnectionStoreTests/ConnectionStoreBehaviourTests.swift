@@ -433,6 +433,64 @@ struct ConnectionStoreBehaviourTests {
     #expect(h.ledger.openStreams == 0)
   }
 
+  // MARK: Read failure log
+
+  private func failure(_ view: ViewKind = .overview, _ error: PulseError = .timeout) -> ReadFailureLog.Entry {
+    .init(source: .view(view), screen: view.rawValue, error: error, at: Date(timeIntervalSince1970: 1_795_132_800))
+  }
+
+  @Test("Switching servers clears the read-failure log; late failures for the old server are ignored")
+  func switchClearsReadFailures() async throws {
+    let h = StoreHarness(servers: [1, 2])
+    await h.launch()
+    #expect(await h.waitLive(1))
+    let a = try #require(h.id(1))
+    let b = try #require(h.id(2))
+    h.store.readFailures.record(failure(), server: a)
+    #expect(h.store.readFailures.latest.count == 1)
+    await h.store.switchTo(b)
+    #expect(h.store.readFailures.latest.isEmpty)
+    h.store.readFailures.record(failure(.alerts), server: a)
+    #expect(h.store.readFailures.latest.isEmpty)
+    h.store.readFailures.record(failure(.estate), server: b)
+    #expect(h.store.readFailures.latest.keys.map(\.key) == ["view.estate"])
+  }
+
+  @Test("Removing the active server clears the read-failure log")
+  func removingActiveClears() async throws {
+    let h = StoreHarness(servers: [1, 2])
+    await h.launch()
+    #expect(await h.waitLive(1))
+    let a = try #require(h.id(1))
+    h.store.readFailures.record(failure(), server: a)
+    #expect(h.store.readFailures.latest.count == 1)
+    await h.store.remove(a)
+    #expect(h.store.readFailures.latest.isEmpty)
+  }
+
+  @Test("reportReadFailure does not record into the read-failure log")
+  func reportReadFailureDoesNotRecord() async throws {
+    let h = StoreHarness(servers: [1])
+    await h.launch()
+    #expect(await h.waitLive(1))
+    let a = try #require(h.id(1))
+    h.store.reportReadFailure(.timeout, view: .overview, server: a)
+    #expect(h.store.readFailures.latest.isEmpty)
+  }
+
+  @Test("A snapshot that keeps the active server (a rename) keeps the read-failure log")
+  func logSurvivesSameActiveSnapshot() async throws {
+    let h = StoreHarness(servers: [1, 2])
+    await h.launch()
+    #expect(await h.waitLive(1))
+    let a = try #require(h.id(1))
+    h.store.readFailures.record(failure(), server: a)
+    await h.store.rename(a, to: "Alpha")
+    #expect(h.store.active?.nickname == "Alpha")
+    #expect(h.store.lastStoreError == nil)
+    #expect(h.store.readFailures.latest.count == 1)
+  }
+
   @Test("Unknown ids set lastStoreError")
   func unknownServer() async {
     let h = StoreHarness(servers: [1])
