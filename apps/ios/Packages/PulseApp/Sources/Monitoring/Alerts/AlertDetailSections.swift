@@ -111,8 +111,13 @@ private struct AlertIdentitySection: View {
       DestinationRow(destination: .target(key)) {
         Text(verbatim: ref.id).font(.body).fixedSize(horizontal: false, vertical: true)
       }
+      // The id is a machine reference ("host:<name>"), so it is spoken as the value of a "Target" label.
+      .accessibilityLabel(Text(MonitoringStrings.fieldTarget))
+      .accessibilityValue(Text(verbatim: ref.id))
     } else if let ref = alert.target {
       Text(verbatim: AlertFacets.hostServiceValue(ref) ?? ref.id).fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel(Text(MonitoringStrings.fieldTarget))
+        .accessibilityValue(Text(verbatim: AlertFacets.hostServiceValue(ref) ?? ref.id))
     } else {
       Text(MonitoringStrings.noTarget).foregroundStyle(Tone.supportingText)
     }

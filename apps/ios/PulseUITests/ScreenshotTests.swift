@@ -2,14 +2,16 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// The review screenshot set: onboarding, the live Overview, every connection state, the Alerts section, Settings
-/// and Diagnostics. Each screen is attached with a stable name (`<screen>` or `<screen>-<state>`) and kept.
+/// The review screenshot set: onboarding, every connection state, Settings and Diagnostics, and each monitoring
+/// screen in each of its states (Overview; Alerts Firing, Catalog and Silences; alert detail; Estate Inventory,
+/// Coverage and Findings; Timeline; target detail; a chart; Diagnostics with read failures), each case in its own
+/// launch. Each screen is attached with a stable name (`<screen>` or `<screen>-<state>`) and kept.
 ///
 /// Runs only in the Screenshots plan (Verify skips this class). `apps/ios/scripts/screenshots` runs it once per
 /// device, appearance and text size: the appearance is the simulator's (`simctl ui appearance`), and the text size
 /// comes from `PULSE_SCREENSHOT_SIZE` (`default` or `ax5`, passed to the runner as `TEST_RUNNER_PULSE_SCREENSHOT_SIZE`).
-/// The landscape tests repeat onboarding, the Overview, the switcher, Settings and a banner state in landscape (the
-/// chrome's strip layout), named `<screen>-landscape`. Judging truncation in them is a human review.
+/// The landscape tests repeat onboarding, the Overview, Alerts Firing, the Timeline, target detail, the switcher,
+/// Settings and a banner state in landscape, named `<screen>-landscape`. Judging truncation in them is a human review.
 /// The tests assert only that each screen was reached; they never compare pixels.
 final class ScreenshotTests: XCTestCase {
   override func setUp() {
@@ -30,23 +32,14 @@ final class ScreenshotTests: XCTestCase {
     capture(app, "onboarding")
   }
 
-  /// The live Overview, then the Alerts section, Settings and Diagnostics in the same launch.
+  /// Settings and Diagnostics, in one launch.
   @MainActor
-  func testLiveOverviewAndSettings() async throws {
+  func testSettingsAndDiagnostics() async throws {
     let harness = try await MockHarness.start(self)
     var config = configuration()
     config.mockServers = [harness.primary.baseURL]
     let app = AppLauncher.launch(config)
     try await expectLive(app)
-    XCTAssertTrue(app.element(Identifiers.overviewLastUpdated).waitForExistence(timeout: 10),
-                  "the Overview has no data yet")
-    capture(app, "overview-live")
-
-    try app.sectionTab("alerts").tap()
-    XCTAssertTrue(app.element(Identifiers.alertsRoot).waitForExistence(timeout: 5), "the Alerts section is not shown")
-    XCTAssertTrue(app.activityIndicators.firstMatch.waitForNonExistence(timeout: 10), "the Alerts section is loading")
-    capture(app, "alerts-live")
-
     try app.sectionTab("settings").tap()
     XCTAssertTrue(app.element(Identifiers.settingsRoot).waitForExistence(timeout: 5), "Settings is not shown")
     capture(app, "settings")
@@ -56,6 +49,205 @@ final class ScreenshotTests: XCTestCase {
     row.tap()
     XCTAssertTrue(app.element(Identifiers.diagnosticsRoot).waitForExistence(timeout: 5), "Diagnostics is not shown")
     capture(app, "diagnostics")
+  }
+
+  // MARK: Overview
+
+  @MainActor func testOverviewPopulated() async throws {
+    try await shoot("overview-populated") { app, _ in try MonitoringScreens.overview(app) }
+  }
+
+  @MainActor func testOverviewEmpty() async throws {
+    try await shoot("overview-empty", prepare: { try await $0.select(scenario: "empty", for: .overview) }) { app, _ in
+      try MonitoringScreens.overview(app, withData: false)
+      MonitoringUI.expect(app, Identifiers.overviewFiringNotCurrent)
+    }
+  }
+
+  @MainActor func testOverviewAlertsNotCurrent() async throws {
+    try await shoot("overview-alerts-not-current", prepare: { harness in
+      try await harness.overrideBody(try MonitoringUI.edited(.overview) { body in
+        var sources = body["sources"] as? [String: Any] ?? [:]
+        sources["alerts"] = ["ok": false, "error": "alertmanager timed out",
+                             "lastSuccess": "2025-12-31T23:55:00.000Z"] as [String: Any]
+        body["sources"] = sources
+      }, for: .overview)
+    }) { app, _ in
+      try MonitoringScreens.overview(app)
+      MonitoringUI.expect(app, Identifiers.overviewFiringNotCurrent)
+    }
+  }
+
+  @MainActor func testOverviewTzFallback() async throws {
+    try await shoot("overview-tz-fallback", prepare: { harness in
+      try await harness.overrideBody(try MonitoringUI.edited(.overview) { body in
+        body["estate"] = ["name": "example-estate", "timezone": "Not/AZone", "tzFallback": true]
+      }, for: .overview)
+    }) { app, _ in
+      try MonitoringScreens.overview(app)
+      MonitoringUI.expect(app, Identifiers.overviewTzFallback)
+    }
+  }
+
+  @MainActor func testOverviewStale() async throws {
+    try await shoot("overview-stale") { app, harness in
+      try MonitoringScreens.overview(app)
+      try await harness.primary.apply(.silent)
+      _ = MonitoringUI.expectBanner(app, tone: StateText.Tone.warn, timeout: 30)
+    }
+  }
+
+  // MARK: Alerts
+
+  @MainActor func testAlertsFiringPopulated() async throws {
+    try await shoot("alerts-firing-populated") { app, _ in
+      try MonitoringScreens.alerts(app, tab: "Firing", list: Identifiers.alertsFiringList)
+    }
+  }
+
+  @MainActor func testAlertsFiringFilteredEmpty() async throws {
+    try await shoot("alerts-firing-filtered-empty") { app, _ in
+      try MonitoringScreens.alerts(app, tab: "Firing", list: Identifiers.alertsFiringList)
+      // Critical and silenced: no typical alert is both.
+      try MonitoringUI.deliver(app, "alerts?tab=firing&sev=critical&state=silenced")
+      MonitoringUI.expect(app, Identifiers.alertsFiringFilteredEmpty)
+    }
+  }
+
+  @MainActor func testAlertsFiringFacetSheet() async throws {
+    try await shoot("alerts-firing-facet-sheet") { app, _ in try await MonitoringScreens.facetSheet(app) }
+  }
+
+  @MainActor func testAlertsCatalogPopulated() async throws {
+    try await shoot("alerts-catalog-populated") { app, _ in
+      try MonitoringScreens.alerts(app, tab: "Catalog", list: Identifiers.alertsCatalogList)
+    }
+  }
+
+  @MainActor func testAlertsCatalogEmpty() async throws {
+    try await shoot("alerts-catalog-empty", prepare: { try await $0.select(scenario: "empty", for: .alerts) }) {
+      app, _ in
+      try MonitoringScreens.alerts(app, tab: "Catalog", list: Identifiers.alertsCatalogEmpty)
+    }
+  }
+
+  @MainActor func testAlertsSilencesPopulated() async throws {
+    try await shoot("alerts-silences-populated") { app, _ in
+      try MonitoringScreens.alerts(app, tab: "Silences", list: Identifiers.alertsSilencesList)
+    }
+  }
+
+  @MainActor func testAlertsSilencesEmpty() async throws {
+    try await shoot("alerts-silences-empty", prepare: { try await $0.select(scenario: "empty", for: .alerts) }) {
+      app, _ in
+      try MonitoringScreens.alerts(app, tab: "Silences", list: Identifiers.alertsSilencesEmpty)
+    }
+  }
+
+  // MARK: Alert detail
+
+  @MainActor func testAlertDetailActive() async throws {
+    try await shoot("alert-detail-active") { app, _ in
+      try MonitoringScreens.alertDetail(app, fingerprint: MonitoringScreens.hostDown)
+    }
+  }
+
+  @MainActor func testAlertDetailNoLongerActive() async throws {
+    try await shoot("alert-detail-no-longer-active") { app, _ in
+      try MonitoringScreens.alertDetailNoLongerActive(app)
+    }
+  }
+
+  @MainActor func testAlertDetailRoutingMismatch() async throws {
+    try await shoot("alert-detail-routing-mismatch", prepare: { harness in
+      try await harness.overrideBody(try MonitoringUI.edited(.alerts) { body in
+        MonitoringUI.editEach(&body, "alerts") { _, alert in
+          if alert["fingerprint"] as? String == MonitoringScreens.hostDown { alert["receivers"] = ["pager"] }
+        }
+      }, for: .alerts)
+    }) { app, _ in
+      try MonitoringScreens.alertDetail(app, fingerprint: MonitoringScreens.hostDown)
+      MonitoringUI.reveal(app, Identifiers.alertDetailRoutingMismatch)
+    }
+  }
+
+  // MARK: Estate
+
+  @MainActor func testEstateInventoryPopulated() async throws { try await shootEstate("Inventory", .populated) }
+  @MainActor func testEstateInventoryEmpty() async throws { try await shootEstate("Inventory", .empty) }
+  @MainActor func testEstateInventoryPartUnavailable() async throws {
+    try await shootEstate("Inventory", .partUnavailable)
+  }
+  @MainActor func testEstateCoveragePopulated() async throws { try await shootEstate("Coverage", .populated) }
+  @MainActor func testEstateCoverageEmpty() async throws { try await shootEstate("Coverage", .empty) }
+  @MainActor func testEstateCoveragePartUnavailable() async throws {
+    try await shootEstate("Coverage", .partUnavailable)
+  }
+  @MainActor func testEstateFindingsPopulated() async throws { try await shootEstate("Findings", .populated) }
+  @MainActor func testEstateFindingsEmpty() async throws { try await shootEstate("Findings", .empty) }
+  @MainActor func testEstateFindingsPartUnavailable() async throws {
+    try await shootEstate("Findings", .partUnavailable)
+  }
+
+  // MARK: Timeline
+
+  @MainActor func testTimelineLive() async throws {
+    try await shoot("timeline-live") { app, _ in try MonitoringScreens.timeline(app) }
+  }
+
+  @MainActor func testTimelinePaused() async throws {
+    try await shoot("timeline-paused") { app, _ in try MonitoringScreens.timelinePaused(app) }
+  }
+
+  /// A paused window seeded 90 000 s in the past, older than the 24-hour history.
+  @MainActor func testTimelineOutOfHistory() async throws {
+    try await shoot("timeline-out-of-history", configure: { $0.timelinePausedOffset = 90000 }) { app, _ in
+      // No history is read for a window this old, so the screen is reached once the notice shows.
+      try MonitoringUI.showTimeline(app)
+      MonitoringUI.expect(app, Identifiers.timelineOutOfHistory)
+    }
+  }
+
+  // MARK: Target detail and charts
+
+  @MainActor func testTargetDetailHost() async throws {
+    try await shoot("target-detail-host") { app, _ in
+      try MonitoringScreens.target(app, kind: "host", id: MonitoringScreens.host001)
+    }
+  }
+
+  @MainActor func testTargetDetailService() async throws {
+    try await shoot("target-detail-service") { app, _ in
+      try MonitoringScreens.target(app, kind: "service", id: MonitoringScreens.web001)
+    }
+  }
+
+  @MainActor func testTargetDetailNotInEstate() async throws {
+    try await shoot("target-detail-not-in-estate") { app, _ in try MonitoringScreens.targetNotInEstate(app) }
+  }
+
+  @MainActor func testChartFailure() async throws {
+    try await shoot("chart-failure", prepare: {
+      try await $0.select(scenario: "error-source-unavailable", for: MonitoringScreens.cpuHistory)
+    }) { app, _ in try MonitoringScreens.chartFailure(app) }
+  }
+
+  @MainActor func testChartStale() async throws {
+    try await shoot("chart-stale", prepare: { harness in
+      try await harness.overrideBody(try MonitoringUI.edited(.historyTarget(query: nil)) { $0["stale"] = true },
+                                     for: MonitoringScreens.cpuHistory)
+    }) { app, _ in
+      try MonitoringScreens.target(app, kind: "host", id: MonitoringScreens.host001)
+      MonitoringUI.reveal(app, Identifiers.chart(MonitoringScreens.cpuQuery, "stale"))
+    }
+  }
+
+  // MARK: Diagnostics
+
+  @MainActor func testDiagnosticsReadFailures() async throws {
+    try await shoot("diagnostics-read-failures", prepare: {
+      try await $0.select(scenario: "error-source-unavailable", for: MonitoringScreens.cpuHistory)
+    }) { app, _ in try MonitoringScreens.diagnosticsReadFailures(app) }
   }
 
   // MARK: Landscape
@@ -68,18 +260,35 @@ final class ScreenshotTests: XCTestCase {
     capture(app, "onboarding-landscape")
   }
 
-  /// The live Overview, the switcher and Settings in landscape, in one launch.
+  @MainActor func testOverviewLandscape() async throws {
+    try await shoot("overview-landscape", landscape: true) { app, _ in try MonitoringScreens.overview(app) }
+  }
+
+  @MainActor func testAlertsFiringLandscape() async throws {
+    try await shoot("alerts-firing-landscape", landscape: true) { app, _ in
+      try MonitoringScreens.alerts(app, tab: "Firing", list: Identifiers.alertsFiringList)
+    }
+  }
+
+  @MainActor func testTimelineLandscape() async throws {
+    try await shoot("timeline-landscape", landscape: true) { app, _ in try MonitoringScreens.timeline(app) }
+  }
+
+  @MainActor func testTargetDetailLandscape() async throws {
+    try await shoot("target-detail-landscape", landscape: true) { app, _ in
+      try MonitoringScreens.target(app, kind: "host", id: MonitoringScreens.host001)
+    }
+  }
+
+  /// The switcher and Settings in landscape, in one launch.
   @MainActor
-  func testLiveOverviewAndSettingsLandscape() async throws {
+  func testSwitcherAndSettingsLandscape() async throws {
     let harness = try await MockHarness.start(self)
     var config = configuration()
     config.mockServers = [harness.primary.baseURL]
     let app = AppLauncher.launch(config)
     try await expectLive(app)
     try await rotateToLandscape()
-    XCTAssertTrue(app.element(Identifiers.overviewLastUpdated).waitForExistence(timeout: 10),
-                  "the Overview has no data yet")
-    capture(app, "overview-live-landscape")
 
     // Landscape uses the chrome's strip layout, whose switcher entry is the toolbar's "Servers" button.
     let servers = app.buttons[Identifiers.chromeSwitcherButton]
@@ -167,6 +376,70 @@ final class ScreenshotTests: XCTestCase {
   }
 
   // MARK: Steps
+
+  /// The Estate states the set covers.
+  enum EstateState: String {
+    case populated, empty
+    case partUnavailable = "part-unavailable"
+  }
+
+  /// Captures Estate `tab` in `state`: the typical estate, a current estate with nothing in it, or coverage and
+  /// findings unavailable.
+  @MainActor
+  private func shootEstate(_ tab: String, _ state: EstateState) async throws {
+    try await shoot("estate-\(tab.lowercased())-\(state.rawValue)", prepare: { harness in
+      switch state {
+      case .populated:
+        break
+      case .empty:
+        try await harness.overrideBody(try MonitoringUI.edited(.estate) { body in
+          var model = body["estate"] as? [String: Any] ?? [:]
+          for (key, item) in model where item is [Any] { model[key] = [Any]() }
+          body["estate"] = model
+          body["liveTargets"] = [Any]()
+          var coverage = body["coverage"] as? [String: Any] ?? [:]
+          var value = coverage["value"] as? [String: Any] ?? [:]
+          for (key, item) in value where item is [Any] { value[key] = [Any]() }
+          coverage["value"] = value
+          body["coverage"] = coverage
+          var findings = body["findings"] as? [String: Any] ?? [:]
+          var findingsValue = findings["value"] as? [String: Any] ?? [:]
+          findingsValue["findings"] = [Any]()
+          findings["value"] = findingsValue
+          body["findings"] = findings
+        }, for: .estate)
+      case .partUnavailable:
+        try await harness.overrideBody(try MonitoringUI.edited(.estate) { body in
+          let unavailable: (String) -> [String: Any] = { message in
+            ["availability": ["lastGoodAt": NSNull(), "message": message, "source": "rendered-estate",
+                              "state": "unavailable"] as [String: Any],
+             "value": NSNull()]
+          }
+          body["coverage"] = unavailable("Coverage is unavailable.")
+          body["findings"] = unavailable("Findings are unavailable.")
+        }, for: .estate)
+      }
+    }) { app, _ in try MonitoringScreens.estate(app, tab: tab) }
+  }
+
+  /// Starts a mock (after `prepare` readies its state), launches live at the run's text size (after `configure`),
+  /// optionally in landscape, runs `show` and captures `name`.
+  @MainActor
+  private func shoot(_ name: String, landscape: Bool = false,
+                     configure: (inout LaunchConfiguration) -> Void = { _ in },
+                     prepare: (MockHarness) async throws -> Void = { _ in },
+                     show: (XCUIApplication, MockHarness) async throws -> Void) async throws {
+    let harness = try await MockHarness.start(self)
+    try await prepare(harness)
+    var config = configuration()
+    config.mockServers = [harness.primary.baseURL]
+    configure(&config)
+    let app = AppLauncher.launch(config)
+    try await expectLive(app)
+    if landscape { try await rotateToLandscape() }
+    try await show(app, harness)
+    capture(app, name)
+  }
 
   /// Waits for the chrome to name the live state.
   @MainActor

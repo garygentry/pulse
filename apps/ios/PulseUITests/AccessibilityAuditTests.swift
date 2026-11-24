@@ -2,11 +2,13 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Runs the system accessibility audit on every screen of the app — onboarding, the Overview, Alerts Firing, Estate
-/// Inventory, Timeline, Settings and Diagnostics — at the default text size and at the largest accessibility text
-/// size (AX5), each screen in a fresh launch. Manual entry, the confirm sheet, the server switcher and a connection
-/// banner are audited at AX5.
-/// The dark-appearance tests audit the same screens again in dark, walking the shell's screens in one launch per size.
+/// Runs the system accessibility audit on every screen of the app — onboarding, the monitoring screens (Overview;
+/// Alerts Firing, Catalog, Silences and the facet sheet; alert detail active and no longer active; Estate Inventory,
+/// Coverage and Findings; Timeline live and paused; target detail for a host, a service and a target not in the
+/// estate; a failed chart), Settings and Diagnostics (with recent read failures) — at the default text size and at
+/// the largest accessibility text size (AX5), each screen in a fresh launch. Every monitoring screen is audited in
+/// light and in dark. Manual entry, the confirm sheet, the server switcher and a connection banner are audited at AX5.
+/// The shell dark tests walk the tab roots, Settings and Diagnostics in one launch per size.
 ///
 /// The text size is pinned by launch argument, so the audit's Dynamic Type probe (which changes the system size) is
 /// skipped. At the default size its clipping check is skipped too: it predicts clipping at larger sizes, and the AX5
@@ -27,12 +29,6 @@ final class AccessibilityAuditTests: XCTestCase {
   // MARK: Default size
 
   @MainActor func testOnboardingAtDefaultSize() async throws { try await audit(.onboarding, at: .standard) }
-  @MainActor func testOverviewAtDefaultSize() async throws { try await audit(.overview, at: .standard) }
-  @MainActor func testAlertsFiringAtDefaultSize() async throws { try await audit(.alertsFiring, at: .standard) }
-  @MainActor func testEstateInventoryAtDefaultSize() async throws {
-    try await audit(.estateInventory, at: .standard)
-  }
-  @MainActor func testTimelineAtDefaultSize() async throws { try await audit(.timeline, at: .standard) }
   @MainActor func testSettingsAtDefaultSize() async throws { try await audit(.settings, at: .standard) }
   @MainActor func testDiagnosticsAtDefaultSize() async throws { try await audit(.diagnostics, at: .standard) }
 
@@ -41,12 +37,8 @@ final class AccessibilityAuditTests: XCTestCase {
   @MainActor func testOnboardingAtAX5() async throws { try await audit(.onboarding, at: .ax5) }
   @MainActor func testManualEntryAtAX5() async throws { try await audit(.manualEntry, at: .ax5) }
   @MainActor func testConfirmSheetAtAX5() async throws { try await audit(.confirmSheet, at: .ax5) }
-  @MainActor func testOverviewAtAX5() async throws { try await audit(.overview, at: .ax5) }
   @MainActor func testSwitcherAtAX5() async throws { try await audit(.switcher, at: .ax5) }
   @MainActor func testBannerAtAX5() async throws { try await audit(.banner, at: .ax5) }
-  @MainActor func testAlertsFiringAtAX5() async throws { try await audit(.alertsFiring, at: .ax5) }
-  @MainActor func testEstateInventoryAtAX5() async throws { try await audit(.estateInventory, at: .ax5) }
-  @MainActor func testTimelineAtAX5() async throws { try await audit(.timeline, at: .ax5) }
   @MainActor func testSettingsAtAX5() async throws { try await audit(.settings, at: .ax5) }
   @MainActor func testDiagnosticsAtAX5() async throws { try await audit(.diagnostics, at: .ax5) }
 
@@ -66,25 +58,264 @@ final class AccessibilityAuditTests: XCTestCase {
   @MainActor func testShellInDarkAtDefaultSize() async throws { try await auditShellInDark(at: .standard) }
   @MainActor func testShellInDarkAtAX5() async throws { try await auditShellInDark(at: .ax5) }
 
+  // MARK: Monitoring screens
+
+  // Each screen at the default size and at AX5, in light and in dark, each case one launch.
+
+  @MainActor func testOverviewAtDefaultSize() async throws {
+    try await audit(.overview, at: .standard)
+  }
+  @MainActor func testOverviewAtAX5() async throws {
+    try await audit(.overview, at: .ax5)
+  }
+  @MainActor func testOverviewInDarkAtDefaultSize() async throws {
+    try await audit(.overview, at: .standard, dark: true)
+  }
+  @MainActor func testOverviewInDarkAtAX5() async throws {
+    try await audit(.overview, at: .ax5, dark: true)
+  }
+
+  @MainActor func testAlertsFiringAtDefaultSize() async throws {
+    try await audit(.alertsFiring, at: .standard)
+  }
+  @MainActor func testAlertsFiringAtAX5() async throws {
+    try await audit(.alertsFiring, at: .ax5)
+  }
+  @MainActor func testAlertsFiringInDarkAtDefaultSize() async throws {
+    try await audit(.alertsFiring, at: .standard, dark: true)
+  }
+  @MainActor func testAlertsFiringInDarkAtAX5() async throws {
+    try await audit(.alertsFiring, at: .ax5, dark: true)
+  }
+
+  @MainActor func testAlertsCatalogAtDefaultSize() async throws {
+    try await audit(.alertsCatalog, at: .standard)
+  }
+  @MainActor func testAlertsCatalogAtAX5() async throws {
+    try await audit(.alertsCatalog, at: .ax5)
+  }
+  @MainActor func testAlertsCatalogInDarkAtDefaultSize() async throws {
+    try await audit(.alertsCatalog, at: .standard, dark: true)
+  }
+  @MainActor func testAlertsCatalogInDarkAtAX5() async throws {
+    try await audit(.alertsCatalog, at: .ax5, dark: true)
+  }
+
+  @MainActor func testAlertsSilencesAtDefaultSize() async throws {
+    try await audit(.alertsSilences, at: .standard)
+  }
+  @MainActor func testAlertsSilencesAtAX5() async throws {
+    try await audit(.alertsSilences, at: .ax5)
+  }
+  @MainActor func testAlertsSilencesInDarkAtDefaultSize() async throws {
+    try await audit(.alertsSilences, at: .standard, dark: true)
+  }
+  @MainActor func testAlertsSilencesInDarkAtAX5() async throws {
+    try await audit(.alertsSilences, at: .ax5, dark: true)
+  }
+
+  @MainActor func testFacetSheetAtDefaultSize() async throws {
+    try await audit(.facetSheet, at: .standard)
+  }
+  @MainActor func testFacetSheetAtAX5() async throws {
+    try await audit(.facetSheet, at: .ax5)
+  }
+  @MainActor func testFacetSheetInDarkAtDefaultSize() async throws {
+    try await audit(.facetSheet, at: .standard, dark: true)
+  }
+  @MainActor func testFacetSheetInDarkAtAX5() async throws {
+    try await audit(.facetSheet, at: .ax5, dark: true)
+  }
+
+  @MainActor func testAlertDetailActiveAtDefaultSize() async throws {
+    try await audit(.alertDetailActive, at: .standard)
+  }
+  @MainActor func testAlertDetailActiveAtAX5() async throws {
+    try await audit(.alertDetailActive, at: .ax5)
+  }
+  @MainActor func testAlertDetailActiveInDarkAtDefaultSize() async throws {
+    try await audit(.alertDetailActive, at: .standard, dark: true)
+  }
+  @MainActor func testAlertDetailActiveInDarkAtAX5() async throws {
+    try await audit(.alertDetailActive, at: .ax5, dark: true)
+  }
+
+  @MainActor func testAlertDetailNoLongerActiveAtDefaultSize() async throws {
+    try await audit(.alertDetailNoLongerActive, at: .standard)
+  }
+  @MainActor func testAlertDetailNoLongerActiveAtAX5() async throws {
+    try await audit(.alertDetailNoLongerActive, at: .ax5)
+  }
+  @MainActor func testAlertDetailNoLongerActiveInDarkAtDefaultSize() async throws {
+    try await audit(.alertDetailNoLongerActive, at: .standard, dark: true)
+  }
+  @MainActor func testAlertDetailNoLongerActiveInDarkAtAX5() async throws {
+    try await audit(.alertDetailNoLongerActive, at: .ax5, dark: true)
+  }
+
+  @MainActor func testEstateInventoryAtDefaultSize() async throws {
+    try await audit(.estateInventory, at: .standard)
+  }
+  @MainActor func testEstateInventoryAtAX5() async throws {
+    try await audit(.estateInventory, at: .ax5)
+  }
+  @MainActor func testEstateInventoryInDarkAtDefaultSize() async throws {
+    try await audit(.estateInventory, at: .standard, dark: true)
+  }
+  @MainActor func testEstateInventoryInDarkAtAX5() async throws {
+    try await audit(.estateInventory, at: .ax5, dark: true)
+  }
+
+  @MainActor func testEstateCoverageAtDefaultSize() async throws {
+    try await audit(.estateCoverage, at: .standard)
+  }
+  @MainActor func testEstateCoverageAtAX5() async throws {
+    try await audit(.estateCoverage, at: .ax5)
+  }
+  @MainActor func testEstateCoverageInDarkAtDefaultSize() async throws {
+    try await audit(.estateCoverage, at: .standard, dark: true)
+  }
+  @MainActor func testEstateCoverageInDarkAtAX5() async throws {
+    try await audit(.estateCoverage, at: .ax5, dark: true)
+  }
+
+  @MainActor func testEstateFindingsAtDefaultSize() async throws {
+    try await audit(.estateFindings, at: .standard)
+  }
+  @MainActor func testEstateFindingsAtAX5() async throws {
+    try await audit(.estateFindings, at: .ax5)
+  }
+  @MainActor func testEstateFindingsInDarkAtDefaultSize() async throws {
+    try await audit(.estateFindings, at: .standard, dark: true)
+  }
+  @MainActor func testEstateFindingsInDarkAtAX5() async throws {
+    try await audit(.estateFindings, at: .ax5, dark: true)
+  }
+
+  @MainActor func testTimelineAtDefaultSize() async throws {
+    try await audit(.timeline, at: .standard)
+  }
+  @MainActor func testTimelineAtAX5() async throws {
+    try await audit(.timeline, at: .ax5)
+  }
+  @MainActor func testTimelineInDarkAtDefaultSize() async throws {
+    try await audit(.timeline, at: .standard, dark: true)
+  }
+  @MainActor func testTimelineInDarkAtAX5() async throws {
+    try await audit(.timeline, at: .ax5, dark: true)
+  }
+
+  @MainActor func testTimelinePausedAtDefaultSize() async throws {
+    try await audit(.timelinePaused, at: .standard)
+  }
+  @MainActor func testTimelinePausedAtAX5() async throws {
+    try await audit(.timelinePaused, at: .ax5)
+  }
+  @MainActor func testTimelinePausedInDarkAtDefaultSize() async throws {
+    try await audit(.timelinePaused, at: .standard, dark: true)
+  }
+  @MainActor func testTimelinePausedInDarkAtAX5() async throws {
+    try await audit(.timelinePaused, at: .ax5, dark: true)
+  }
+
+  @MainActor func testTargetDetailHostAtDefaultSize() async throws {
+    try await audit(.targetDetailHost, at: .standard)
+  }
+  @MainActor func testTargetDetailHostAtAX5() async throws {
+    try await audit(.targetDetailHost, at: .ax5)
+  }
+  @MainActor func testTargetDetailHostInDarkAtDefaultSize() async throws {
+    try await audit(.targetDetailHost, at: .standard, dark: true)
+  }
+  @MainActor func testTargetDetailHostInDarkAtAX5() async throws {
+    try await audit(.targetDetailHost, at: .ax5, dark: true)
+  }
+
+  @MainActor func testTargetDetailServiceAtDefaultSize() async throws {
+    try await audit(.targetDetailService, at: .standard)
+  }
+  @MainActor func testTargetDetailServiceAtAX5() async throws {
+    try await audit(.targetDetailService, at: .ax5)
+  }
+  @MainActor func testTargetDetailServiceInDarkAtDefaultSize() async throws {
+    try await audit(.targetDetailService, at: .standard, dark: true)
+  }
+  @MainActor func testTargetDetailServiceInDarkAtAX5() async throws {
+    try await audit(.targetDetailService, at: .ax5, dark: true)
+  }
+
+  @MainActor func testTargetDetailNotInEstateAtDefaultSize() async throws {
+    try await audit(.targetDetailNotInEstate, at: .standard)
+  }
+  @MainActor func testTargetDetailNotInEstateAtAX5() async throws {
+    try await audit(.targetDetailNotInEstate, at: .ax5)
+  }
+  @MainActor func testTargetDetailNotInEstateInDarkAtDefaultSize() async throws {
+    try await audit(.targetDetailNotInEstate, at: .standard, dark: true)
+  }
+  @MainActor func testTargetDetailNotInEstateInDarkAtAX5() async throws {
+    try await audit(.targetDetailNotInEstate, at: .ax5, dark: true)
+  }
+
+  @MainActor func testChartFailureAtDefaultSize() async throws {
+    try await audit(.chartFailure, at: .standard)
+  }
+  @MainActor func testChartFailureAtAX5() async throws {
+    try await audit(.chartFailure, at: .ax5)
+  }
+  @MainActor func testChartFailureInDarkAtDefaultSize() async throws {
+    try await audit(.chartFailure, at: .standard, dark: true)
+  }
+  @MainActor func testChartFailureInDarkAtAX5() async throws {
+    try await audit(.chartFailure, at: .ax5, dark: true)
+  }
+
+  @MainActor func testDiagnosticsReadFailuresAtDefaultSize() async throws {
+    try await audit(.diagnosticsReadFailures, at: .standard)
+  }
+  @MainActor func testDiagnosticsReadFailuresAtAX5() async throws {
+    try await audit(.diagnosticsReadFailures, at: .ax5)
+  }
+  @MainActor func testDiagnosticsReadFailuresInDarkAtDefaultSize() async throws {
+    try await audit(.diagnosticsReadFailures, at: .standard, dark: true)
+  }
+  @MainActor func testDiagnosticsReadFailuresInDarkAtAX5() async throws {
+    try await audit(.diagnosticsReadFailures, at: .ax5, dark: true)
+  }
   // MARK: Steps
 
-  enum Screen {
-    case onboarding, manualEntry, confirmSheet, overview, switcher, banner, alertsFiring, estateInventory, timeline
-    case settings, diagnostics
+  enum Screen: CaseIterable {
+    case onboarding, manualEntry, confirmSheet, switcher, banner, settings, diagnostics
+    case overview, alertsFiring, alertsCatalog, alertsSilences, facetSheet, alertDetailActive, alertDetailNoLongerActive
+    case estateInventory, estateCoverage, estateFindings, timeline, timelinePaused
+    case targetDetailHost, targetDetailService, targetDetailNotInEstate, chartFailure, diagnosticsReadFailures
 
     var name: String {
       switch self {
       case .onboarding: "onboarding"
       case .manualEntry: "manual entry"
       case .confirmSheet: "confirm sheet"
-      case .overview: "overview"
       case .switcher: "switcher"
       case .banner: "banner"
-      case .alertsFiring: "alerts firing"
-      case .estateInventory: "estate inventory"
-      case .timeline: "timeline"
       case .settings: "settings"
       case .diagnostics: "diagnostics"
+      case .overview: "overview"
+      case .alertsFiring: "alerts firing"
+      case .alertsCatalog: "alerts catalog"
+      case .alertsSilences: "alerts silences"
+      case .facetSheet: "facet sheet"
+      case .alertDetailActive: "alert detail active"
+      case .alertDetailNoLongerActive: "alert detail no longer active"
+      case .estateInventory: "estate inventory"
+      case .estateCoverage: "estate coverage"
+      case .estateFindings: "estate findings"
+      case .timeline: "timeline"
+      case .timelinePaused: "timeline paused"
+      case .targetDetailHost: "target detail host"
+      case .targetDetailService: "target detail service"
+      case .targetDetailNotInEstate: "target detail not in estate"
+      case .chartFailure: "chart failure"
+      case .diagnosticsReadFailures: "diagnostics read failures"
       }
     }
 
@@ -101,21 +332,22 @@ final class AccessibilityAuditTests: XCTestCase {
     /// `AuditAllowlist.underTabBar`). Every other screen gets no element-less exemption.
     var elementlessUnderTabBar: XCUIAccessibilityAuditType {
       switch self {
-      case .overview, .alertsFiring, .estateInventory, .timeline, .settings: .contrast
+      case .onboarding, .manualEntry, .confirmSheet, .switcher, .banner, .facetSheet: []
       case .diagnostics: .textClipped
-      default: []
+      case .diagnosticsReadFailures: AuditAllowlist.underTabBar
+      // Details and the Estate tabs: their tall AX5 rows show both kinds under the tab bar.
+      case .alertDetailActive, .alertDetailNoLongerActive, .targetDetailHost, .targetDetailService,
+           .targetDetailNotInEstate, .chartFailure, .estateInventory, .estateCoverage, .estateFindings:
+        AuditAllowlist.underTabBar
+      default: .contrast
       }
     }
 
-    /// For a monitoring section: its tab (`AppSection` raw value) and root identifier. The Alerts and Estate roots
-    /// open on their first tab, Firing and Inventory.
-    var monitoringSection: (tab: String, root: String)? {
+    /// A monitoring screen: its status text is checked for colour words.
+    var isMonitoring: Bool {
       switch self {
-      case .overview: ("overview", Identifiers.overviewRoot)
-      case .alertsFiring: ("alerts", Identifiers.alertsRoot)
-      case .estateInventory: ("estate", Identifiers.estateRoot)
-      case .timeline: ("timeline", Identifiers.timelineRoot)
-      default: nil
+      case .onboarding, .manualEntry, .confirmSheet, .switcher, .banner, .settings, .diagnostics: false
+      default: true
       }
     }
 
@@ -128,17 +360,20 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
-  /// The shell's screens in an order one launch can walk: tabs first, Diagnostics (pushed from Settings) last.
+  /// The shell's screens in an order one launch can walk: the monitoring tab roots first, then Settings and
+  /// Diagnostics (pushed from Settings) last.
   private static let shellWalk: [Screen] = [
     .overview, .alertsFiring, .estateInventory, .timeline, .settings, .diagnostics,
   ]
 
-  /// Opens `screen` in a fresh launch at `contentSize` and audits it.
+  /// Opens `screen` in a fresh launch at `contentSize` (in dark when `dark`) and audits it.
   @MainActor
-  private func audit(_ screen: Screen, at contentSize: LaunchConfiguration.ContentSize) async throws {
+  private func audit(_ screen: Screen, at contentSize: LaunchConfiguration.ContentSize, dark: Bool = false)
+    async throws {
+    if dark { useDarkAppearance() }
     let app = try await open(screen, at: contentSize)
-    try audit(app, name: screen.name, contentSize: contentSize, sheetText: screen.sheetText,
-              elementlessUnderTabBar: screen.elementlessUnderTabBar)
+    try audit(app, name: dark ? "dark \(screen.name)" : screen.name, contentSize: contentSize,
+              sheetText: screen.sheetText, elementlessUnderTabBar: screen.elementlessUnderTabBar)
   }
 
   /// Launches live in dark at `contentSize` and audits every shell screen in turn.
@@ -147,7 +382,7 @@ final class AccessibilityAuditTests: XCTestCase {
     useDarkAppearance()
     let app = try await open(.overview, at: contentSize)
     for screen in Self.shellWalk {
-      try show(screen, in: app)
+      try await show(screen, in: app)
       try audit(app, name: "dark \(screen.name)", contentSize: contentSize,
                 elementlessUnderTabBar: screen.elementlessUnderTabBar)
     }
@@ -161,7 +396,8 @@ final class AccessibilityAuditTests: XCTestCase {
   }
 
   /// Launches at `contentSize` and brings `screen` to the front. First-run screens launch with no saved server; the
-  /// others launch live against a mock (the banner with a forced unreachable state).
+  /// others launch live against a mock (the banner with a forced unreachable state), with the mock prepared for the
+  /// screen's state first.
   @MainActor
   private func open(_ screen: Screen, at contentSize: LaunchConfiguration.ContentSize) async throws -> XCUIApplication {
     var configuration = LaunchConfiguration()
@@ -169,11 +405,19 @@ final class AccessibilityAuditTests: XCTestCase {
     if screen.isFirstRun {
       let app = AppLauncher.launch(configuration)
       XCTAssertTrue(app.element(Identifiers.onboardingRoot).waitForExistence(timeout: 10), "onboarding is not shown")
-      try show(screen, in: app)
+      try await show(screen, in: app)
       return app
     }
 
     let harness = try await MockHarness.start(self)
+    switch screen {
+    case .chartFailure:
+      try await harness.select(scenario: "error-source-unavailable", for: MonitoringScreens.cpuHistory)
+    case .diagnosticsReadFailures:
+      try await harness.select(scenario: "error-source-unavailable", for: MonitoringScreens.cpuHistory)
+    default:
+      break
+    }
     configuration.mockServers = [harness.primary.baseURL]
     if case .banner = screen { configuration.stateOverride = "unreachable" }
     let app = AppLauncher.launch(configuration)
@@ -183,13 +427,13 @@ final class AccessibilityAuditTests: XCTestCase {
     if case .banner = screen { expected = StateText.unreachable }
     try await expectAttribute(chrome, NSPredicate(format: "label CONTAINS %@", expected), timeout: 15,
                               description: "contain '\(expected)'")
-    try show(screen, in: app)
+    try await show(screen, in: app)
     return app
   }
 
   /// Brings `screen` to the front of a running app that shows onboarding (first-run screens) or the shell.
   @MainActor
-  private func show(_ screen: Screen, in app: XCUIApplication) throws {
+  private func show(_ screen: Screen, in app: XCUIApplication) async throws {
     switch screen {
     case .onboarding:
       break
@@ -207,23 +451,6 @@ final class AccessibilityAuditTests: XCTestCase {
       // Audit the settled sheet, after the handshake attempt has finished.
       XCTAssertTrue(app.element(Identifiers.confirmChecking).waitForNonExistence(timeout: 15),
                     "the confirm sheet is still checking")
-    case .overview, .alertsFiring, .estateInventory, .timeline:
-      let (tab, root) = try XCTUnwrap(screen.monitoringSection)
-      try app.sectionTab(tab).tap()
-      XCTAssertTrue(app.element(root).waitForExistence(timeout: 10), "the \(screen.name) screen is not shown")
-      // Audit the screen with its data, not its loading state.
-      XCTAssertTrue(app.activityIndicators.firstMatch.waitForNonExistence(timeout: 15),
-                    "the \(screen.name) screen is still loading")
-      if case .overview = screen {
-        XCTAssertTrue(app.element(Identifiers.overviewLastUpdated).waitForExistence(timeout: 10),
-                      "the Overview shows no data")
-      }
-      // The tone is announced as text: the chrome's state is the state text, with no colour word.
-      let chrome = app.element(Identifiers.chromeServer)
-      XCTAssertTrue(chrome.exists, "the \(screen.name) screen has no chrome")
-      for colour in ["green", "red", "yellow", "orange", "blue", "grey", "gray"] {
-        XCTAssertFalse(chrome.label.lowercased().contains(colour), "the chrome names a colour: \(chrome.label)")
-      }
     case .switcher:
       let chrome = app.element(Identifiers.chromeServer)
       XCTAssertTrue(chrome.waitForExistence(timeout: 5), "the chrome has no server button")
@@ -241,7 +468,39 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.element(Identifiers.diagnosticsRoot).waitForExistence(timeout: 5),
                       "Diagnostics is not shown")
       }
+    case .overview: try MonitoringScreens.overview(app)
+    case .alertsFiring: try MonitoringScreens.alerts(app, tab: "Firing", list: Identifiers.alertsFiringList)
+    case .alertsCatalog: try MonitoringScreens.alerts(app, tab: "Catalog", list: Identifiers.alertsCatalogList)
+    case .alertsSilences: try MonitoringScreens.alerts(app, tab: "Silences", list: Identifiers.alertsSilencesList)
+    case .facetSheet: try await MonitoringScreens.facetSheet(app)
+    case .alertDetailActive: try MonitoringScreens.alertDetail(app, fingerprint: MonitoringScreens.hostDown)
+    case .alertDetailNoLongerActive: try MonitoringScreens.alertDetailNoLongerActive(app)
+    case .estateInventory: try MonitoringScreens.estate(app, tab: "Inventory")
+    case .estateCoverage: try MonitoringScreens.estate(app, tab: "Coverage")
+    case .estateFindings: try MonitoringScreens.estate(app, tab: "Findings")
+    case .timeline: try MonitoringScreens.timeline(app)
+    case .timelinePaused: try MonitoringScreens.timelinePaused(app)
+    case .targetDetailHost: try MonitoringScreens.target(app, kind: "host", id: MonitoringScreens.host001)
+    case .targetDetailService: try MonitoringScreens.target(app, kind: "service", id: MonitoringScreens.web001)
+    case .targetDetailNotInEstate: try MonitoringScreens.targetNotInEstate(app)
+    case .chartFailure: try MonitoringScreens.chartFailure(app)
+    case .diagnosticsReadFailures: try MonitoringScreens.diagnosticsReadFailures(app)
     }
+    if screen.isMonitoring { Self.expectNoColourWords(app, screen: screen.name) }
+  }
+
+  /// Fails when any label or value on screen (the chrome's state text and every status label) names a colour: each
+  /// status is shown with an icon and a word for its state, never a colour name.
+  @MainActor
+  private static func expectNoColourWords(_ app: XCUIApplication, screen: String, file: StaticString = #filePath,
+                                          line: UInt = #line) {
+    let colourWords: Set<Substring> = ["green", "red", "yellow", "orange", "amber", "blue", "grey", "gray"]
+    let lines = app.debugDescription.split(separator: "\n").filter { $0.contains("label: '") || $0.contains("value: ") }
+    let named = lines.filter { line in
+      !colourWords.isDisjoint(with: line.lowercased().split { !$0.isLetter }.map { Substring($0) })
+    }
+    XCTAssertTrue(named.isEmpty, "the \(screen) screen names a colour:\n" + named.joined(separator: "\n"),
+                  file: file, line: line)
   }
 
   /// Audits the current screen and fails with every issue the allowlist does not cover.
@@ -254,9 +513,13 @@ final class AccessibilityAuditTests: XCTestCase {
     if contentSize == .standard { types.subtract(.textClipped) }
     let tabBar = app.tabBars.firstMatch
     let tabBarFrame = tabBar.exists ? tabBar.frame : nil
-    // Screen text (not the tab bar's own labels) that lies partly under the tab bar.
+    // Screen content (not the tab bar's own labels) that lies partly under the tab bar: text, or a combined element
+    // (a status label or row) whose text the hierarchy exposes only as the element's label.
     let contentUnderTabBar = tabBarFrame.map { bar in
-      app.staticTexts.allElementsBoundByIndex.contains { $0.frame.intersects(bar) && !bar.contains($0.frame) }
+      let partlyUnder: (XCUIElement) -> Bool = { $0.frame.intersects(bar) && !bar.contains($0.frame) }
+      return app.staticTexts.allElementsBoundByIndex.contains(where: partlyUnder)
+        || app.otherElements.matching(NSPredicate(format: "label != ''")).allElementsBoundByIndex
+          .contains(where: partlyUnder)
     } ?? false
     let holders = sheetText.map { $0.holderFrames(in: app) } ?? []
     var found: [String] = []

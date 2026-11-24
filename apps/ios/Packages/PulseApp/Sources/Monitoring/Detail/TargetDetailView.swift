@@ -70,8 +70,8 @@ struct TargetDetailContent: View {
         content(model, lastSeen: lastSeen)
       }
     }
-    .navigationTitle(Text(verbatim: Self.title(state, key: key, overview: session.overview.value,
-                                               estate: session.estate.value)))
+    .navigationTitle(Self.titleText(Self.title(state, key: key, overview: session.overview.value,
+                                               estate: session.estate.value), kind: key.kind))
     .task {
       session.overview.ensureStarted()
       session.estate.ensureStarted()
@@ -201,6 +201,12 @@ struct TargetDetailContent: View {
   }
 
   /// The target's name, or "Target" before anything is known.
+  /// The title text. A target name is often a DNS name, so it is spoken after its kind ("Host host-001…").
+  static func titleText(_ title: String, kind: TargetKey.Kind) -> Text {
+    let kindWord = String(localized: MonitoringStrings.targetFactTerm(kind == .host ? .host : .service))
+    return Text(verbatim: title).accessibilityLabel(Text(verbatim: "\(kindWord) \(title)"))
+  }
+
   static func title(_ state: TargetDetailState, key: TargetKey, overview: OverviewSnapshotV2?,
                     estate: EstatePayload?) -> String {
     guard case .content(let model, _) = state,

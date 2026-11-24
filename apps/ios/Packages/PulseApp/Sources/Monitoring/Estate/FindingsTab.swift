@@ -56,6 +56,7 @@ struct FindingsTab: View {
   let payload: EstatePayload
   @Binding var anchor: String?
   @State private var showingFilter = false
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var derivation = HeldDerivation<FindingsKey, FindingsDerived>()
 
   private var key: FindingsKey { FindingsKey(payload: payload, filter: session.findingsFilter) }
@@ -91,11 +92,16 @@ struct FindingsTab: View {
   private var filterBar: some View {
     AdaptiveStack(verticalAlignment: .center, spacing: 12) {
       Button { showingFilter = true } label: {
-        Label { Text(MonitoringStrings.findingsFilter(session.findingsFilter.activeCount)) } icon: {
+        Label {
+          Text(MonitoringStrings.findingsFilter(session.findingsFilter.activeCount))
+            .fixedSize(horizontal: false, vertical: true)
+        } icon: {
           Image(systemName: "line.3.horizontal.decrease.circle")
         }
       }
       .buttonStyle(.bordered)
+      // At accessibility sizes the title alone fills the width; the icon would push it to clipping.
+      .labelStyle(FilterLabelStyle(titleOnly: dynamicTypeSize.isAccessibilitySize))
       .accessibilityIdentifier("estate.findings.filter")
       if session.findingsFilter.activeCount > 0 {
         Button { session.findingsFilter = .none } label: { Text(MonitoringStrings.findingsClear) }
@@ -212,5 +218,21 @@ private struct FindingsFilterSheet: View {
   private func codeBinding(_ code: String) -> Binding<Bool> {
     Binding(get: { filter.codes.contains(code) },
             set: { on in if on { filter.codes.insert(code) } else { filter.codes.remove(code) } })
+  }
+}
+
+/// The filter button's label: icon and title, or the title alone.
+private struct FilterLabelStyle: LabelStyle {
+  let titleOnly: Bool
+
+  func makeBody(configuration: Configuration) -> some View {
+    if titleOnly {
+      configuration.title
+    } else {
+      HStack(spacing: 6) {
+        configuration.icon
+        configuration.title
+      }
+    }
   }
 }

@@ -149,9 +149,27 @@ enum MonitoringUI {
   }
 
   /// Taps `segment` of the segmented picker `identifier` unless it is already selected.
+  /// At accessibility text sizes the picker is a menu button instead: it is opened and `segment` chosen from it
+  /// unless the button already shows it.
   static func selectSegment(_ app: XCUIApplication, _ identifier: String, _ segment: String,
                             file: StaticString = #filePath, line: UInt = #line) {
-    let button = app.segmentedControls[identifier].buttons[segment]
+    let segmented = app.segmentedControls[identifier]
+    let menu = app.buttons[identifier]
+    let deadline = Date.now.addingTimeInterval(10)
+    while !segmented.exists && !menu.exists && Date.now < deadline { _ = segmented.waitForExistence(timeout: 0.5) }
+    if !segmented.exists && menu.exists {
+      let shown = "\(menu.label) \(menu.value as? String ?? "")"
+      if shown.contains(segment) { return }
+      menu.tap()
+      let option = app.buttons.matching(NSPredicate(format: "label == %@", segment)).firstMatch
+      XCTAssertTrue(option.waitForExistence(timeout: 5), "no '\(segment)' in the \(identifier) menu", file: file,
+                    line: line)
+      option.tap()
+      XCTAssertTrue(option.waitForNonExistence(timeout: 5), "the \(identifier) menu stayed open", file: file,
+                    line: line)
+      return
+    }
+    let button = segmented.buttons[segment]
     XCTAssertTrue(button.waitForExistence(timeout: 10), "no '\(segment)' in \(identifier)", file: file, line: line)
     if !button.isSelected { button.tap() }
   }
@@ -399,5 +417,155 @@ enum MonitoringUI {
     for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
     XCTAssertTrue(row.waitForExistence(timeout: 10), "no Diagnostics row \(prefix)*", file: file, line: line)
     return row
+  }
+}
+
+/// Steps that bring each monitoring screen and state to the front of a live app, shared by the accessibility audit
+/// and the screenshot set. Every step waits for the screen's data, not its loading state. Detail screens are opened
+/// with a link delivered to the running app (no relaunch).
+@MainActor
+enum MonitoringScreens {
+  /// `typical` alert fingerprints: HostDown (critical, host target, routed by an override) and one never firing.
+  static let hostDown = "0000000000000001"
+  static let absentFingerprint = "0123456789abcdef"
+  /// `typical` targets: a host, a service on it, and an id in neither the overview nor the estate.
+  static let host001 = "host:host-001.example.net"
+  static let web001 = "svc:host-001.example.net/web"
+  static let absentHost = "host:absent01"
+  /// The history operation of host-001's first chart.
+  nonisolated static let cpuQuery = "host.cpu.utilization"
+  nonisolated static let cpuHistory = MockOperation.historyTarget(query: cpuQuery)
+
+  /// Waits until no activity indicator is shown.
+  static func settle(_ app: XCUIApplication, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(app.activityIndicators.firstMatch.waitForNonExistence(timeout: 15), "\(name) is still loading",
+                  file: file, line: line)
+  }
+
+  /// The Overview; with `withData`, once it shows its last-updated time.
+  static func overview(_ app: XCUIApplication, withData: Bool = true, file: StaticString = #filePath,
+                       line: UInt = #line) throws {
+    try app.sectionTab("overview", file: file, line: line).tap()
+    MonitoringUI.expect(app, Identifiers.overviewRoot, file: file, line: line)
+    settle(app, "the Overview", file: file, line: line)
+    if withData { MonitoringUI.expect(app, Identifiers.overviewLastUpdated, file: file, line: line) }
+  }
+
+  static func alerts(_ app: XCUIApplication, tab: String, list: String, file: StaticString = #filePath,
+                     line: UInt = #line) throws {
+    try MonitoringUI.showAlerts(app, tab: tab, list: list, file: file, line: line)
+    settle(app, "Alerts \(tab)", file: file, line: line)
+  }
+
+  /// Alerts Firing with the facet sheet open, expanded, with one value chosen (critical severity, set by a link) so
+  /// "Clear all" is enabled: the audit cannot tell a disabled control from low contrast.
+  static func facetSheet(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) async throws {
+    try alerts(app, tab: "Firing", list: Identifiers.alertsFiringList, file: file, line: line)
+    try MonitoringUI.deliver(app, "alerts?tab=firing&sev=critical", file: file, line: line)
+    try await MonitoringUI.expectFilterButton(app, "Filters (1)", file: file, line: line)
+    app.buttons[Identifiers.alertsFilters].tap()
+    let done = app.buttons[Identifiers.alertsFacetSheetDone]
+    XCTAssertTrue(done.waitForExistence(timeout: 5), "the facet sheet did not open", file: file, line: line)
+    // The sheet opens at its medium detent; it is shown expanded, as a person reviewing every facet would.
+    awaitStableFrame(done)
+    let sheet = app.element(Identifiers.alertsFacetSheet)
+    (sheet.exists ? sheet : done).swipeUp()
+    awaitStableFrame(done)
+  }
+
+  /// Waits (up to five seconds) until `element`'s frame is the same on two consecutive reads: a presentation or
+  /// detent animation has finished.
+  static func awaitStableFrame(_ element: XCUIElement) {
+    let deadline = Date.now.addingTimeInterval(5)
+    var previous = element.frame
+    while Date.now < deadline {
+      _ = element.waitForNonExistence(timeout: 0.3)
+      let frame = element.frame
+      if frame == previous { return }
+      previous = frame
+    }
+  }
+
+  static func alertDetail(_ app: XCUIApplication, fingerprint: String, file: StaticString = #filePath,
+                          line: UInt = #line) throws {
+    try MonitoringUI.deliver(app, "alert?fp=\(fingerprint)", file: file, line: line)
+    MonitoringUI.expect(app, Identifiers.alertDetailRoot, file: file, line: line)
+    MonitoringUI.expect(app, Identifiers.alertDetailName, file: file, line: line)
+    settle(app, "alert detail", file: file, line: line)
+  }
+
+  /// Alert detail for a fingerprint that is not firing.
+  static func alertDetailNoLongerActive(_ app: XCUIApplication, file: StaticString = #filePath,
+                                        line: UInt = #line) throws {
+    try MonitoringUI.deliver(app, "alert?fp=\(absentFingerprint)", file: file, line: line)
+    MonitoringUI.expect(app, Identifiers.alertDetailNoLongerActive, file: file, line: line)
+    settle(app, "alert detail", file: file, line: line)
+  }
+
+  static func estate(_ app: XCUIApplication, tab: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    try MonitoringUI.showEstate(app, tab: tab, file: file, line: line)
+    settle(app, "Estate \(tab)", file: file, line: line)
+  }
+
+  static func timeline(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
+    try MonitoringUI.showTimeline(app, file: file, line: line)
+    settle(app, "the Timeline", file: file, line: line)
+  }
+
+  /// The Timeline after Pause.
+  static func timelinePaused(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
+    try timeline(app, file: file, line: line)
+    let toggle = app.buttons[Identifiers.timelinePauseToggle]
+    XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no pause toggle", file: file, line: line)
+    toggle.tap()
+    MonitoringUI.expectMatch(toggle, NSPredicate(format: "label == %@", "Paused — resume live"), file: file,
+                             line: line)
+  }
+
+  static func target(_ app: XCUIApplication, kind: String, id: String, file: StaticString = #filePath,
+                     line: UInt = #line) throws {
+    try MonitoringUI.deliver(app, "target?kind=\(kind)&id=\(id)", file: file, line: line)
+    MonitoringUI.expect(app, Identifiers.targetDetailRoot, file: file, line: line)
+    settle(app, "target detail", file: file, line: line)
+  }
+
+  /// Target detail for a target in neither the overview nor the estate.
+  static func targetNotInEstate(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
+    try MonitoringUI.deliver(app, "target?kind=host&id=\(absentHost)", file: file, line: line)
+    MonitoringUI.expect(app, Identifiers.targetDetailNotInEstate, file: file, line: line)
+  }
+
+  /// host-001's detail with its failed CPU chart on screen (the mock serves an error for `cpuHistory`). The sections
+  /// above History are collapsed and the detail is back at its top, so the chart is shown with as little scrolled
+  /// content under the navigation bar as the text size allows.
+  static func chartFailure(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
+    try target(app, kind: "host", id: host001, file: file, line: line)
+    // Collapse the section headers already on screen (at AX5 the first few fill it), then bring the chart up.
+    for section in ["status", "signals", "alerts", "checks", "facts", "artifacts", "services"] {
+      let header = app.buttons["targetDetail.section.\(section)"]
+      if header.exists && header.isHittable { header.tap() }
+    }
+    let failure = app.element(Identifiers.chart(cpuQuery, "failure"))
+    MonitoringUI.reveal(app, failure, named: "the CPU chart failure", file: file, line: line)
+  }
+
+  /// Diagnostics, at its top, with a recent history read failure listed below (the mock serves an error for
+  /// `cpuHistory`, and host-001's detail reads it). The failure row is scrolled to and checked, then the list is
+  /// returned to its top: rows scrolled under the navigation bar are faded by the system's scroll-edge effect, which
+  /// the audit reports as low contrast. A history failure is the one left out of "Last error".
+  static func diagnosticsReadFailures(_ app: XCUIApplication, file: StaticString = #filePath,
+                                      line: UInt = #line) throws {
+    // Diagnostics is pushed first, so returning to the Settings tab shows it.
+    try MonitoringUI.openDiagnosticsReadFailures(app, file: file, line: line)
+    try target(app, kind: "host", id: host001, file: file, line: line)
+    MonitoringUI.reveal(app, Identifiers.chart(cpuQuery, "failure"), file: file, line: line)
+    try MonitoringUI.openDiagnosticsReadFailures(app, file: file, line: line)
+    let row = MonitoringUI.elements(app, prefix: Identifiers.diagnosticsReadFailure("history.")).firstMatch
+    for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
+    XCTAssertTrue(row.waitForExistence(timeout: 5), "Diagnostics lists no history read failure", file: file,
+                  line: line)
+    let top = app.element(Identifiers.diagnosticsRequiredContract)
+    for _ in 0..<12 where !(top.exists && top.isHittable) { app.swipeDown() }
+    XCTAssertTrue(top.isHittable, "Diagnostics did not return to its top", file: file, line: line)
   }
 }

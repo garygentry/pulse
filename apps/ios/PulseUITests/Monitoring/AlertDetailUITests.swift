@@ -64,7 +64,8 @@ final class AlertDetailUITests: XCTestCase {
     XCTAssertTrue(MonitoringUI.expect(app, Identifiers.alertDetailName).label.contains("HostDown"))
     MonitoringUI.expect(app, Identifiers.alertDetailSeverity)
     MonitoringUI.expect(app, Identifiers.alertDetailState)
-    XCTAssertTrue(MonitoringUI.expect(app, Identifiers.alertDetailTarget).label.contains("host-001.example.net"))
+    let target = MonitoringUI.expect(app, Identifiers.alertDetailTarget)
+    XCTAssertTrue((target.value as? String ?? "").contains("host-001.example.net"), "target: \(target.label)")
     MonitoringUI.expect(app, Identifiers.alertDetailStarted)
     for identifier in [Identifiers.alertDetailAck, Identifiers.alertDetailLabels, Identifiers.alertDetailLabel(0),
                        Identifiers.alertDetailAnnotation(0), Identifiers.alertDetailRouting,

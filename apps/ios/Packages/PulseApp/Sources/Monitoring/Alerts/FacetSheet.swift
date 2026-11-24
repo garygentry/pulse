@@ -10,46 +10,79 @@ struct FacetSheet: View {
   let payload: AlertsPayload?
   @Binding var selection: FacetSelection
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var valuesMemo = DerivationMemo<AlertsPayload?, [Facet: [String]]>()
 
   var body: some View {
     let available = valuesMemo.value(for: payload) { payload.map(AlertFacets.values) ?? [:] }
-    NavigationStack {
-      List {
-        ForEach(Facet.allCases, id: \.self) { facet in
-          let options = Self.options(facet, available: available[facet] ?? [], selected: selection.values[facet] ?? [])
-          if !options.isEmpty {
-            Section {
-              ForEach(Array(options.enumerated()), id: \.element) { index, value in
-                FacetOptionRow(label: Self.label(facet, value), isOn: binding(value, in: facet))
-                  .accessibilityIdentifier("alerts.facet.\(facet.rawValue).value.\(index)")
-              }
-            } header: {
-              // On the header, not the Section: a Section is not an element, so its identifier would replace the
-              // value rows' own.
-              Text(MonitoringStrings.facetTitle(facet)).accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("alerts.facet.\(facet.rawValue)")
+    List {
+      ForEach(Facet.allCases, id: \.self) { facet in
+        let options = Self.options(facet, available: available[facet] ?? [], selected: selection.values[facet] ?? [])
+        if !options.isEmpty {
+          Section {
+            ForEach(Array(options.enumerated()), id: \.element) { index, value in
+              FacetOptionRow(label: Self.label(facet, value), spokenLabel: Self.spokenLabel(facet, value),
+                             isOn: binding(value, in: facet))
+                .accessibilityIdentifier("alerts.facet.\(facet.rawValue).value.\(index)")
             }
+          } header: {
+            // On the header, not the Section: a Section is not an element, so its identifier would replace the
+            // value rows' own.
+            Text(MonitoringStrings.facetTitle(facet)).font(.headline)
+              .foregroundStyle(Tone.supportingText)
+              .accessibilityAddTraits(.isHeader)
+              .accessibilityIdentifier("alerts.facet.\(facet.rawValue)")
           }
         }
       }
-      // On the list (an element), so it does not replace the rows' or the toolbar buttons' identifiers.
-      .accessibilityIdentifier("alerts.facetSheet")
-      .navigationTitle(Text(MonitoringStrings.filtersTitle(selection.activeCount)))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button { selection = .none } label: { Text(MonitoringStrings.clearAll) }
-            .disabled(selection.isEmpty)
-            .accessibilityIdentifier("alerts.facetSheet.clearAll")
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button { dismiss() } label: { Text(MonitoringStrings.done) }
-            .accessibilityIdentifier("alerts.facetSheet.done")
+    }
+    // On the list (an element), so it does not replace the rows' or the buttons' identifiers.
+    .accessibilityIdentifier("alerts.facetSheet")
+    // The title and the two actions sit on an opaque bar of their own rather than as toolbar buttons on the sheet's
+    // translucent glass, where their text could not keep its contrast against whatever shows through.
+    .safeAreaInset(edge: .top, spacing: 0) {
+      Group {
+        if dynamicTypeSize.isAccessibilitySize {
+          // Stacked, with no spacers: a spacer in a vertical stack would stretch the bar over the whole sheet.
+          VStack(alignment: .leading, spacing: 8) {
+            title
+            clearAllButton
+            doneButton
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+          HStack(spacing: 12) {
+            clearAllButton
+            Spacer(minLength: 0)
+            title
+            Spacer(minLength: 0)
+            doneButton
+          }
         }
       }
+      .padding(.horizontal)
+      .padding(.vertical, 12)
+      .background(.background)
     }
     .presentationDetents([.medium, .large])
+  }
+
+  private var title: some View {
+    Text(MonitoringStrings.filtersTitle(selection.activeCount)).font(.headline)
+      .accessibilityAddTraits(.isHeader)
+  }
+
+  private var clearAllButton: some View {
+    Button { selection = .none } label: { Text(MonitoringStrings.clearAll) }
+      .buttonStyle(.bordered)
+      .disabled(selection.isEmpty)
+      .accessibilityIdentifier("alerts.facetSheet.clearAll")
+  }
+
+  private var doneButton: some View {
+    Button { dismiss() } label: { Text(MonitoringStrings.done) }
+      .buttonStyle(.borderedProminent)
+      .accessibilityIdentifier("alerts.facetSheet.done")
   }
 
   private func binding(_ value: String, in facet: Facet) -> Binding<Bool> {
@@ -76,6 +109,20 @@ struct FacetSheet: View {
 
   /// The ack facet reads "Acked" / "Not acked"; every other value is shown verbatim.
   /// Server values are returned as-is, never looked up as localisation keys.
+  /// The spoken form of a value: a host or service reference ("host:<name>", "svc:<host>/<name>") is read as its
+  /// kind and name, never as a machine reference. Every other value is spoken as shown.
+  static func spokenLabel(_ facet: Facet, _ value: String) -> String {
+    let label = label(facet, value)
+    guard facet == .hostService else { return label }
+    if value.hasPrefix("host:") {
+      return "\(String(localized: MonitoringStrings.targetFactTerm(.host))) \(value.dropFirst(5))"
+    }
+    if value.hasPrefix("svc:") {
+      return "\(String(localized: MonitoringStrings.targetFactTerm(.service))) \(value.dropFirst(4))"
+    }
+    return label
+  }
+
   static func label(_ facet: Facet, _ value: String) -> String {
     if facet == .ack {
       if value == AlertFacets.acked { return String(localized: MonitoringStrings.facetAcked) }
@@ -88,6 +135,7 @@ struct FacetSheet: View {
 /// A checkmark row for one facet value, with the selected trait when on.
 struct FacetOptionRow: View {
   let label: String
+  var spokenLabel: String? = nil
   @Binding var isOn: Bool
 
   var body: some View {
@@ -101,6 +149,7 @@ struct FacetOptionRow: View {
       }
       .contentShape(Rectangle())
     }
+    .accessibilityLabel(Text(verbatim: spokenLabel ?? label))
     .accessibilityAddTraits(isOn ? .isSelected : [])
   }
 }

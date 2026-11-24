@@ -140,7 +140,8 @@ struct CoverageTab: View {
                                   Text(MonitoringStrings.coverageBucket(.suppressed)), Text(MonitoringStrings.coverageTotal)])
           .font(.subheadline.weight(.semibold))
           .foregroundStyle(Tone.supportingText)
-          .accessibilityHidden(true)
+          // The column titles are shown, so they are one element (each row also speaks its own titles).
+          .accessibilityElement(children: .combine)
       }
       ForEach(Array(totals.enumerated()), id: \.element.id) { index, total in
         ClassTotalRow(total: total, stacked: dynamicTypeSize.isAccessibilitySize)
