@@ -53,6 +53,11 @@ enum Identifiers {
   static func stateView(tone: String) -> String { "stateView.\(tone)" }
   /// AppShell, `StateView.swift`: the state view's Retry.
   static let stateViewRetry = "stateView.retry"
+  /// AppShell, `Router.swift` / `RootView.swift`: the message of the "Couldn't open link" alert for a failed route.
+  static let routeAlert = "route.alert"
+  /// AppShell, `ShellStrings.swift` (`route.alert.title`): that alert's title, which is how the tests find it (SwiftUI
+  /// does not expose an alert's identifiers).
+  static let routeAlertTitle = "Couldn't open link"
 
   // MARK: Monitoring
 

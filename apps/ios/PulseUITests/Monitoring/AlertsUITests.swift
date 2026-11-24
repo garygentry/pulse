@@ -78,7 +78,7 @@ final class AlertsUITests: XCTestCase {
     try Self.closeFacets(app)
     let orCount = alerts.filter { ["critical", "warning"].contains($0["severity"] as? String) }.count
     await MonitoringUI.expectCount(app, prefix: Self.firingRows, orCount)
-    try await Self.expectFilterButton(app, "Filters (2)")
+    try await MonitoringUI.expectFilterButton(app, "Filters (2)")
 
     try Self.openFacets(app)
     try Self.toggle(app, "state", 0, expecting: "firing")
@@ -88,7 +88,7 @@ final class AlertsUITests: XCTestCase {
     }.count
     XCTAssertEqual(andCount, 2)
     await MonitoringUI.expectCount(app, prefix: Self.firingRows, andCount)
-    try await Self.expectFilterButton(app, "Filters (3)")
+    try await MonitoringUI.expectFilterButton(app, "Filters (3)")
 
     try Self.openFacets(app)
     let clearAll = app.buttons[Identifiers.alertsFacetSheetClearAll]
@@ -96,7 +96,7 @@ final class AlertsUITests: XCTestCase {
     clearAll.tap()
     try Self.closeFacets(app)
     await MonitoringUI.expectCount(app, prefix: Self.firingRows, alerts.count)
-    try await Self.expectFilterButton(app, "Filters")
+    try await MonitoringUI.expectFilterButton(app, "Filters")
   }
 
   /// Filters that match nothing show the filtered-empty state, whose Clear restores every row.
@@ -171,21 +171,21 @@ final class AlertsUITests: XCTestCase {
     try MonitoringUI.showAlerts(app, tab: "Catalog", list: Identifiers.alertsCatalogList)
     try MonitoringUI.showAlerts(app)
     await MonitoringUI.expectCount(app, prefix: Self.firingRows, 1)
-    try await Self.expectFilterButton(app, "Filters (1)")
+    try await MonitoringUI.expectFilterButton(app, "Filters (1)")
 
     app.element(Identifiers.alertsFiringRow(0)).tap()
     MonitoringUI.expect(app, Identifiers.alertDetailRoot)
     MonitoringUI.back(app)
     MonitoringUI.expect(app, Identifiers.alertsFiringList)
     await MonitoringUI.expectCount(app, prefix: Self.firingRows, 1)
-    try await Self.expectFilterButton(app, "Filters (1)")
+    try await MonitoringUI.expectFilterButton(app, "Filters (1)")
 
     MonitoringUI.switchServer(app, toPort: harness.mocks[0].baseURL.mockPort)
     let read = try await harness.waitForRequest(.alerts, on: harness.mocks[0], timeout: 15)
     XCTAssertNotNil(read, "the switched-to server's alerts were not read")
     MonitoringUI.expect(app, Identifiers.alertsFiringList, timeout: 15)
     await MonitoringUI.expectCount(app, prefix: Self.firingRows, try Self.typicalAlerts().count, timeout: 15)
-    try await Self.expectFilterButton(app, "Filters")
+    try await MonitoringUI.expectFilterButton(app, "Filters")
   }
 
   /// An unhealthy rule reads with the critical status and its error.
@@ -304,15 +304,6 @@ final class AlertsUITests: XCTestCase {
                                                                        NSNumber(value: selected)), object: row)
     XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 5), .completed,
                    "\(row.identifier) selected is not \(selected)", file: file, line: line)
-  }
-
-  @MainActor
-  private static func expectFilterButton(_ app: XCUIApplication, _ title: String, file: StaticString = #filePath,
-                                         line: UInt = #line) async throws {
-    let button = app.buttons[Identifiers.alertsFilters]
-    XCTAssertTrue(button.waitForExistence(timeout: 5), "no Filters button", file: file, line: line)
-    try await expectAttribute(button, NSPredicate(format: "label == %@", title), timeout: 5,
-                              description: "be '\(title)'", file: file, line: line)
   }
 
   /// No button, link, switch or menu item is labelled acknowledge, silence or expire.

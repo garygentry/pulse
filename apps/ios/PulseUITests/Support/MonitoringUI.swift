@@ -105,6 +105,16 @@ enum MonitoringUI {
     app.open(try XCTUnwrap(URL(string: "pulse://open/\(pathAndQuery)"), file: file, line: line))
   }
 
+  /// Delivers `pulse://open/<pathAndQuery>` to the RUNNING app through the system, as a link tapped elsewhere would.
+  /// `XCUIApplication.open(_:)` relaunches the app (with its launch arguments, so a reset launch gets a fresh saved
+  /// list with new server ids), so a link that must reach the current session, its filters or its server uses this.
+  static func deliver(_ app: XCUIApplication, _ pathAndQuery: String, file: StaticString = #filePath,
+                      line: UInt = #line) throws {
+    XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "pulse://open/\(pathAndQuery)"), file: file, line: line))
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the app is not in the foreground after the link",
+                  file: file, line: line)
+  }
+
   /// Opens alert detail for `fingerprint` through its route and waits for the detail root.
   static func openAlertDetail(_ app: XCUIApplication, fingerprint: String, file: StaticString = #filePath,
                               line: UInt = #line) throws {
@@ -248,6 +258,87 @@ enum MonitoringUI {
     let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
     XCTAssertEqual(result, .completed, "\(element.identifier) never matched \(predicate): \(element.label) / "
                    + "\(String(describing: element.value))", file: file, line: line)
+  }
+
+  /// Waits until the Alerts toolbar's filter button reads `title` ("Filters" or "Filters (N)").
+  static func expectFilterButton(_ app: XCUIApplication, _ title: String, file: StaticString = #filePath,
+                                 line: UInt = #line) async throws {
+    let button = app.buttons[Identifiers.alertsFilters]
+    XCTAssertTrue(button.waitForExistence(timeout: 5), "no Filters button", file: file, line: line)
+    try await expectAttribute(button, NSPredicate(format: "label == %@", title), timeout: 5,
+                              description: "be '\(title)'", file: file, line: line)
+  }
+
+  /// `server=<ServerID>` naming the saved server for the mock on `port` in a link. Server ids are generated when a
+  /// server is saved, so the id is read from the switcher row's `server.row.<ServerID>` identifier. (The Router's
+  /// `url=` selector only accepts HTTPS non-loopback addresses, which a local mock never has.)
+  static func serverParam(_ app: XCUIApplication, port: Int, file: StaticString = #filePath,
+                          line: UInt = #line) throws -> String {
+    let chrome = app.element(Identifiers.chromeServer)
+    XCTAssertTrue(chrome.waitForExistence(timeout: 5), "the chrome has no server button", file: file, line: line)
+    chrome.tap()
+    let done = app.buttons[Identifiers.switcherDone]
+    XCTAssertTrue(done.waitForExistence(timeout: 5), "the switcher did not open", file: file, line: line)
+    let row = app.serverRows(port: port).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 10), "no row for port \(port)", file: file, line: line)
+    let id = String(row.identifier.dropFirst(Identifiers.serverRowPrefix.count))
+    done.tap()
+    XCTAssertTrue(done.waitForNonExistence(timeout: 10), "the switcher did not close", file: file, line: line)
+    return "server=\(try XCTUnwrap(id.isEmpty ? nil : id, "row \(row.identifier) names no id", file: file, line: line))"
+  }
+
+  /// Answers the Router's "Switch server?" question with `button` ("Switch" or "Cancel"; when the cancel-role button
+  /// is not drawn, the dialog is dismissed by a tap outside it, which the Router treats as declining).
+  static func answerSwitch(_ app: XCUIApplication, _ button: String, file: StaticString = #filePath,
+                           line: UInt = #line) {
+    let title = app.staticTexts["Switch server?"]
+    XCTAssertTrue(title.waitForExistence(timeout: 10), "no switch confirmation", file: file, line: line)
+    let choice = app.buttons.matching(NSPredicate(format: "label == %@", button)).firstMatch
+    if choice.waitForExistence(timeout: 5) {
+      choice.tap()
+    } else {
+      // The dialog's cancel-role button is not drawn; dismissing it outside counts as declining.
+      XCTAssertEqual(button, "Cancel", "the switch confirmation has no \(button)", file: file, line: line)
+      let outside = app.element("PopoverDismissRegion")
+      XCTAssertTrue(outside.exists, "the switch confirmation has no Cancel and no dismiss region",
+                    file: file, line: line)
+      outside.tap()
+    }
+    XCTAssertTrue(title.waitForNonExistence(timeout: 5), "the switch confirmation stayed", file: file, line: line)
+  }
+
+  /// Waits for the Router's "Couldn't open link" alert (`route.alert`), checks its message contains `message`, and
+  /// dismisses it with OK. SwiftUI does not carry an alert's identifiers into the hierarchy, so the alert is found
+  /// by its title.
+  static func dismissRouteAlert(_ app: XCUIApplication, message: String, file: StaticString = #filePath,
+                                line: UInt = #line) {
+    let alert = app.alerts[Identifiers.routeAlertTitle]
+    XCTAssertTrue(alert.waitForExistence(timeout: 10), "\(Identifiers.routeAlert) did not appear", file: file, line: line)
+    let text = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch
+    XCTAssertTrue(text.exists, "\(Identifiers.routeAlert) does not say '\(message)'", file: file, line: line)
+    alert.buttons["OK"].firstMatch.tap()
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the route alert stayed", file: file, line: line)
+  }
+
+  /// The Alerts tab-bar button's badge: its accessibility value ("2 items" or "2"), or `nil` when no badge shows.
+  static func alertsBadge(_ app: XCUIApplication, file: StaticString = #filePath,
+                          line: UInt = #line) throws -> Int? {
+    let value = (try app.sectionTab("alerts", file: file, line: line).value as? String) ?? ""
+    let digits = value.prefix { $0.isNumber }
+    return digits.isEmpty ? nil : Int(digits)
+  }
+
+  /// Waits for the Alerts tab badge to read `count` (`nil`: no badge).
+  static func expectAlertsBadge(_ app: XCUIApplication, _ count: Int?, timeout: TimeInterval = 10,
+                                file: StaticString = #filePath, line: UInt = #line) async throws {
+    let deadline = ContinuousClock.now + .seconds(timeout)
+    var seen = try alertsBadge(app, file: file, line: line)
+    while seen != count && ContinuousClock.now < deadline {
+      await Task.yield()
+      seen = try alertsBadge(app, file: file, line: line)
+    }
+    let value = (try app.sectionTab("alerts", file: file, line: line).value as? String) ?? "nil"
+    XCTAssertEqual(seen, count, "Alerts tab badge (value '\(value)')", file: file, line: line)
   }
 
   /// Waits for the chrome banner in `tone` and returns it.
