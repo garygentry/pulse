@@ -78,6 +78,7 @@ struct TargetDetailContent: View {
       session.timeline.ensureStarted()
       session.alerts.ensureStarted()
     }
+    .monitoringVisibleDetail(.target(key), session: session)
   }
 
   // MARK: Content

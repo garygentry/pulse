@@ -159,7 +159,10 @@ struct LaneRow: View {
         .frame(maxWidth: .infinity)
         .frame(height: isLarge ? largeCanvasHeight : canvasHeight)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { canvasWidth = $0 }
-        .simultaneousGesture(scrubGesture)
+        // A tap places the cursor (a tap at the cursor removes it). A drag recognizer on the plot would take
+        // every vertical swipe from the scroll view, so the timeline could not be scrolled over its lanes.
+        .onTapGesture(coordinateSpace: .local) { point in placeCursor(at: point.x) }
+        .onChange(of: window) { scrubTime = nil }
     } else {
       Text(MonitoringStrings.timelineRangeNotAvailable)
         .font(.caption)
@@ -212,14 +215,16 @@ struct LaneRow: View {
     return LaneAccessibility.summary(evidence, range: range, clock: clock)
   }
 
-  private var scrubGesture: some Gesture {
-    LongPressGesture(minimumDuration: 0.3)
-      .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-      .onChanged { value in
-        guard case .second(true, let drag?) = value else { return }
-        scrub(to: drag.location.x)
+  /// Moves the cursor to `x`, or removes it when the tap lands on it.
+  private func placeCursor(at x: CGFloat) {
+    if let scrubTime, canvasWidth > 0 {
+      let cursorX = CGFloat(scrubTime.timeIntervalSince(window.start) / window.duration) * canvasWidth
+      if abs(cursorX - x) <= 22 {
+        self.scrubTime = nil
+        return
       }
-      .onEnded { _ in scrubTime = nil }
+    }
+    scrub(to: x)
   }
 
   private func scrub(to x: CGFloat) {

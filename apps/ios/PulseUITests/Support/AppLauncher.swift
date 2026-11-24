@@ -12,6 +12,7 @@ struct LaunchConfiguration {
     static let timelinePausedOffset = "-PulseDebugTimelinePausedOffset"
   }
   enum ContentSize: String {
+    case extraSmall = "UICTContentSizeCategoryXS"
     case standard = "UICTContentSizeCategoryL"
     case ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
   }

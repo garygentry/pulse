@@ -153,10 +153,11 @@ private struct DiagnosticsList: View {
           }
         }
       } header: {
+        // On the header, not the section: a section's identifier replaces its rows' own identifiers.
         Text(DiagnosticsStrings.readFailuresHeader)
           .foregroundStyle(Tone.supportingText)
+          .accessibilityIdentifier("diagnostics.readFailures")
       }
-      .accessibilityIdentifier("diagnostics.readFailures")
     }
   }
 }

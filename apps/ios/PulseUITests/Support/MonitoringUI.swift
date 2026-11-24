@@ -349,4 +349,55 @@ enum MonitoringUI {
                   file: file, line: line)
     return banner
   }
+
+  // MARK: Long lists and Diagnostics
+
+  /// Swipes the frontmost scroll view up until `footer` (a list's last element, such as its incomplete marker) is
+  /// hittable, and returns it. Max-size lists are tens of thousands of points tall, so each step is a few swipes at
+  /// 8000 pt/s, the fastest XCUITest delivers on the simulator (faster swipes are dropped, a `.fast` swipe moves a
+  /// few rows), before the footer is queried again. Fails with `name` when it never appears.
+  @discardableResult
+  static func scrollToEnd(_ app: XCUIApplication, _ footer: XCUIElement, named name: String, attempts: Int = 400,
+                          file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+    let screen = app.windows.firstMatch.frame
+    var swipes = 0
+    while swipes < attempts {
+      swipes += 1
+      if footer.exists {
+        if footer.isHittable { return footer }
+        // A non-lazy footer exists before it is on screen: approach it by its frame, never past it.
+        let frame = footer.frame
+        if frame.maxY < screen.minY { app.swipeDown(); continue }
+        if frame.minY - screen.maxY < screen.height * 2 { app.swipeUp(); continue }
+      }
+      app.swipeUp(velocity: XCUIGestureVelocity(rawValue: 8000))
+    }
+    XCTAssertTrue(footer.exists && footer.isHittable, "\(name) did not appear at the end of the list",
+                  file: file, line: line)
+    return footer
+  }
+
+  /// Shows Diagnostics in the Settings tab (pushing it unless the tab still shows it) and scrolls to its
+  /// "Recent read failures" section.
+  static func openDiagnosticsReadFailures(_ app: XCUIApplication, file: StaticString = #filePath,
+                                          line: UInt = #line) throws {
+    try app.sectionTab("settings", file: file, line: line).tap()
+    if !app.element(Identifiers.diagnosticsRoot).waitForExistence(timeout: 2) {
+      let row = app.element(Identifiers.settingsDiagnosticsRow)
+      XCTAssertTrue(app.scrollTo(row), "Settings has no Diagnostics row", file: file, line: line)
+      row.tap()
+    }
+    XCTAssertTrue(app.element(Identifiers.diagnosticsRequiredContract).waitForExistence(timeout: 5),
+                  "Diagnostics did not open", file: file, line: line)
+  }
+
+  /// Waits (scrolling Diagnostics) until a read-failure row whose identifier starts with `prefix` appears.
+  @discardableResult
+  static func expectReadFailure(_ app: XCUIApplication, prefix: String, file: StaticString = #filePath,
+                                line: UInt = #line) -> XCUIElement {
+    let row = elements(app, prefix: prefix).firstMatch
+    for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
+    XCTAssertTrue(row.waitForExistence(timeout: 10), "no Diagnostics row \(prefix)*", file: file, line: line)
+    return row
+  }
 }

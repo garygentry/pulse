@@ -66,6 +66,7 @@ struct AlertDetailScreen: View {
       session.estate.ensureStarted()
       session.timeline.ensureStarted()
     }
+    .monitoringVisibleDetail(.alert(fingerprint: fingerprint), session: session)
   }
 
   /// The way to the Firing list: the `alerts?tab=firing` route, which pops to the Alerts root.

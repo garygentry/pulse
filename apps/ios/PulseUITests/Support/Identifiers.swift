@@ -111,6 +111,10 @@ enum Identifiers {
   static let overviewServicePrefix = "overview.service."
   /// Monitoring, `Overview/GroupControls.swift`: the "Group by" and "Sort by" pickers.
   static let overviewGroupBy = "overview.groupBy"
+  /// Monitoring, `Overview/FiringStripView.swift` and `Overview/OverviewGridView.swift`: the incomplete markers.
+  static let overviewFiringIncomplete = "overview.firing.incomplete"
+  static let overviewGridIncompleteHosts = "overview.grid.incompleteHosts"
+  static let overviewGridIncompleteServices = "overview.grid.incompleteServices"
   static let overviewSortBy = "overview.sortBy"
 
   // MARK: Alerts
@@ -148,6 +152,10 @@ enum Identifiers {
   static let alertsSilencesList = "alerts.silences.list"
   static func alertsSilencesRow(_ index: Int) -> String { "alerts.silences.row.\(index)" }
   static let alertsSilencesEmpty = "alerts.silences.empty"
+  /// Monitoring, `Alerts/FiringTab.swift`, `CatalogTab.swift` and `SilencesTab.swift`: the incomplete markers.
+  static let alertsFiringIncomplete = "alerts.firing.incomplete"
+  static let alertsCatalogIncomplete = "alerts.catalog.incomplete"
+  static let alertsSilencesIncomplete = "alerts.silences.incomplete"
 
   // MARK: Alert detail
 
@@ -239,6 +247,9 @@ enum Identifiers {
   static let estateFindingsEmpty = "estate.findings.empty"
   static let estateFindingsFilteredEmpty = "estate.findings.filteredEmpty"
   static let estateFindingsFilteredEmptyClear = "estate.findings.filteredEmpty.clear"
+  /// Monitoring, `Estate/CoverageTab.swift` and `Estate/FindingsTab.swift`: the incomplete markers.
+  static let estateDeclaredIncomplete = "estate.coverage.declared.incomplete"
+  static let estateFindingsIncomplete = "estate.findings.incomplete"
 
   // MARK: Timeline
 
@@ -272,6 +283,9 @@ enum Identifiers {
   }
   /// Monitoring, `Timeline/SwimlaneView.swift`: the prefix of every swimlane interval element.
   static let timelineIntervalPrefix = "timeline.swimlane.interval."
+  /// Monitoring, `Timeline/TimelineRoot.swift`: the lane and domain incomplete markers.
+  static let timelineLanesIncomplete = "timeline.lanes.incomplete"
+  static let timelineDomainsIncomplete = "timeline.domains.incomplete"
 
   // MARK: Target detail
 
@@ -352,4 +366,10 @@ enum Identifiers {
   static let diagnosticsStateDetail = "diagnostics.stateDetail"
   static let diagnosticsDuration = "diagnostics.duration"
   static let diagnosticsErrorCause = "diagnostics.error.cause"
+  /// Diagnostics, `DiagnosticsView.swift`: the "Recent read failures" section, its empty state and one row per
+  /// source, `diagnostics.readFailure.<view.<raw>|history.<key>>`.
+  static let diagnosticsReadFailures = "diagnostics.readFailures"
+  static let diagnosticsReadFailuresNone = "diagnostics.readFailures.none"
+  static func diagnosticsReadFailure(_ sourceKey: String) -> String { "diagnostics.readFailure.\(sourceKey)" }
+  static let diagnosticsReadFailurePrefix = "diagnostics.readFailure."
 }
