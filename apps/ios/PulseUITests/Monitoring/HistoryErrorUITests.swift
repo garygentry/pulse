@@ -168,8 +168,26 @@ final class HistoryErrorUITests: XCTestCase {
                                      named: "\(scenario): \(Identifiers.chart(Self.memory, "plot"))",
                                      file: file, line: line)
     XCTAssertTrue(memory.exists, file: file, line: line)
-    XCTAssertEqual(Self.failures(app), [Identifiers.chart(Self.cpu, "failure")],
+    XCTAssertEqual(Self.settledFailures(app), [Identifiers.chart(Self.cpu, "failure")],
                    "\(scenario): other charts failed", file: file, line: line)
+  }
+
+  /// The failure set once it holds exactly the CPU failure, or the last set read before a 10 s deadline. Revealing
+  /// the memory chart can scroll the CPU chart out of the lazy stack, and an overloaded chart retries on its own, so
+  /// the CPU failure is revealed again while it is missing.
+  @MainActor
+  static func settledFailures(_ app: XCUIApplication) -> Set<String> {
+    let wanted: Set<String> = [Identifiers.chart(cpu, "failure")]
+    let deadline = ContinuousClock.now + .seconds(10)
+    var seen = failures(app)
+    while seen != wanted, ContinuousClock.now < deadline {
+      if !seen.contains(Identifiers.chart(cpu, "failure")) {
+        _ = app.element(Identifiers.chart(cpu, "failure")).waitForExistence(timeout: 1)
+        if !app.element(Identifiers.chart(cpu, "failure")).exists { app.swipeDown() }
+      }
+      seen = failures(app)
+    }
+    return seen
   }
 
   /// The identifiers of every chart failure currently in the hierarchy.

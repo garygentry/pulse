@@ -140,8 +140,9 @@ struct SSEPlaybackTests {
   @Test("Heartbeats arrive every heartbeatInterval (100 ms)", .tags(.loopback, .realTime))
   func heartbeats() async throws {
     let server = try await MockServer.start(configuration: S.fast)
-    let stream = try await S.openStream(server, headers: ["Last-Event-ID: \(server.currentTick.id)"])
+    // Taken before connecting: a slow connect under load must not hide heartbeats already sent.
     let start = ContinuousClock.now
+    let stream = try await S.openStream(server, headers: ["Last-Event-ID: \(server.currentTick.id)"])
     #expect(await stream.waitForStream(timeout: .seconds(3)) { payload, _ in
       payload.components(separatedBy: ": heartbeat\n\n").count - 1 >= 6
     })
