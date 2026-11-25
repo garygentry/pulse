@@ -80,6 +80,13 @@ bun run verify:ios        # or: apps/ios/scripts/verify
 
 Read-only, so there is no rollback.
 
+**Release checklist (manual, on a device).** The gate above runs on the simulator. Before each release, also:
+
+- Run the Performance test plan on the oldest supported iPhone; confirm each case's baseline is 5.0 ms/s and every
+  case passes; record the hitch ratios in the release notes.
+
+How to run the plan and set the baselines is in `apps/ios/README.md`, section "Performance plan".
+
 ## 5. Archive a signed Release build
 
 The supported path is the command line below. Xcode's Product > Archive (scheme Pulse, destination Any iOS Device)

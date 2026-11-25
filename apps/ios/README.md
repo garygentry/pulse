@@ -195,6 +195,36 @@ and dark at the default and the largest accessibility (AX5) text size, and expor
 and `PULSE_IOS_SCREENSHOT_OS` change the set. The set is for human review: it is not a gate and is never committed
 (`screenshots/` is gitignored). A full run takes around 20 minutes.
 
+## Performance plan
+
+The `Performance` test plan runs `MonitoringScrollPerformanceTests` only. It measures the scroll hitch time ratio
+(`XCTOSSignpostMetric.scrollDecelerationMetric`, five iterations of a fast swipe) on every monitoring list at its
+contract cap: Alerts Firing, the Overview grid, Estate Inventory, declared versus scraped, Findings, and the Timeline
+lanes with the `max-size-lanes` and `max-size-intervals` alert histories. The app talks to the in-process mock, which
+serves the `max-size` scenarios.
+
+- **Where to run it**: on a real device, the oldest iPhone that runs the deployment target, before each release
+  (the release checklist in `docs/runbooks/ios-testflight.md`). In Xcode select the `Pulse` scheme, the
+  `Performance` test plan and the device, then Product > Test.
+- **Configuration**: Debug, with code coverage off. A test plan cannot choose the build configuration, so Debug comes
+  from the scheme's Test action, which stays on Debug; the plan turns coverage off. Debug is required because the
+  mock and the debug launch arguments exist only in Debug builds, and a Release build only connects over HTTPS, so
+  it cannot reach the plain-HTTP loopback mock.
+- **Threshold**: 5 ms/s or less. After the first run on the device, open each case's result in the test report,
+  choose Set Baseline, and edit the average to 5.0 ms/s (max STDDEV left at its default). Later runs fail a case
+  whose hitch ratio exceeds that baseline.
+- **Baselines are not committed**: Xcode stores them under `Pulse.xcodeproj/xcshareddata/xcbaselines/`, keyed by a
+  per-machine destination id, so they would not apply on another machine or device. Keep that folder out of
+  commits (`git status` must not list it).
+- **Simulator numbers are not representative**: the plan builds and runs on a simulator, but its hitch ratios say
+  nothing about a device. `apps/ios/scripts/verify` never runs this plan, the Verify plan skips the class, and CI
+  does not gate on it.
+
+```sh
+xcodebuild test -project apps/ios/Pulse.xcodeproj -scheme Pulse -testPlan Performance \
+  -destination 'platform=iOS,name=<device name>' -collect-test-diagnostics never
+```
+
 ## Status colours
 
 Status is always a **tone** (`ok`, `warn`, `danger`, `info`, `pending`, `neutral`), shown with an icon and text,

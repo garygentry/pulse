@@ -1,0 +1,36 @@
+{
+  "configurations" : [
+    {
+      "id" : "5A1E0001-0000-4000-8000-000000000004",
+      "name" : "Configuration 1",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "environmentVariableEntries" : [
+      {
+        "key" : "PULSE_CONTRACT_DIR",
+        "value" : "$(SRCROOT)/../../contract"
+      }
+    ],
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Pulse.xcodeproj",
+      "identifier" : "0A0000000000000000000040",
+      "name" : "Pulse"
+    }
+  },
+  "testTargets" : [
+    {
+      "selectedTests" : [
+        "MonitoringScrollPerformanceTests"
+      ],
+      "target" : {
+        "containerPath" : "container:Pulse.xcodeproj",
+        "identifier" : "0A0000000000000000000041",
+        "name" : "PulseUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

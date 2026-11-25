@@ -38,6 +38,9 @@
          <TestPlanReference
             reference = "container:Pulse.xcodeproj/xcshareddata/xctestplans/Screenshots.xctestplan">
          </TestPlanReference>
+         <TestPlanReference
+            reference = "container:Pulse.xcodeproj/xcshareddata/xctestplans/Performance.xctestplan">
+         </TestPlanReference>
       </TestPlans>
    </TestAction>
    <LaunchAction

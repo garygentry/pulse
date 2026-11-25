@@ -93,7 +93,8 @@
     },
     {
       "skippedTests" : [
-        "ScreenshotTests"
+        "ScreenshotTests",
+        "MonitoringScrollPerformanceTests"
       ],
       "target" : {
         "containerPath" : "container:Pulse.xcodeproj",
