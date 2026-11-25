@@ -133,6 +133,13 @@ final class MonitoringMaxSizeUITests: XCTestCase {
         continue
       }
       swipes += 1
+      if chevron.exists && chevron.frame.midY < app.frame.midY {
+        // A swipe carried the chevron past the hittable band (under the pinned toolbar): back up a little, on the
+        // label column, which always scrolls.
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.6)))
+        continue
+      }
       app.swipeUp()
     }
     XCTAssertEqual(index, hosts, "not every host lane could be expanded")

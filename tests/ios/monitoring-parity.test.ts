@@ -4,7 +4,9 @@
  * iOS parity fails on that PR.
  */
 import { beforeAll, describe, expect, test } from "bun:test";
-import { resolve } from "node:path";
+import { appendFile, cp, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
 
 import {
   APP_DIFFERENCES,
@@ -136,4 +138,27 @@ describe("ios: web monitoring parity pin", () => {
   test("usage errors exit 2", async () => {
     expect(await main(["--bogus"], REPO_ROOT)).toBe(2);
   });
+
+  test("--check exits 0 on fresh outputs and 1 after a one-byte edit of either file", async () => {
+    const root = await mkdtemp(resolve(tmpdir(), "monitoring-parity-"));
+    try {
+      await symlink(resolve(REPO_ROOT, "contract"), resolve(root, "contract"));
+      const copyOutputs = async () => {
+        for (const path of [OUTPUT_PATHS.core, OUTPUT_PATHS.copy]) {
+          await cp(resolve(REPO_ROOT, path), resolve(root, path), { recursive: false, force: true });
+        }
+      };
+      for (const path of [OUTPUT_PATHS.core, OUTPUT_PATHS.copy]) {
+        await cp(dirname(resolve(REPO_ROOT, path)), dirname(resolve(root, path)), { recursive: true });
+      }
+      expect(await main(["--check"], root)).toBe(0);
+      for (const path of [OUTPUT_PATHS.core, OUTPUT_PATHS.copy]) {
+        await copyOutputs();
+        await appendFile(resolve(root, path), " ");
+        expect(await main(["--check"], root)).toBe(1);
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 120_000);
 });

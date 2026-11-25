@@ -103,6 +103,34 @@ struct MonitoringLogScanTests {
     #expect(names == Self.events, "events logged: \(names.sorted())")
   }
 
+  /// The `key=` fields each event carries, in order; nothing else may be logged with it.
+  static let eventFields: [String: [String]] = [
+    "monitoring.read.failed": ["view", "screen", "error"],
+    "monitoring.history.failed": ["source", "screen", "error", "code"],
+    "monitoring.route.rejected": ["path", "param"],
+  ]
+
+  /// The `key` of every `key=\(…)` field in `call`, in order.
+  static func fieldKeys(in call: String) throws -> [String] {
+    let pattern = try Regex(#"(\w+)=\\\("#)
+    return call.matches(of: pattern).compactMap { $0.output[1].substring.map(String.init) }
+  }
+
+  @Test func eventsCarryOnlyTheirFields() throws {
+    var found: [String: [String]] = [:]
+    for file in try SourceTree.swiftFiles(under: Self.sources) {
+      for call in try Self.calls(in: file.text, file: file.path) {
+        guard let name = Self.eventName(in: call.text) else { continue }
+        let keys = try Self.fieldKeys(in: call.text)
+        #expect(Self.interpolations(in: call.text).count == keys.count, "\(call.file):\(call.line) unkeyed value")
+        found[name] = keys
+      }
+    }
+    #expect(found == Self.eventFields)
+    #expect(try Self.fieldKeys(in: #"x.notice("monitoring.route.rejected path=\(p) param=\(e) url=\(u)")"#)
+      == ["path", "param", "url"])
+  }
+
   @Test func plantedViolationsAreFlagged() throws {
     let planted = #"logger.notice("monitoring.read.failed alert=\(alert.labels)")"#
     let calls = try Self.calls(in: planted, file: "planted")

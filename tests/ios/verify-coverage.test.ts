@@ -65,8 +65,9 @@ function coverage(dir: string, report: unknown): { stdout: string; exitCode: num
 async function coverageSources(): Promise<string[]> {
   const text = await Bun.file(VERIFY).text();
   const block = text.match(/^COVERAGE_SOURCES=\(\n([\s\S]*?)^\)/m);
-  if (!block) throw new Error("COVERAGE_SOURCES not found in apps/ios/scripts/verify");
-  return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const body = block?.[1];
+  if (body === undefined) throw new Error("COVERAGE_SOURCES not found in apps/ios/scripts/verify");
+  return [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
 }
 
 describe("verify coverage sources", () => {
