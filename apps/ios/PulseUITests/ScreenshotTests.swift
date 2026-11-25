@@ -60,7 +60,8 @@ final class ScreenshotTests: XCTestCase {
   @MainActor func testOverviewEmpty() async throws {
     try await shoot("overview-empty", prepare: { try await $0.select(scenario: "empty", for: .overview) }) { app, _ in
       try MonitoringScreens.overview(app, withData: false)
-      MonitoringUI.expect(app, Identifiers.overviewFiringNotCurrent)
+      // The firing notice sits below the stat cards; at AX5 it starts off screen.
+      MonitoringUI.reveal(app, Identifiers.overviewFiringNotCurrent)
     }
   }
 
@@ -74,7 +75,8 @@ final class ScreenshotTests: XCTestCase {
       }, for: .overview)
     }) { app, _ in
       try MonitoringScreens.overview(app)
-      MonitoringUI.expect(app, Identifiers.overviewFiringNotCurrent)
+      // The firing notice sits below the stat cards; at AX5 it starts off screen.
+      MonitoringUI.reveal(app, Identifiers.overviewFiringNotCurrent)
     }
   }
 
@@ -203,7 +205,7 @@ final class ScreenshotTests: XCTestCase {
   @MainActor func testTimelineOutOfHistory() async throws {
     try await shoot("timeline-out-of-history", configure: { $0.timelinePausedOffset = 90000 }) { app, _ in
       // No history is read for a window this old, so the screen is reached once the notice shows.
-      try MonitoringUI.showTimeline(app)
+      try MonitoringUI.showTimeline(app, lane: nil)
       MonitoringUI.expect(app, Identifiers.timelineOutOfHistory)
     }
   }
@@ -271,7 +273,11 @@ final class ScreenshotTests: XCTestCase {
   }
 
   @MainActor func testTimelineLandscape() async throws {
-    try await shoot("timeline-landscape", landscape: true) { app, _ in try MonitoringScreens.timeline(app) }
+    try await shoot("timeline-landscape", landscape: true) { app, _ in
+      // At AX5 in landscape the toolbar fills the screen, so the first lane is not yet in the lazy stack.
+      try MonitoringUI.showTimeline(app, lane: nil)
+      MonitoringScreens.settle(app, "the Timeline")
+    }
   }
 
   @MainActor func testTargetDetailLandscape() async throws {
@@ -446,8 +452,13 @@ final class ScreenshotTests: XCTestCase {
   private func expectLive(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) async throws {
     let chrome = app.element(Identifiers.chromeServer)
     XCTAssertTrue(chrome.waitForExistence(timeout: 15), "the chrome is missing", file: file, line: line)
-    try await expectAttribute(chrome, NSPredicate(format: "label CONTAINS %@", StateText.live), timeout: 15,
-                              description: "contain '\(StateText.live)'", file: file, line: line)
+    // A deadline poll on the label: under load a predicate expectation sometimes missed a label that had
+    // already turned live.
+    let deadline = ContinuousClock.now + .seconds(30)
+    while !chrome.label.contains(StateText.live) && ContinuousClock.now < deadline { await Task.yield() }
+    XCTAssertTrue(chrome.label.contains(StateText.live),
+                  "chrome.server label is '\(chrome.label)', expected to contain '\(StateText.live)'",
+                  file: file, line: line)
   }
 
   /// Launches against a mock with `state` forced and captures the Overview section once the chrome names it.

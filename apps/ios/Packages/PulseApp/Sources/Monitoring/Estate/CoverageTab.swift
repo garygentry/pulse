@@ -135,7 +135,8 @@ struct CoverageTab: View {
     VStack(alignment: .leading, spacing: 6) {
       Text(MonitoringStrings.coverageClassTotals).font(.headline).accessibilityAddTraits(.isHeader)
       if !dynamicTypeSize.isAccessibilitySize {
-        ClassTotalColumns(cells: [Text(MonitoringStrings.fieldClass), Text(MonitoringStrings.coverageBucket(.covered)),
+        ClassTotalColumns(title: Text(MonitoringStrings.fieldClass),
+                          cells: [Text(MonitoringStrings.coverageBucket(.covered)),
                                   Text(MonitoringStrings.coverageBucket(.gaps)),
                                   Text(MonitoringStrings.coverageBucket(.suppressed)), Text(MonitoringStrings.coverageTotal)])
           .font(.subheadline.weight(.semibold))
@@ -219,18 +220,19 @@ extension CoverageEntry {
   var rowID: String { "\(kind.rawValue):\(name)" }
 }
 
-/// Five columns of equal minimum width after the class name, so rows line up without a non-lazy grid.
+/// The class name on its own line, then four equal number columns, so a long class name never squeezes the
+/// numbers (or the numbers the name) on a narrow screen.
 private struct ClassTotalColumns: View {
+  let title: Text
   let cells: [Text]
-  @ScaledMetric private var column: CGFloat = 72
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
-      if let first = cells.first {
-        first.frame(maxWidth: .infinity, alignment: .leading)
-      }
-      ForEach(Array(cells.dropFirst().enumerated()), id: \.offset) { _, cell in
-        cell.monospacedDigit().frame(minWidth: column, alignment: .trailing)
+    VStack(alignment: .leading, spacing: 2) {
+      title.fixedSize(horizontal: false, vertical: true)
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+          cell.monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing)
+        }
       }
     }
   }
@@ -259,9 +261,9 @@ private struct ClassTotalRow: View {
                       identifier: "estate.coverage.classTotal.total")
         }
       } else {
-        ClassTotalColumns(cells: [Text(verbatim: name), Text(verbatim: "\(total.covered)"),
-                                  Text(verbatim: "\(total.gaps)"), Text(verbatim: "\(total.suppressed)"),
-                                  Text(verbatim: "\(sum)")])
+        ClassTotalColumns(title: Text(verbatim: name).font(.body.weight(.semibold)),
+                          cells: [Text(verbatim: "\(total.covered)"), Text(verbatim: "\(total.gaps)"),
+                                  Text(verbatim: "\(total.suppressed)"), Text(verbatim: "\(sum)")])
       }
     }
     .accessibilityElement(children: .ignore)
