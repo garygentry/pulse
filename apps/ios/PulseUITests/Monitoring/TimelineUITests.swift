@@ -187,12 +187,41 @@ final class TimelineUITests: XCTestCase {
     let app = try await MonitoringUI.launchLive(harness)
     try MonitoringUI.showTimeline(app)
 
-    // Tap the label column: the canvas beside it also takes the long-press scrub gesture.
+    // Tap the label column: a tap on the plot places the scrub cursor instead of navigating.
     Self.lane(app, Identifiers.timelineHostLane(0)).coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.25)).tap()
     MonitoringUI.expect(app, Identifiers.targetDetailRoot)
     XCTAssertTrue(app.navigationBars["host-001.example.net"].waitForExistence(timeout: 5)
                     || MonitoringUI.label(app, containing: "host-001.example.net").exists,
                   "target detail is not for host-001")
+  }
+
+  /// A tap on a host lane's plot shows the scrub readout without navigating; a tap on the cursor removes it.
+  @MainActor
+  func testPlotTapPlacesAndRemovesCursor() async throws {
+    let harness = try await MockHarness.start(self)
+    let app = try await MonitoringUI.launchLive(harness)
+    try MonitoringUI.showTimeline(app)
+
+    let readouts = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] ' at '"))
+    let before = readouts.count
+    let plot = Self.lane(app, Identifiers.timelineHostLane(0)).coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+    plot.tap()
+    XCTAssertTrue(waitFor { readouts.count > before }, "a plot tap showed no scrub readout")
+    XCTAssertFalse(app.element(Identifiers.targetDetailRoot).exists, "a plot tap opened target detail")
+
+    plot.tap()
+    XCTAssertTrue(waitFor { readouts.count == before }, "a tap on the cursor did not remove the readout")
+    XCTAssertFalse(app.element(Identifiers.targetDetailRoot).exists, "a tap on the cursor opened target detail")
+  }
+
+  @MainActor private func waitFor(_ condition: () -> Bool, timeout: Duration = .seconds(5)) -> Bool {
+    let clock = ContinuousClock()
+    let deadline = clock.now + timeout
+    while clock.now < deadline {
+      if condition() { return true }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    }
+    return condition()
   }
 
   /// A domain lane is not a button and its value is the lane's summary.

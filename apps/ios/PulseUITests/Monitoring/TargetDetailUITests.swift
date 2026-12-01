@@ -7,7 +7,8 @@ import PulseMock
 final class TargetDetailUITests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
-    executionTimeAllowance = 120
+    // Cases scroll a target's full chart stack.
+    executionTimeAllowance = 240
   }
 
   static let host001 = "host:host-001.example.net"

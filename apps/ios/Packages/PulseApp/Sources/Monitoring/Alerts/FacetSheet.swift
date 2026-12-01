@@ -81,7 +81,7 @@ struct FacetSheet: View {
 
   private var doneButton: some View {
     Button { dismiss() } label: { Text(MonitoringStrings.done) }
-      .buttonStyle(.borderedProminent)
+      .prominentActionStyle()
       .accessibilityIdentifier("alerts.facetSheet.done")
   }
 

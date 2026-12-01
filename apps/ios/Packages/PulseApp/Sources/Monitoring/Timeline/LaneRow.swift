@@ -35,8 +35,9 @@ struct LaneDisclosure {
   let identifier: String
 }
 
-/// One lane: a label column and a `LaneCanvas`. Host and service lanes open target detail; endpoint lanes and the
-/// Domains header never navigate. Long press then drag scrubs; VoiceOver steps segment by segment.
+/// One lane: a label column and a `LaneCanvas`. A tap on a host or service lane's label column opens target detail;
+/// endpoint lanes and the Domains header never navigate. A tap on the plot places the scrub cursor and readout, and a
+/// tap on the cursor (within 22 pt) removes it; VoiceOver steps segment by segment.
 struct LaneRow: View {
   let subject: LaneSubject
   /// `nil` when the lane's target does not keep the selected range.
@@ -62,7 +63,6 @@ struct LaneRow: View {
   @State private var scrubTime: Date?
   @State private var canvasWidth: CGFloat = 0
   @State private var stepIndex: Int?
-  @State private var lastAnnouncement: Date = .distantPast
 
   var body: some View {
     HStack(alignment: .top, spacing: 4) {
@@ -162,7 +162,10 @@ struct LaneRow: View {
         // A tap places the cursor (a tap at the cursor removes it). A drag recognizer on the plot would take
         // every vertical swipe from the scroll view, so the timeline could not be scrolled over its lanes.
         .onTapGesture(coordinateSpace: .local) { point in placeCursor(at: point.x) }
-        .onChange(of: window) { scrubTime = nil }
+        .onChange(of: window) {
+          // The live window moves every minute; keep the cursor while its time is still on the plot.
+          if let scrubTime, !window.contains(scrubTime) { self.scrubTime = nil }
+        }
     } else {
       Text(MonitoringStrings.timelineRangeNotAvailable)
         .font(.caption)
@@ -231,14 +234,14 @@ struct LaneRow: View {
     guard canvasWidth > 0 else { return }
     let fraction = min(max(x / canvasWidth, 0), 1)
     scrubTime = window.start.addingTimeInterval(window.duration * fraction)
-    let now = Date.now
-    guard now.timeIntervalSince(lastAnnouncement) >= 0.25, let readout else { return }
-    lastAnnouncement = now
+    guard let readout else { return }
     LiveAnnouncer.postPolite(AttributedString(readout))
   }
 
   private func step(_ direction: AccessibilityAdjustmentDirection) {
     guard let segments = evidence?.segments, !segments.isEmpty else { return }
+    // A VoiceOver step drives the cursor, so a tap cursor gives way to it.
+    scrubTime = nil
     switch direction {
     case .increment: stepIndex = min((stepIndex ?? -1) + 1, segments.count - 1)
     case .decrement: stepIndex = max((stepIndex ?? segments.count) - 1, 0)

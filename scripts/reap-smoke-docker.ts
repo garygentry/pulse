@@ -19,6 +19,8 @@
 const PREFIX = "pulse-test-";
 
 function docker(args: string[]): { code: number; out: string } {
+  // No docker binary on PATH is the same as an unreachable daemon: nothing to reap.
+  if (!Bun.which("docker")) return { code: 1, out: "" };
   const p = Bun.spawnSync(["docker", ...args]);
   return { code: p.exitCode ?? 1, out: new TextDecoder().decode(p.stdout).trim() };
 }

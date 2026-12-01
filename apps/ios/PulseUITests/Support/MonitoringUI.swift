@@ -26,6 +26,39 @@ enum MonitoringUI {
     return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
   }
 
+  /// The max-size estate body with `hosts` hosts of `servicesPerHost` services each, at the contract's
+  /// 100-host / 300-service cap by default. The max-size fixture declares no hosts, so each host and service is a copy
+  /// of the typical estate's first host and service with a unique name.
+  nonisolated static func estateAtHostCap(hosts: Int = 100, servicesPerHost: Int = 3) throws -> Data {
+    let typical = try XCTUnwrap(fixture(.estate)["estate"] as? [String: Any], "typical estate has no estate object")
+    let host = try XCTUnwrap((typical["hosts"] as? [[String: Any]])?.first, "typical estate has no host")
+    let service = try XCTUnwrap((typical["services"] as? [[String: Any]])?.first, "typical estate has no service")
+    return try edited(.estate, scenario: "max-size") { body in
+      var estate = body["estate"] as? [String: Any] ?? [:]
+      var hostList: [Any] = []
+      var serviceList: [Any] = []
+      for h in 1...hosts {
+        let name = String(format: "host-%03d.example.net", h)
+        hostList.append(try renamed(host, [("host-001.example.net", name)]))
+        for s in 1...servicesPerHost {
+          let svc = String(format: "svc-%03d", (h - 1) * servicesPerHost + s)
+          serviceList.append(try renamed(service, [("host-001.example.net", name), ("svc-001", svc)]))
+        }
+      }
+      estate["hosts"] = hostList
+      estate["services"] = serviceList
+      body["estate"] = estate
+    }
+  }
+
+  /// `object` with every occurrence of each `from` string replaced by its `to`, through its JSON text.
+  private nonisolated static func renamed(_ object: [String: Any], _ pairs: [(String, String)]) throws -> [String: Any] {
+    var text = String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes]),
+                      as: UTF8.self)
+    for (from, to) in pairs { text = text.replacingOccurrences(of: from, with: to) }
+    return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+  }
+
   /// Edits the array of objects at `key` in place.
   nonisolated static func editEach(_ object: inout [String: Any], _ key: String,
                        _ edit: (Int, inout [String: Any]) -> Void) {

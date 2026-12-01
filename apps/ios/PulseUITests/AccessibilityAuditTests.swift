@@ -47,7 +47,7 @@ final class AccessibilityAuditTests: XCTestCase {
   /// Onboarding in dark, at the default size and at AX5.
   @MainActor
   func testOnboardingInDark() async throws {
-    useDarkAppearance()
+    useAppearance(.dark)
     for size in [LaunchConfiguration.ContentSize.standard, .ax5] {
       let app = try await open(.onboarding, at: size)
       try audit(app, name: "dark onboarding", contentSize: size)
@@ -366,11 +366,12 @@ final class AccessibilityAuditTests: XCTestCase {
     .overview, .alertsFiring, .estateInventory, .timeline, .settings, .diagnostics,
   ]
 
-  /// Opens `screen` in a fresh launch at `contentSize` (in dark when `dark`) and audits it.
+  /// Opens `screen` in a fresh launch at `contentSize`, in light or (when `dark`) dark, and audits it.
   @MainActor
   private func audit(_ screen: Screen, at contentSize: LaunchConfiguration.ContentSize, dark: Bool = false)
     async throws {
-    if dark { useDarkAppearance() }
+    // Set the appearance either way, so a light case never audits a simulator left in dark.
+    useAppearance(dark ? .dark : .light)
     let app = try await open(screen, at: contentSize)
     try audit(app, name: dark ? "dark \(screen.name)" : screen.name, contentSize: contentSize,
               sheetText: screen.sheetText, elementlessUnderTabBar: screen.elementlessUnderTabBar)
@@ -379,7 +380,7 @@ final class AccessibilityAuditTests: XCTestCase {
   /// Launches live in dark at `contentSize` and audits every shell screen in turn.
   @MainActor
   private func auditShellInDark(at contentSize: LaunchConfiguration.ContentSize) async throws {
-    useDarkAppearance()
+    useAppearance(.dark)
     let app = try await open(.overview, at: contentSize)
     for screen in Self.shellWalk {
       try await show(screen, in: app)
@@ -388,11 +389,11 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
-  /// Switches the simulator to dark until tear-down restores the previous appearance.
+  /// Switches the simulator to `appearance` until tear-down restores the previous appearance.
   @MainActor
-  private func useDarkAppearance() {
+  private func useAppearance(_ appearance: XCUIDevice.Appearance) {
     if appearanceBefore == nil { appearanceBefore = XCUIDevice.shared.appearance }
-    XCUIDevice.shared.appearance = .dark
+    XCUIDevice.shared.appearance = appearance
   }
 
   /// Launches at `contentSize` and brings `screen` to the front. First-run screens launch with no saved server; the
@@ -411,9 +412,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     let harness = try await MockHarness.start(self)
     switch screen {
-    case .chartFailure:
-      try await harness.select(scenario: "error-source-unavailable", for: MonitoringScreens.cpuHistory)
-    case .diagnosticsReadFailures:
+    case .chartFailure, .diagnosticsReadFailures:
       try await harness.select(scenario: "error-source-unavailable", for: MonitoringScreens.cpuHistory)
     default:
       break
@@ -523,10 +522,16 @@ final class AccessibilityAuditTests: XCTestCase {
     } ?? false
     let holders = sheetText.map { $0.holderFrames(in: app) } ?? []
     var found: [String] = []
+    var ignoredElementless: [String] = []
     try app.performAccessibilityAudit(for: types) { issue in
       if AuditAllowlist.ignores(issue, tabBarFrame: tabBarFrame,
                                 elementlessUnderTabBar: contentUnderTabBar ? elementlessUnderTabBar : [],
-                                sheetText: sheetText, sheetTextHolders: holders) { return true }
+                                sheetText: sheetText, sheetTextHolders: holders) {
+        if issue.element == nil {
+          ignoredElementless.append("[\(issue.auditType.rawValue)] \(issue.compactDescription): \(issue.detailedDescription)")
+        }
+        return true
+      }
       let element = issue.element.map {
         "type \($0.elementType.rawValue) id='\($0.identifier)' label='\($0.label)' frame=\($0.frame)"
       }
@@ -534,9 +539,17 @@ final class AccessibilityAuditTests: XCTestCase {
                    + (element ?? "no element"))
       return true
     }
+    // An accepted element-less issue has no frame to check, so the accepted list is kept with the screenshot for
+    // human review.
+    if !ignoredElementless.isEmpty {
+      let list = XCTAttachment(string: ignoredElementless.joined(separator: "\n"))
+      list.name = "audit-\(name)-accepted-elementless"
+      list.lifetime = .keepAlways
+      add(list)
+    }
     // A sheet's artifact texts are accepted (see `AuditAllowlist.SheetText`), so its screenshot is always kept for
     // the human review that judges truncation.
-    if !found.isEmpty || sheetText != nil {
+    if !found.isEmpty || sheetText != nil || !ignoredElementless.isEmpty {
       let shot = XCTAttachment(screenshot: app.screenshot())
       shot.name = "audit-\(name)"
       shot.lifetime = .keepAlways
@@ -604,6 +617,11 @@ enum AuditAllowlist {
   /// taller than the gaps between them, so no scroll position leaves the tab bar clear.
   static let underTabBar: XCUIAccessibilityAuditType = [.contrast, .textClipped]
 
+  /// The system also fades scrolling content in a band just above the floating tab bar (the scroll-edge effect), so
+  /// a contrast issue is accepted on an element whose bottom edge lies within this many points above the tab bar.
+  /// Clipping is not accepted there: the band dims content but does not cut it off.
+  static let scrollEdgeBand: CGFloat = 24
+
   /// - Parameter elementlessUnderTabBar: the element-less issue types accepted for this screen, or empty when no
   ///   text lies under the tab bar.
   static func ignores(_ issue: XCUIAccessibilityAuditIssue, tabBarFrame: CGRect?,
@@ -619,6 +637,10 @@ enum AuditAllowlist {
     guard underTabBar.contains(issue.auditType), let tabBarFrame else { return false }
     guard let element = issue.element, element.exists else {
       return underTabBar.intersection(elementlessUnderTabBar).contains(issue.auditType)
+    }
+    if issue.auditType == .contrast, element.frame.maxY >= tabBarFrame.minY - scrollEdgeBand,
+       element.frame.minY < tabBarFrame.minY {
+      return true
     }
     return element.frame.intersects(tabBarFrame)
   }

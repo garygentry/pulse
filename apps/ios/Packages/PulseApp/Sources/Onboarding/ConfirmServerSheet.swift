@@ -56,7 +56,7 @@ struct ConfirmServerSheet: View {
       Button { flow.confirm() } label: {
         Text(primaryLabel).frame(maxWidth: .infinity)
       }
-      .buttonStyle(.borderedProminent)
+      .prominentActionStyle()
       .accessibilityIdentifier(primaryIdentifier)
     }
   }

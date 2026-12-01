@@ -149,7 +149,7 @@ struct TimelineContent: View {
     .navigationDestination(item: $pushed) { MonitoringDestinationView($0) }
     .task(id: highlightedLane) {
       guard highlightedLane != nil else { return }
-      try? await Task.sleep(for: .seconds(2))
+      try? await session.sleepClock.sleep(for: MonitoringTiming.selectionHighlight)
       if !Task.isCancelled { highlightedLane = nil }
     }
     .task(id: treeKey) {
@@ -169,7 +169,7 @@ struct TimelineContent: View {
     .task {
       while !Task.isCancelled {
         now = session.wallClock()
-        try? await Task.sleep(for: .seconds(60))
+        try? await session.sleepClock.sleep(for: MonitoringTiming.timelineNowTick)
       }
     }
     .onChange(of: session.timeline.value != nil, initial: true) { _, loaded in

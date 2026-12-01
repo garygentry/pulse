@@ -13,7 +13,7 @@ interface TestTarget {
   readonly skippedTests?: readonly string[];
 }
 interface TestPlan {
-  readonly defaultOptions?: { readonly codeCoverage?: unknown };
+  readonly defaultOptions?: { readonly codeCoverage?: unknown; readonly testTimeoutsEnabled?: unknown };
   readonly testTargets: readonly TestTarget[];
 }
 
@@ -39,6 +39,11 @@ describe("ios test plans", () => {
     ]);
     const skipped = verify.testTargets.flatMap((t) => (t.skippedTests ?? []).map((s) => `${t.target.name}/${s}`));
     expect(skipped.sort()).toEqual(["PulseUITests/MonitoringScrollPerformanceTests", "PulseUITests/ScreenshotTests"]);
+  });
+
+  test("Verify enforces each UI suite's executionTimeAllowance", async () => {
+    const verify = await plan("Verify");
+    expect(verify.defaultOptions?.testTimeoutsEnabled).toBe(true);
   });
 
   test("Performance runs only MonitoringScrollPerformanceTests, coverage off", async () => {

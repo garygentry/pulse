@@ -46,7 +46,7 @@ struct SaveAnywaySheet: View {
           Button { flow.saveAnyway() } label: {
             Text("saveAnyway.action.save", bundle: .module).frame(maxWidth: .infinity)
           }
-          .buttonStyle(.borderedProminent)
+          .prominentActionStyle()
           .accessibilityIdentifier("saveAnyway.save")
           Button(role: .cancel) { flow.cancel() } label: {
             Text("common.cancel", bundle: .module).frame(maxWidth: .infinity)

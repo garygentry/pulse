@@ -45,8 +45,9 @@ apps/ios/scripts/verify --build-only
 | `apps/ios/scripts/verify --archive` | The full run, with stage 5 producing an unsigned `.build/Pulse.xcarchive` (what CI runs) |
 | `apps/ios/scripts/verify --quick` | Fast inner loop: stages 1–3 without UI tests. **Never counts as acceptance** |
 | `apps/ios/scripts/verify --build-only` | Compile everything (including the `pulse-mock` host executable), then the Release artefact checks. Used as the type check |
+| `apps/ios/scripts/verify --smoke` (`bun run smoke:ios`) | Toolchain checks, then only `PulseUITests/SmokeTests`: the Debug app against the in-process mock, through to Overview data. The fast end-to-end check. **Never counts as acceptance** |
 
-`--build-only` and `--quick` cannot be combined, and neither can `--quick --archive`; both are usage errors.
+`--build-only`, `--quick` and `--smoke` cannot be combined with each other, and neither `--quick` nor `--smoke` combines with `--archive`; these are usage errors.
 
 Stages of a full run:
 
@@ -113,7 +114,9 @@ swift run --package-path apps/ios/Packages/PulseKit pulse-mock [--port N] [--con
 ```
 
 The default port is 8787. Other options: `--contract-dir PATH`, `--heartbeat SECONDS` (1–60, default 5),
-`--control` (enables the `/__mock/*` remote-control routes; off by default), `--no-interactive`, `--help`. Without
+`--control` (enables the `/__mock/*` remote-control routes; off by default), `--scenario OP=NAME` (serves fixture
+scenario `NAME` for operation `OP`, for example `--scenario estate=max-size`; repeatable, a later flag for the same
+operation wins), `--no-interactive`, `--help`. Without
 `--contract-dir`, the fixtures come from `PULSE_CONTRACT_DIR` when it is set (every test plan sets it), otherwise from
 the `contract/` directory found from the source tree. A `PULSE_CONTRACT_DIR` that is set but wrong is an error, with
 no fallback. While it runs, type a condition name on standard input to switch to it, `tick` (or
@@ -153,6 +156,7 @@ They are read only in Debug builds; the Release build does not compile the parse
 | `-PulseStubScanner` | Any payload | Replaces the camera with a stub scanner that "scans" this payload. Repeatable, delivered in order |
 | `-PulseStubCameraPermission` | `notDetermined`, `authorized`, `denied`, `restricted`, `unavailable` | The camera permission the stub scanner reports (default `authorized`) |
 | `-PulseResetState` | none | Removes every saved server before the first load |
+| `-PulseDebugTimelinePausedOffset` | seconds | Seeds each new monitoring session's Timeline as paused this far in the past, so the out-of-history state can be reached without waiting |
 
 ## Deep links
 
@@ -193,7 +197,8 @@ Runs the `Screenshots` test plan on each device (default `iPhone 17e` and `iPhon
 and dark at the default and the largest accessibility (AX5) text size, and exports the images to
 `screenshots/ios/<device>/<appearance>-<size>/<screen>.png`. `PULSE_IOS_SCREENSHOT_DEVICES` (semicolon-separated)
 and `PULSE_IOS_SCREENSHOT_OS` change the set. The set is for human review: it is not a gate and is never committed
-(`screenshots/` is gitignored). A full run takes around 20 minutes.
+(`screenshots/` is gitignored). A full run over both devices takes a couple of hours; set
+`PULSE_IOS_SCREENSHOT_DEVICES` to one device for a faster pass.
 
 ## Performance plan
 

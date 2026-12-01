@@ -181,7 +181,7 @@ struct ScanView: View {
         } label: {
           Text("camera.notDetermined.action", bundle: .module).frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .prominentActionStyle()
         .accessibilityIdentifier("camera.allow")
       }
     case .denied, .restricted, .unavailable:
@@ -191,7 +191,7 @@ struct ScanView: View {
         } label: {
           Text("camera.openSettings", bundle: .module).frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .prominentActionStyle()
         .accessibilityHint(Text("camera.openSettings.hint", bundle: .module))
         .accessibilityIdentifier("camera.openSettings")
       }

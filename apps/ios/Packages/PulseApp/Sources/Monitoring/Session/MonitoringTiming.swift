@@ -8,4 +8,8 @@ public enum MonitoringTiming {
   public static let routeIntentHold: Duration = .seconds(10)
   /// Minimum delay before retrying an overloaded history read when `Retry-After` is absent.
   public static let overloadedRetryFloor: Duration = .seconds(1)
+  /// How long a Timeline lane stays outlined after a route selected it.
+  public static let selectionHighlight: Duration = .seconds(2)
+  /// How often the Timeline's live "now" advances.
+  public static let timelineNowTick: Duration = .seconds(60)
 }

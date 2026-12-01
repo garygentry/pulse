@@ -28,7 +28,7 @@ final class MonitoringScrollPerformanceTests: XCTestCase {
     measureScroll(Self.scrollView(app))
   }
 
-  /// Estate Inventory at max size.
+  /// Estate Inventory at the 100-host / 300-service cap (`MonitoringUI.estateAtHostCap`).
   @MainActor
   func testInventoryScroll() async throws {
     let app = try await launchMaxSize(.inventory)
@@ -86,6 +86,9 @@ final class MonitoringScrollPerformanceTests: XCTestCase {
       try await harness.overrideBody(try MonitoringUI.edited(.overview, scenario: "max-size") { body in
         body["alerts"] = [Any]()
       }, for: .overview)
+    case .inventory:
+      // The max-size estate declares no hosts; serve it with the host and service caps filled.
+      try await harness.overrideBody(try MonitoringUI.estateAtHostCap(), for: .estate)
     case .timelineLanes: try await harness.select(scenario: "max-size-lanes", for: .historyAlerts)
     case .timelineIntervals: try await harness.select(scenario: "max-size-intervals", for: .historyAlerts)
     default: break

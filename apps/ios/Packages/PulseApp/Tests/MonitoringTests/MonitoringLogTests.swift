@@ -45,5 +45,7 @@ struct MonitoringTimingTests {
     #expect(MonitoringTiming.historyRefresh == .seconds(60))
     #expect(MonitoringTiming.routeIntentHold == .seconds(10))
     #expect(MonitoringTiming.overloadedRetryFloor == .seconds(1))
+    #expect(MonitoringTiming.selectionHighlight == .seconds(2))
+    #expect(MonitoringTiming.timelineNowTick == .seconds(60))
   }
 }

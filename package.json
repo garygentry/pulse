@@ -23,6 +23,7 @@
     "contract:gen": "bun run apps/web/scripts/contract/generate.ts",
     "lint:public-safe": "bun run scripts/public-safe/lint.ts",
     "verify:ios": "apps/ios/scripts/verify",
+    "smoke:ios": "apps/ios/scripts/verify --smoke",
     "ios:status-tables": "bun run scripts/ios/status-tables.ts",
     "ios:monitoring-parity": "bun run scripts/ios/monitoring-parity.ts",
     "verify:golden": "bun test tests/deploy-toolkit/golden.test.ts",

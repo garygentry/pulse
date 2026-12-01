@@ -90,6 +90,38 @@ struct CoordinatorTests {
     _ = await settle { new.overview.value != nil }
   }
 
+  @Test("V-018: a link confirmed after the 10 s hold leaves the new session on its Alerts defaults")
+  func slowConfirmationKeepsSessionDefaults() async throws {
+    let h = CoordinatorHarness(reader: readerA)
+    defer { h.tearDown() }
+    await readerA.script("overview", [.success(typicalOverview)])
+    await h.coordinator.activeServerChanged()
+    let old = try #require(h.coordinator.session)
+
+    // A list link for B arrives while A is active: A's Alerts root declines it, then the switch is confirmed late.
+    let intent = RouteIntent.alerts(tab: .catalog, filters: FacetSelection(values: [.severity: ["critical"]]))
+    h.inbox.post(intent, server: Fixtures.bID)
+    #expect(!RouteIntentReceiver.receive(section: .alerts, session: old, inbox: h.inbox) { intent, session in
+      _ = RouteIntentApplication.applyAlerts(intent, to: session)
+    })
+    await h.inboxClock.advance(by: .seconds(12))
+
+    await readerB.script("overview", [.success(typicalOverview)])
+    h.context.active = Fixtures.b
+    h.box.current = readerB
+    await h.coordinator.activeServerChanged()
+    let new = try #require(h.coordinator.session)
+    #expect(new.server == Fixtures.b)
+    let applied = RouteIntentReceiver.receive(section: .alerts, session: new, inbox: h.inbox) { intent, session in
+      _ = RouteIntentApplication.applyAlerts(intent, to: session)
+    }
+    #expect(!applied)
+    #expect(new.alertsTab == .firing)
+    #expect(new.alertFilters == .none)
+    _ = await settle { new.overview.value != nil }
+    await drain()
+  }
+
   @Test("Repeated calls for the same server keep one session and step the inbox once")
   func idempotent() async throws {
     let h = CoordinatorHarness(reader: readerA)

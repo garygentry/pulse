@@ -95,6 +95,22 @@ struct LaneAccessibilityTests {
     #expect(LaneAccessibility.stepText(noData, clock: Lanes.clock).hasPrefix("no data from "))
   }
 
+  @Test func readoutFormatsInEstateTime() throws {
+    let s = Lanes.base + 7_200
+    let at = Date(timeIntervalSince1970: s + 60)
+    let evidence = Lanes.evidence(alerts: [Lanes.lane("a", intervals: [(s, s + 900)])])
+    let critical = try #require(evidence.segments.first { $0.status == .critical })
+    #expect(LaneAccessibility.readout(critical, at: at, clock: Lanes.clock)
+      == "Critical: DiskFull at \(Lanes.time(s + 60))")
+    let ok = try #require(evidence.segments.first { $0.status == .ok })
+    #expect(LaneAccessibility.readout(ok, at: at, clock: Lanes.clock) == "OK at \(Lanes.time(s + 60))")
+    let noData = try #require(Lanes.evidence(noData: nil).segments.first)
+    #expect(LaneAccessibility.readout(noData, at: at, clock: Lanes.clock) == "no data at \(Lanes.time(s + 60))")
+    let utc = EstateClock(timezone: "", fallback: false)
+    #expect(LaneAccessibility.readout(ok, at: at, clock: utc)
+      == "OK at \(utc.format(at)) (\(EstateClock.fallbackMarker))")
+  }
+
   @Test func endpointStatusIsTheWorstSegment() {
     let s = Lanes.base + 3_600
     let gap = [(Lanes.base + 40_000)...(Lanes.base + 41_000)]

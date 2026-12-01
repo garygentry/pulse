@@ -190,6 +190,52 @@ struct TimingBudgetTests {
   @Test(arguments: contentCases)
   func contentBudgets(_ c: CoverageCase) throws { try Self.measure(c) }
 
+  /// The estate steps over the max-size estate with the 100-host / 300-service cap filled. The max-size fixture
+  /// declares no hosts, so each host and service is a renamed copy of the typical estate's first host and service.
+  @Test func estateBudgetsAtHostCap() throws {
+    let catalog = try ParityInputs.catalog()
+    func object(_ scenario: String) throws -> [String: Any] {
+      let entry = try catalog.entry(operation: ContractOperation.estate.rawValue, kind: .response, scenario: scenario)
+      return try #require(try JSONSerialization.jsonObject(with: catalog.data(for: entry)) as? [String: Any])
+    }
+    func renamed(_ value: [String: Any], _ pairs: [(String, String)]) throws -> Any {
+      var text = String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.withoutEscapingSlashes]),
+                        as: UTF8.self)
+      for (from, to) in pairs { text = text.replacingOccurrences(of: from, with: to) }
+      return try JSONSerialization.jsonObject(with: Data(text.utf8))
+    }
+    let typical = try #require(try object("typical")["estate"] as? [String: Any])
+    let host = try #require((typical["hosts"] as? [[String: Any]])?.first)
+    let service = try #require((typical["services"] as? [[String: Any]])?.first)
+    var body = try object("max-size")
+    var estate = try #require(body["estate"] as? [String: Any])
+    var hosts: [Any] = []
+    var services: [Any] = []
+    for h in 1...100 {
+      let name = String(format: "host-%03d.example.net", h)
+      hosts.append(try renamed(host, [("host-001.example.net", name)]))
+      for s in 1...3 {
+        services.append(try renamed(service, [("host-001.example.net", name),
+                                              ("svc-001", String(format: "svc-%03d", (h - 1) * 3 + s))]))
+      }
+    }
+    estate["hosts"] = hosts
+    estate["services"] = services
+    body["estate"] = estate
+    let data = try JSONSerialization.data(withJSONObject: body)
+    let payload = try JSONDecoder().decode(EstatePayload.self, from: data)
+    #expect(payload.estate.hosts.count == 100)
+    #expect(payload.estate.services.count == 300)
+    #expect(InventoryTree.model(payload, search: "").visibleHosts == 100)
+
+    let clock = ContinuousClock()
+    for step in try TimingSteps.steps(for: .estate, data) {
+      step.run()
+      let median = (0..<5).map { _ in clock.measure { step.run() } }.sorted()[2]
+      #expect(median < step.budget, "estate at host cap: \(step.name) took \(median), budget \(step.budget)")
+    }
+  }
+
   @Test func timingCasesPresent() {
     for op in Self.timedOperations {
       #expect(Self.derivationCases.contains { $0.operation == op }, "no timed case for \(op.rawValue)")

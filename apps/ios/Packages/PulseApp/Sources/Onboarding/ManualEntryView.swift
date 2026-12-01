@@ -44,7 +44,7 @@ struct ManualEntryView: View {
         Button(action: submit) {
           Text("manualEntry.action.continue", bundle: .module).frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .prominentActionStyle()
         .disabled(isEmpty)
         .accessibilityIdentifier("manualEntry.continue")
       }

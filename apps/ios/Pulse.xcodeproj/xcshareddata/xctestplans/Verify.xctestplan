@@ -14,6 +14,7 @@
         "value" : "$(SRCROOT)/../../contract"
       }
     ],
+    "testTimeoutsEnabled" : true,
     "targetForVariableExpansion" : {
       "containerPath" : "container:Pulse.xcodeproj",
       "identifier" : "0A0000000000000000000040",

@@ -7,7 +7,8 @@ import PulseMock
 final class MonitoringMaxSizeUITests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
-    executionTimeAllowance = 120
+    // Each case scrolls a whole list at its contract cap.
+    executionTimeAllowance = 600
   }
 
   static let host001 = "host:host-001.example.net"
@@ -76,6 +77,26 @@ final class MonitoringMaxSizeUITests: XCTestCase {
     MonitoringUI.expect(app, Identifiers.estateInventoryEmpty, timeout: 15)
     XCTAssertEqual(MonitoringUI.distinctCount(app, prefix: Identifiers.estateHostPrefix), 0)
     XCTAssertFalse(app.element(Identifiers.estateInventoryIncomplete).exists)
+  }
+
+  /// Inventory at the 100-host / 300-service cap, over the max-size estate with hosts and services added (see
+  /// `MonitoringUI.estateAtHostCap`): the host list ends at host 99 and the live-targets marker reads the fixture's
+  /// live-target count.
+  @MainActor
+  func testInventoryAtHostCap() async throws {
+    let liveTargets = (try MonitoringUI.fixture(.estate, scenario: "max-size")["liveTargets"] as? [Any] ?? []).count
+    let harness = try await MockHarness.start(self)
+    self.harness = harness
+    try await harness.overrideBody(try MonitoringUI.estateAtHostCap(), for: .estate)
+    let app = try await MonitoringUI.launchLive(harness) { $0.contentSize = .extraSmall }
+    try MonitoringUI.showEstate(app)
+    MonitoringUI.expect(app, Identifiers.estateHost(0), timeout: 15)
+
+    let marker = MonitoringUI.scrollToEnd(app, app.element(Identifiers.estateInventoryIncomplete),
+                                          named: Identifiers.estateInventoryIncomplete)
+    Self.assertMarker(marker, count: liveTargets)
+    XCTAssertTrue(app.element(Identifiers.estateHost(99)).exists, "host 99 (the last host) is missing")
+    XCTAssertFalse(app.element(Identifiers.estateHost(100)).exists, "host 100 exists: more hosts than the body")
   }
 
   /// Coverage: declared-versus-scraped ends at the fixture's comparison count with its marker.
