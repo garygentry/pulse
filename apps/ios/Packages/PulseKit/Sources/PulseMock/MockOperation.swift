@@ -1,7 +1,7 @@
 import Foundation
 import PulseKit
 
-/// A mock read operation whose served fixture can be chosen with `MockServer.select(scenario:for:)` or
+/// A mock operation (a read, or one of the three push writes) whose served fixture can be chosen with `MockServer.select(scenario:for:)` or
 /// `MockServer.overrideBody(_:for:)`.
 public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
   /// The four view reads (`GET /api/overview`, `/api/alerts`, `/api/estate`, `/api/timeline`).
@@ -14,6 +14,12 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
   case historyAlerts
   /// Check history.
   case historyChecks
+  /// `POST /api/push/pairings/redeem`. CLI name `pairing-redeem`.
+  case pairingRedeem
+  /// `PUT /api/push/device`. CLI name `device-register`.
+  case deviceRegister
+  /// `DELETE /api/push/device`. CLI name `device-remove`.
+  case deviceRemove
 
   /// The `contract/index.json` operation key: `ContractOperation.<case>.rawValue`, e.g. `"GET /api/overview"`.
   public var contractOperation: String { operation.rawValue }
@@ -29,10 +35,13 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case .historyTarget: .targetHistory
     case .historyAlerts: .alertHistory
     case .historyChecks: .checkHistory
+    case .pairingRedeem: .pairingRedeem
+    case .deviceRegister: .deviceRegister
+    case .deviceRemove: .deviceRemove
     }
   }
 
-  /// The current view, for identity and ETag bumps; `nil` for history operations.
+  /// The current view, for identity and ETag bumps; `nil` for history and push operations.
   var view: ViewKind? {
     switch self {
     case .overview: .overview
@@ -40,11 +49,13 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case .estate: .estate
     case .timeline: .timeline
     case .historyEstate, .historyTarget, .historyAlerts, .historyChecks: nil
+    case .pairingRedeem, .deviceRegister, .deviceRemove: nil
     }
   }
 
   /// CLI name: `overview`, `alerts`, `estate`, `timeline`, `history-estate`, `history-estate:<queryId>`,
-  /// `history-target`, `history-target:<queryId>`, `history-alerts`, `history-checks`.
+  /// `history-target`, `history-target:<queryId>`, `history-alerts`, `history-checks`, `pairing-redeem`,
+  /// `device-register`, `device-remove`.
   public var description: String {
     switch self {
     case .overview: "overview"
@@ -57,6 +68,9 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case .historyTarget(let query?): "history-target:\(query)"
     case .historyAlerts: "history-alerts"
     case .historyChecks: "history-checks"
+    case .pairingRedeem: "pairing-redeem"
+    case .deviceRegister: "device-register"
+    case .deviceRemove: "device-remove"
     }
   }
 
@@ -83,6 +97,9 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case ("history-target", _): self = .historyTarget(query: query)
     case ("history-alerts", nil): self = .historyAlerts
     case ("history-checks", nil): self = .historyChecks
+    case ("pairing-redeem", nil): self = .pairingRedeem
+    case ("device-register", nil): self = .deviceRegister
+    case ("device-remove", nil): self = .deviceRemove
     default: return nil
     }
   }
@@ -114,7 +131,16 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case .targetHistory(_, let queryID, _): [.historyTarget(query: queryID), .historyTarget(query: nil)]
     case .alertHistory: [.historyAlerts]
     case .checkHistory: [.historyChecks]
+    case .pairingRedeem: [.pairingRedeem]
+    case .deviceRegister: [.deviceRegister]
+    case .deviceRemove: [.deviceRemove]
     case .session, .events: []
     }
   }
+
+  /// The three push operations, in contract order.
+  static let push: [MockOperation] = [.pairingRedeem, .deviceRegister, .deviceRemove]
+
+  /// Whether this is a push write (served by `PushRouter`).
+  var isPush: Bool { Self.push.contains(self) }
 }

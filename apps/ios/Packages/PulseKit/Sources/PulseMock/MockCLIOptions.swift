@@ -160,7 +160,8 @@ public enum MockCLIError: Error, Sendable, Equatable, CustomStringConvertible {
         + "history-target:host.cpu.utilization=error-history-overloaded"
     case .unknownOperation(let name):
       "unknown operation '\(name)'; expected one of: overview, alerts, estate, timeline, history-estate[:<queryId>], "
-        + "history-target[:<queryId>], history-alerts, history-checks"
+        + "history-target[:<queryId>], history-alerts, history-checks, "
+        + "pairing-redeem, device-register, device-remove"
     }
   }
 }

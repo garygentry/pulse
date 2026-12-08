@@ -38,8 +38,10 @@ public final class MockServer: Sendable {
     self.fixtures = fixtures
     self.playback = playback
     let initial = playback.initialTick
-    self.state = Mutex(ServerState(
-      condition: condition, ticks: TickState(current: initial, emitted: 0, template: initial.data)))
+    var initialState = ServerState(
+      condition: condition, ticks: TickState(current: initial, emitted: 0, template: initial.data))
+    initialState.push = PushSwitches(capability: configuration.pushCapability, revoked: configuration.deviceRevoked)
+    self.state = Mutex(initialState)
   }
 
   /// Starts a server and waits until it accepts connections.
@@ -200,6 +202,18 @@ extension MockServer {
     public var controlRoutes: Bool
     /// Scenarios applied by `start` before the listener binds (`pulse-mock --scenario`). Default empty.
     public var scenarios: [MockOperation: String]
+    /// Serve the push capability from the start. Default `false` (every push route answers 405).
+    public var pushCapability: Bool
+    /// Start with the revoke switch on (`PUT` and `DELETE /api/push/device` answer 401). Default `false`.
+    public var deviceRevoked: Bool
+    /// How long a `timeout` push selection holds before closing with no response. Default
+    /// `Timing.pushWriteTimeout + 5 s`, so the client's own timeout always fires first.
+    public var pushHold: Duration
+    /// The largest request body accepted; a larger `Content-Length` answers 413 and closes. Default 8192.
+    public var maxBodyBytes: Int
+
+    /// The default `pushHold`.
+    public static let defaultPushHold: Duration = Timing.pushWriteTimeout + .seconds(5)
 
     public init(
       heartbeatInterval: Duration = .seconds(5),
@@ -209,7 +223,11 @@ extension MockServer {
       maxHeaderBytes: Int = 16_384,
       requestLogLimit: Int = 1_000,
       controlRoutes: Bool = false,
-      scenarios: [MockOperation: String] = [:]
+      scenarios: [MockOperation: String] = [:],
+      pushCapability: Bool = false,
+      deviceRevoked: Bool = false,
+      pushHold: Duration = Configuration.defaultPushHold,
+      maxBodyBytes: Int = 8_192
     ) {
       self.heartbeatInterval = heartbeatInterval
       self.retryMillisecondsOverride = retryMillisecondsOverride
@@ -219,6 +237,10 @@ extension MockServer {
       self.requestLogLimit = requestLogLimit
       self.controlRoutes = controlRoutes
       self.scenarios = scenarios
+      self.pushCapability = pushCapability
+      self.deviceRevoked = deviceRevoked
+      self.pushHold = pushHold
+      self.maxBodyBytes = maxBodyBytes
     }
   }
 }
@@ -283,6 +305,8 @@ public enum MockServerError: Error, Sendable, Hashable, CustomStringConvertible 
     case .unknownScenario(let operation, let scenario):
       "contract/index.json has no response or error fixture '\(scenario)' for \(operation). Pick a scenario listed for "
         + "that operation in contract/index.json."
+        + (scenario == "unreachable" && (MockOperation(argument: operation)?.isPush ?? false)
+          ? " Use apply(.unreachable): the whole mock stops listening." : "")
     }
   }
 }
@@ -344,10 +368,28 @@ extension MockServer: MockControlling {
       }
       return
     }
+    var lookup = operation.contractOperation
+    if operation.isPush {
+      if let synth = PushScenario(rawValue: scenario), synth.applies(to: operation) {
+        let body = fixtures.push.synthesized(synth, for: operation)
+        state.withLock { s in
+          s.selections[operation] = ServerState.SelectedBody(scenario: scenario, body: body)
+          s.overrides[operation] = nil
+        }
+        return
+      }
+      // deviceRemove borrows the PUT error fixtures of the same name (no DELETE fixture exists).
+      if operation == .deviceRemove {
+        guard PushScenario.borrowedByRemove.contains(scenario) else {
+          throw .unknownScenario(operation: operation.description, scenario: scenario)
+        }
+        lookup = ContractOperation.deviceRegister.rawValue
+      }
+    }
     let entries: [FixtureEntry]
     do throws(FixtureCatalogError) { entries = try catalog.entries() } catch { throw .fixtures(error) }
     let matches = entries.filter { entry in
-      entry.operation == operation.contractOperation && entry.scenario == scenario
+      entry.operation == lookup && entry.scenario == scenario
         && (entry.kind == .known(.response) || entry.kind == .known(.error))
     }
     guard let entry = matches.first else {
@@ -355,7 +397,7 @@ extension MockServer: MockControlling {
     }
     guard matches.count == 1 else {
       throw .fixtures(.ambiguousEntry(
-        operation: operation.contractOperation, kind: entry.kind.rawValue, scenario: scenario))
+        operation: lookup, kind: entry.kind.rawValue, scenario: scenario))
     }
     let data: Data
     do throws(FixtureCatalogError) { data = try catalog.data(for: entry) } catch { throw .fixtures(error) }
@@ -400,6 +442,8 @@ struct ServerState {
   var selections: [MockOperation: SelectedBody] = [:]
   /// `overrideBody(_:for:)` bodies, served 200 JSON.
   var overrides: [MockOperation: Data] = [:]
+  /// The push capability and revoke switches.
+  var push = PushSwitches(capability: false, revoked: false)
 
   /// Removes and returns the listener and every connection.
   mutating func takeNetwork() -> (NWListener?, [MockConnection]) {
@@ -433,9 +477,9 @@ final class MockConnection: Sendable {
   let state: Mutex<State>
   var id: ObjectIdentifier { ObjectIdentifier(self) }
 
-  init(_ connection: NWConnection, maxHeaderBytes: Int) {
+  init(_ connection: NWConnection, maxHeaderBytes: Int, maxBodyBytes: Int) {
     self.nw = connection
-    self.state = Mutex(State(parser: HTTPParser(maxHeaderBytes: maxHeaderBytes)))
+    self.state = Mutex(State(parser: HTTPParser(maxHeaderBytes: maxHeaderBytes, maxBodyBytes: maxBodyBytes)))
   }
 }
 
@@ -624,7 +668,8 @@ extension MockServer {
 
 extension MockServer {
   private func accept(_ nw: NWConnection) {
-    let connection = MockConnection(nw, maxHeaderBytes: configuration.maxHeaderBytes)
+    let connection = MockConnection(
+      nw, maxHeaderBytes: configuration.maxHeaderBytes, maxBodyBytes: configuration.maxBodyBytes)
     let accepted = state.withLock { s -> Bool in
       guard !s.stopped, s.listener != nil else { return false }
       s.connections[connection.id] = connection
@@ -701,12 +746,16 @@ extension MockServer {
 
   private func serve(_ request: HTTPRequest, on connection: MockConnection) {
     let route = MockRouter.match(request)
-    let (condition, ticks, selection) = state.withLock {
-      ($0.condition, $0.ticks, MockSelection(selections: $0.selections, overrides: $0.overrides))
+    let (condition, ticks, selection, push) = state.withLock {
+      ($0.condition, $0.ticks, MockSelection(selections: $0.selections, overrides: $0.overrides), $0.push)
     }
     let reply = MockRouter.reply(
       to: request, route: route, condition: condition, fixtures: fixtures, playback: playback, ticks: ticks,
-      selection: selection)
+      selection: selection, push: push, pushHold: configuration.pushHold)
+    // A redeemed pairing models a fresh credential: the revoke switch turns off.
+    if case .success(.pairingRedeem) = route, reply.status == 201 {
+      state.withLock { $0.push.revoked = false }
+    }
     record(request, route: route, status: reply.status)
 
     switch reply {
@@ -728,6 +777,13 @@ extension MockServer {
       for block in prelude { data.append(SSEPlayback.chunk(block)) }
       write(data, to: connection)
       if !registered { end(connection) }
+    case .hold(let duration):
+      // Send nothing and read nothing more; close after `duration` unless the connection is already gone.
+      connection.state.withLock { $0.closing = true }
+      queue.asyncAfter(deadline: .now() + duration.intervalSeconds) { [weak self] in
+        guard let self, self.state.withLock({ $0.connections[connection.id] != nil }) else { return }
+        self.close(connection)
+      }
     }
   }
 

@@ -1,16 +1,19 @@
 import Foundation
 
-/// HTTP/1.1 request-head parser. GET-only server, so request bodies are refused rather than parsed.
+/// HTTP/1.1 request parser. A body is read when `Content-Length` declares one (up to `maxBodyBytes`); chunked
+/// `Transfer-Encoding` is refused.
 ///
-/// Incremental: bytes are appended as they arrive and `next()` yields complete heads in order (pipelining is served
-/// strictly in order by the caller). The head ends at the first blank line; a bare `\n\n` is accepted as well as
+/// Incremental: bytes are appended as they arrive and `next()` yields complete requests in order (pipelining is
+/// served strictly in order by the caller). The head ends at the first blank line; a bare `\n\n` is accepted as well as
 /// `\r\n\r\n`, for hand-typed `nc` sessions.
 struct HTTPParser: Sendable {
   private let maxHeaderBytes: Int
+  private let maxBodyBytes: Int
   private var buffer: [UInt8] = []
 
-  init(maxHeaderBytes: Int) {
+  init(maxHeaderBytes: Int, maxBodyBytes: Int = 8_192) {
     self.maxHeaderBytes = maxHeaderBytes
+    self.maxBodyBytes = maxBodyBytes
   }
 
   /// Appends bytes received from the connection.
@@ -18,8 +21,8 @@ struct HTTPParser: Sendable {
     buffer.append(contentsOf: data)
   }
 
-  /// The next complete request head, or `nil` if more bytes are needed.
-  /// - Throws: `HTTPParseError`; the connection answers with `400` / `431` and closes.
+  /// The next complete request (head and body), or `nil` if more bytes are needed.
+  /// - Throws: `HTTPParseError`; the connection answers with `400` / `413` / `431` and closes.
   mutating func next() throws(HTTPParseError) -> HTTPRequest? {
     // Leading empty lines before a request line are ignored (RFC 9112 §2.2).
     let leading = buffer.prefix(while: { $0 == Self.cr || $0 == Self.lf }).count
@@ -31,9 +34,13 @@ struct HTTPParser: Sendable {
       return nil
     }
     guard end <= maxHeaderBytes else { throw .headerTooLarge }
-    let head = Array(buffer[..<end])
-    buffer.removeFirst(end)
-    return try Self.parseHead(head)
+    let (request, length) = try Self.parseHead(Array(buffer[..<end]))
+    guard length <= maxBodyBytes else { throw .bodyTooLarge }
+    guard buffer.count >= end + length else { return nil }
+    let body = Data(buffer[end..<(end + length)])
+    buffer.removeFirst(end + length)
+    return HTTPRequest(
+      method: request.method, target: request.target, version: request.version, headers: request.headers, body: body)
   }
 
   private static let cr: UInt8 = 0x0D
@@ -52,7 +59,8 @@ struct HTTPParser: Sendable {
     return nil
   }
 
-  private static func parseHead(_ head: [UInt8]) throws(HTTPParseError) -> HTTPRequest {
+  /// The request without its body, and the declared body length.
+  private static func parseHead(_ head: [UInt8]) throws(HTTPParseError) -> (HTTPRequest, Int) {
     // Decoding with replacement never fails; a non-UTF-8 byte cannot form a valid token, so it is refused below.
     let text = String(decoding: head, as: UTF8.self)
     // "\r\n" is a single Character, so split on either form of line break.
@@ -87,11 +95,17 @@ struct HTTPParser: Sendable {
     let headers = HTTPHeaders(fields.map { (name: $0.name, value: $0.value) })
 
     if !headers.values("transfer-encoding").isEmpty { throw .bodyNotSupported }
+    var length: Int?
     for value in headers.values("content-length") {
-      guard let length = Int(value), length >= 0 else { throw .malformedHeader }
-      if length > 0 { throw .bodyNotSupported }
+      guard !value.isEmpty, value.allSatisfy(\.isASCII), let parsed = Int(value), parsed >= 0 else {
+        throw .malformedHeader
+      }
+      if let length, length != parsed { throw .malformedHeader }
+      length = parsed
     }
-    return HTTPRequest(method: String(parts[0]), target: String(parts[1]), version: version, headers: headers)
+    let request = HTTPRequest(
+      method: String(parts[0]), target: String(parts[1]), version: version, headers: headers, body: Data())
+    return (request, length ?? 0)
   }
 
   /// RFC 9110 `tchar`.
@@ -110,6 +124,16 @@ struct HTTPRequest: Sendable, Equatable {
   let target: String
   let version: HTTPVersion
   let headers: HTTPHeaders
+  /// Exactly `Content-Length` bytes; empty when none was declared (every GET).
+  let body: Data
+
+  init(method: String, target: String, version: HTTPVersion, headers: HTTPHeaders, body: Data = Data()) {
+    self.method = method
+    self.target = target
+    self.version = version
+    self.headers = headers
+    self.body = body
+  }
 
   /// `target` before `?`, still encoded.
   var rawPath: Substring {
@@ -177,11 +201,19 @@ enum HTTPParseError: Error, Sendable, Equatable {
   case malformedHeader
   /// The head exceeds `maxHeaderBytes` without a blank line.
   case headerTooLarge
-  /// `Content-Length` > 0 or any `Transfer-Encoding`.
+  /// Any `Transfer-Encoding` (only `Content-Length` bodies are read).
   case bodyNotSupported
+  /// `Content-Length` larger than `maxBodyBytes`.
+  case bodyTooLarge
 
   /// The status the connection answers with before closing.
-  var status: Int { self == .headerTooLarge ? 431 : 400 }
+  var status: Int {
+    switch self {
+    case .headerTooLarge: 431
+    case .bodyTooLarge: 413
+    default: 400
+    }
+  }
 }
 
 /// A complete non-stream response.
@@ -197,11 +229,11 @@ struct HTTPResponse: Sendable, Equatable {
     headers.first { $0.0.lowercased() == name.lowercased() }?.1
   }
 
-  /// Status line + headers + `Content-Length` (omitted for 304) + `Connection` + CRLF + body.
+  /// Status line + headers + `Content-Length` (omitted for 204 and 304) + `Connection` + CRLF + body.
   func serialized(keepAlive: Bool) -> Data {
     var head = "HTTP/1.1 \(status) \(reasonPhrase(status))\r\n"
     for (name, value) in headers { head += "\(name): \(value)\r\n" }
-    if status != 304 { head += "Content-Length: \(body.count)\r\n" }
+    if status != 304, status != 204 { head += "Content-Length: \(body.count)\r\n" }
     head += "Connection: \(keepAlive ? "keep-alive" : "close")\r\n\r\n"
     var data = Data(head.utf8)
     data.append(body)
@@ -218,10 +250,17 @@ struct HTTPResponse: Sendable, Equatable {
 func reasonPhrase(_ status: Int) -> String {
   switch status {
   case 200: "OK"
+  case 201: "Created"
+  case 204: "No Content"
   case 304: "Not Modified"
   case 400: "Bad Request"
+  case 401: "Unauthorized"
+  case 403: "Forbidden"
   case 404: "Not Found"
   case 405: "Method Not Allowed"
+  case 409: "Conflict"
+  case 413: "Content Too Large"
+  case 429: "Too Many Requests"
   case 431: "Request Header Fields Too Large"
   case 500: "Internal Server Error"
   case 503: "Service Unavailable"

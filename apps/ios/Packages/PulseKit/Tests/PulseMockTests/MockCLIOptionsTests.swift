@@ -148,7 +148,8 @@ struct MockCLIOptionsTests {
       + "history-target:host.cpu.utilization=error-history-overloaded")
     #expect(MockCLIError.unknownOperation("bogus").description
       == "unknown operation 'bogus'; expected one of: overview, alerts, estate, timeline, "
-      + "history-estate[:<queryId>], history-target[:<queryId>], history-alerts, history-checks")
+      + "history-estate[:<queryId>], history-target[:<queryId>], history-alerts, history-checks, "
+      + "pairing-redeem, device-register, device-remove")
     #expect(MockCLIOptions.usage.contains("--scenario"))
   }
 

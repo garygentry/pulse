@@ -93,14 +93,23 @@ struct HTTPParserTests {
     #expect(HTTPParseError.headerTooLarge.status == 431)
   }
 
-  @Test("A request body is refused")
+  @Test("Transfer-Encoding is refused; a Content-Length body is read; an oversize length is bodyTooLarge")
   func bodyNotSupported() throws {
-    #expect(throws: HTTPParseError.bodyNotSupported) { try parse("GET / HTTP/1.1\r\nContent-Length: 5\r\n\r\n") }
     #expect(throws: HTTPParseError.bodyNotSupported) {
       try parse("GET / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n")
     }
-    #expect(try parse("GET / HTTP/1.1\r\nContent-Length: 0\r\n\r\n") != nil)
     #expect(HTTPParseError.bodyNotSupported.status == 400)
+    #expect(try parse("GET / HTTP/1.1\r\nContent-Length: 0\r\n\r\n")?.body == Data())
+    #expect(try parse("GET / HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello")?.body == Data("hello".utf8))
+    #expect(try parse("GET / HTTP/1.1\r\nContent-Length: 5\r\n\r\nhel") == nil)
+    var parser = HTTPParser(maxHeaderBytes: 16_384, maxBodyBytes: 4)
+    parser.append(Data("PUT / HTTP/1.1\r\nContent-Length: 5\r\n\r\n".utf8))
+    #expect(throws: HTTPParseError.bodyTooLarge) { try parser.next() }
+    #expect(HTTPParseError.bodyTooLarge.status == 413)
+    #expect(throws: HTTPParseError.malformedHeader) {
+      try parse("PUT / HTTP/1.1\r\nContent-Length: 2\r\nContent-Length: 3\r\n\r\nabc")
+    }
+    #expect(throws: HTTPParseError.malformedHeader) { try parse("PUT / HTTP/1.1\r\nContent-Length: x\r\n\r\n") }
   }
 
   @Test("A bad request line or version is refused", arguments: [

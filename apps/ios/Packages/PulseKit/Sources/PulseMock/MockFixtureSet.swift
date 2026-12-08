@@ -34,6 +34,48 @@ struct MockFixtureSet: Sendable {
   /// The `session` member of the client-too-old handshake fixture with `contract.major` raised past the app's.
   let clientTooOldSession: Data
   let transcript: Data
+  /// The bodies the three push routes serve.
+  let push: PushFixtures
+
+  /// Push fixtures, loaded and synthesized at start; never read from disk at request time.
+  struct PushFixtures: Sendable {
+    /// `push-pairing/redeemed`, 201.
+    let redeemed: Body
+    /// `push-device/registered`, 200. Re-parsed per request to echo the request's preferences and environment.
+    let registered: Body
+    /// `push-device/unauthorized`, 401. Served by the revoke switch and the Authorization checks.
+    let unauthorized: Body
+    /// The 400 `invalid-request` error per push operation (`deviceRemove` uses the PUT one).
+    let invalidRequest: [MockOperation: Body]
+    /// `errors/internal-error` with status 500.
+    let internalError: Body
+    /// The synthesized 405 `METHOD_NOT_ALLOWED` envelope.
+    let methodNotAllowed: Body
+    /// The typical session with the push-capability fixture's `contract` member, serialised with sorted keys.
+    let pushCapableSession: Data
+    /// The credential the `redeemed` fixture issues.
+    let issuedCredential: String?
+
+    /// The synthesized 405 body. The contract fixes only the code and status; the message is never shown to users.
+    static let methodNotAllowedBody = Data(
+      #"{"code":"METHOD_NOT_ALLOWED","message":"Push notifications are not configured on this server."}"#.utf8)
+
+    /// The stored body for a synthesized selection. `timeout` stores an empty 0-status marker (the router holds
+    /// instead of serving it); `registered-unknown-environment` stores the registered fixture with the unknown
+    /// environment, and its preferences are echoed per request.
+    func synthesized(_ scenario: PushScenario, for operation: MockOperation) -> Body {
+      switch scenario {
+      case .pushNotConfigured: methodNotAllowed
+      case .deviceRemoved: Body(status: 204, data: Data())
+      case .timeout: Body(status: 0, data: Data())
+      case .serverError: internalError
+      case .registeredUnknownEnvironment:
+        Body(status: registered.status, data: PushRouter.echo(
+          request: Data(), over: registered.data, echoEnvironment: false,
+          environment: PushScenario.unknownEnvironment))
+      }
+    }
+  }
 
   static func load(from catalog: FixtureCatalog, transcriptScenario: String) throws(FixtureCatalogError)
     -> MockFixtureSet
@@ -76,7 +118,7 @@ struct MockFixtureSet: Sendable {
     }
     func serialise(_ object: [String: Any]) throws(FixtureCatalogError) -> Data {
       do { return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]) }
-      catch { throw .indexUndecodable(reason: "a handshake session could not be re-serialised") }
+      catch { throw .indexUndecodable(reason: "a session object could not be re-serialised") }
     }
 
     var clientTooOld = try session(of: "client-too-old")
@@ -85,6 +127,37 @@ struct MockFixtureSet: Sendable {
     }
     contract["major"] = ContractRequirement.current.major + 1
     clientTooOld["contract"] = contract
+
+    func object(_ data: Data, _ name: String) throws(FixtureCatalogError) -> [String: Any] {
+      guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+        throw .indexUndecodable(reason: "fixture '\(name)' is not a JSON object")
+      }
+      return object
+    }
+    let typicalSession = try body(.session, .response, "typical")
+    var pushSession = try object(typicalSession.data, "session/typical")
+    let capable = try object(try body(.session, .response, "push-capability").data, "session/push-capability")
+    guard let pushContract = capable["contract"] as? [String: Any] else {
+      throw .indexUndecodable(reason: "session fixture 'push-capability' has no contract")
+    }
+    pushSession["contract"] = pushContract
+    let redeemed = try body(.pairingRedeem, .response, "redeemed")
+    let internalError = try body(.anyAPI, .error, "internal-error")
+    let putInvalid = try body(.deviceRegister, .error, "invalid-request")
+    let push = PushFixtures(
+      redeemed: redeemed,
+      registered: try body(.deviceRegister, .response, "registered"),
+      unauthorized: try body(.deviceRegister, .error, "unauthorized"),
+      invalidRequest: [
+        .pairingRedeem: try body(.pairingRedeem, .error, "invalid-request"),
+        .deviceRegister: putInvalid,
+        .deviceRemove: putInvalid,
+      ],
+      internalError: Body(status: 500, data: internalError.data),
+      methodNotAllowed: Body(status: 405, data: PushFixtures.methodNotAllowedBody),
+      pushCapableSession: try serialise(pushSession),
+      issuedCredential: try object(redeemed.data, "push-pairing/redeemed")["credential"] as? String
+    )
 
     return MockFixtureSet(
       typical: try table(readOperations, .response, "typical"),
@@ -95,7 +168,8 @@ struct MockFixtureSet: Sendable {
       apiNotFound: try body(.anyAPI, .error, "api-not-found"),
       serverTooOldSession: try serialise(try session(of: "server-too-old-absent")),
       clientTooOldSession: try serialise(clientTooOld),
-      transcript: try catalog.data(for: try entry(ContractOperation.events.rawValue, .stream, transcriptScenario))
+      transcript: try catalog.data(for: try entry(ContractOperation.events.rawValue, .stream, transcriptScenario)),
+      push: push
     )
   }
 }

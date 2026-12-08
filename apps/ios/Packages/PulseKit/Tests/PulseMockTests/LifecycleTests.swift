@@ -167,7 +167,7 @@ struct LifecycleTests {
     #expect(try await large.readResponse().status == 431)
     #expect(await large.waitForClose())
     let body = try await RawHTTPClient.connect(port: server.port)
-    body.send("GET /api/session HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello")
+    body.send("GET /api/session HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n")
     #expect(try await body.readResponse().status == 400)
     #expect(await body.waitForClose())
     await server.stop()

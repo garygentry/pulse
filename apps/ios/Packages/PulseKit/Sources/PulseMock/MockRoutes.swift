@@ -9,6 +9,12 @@ enum MockRoute: Sendable, Equatable {
   case alertHistory(range: String?)
   case checkHistory(endpoint: String, range: String?)
   case events
+  /// `POST /api/push/pairings/redeem`.
+  case pairingRedeem
+  /// `PUT /api/push/device`.
+  case deviceRegister
+  /// `DELETE /api/push/device`.
+  case deviceRemove
 
   /// The `ContractOperation` whose fixtures this route serves.
   var operation: ContractOperation {
@@ -23,6 +29,17 @@ enum MockRoute: Sendable, Equatable {
     case .alertHistory: .alertHistory
     case .checkHistory: .checkHistory
     case .events: .events
+    case .pairingRedeem: .pairingRedeem
+    case .deviceRegister: .deviceRegister
+    case .deviceRemove: .deviceRemove
+    }
+  }
+
+  /// Whether this is one of the three push routes (answered by `PushRouter`).
+  var isPush: Bool {
+    switch self {
+    case .pairingRedeem, .deviceRegister, .deviceRemove: true
+    default: false
     }
   }
 
@@ -54,12 +71,16 @@ enum RouteRejection: Error, Sendable, Equatable {
   case invalidQuery(ContractOperation)
   /// → 404 `<group>/error-query-not-found`.
   case unknownQueryID(ContractOperation)
+  /// A push path with a method it does not serve → 405 `METHOD_NOT_ALLOWED` envelope with `Allow: <allow>`.
+  /// `operation` is `nil` for the device path (POST or GET on `/api/push/device` names no single operation).
+  case pushMethodNotAllowed(allow: String, operation: ContractOperation?)
 
   /// The operation the request was addressed to, or `nil` for an unrouted path.
   var operation: ContractOperation? {
     switch self {
     case .unknownPath: nil
     case .invalidParameter(let op), .invalidQuery(let op), .unknownQueryID(let op): op
+    case .pushMethodNotAllowed(_, let op): op
     }
   }
 }
@@ -68,12 +89,16 @@ enum MockReply: Sendable {
   case response(HTTPResponse)
   /// Start an SSE stream: headers, then these prelude chunks. `heartbeats` is false under `.silent`.
   case stream(prelude: [Data], heartbeats: Bool)
+  /// Send nothing. Close the connection after `duration`, or earlier if the client closes it. Recorded with status 0
+  /// ("no response").
+  case hold(Duration)
 
-  /// The status recorded for the request (`200` for a stream).
+  /// The status recorded for the request (`200` for a stream, `0` for a hold).
   var status: Int {
     switch self {
     case .response(let response): response.status
     case .stream: 200
+    case .hold: 0
     }
   }
 }
@@ -106,6 +131,16 @@ enum MockRouter {
       case "timeline": return .success(.timeline)
       case "events": return .success(.events)
       default: return .failure(.unknownPath)
+      }
+    case 3 where rest[0] == "push" && rest[1] == "pairings" && rest[2] == "redeem":
+      return request.method == "POST"
+        ? .success(.pairingRedeem)
+        : .failure(.pushMethodNotAllowed(allow: "POST", operation: .pairingRedeem))
+    case 2 where rest[0] == "push" && rest[1] == "device":
+      switch request.method {
+      case "PUT": return .success(.deviceRegister)
+      case "DELETE": return .success(.deviceRemove)
+      default: return .failure(.pushMethodNotAllowed(allow: "PUT, DELETE", operation: nil))
       }
     case 2 where rest[0] == "history" && rest[1] == "alerts":
       return historyRange(request, .alertHistory).map { .alertHistory(range: $0) }
@@ -169,9 +204,17 @@ enum MockRouter {
     fixtures: MockFixtureSet,
     playback: SSEPlayback,
     ticks: TickState,
-    selection: MockSelection = .none
+    selection: MockSelection = .none,
+    push: PushSwitches = PushSwitches(capability: false, revoked: false),
+    pushHold: Duration = MockServer.Configuration.defaultPushHold
   ) -> MockReply {
-    guard request.method == "GET" else {
+    // Push paths dispatch on method in `match`; every other path keeps the GET-only answer.
+    let isPushPath: Bool = switch route {
+      case .success(let matched): matched.isPush
+      case .failure(.pushMethodNotAllowed): true
+      default: false
+    }
+    guard isPushPath || request.method == "GET" else {
       return .response(HTTPResponse(status: 405, headers: [("Allow", "GET")], body: Data()))
     }
     let condition = condition.effective
@@ -180,6 +223,10 @@ enum MockRouter {
         status: 200,
         headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
         body: nonPulseBody))
+    }
+    if isPushPath {
+      return PushRouter.reply(
+        to: request, route: route, push: push, fixtures: fixtures, selection: selection, hold: pushHold)
     }
 
     let matched: MockRoute
@@ -190,6 +237,8 @@ enum MockRouter {
       return error(fixtures.invalidRequest[op] ?? fixtures.apiNotFound)
     case .failure(.unknownQueryID(let op)):
       return error(fixtures.queryNotFound[op] ?? fixtures.apiNotFound)
+    case .failure(.pushMethodNotAllowed):
+      return error(fixtures.push.methodNotAllowed)
     }
 
     let route = matched
