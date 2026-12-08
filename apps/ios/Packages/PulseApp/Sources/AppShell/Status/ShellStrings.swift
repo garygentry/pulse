@@ -517,4 +517,19 @@ extension ShellStrings {
                             bundle: AppShellResources.strings,
                             comment: "Secondary text of a server row. The argument is a relative time, e.g. \"5 minutes ago\".")
   }
+  static var noticeDismiss: LocalizedStringResource {
+    LocalizedStringResource("notice.dismiss", defaultValue: "Dismiss",
+                            bundle: AppShellResources.strings,
+                            comment: "VoiceOver label of the button that closes an in-app notice.")
+  }
+  static var noticeDismissHint: LocalizedStringResource {
+    LocalizedStringResource("notice.dismiss.hint", defaultValue: "Removes this message",
+                            bundle: AppShellResources.strings,
+                            comment: "VoiceOver hint on a notice's Dismiss button.")
+  }
+  static func noticeAnnouncement(title: String, message: String) -> LocalizedStringResource {
+    LocalizedStringResource("notice.announcement %@ %@", defaultValue: "\(title). \(message)",
+                            bundle: AppShellResources.strings,
+                            comment: "Spoken when an in-app notice appears. 1: the notice title. 2: its message.")
+  }
 }

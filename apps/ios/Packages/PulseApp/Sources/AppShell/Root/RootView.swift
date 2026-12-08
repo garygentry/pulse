@@ -12,6 +12,8 @@ public struct RootView<Onboarding: View>: View {
   @Environment(ConnectionStore.self) private var store
   @Environment(Router.self) private var router
   @Environment(\.sectionRegistry) private var sections
+  /// Optional, so hosts and previews without a notice center keep working; a missing center shows no banner.
+  @Environment(NoticeCenter.self) private var notices: NoticeCenter?
   private let onboarding: @MainActor () -> Onboarding
 
   /// - Parameter onboarding: the onboarding root, built by the app target. The only reachable UI when the saved
@@ -35,6 +37,11 @@ public struct RootView<Onboarding: View>: View {
     .onChange(of: readiness, initial: true) { _, value in router.setReadiness(value) }
     .onChange(of: store.active?.id, initial: true) { _, id in router.noteActiveServer(id) }
     .modifier(RouterPresentation(router: router))
+    // After RouterPresentation, so the switch banner sits below the notice. An inset (not an overlay) keeps a
+    // persistent notice from covering navigation bars.
+    .safeAreaInset(edge: .top, spacing: 0) {
+      if let notices { NoticeHost(center: notices) }
+    }
   }
 }
 

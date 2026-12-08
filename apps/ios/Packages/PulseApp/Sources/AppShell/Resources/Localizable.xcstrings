@@ -541,6 +541,42 @@
         }
       }
     },
+    "notice.announcement %@ %@" : {
+      "comment" : "Spoken when an in-app notice appears. 1: the notice title. 2: its message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. %2$@"
+          }
+        }
+      }
+    },
+    "notice.dismiss" : {
+      "comment" : "VoiceOver label of the button that closes an in-app notice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
+    "notice.dismiss.hint" : {
+      "comment" : "VoiceOver hint on a notice's Dismiss button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes this message"
+          }
+        }
+      }
+    },
     "placeholder.alerts" : {
       "comment" : "Placeholder message of the Alerts section.",
       "extractionState" : "manual",
