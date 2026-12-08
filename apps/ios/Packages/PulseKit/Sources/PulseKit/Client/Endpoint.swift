@@ -16,6 +16,12 @@ public enum ContractOperation: String, CaseIterable, Sendable {
   case anyAPI = "GET /api/*"
   case handshake = "handshake"
   case connectLink = "connect-link"
+  /// Redeem a pairing token (contract 1.1).
+  case pairingRedeem = "POST /api/push/pairings/redeem"
+  /// Register or refresh this device.
+  case deviceRegister = "PUT /api/push/device"
+  /// Remove this device.
+  case deviceRemove = "DELETE /api/push/device"
 }
 
 /// The HTTP methods this feature uses. Only reads exist today.

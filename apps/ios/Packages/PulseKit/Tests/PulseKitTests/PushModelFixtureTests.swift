@@ -1,9 +1,10 @@
 import Foundation
 import Testing
 @testable import PulseKit
+import PulseMock
 
-/// Push model unit cases. Contract-fixture suites over the push groups are added alongside the push operations.
-@Suite("Push request validation")
+/// Push models against the contract fixtures (through `contract/index.json`), plus request-validation unit cases.
+@Suite("Push models and request validation")
 struct PushModelFixtureTests {
   static let token = String(repeating: "A", count: 22)
 
@@ -137,5 +138,95 @@ struct PushModelFixtureTests {
     #expect(PairingRedemption(validating: try response(good, "dev_AAAAAAAAAAA")) != nil)
     #expect(PairingRedemption(validating: try response(good + "A", "dev_AAAAAAAAAAA")) == nil)
     #expect(PairingRedemption(validating: try response(good, "dev_AAA")) == nil)
+  }
+
+  // MARK: Contract fixtures
+
+  static func entries(_ group: String) throws -> [FixtureEntry] {
+    try FixtureCatalog.entries().filter { $0.group == group }
+  }
+
+  @Test("Every push fixture group is present and non-empty", .tags(.fixtures),
+        arguments: ["push-pairing", "push-device", "push-payload"])
+  func groupPresent(_ group: String) throws {
+    let entries = try Self.entries(group)
+    #expect(!entries.isEmpty)
+    #expect(entries.allSatisfy { $0.operation == entries.first?.operation })
+  }
+
+  @Test("Each push-pairing fixture matches its expectation", .tags(.fixtures), arguments: try entries("push-pairing"))
+  func pairing(_ entry: FixtureEntry) throws {
+    #expect(entry.operation == ContractOperation.pairingRedeem.rawValue)
+    #expect(try FixtureDecoderRegistry.check(entry, in: try FixtureCatalog.locate()) == .verified)
+  }
+
+  @Test("Each push-device fixture matches its expectation", .tags(.fixtures), arguments: try entries("push-device"))
+  func device(_ entry: FixtureEntry) throws {
+    #expect(entry.operation == ContractOperation.deviceRegister.rawValue)
+    #expect(try FixtureDecoderRegistry.check(entry, in: try FixtureCatalog.locate()) == .verified)
+  }
+
+  @Test("Each push-payload fixture decodes", .tags(.fixtures), arguments: try entries("push-payload"))
+  func payload(_ entry: FixtureEntry) throws {
+    #expect(entry.kind == .known(.payload))
+    #expect(try FixtureDecoderRegistry.check(entry, in: try FixtureCatalog.locate()) == .verified)
+    let payload = try JSONDecoder().decode(PushPayload.self, from: try FixtureCatalog.locate().data(for: entry))
+    #expect(payload.pulse != nil)
+  }
+
+  @Test("unknown-enum-push-environment is a request fixture and is rejected client-side", .tags(.fixtures))
+  func unknownEnvironmentRequestRejected() throws {
+    let catalog = try FixtureCatalog.locate()
+    let entry = try catalog.entry(operation: ContractOperation.deviceRegister.rawValue, kind: .request,
+                                  scenario: "unknown-enum-push-environment")
+    #expect(entry.expect == .reject)
+    let object = try #require(try JSONSerialization.jsonObject(with: try catalog.data(for: entry)) as? [String: Any])
+    let environment = try #require(object["environment"] as? String)
+    #expect(PushEnvironment(rawValue: environment) == nil)
+    #expect(try FixtureDecoderRegistry.check(entry, in: catalog) == .verified)
+  }
+
+  @Test("A registration response with an unknown environment decodes as .unknown, not an error", .tags(.fixtures))
+  func unknownEnvironmentResponseTolerated() throws {
+    var object = try ClientTestSupport.object("fixtures/push-device/registered.json")
+    #expect(object["environment"] as? String == PushEnvironment.production.rawValue)
+    object["environment"] = "future-value"
+    let response = try JSONDecoder().decode(DeviceRegistrationResponse.self, from: try ClientTestSupport.serialise(object))
+    #expect(response.environment.known == nil)
+    #expect(response.environment.rawValue == "future-value")
+    #expect(PushLimits.isDeviceID(response.deviceId))
+  }
+
+  /// The payload group of each `unknown-enum-*` payload fixture and the type that must decode `.unknown`.
+  static let payloadUnknownGroups: [String: ObjectIdentifier] = [
+    "push-alert-status": ObjectIdentifier(PushAlertStatus.self), "push-category": ObjectIdentifier(PushCategory.self),
+    "push-interruption-level": ObjectIdentifier(PushInterruptionLevel.self),
+    "push-kind": ObjectIdentifier(PushKind.self), "push-severity": ObjectIdentifier(PushSeverity.self),
+    "push-target-screen": ObjectIdentifier(PushTargetScreen.self),
+  ]
+
+  @Test("The six payload unknown-enum fixtures each carry exactly one unknown value of their group", .tags(.fixtures))
+  func payloadUnknownEnums() throws {
+    let catalog = try FixtureCatalog.locate()
+    let entries = try Self.entries("push-payload").filter { $0.scenario.hasPrefix(UnknownEnumProbe.prefix) }
+    #expect(Set(entries.map { String($0.scenario.dropFirst(UnknownEnumProbe.prefix.count)) })
+              == Set(Self.payloadUnknownGroups.keys))
+    for entry in entries {
+      let group = String(entry.scenario.dropFirst(UnknownEnumProbe.prefix.count))
+      let payload = try JSONDecoder().decode(PushPayload.self, from: try catalog.data(for: entry))
+      var unknowns: [ObjectIdentifier] = []
+      Self.collectUnknown(payload, into: &unknowns)
+      #expect(unknowns == [Self.payloadUnknownGroups[group]].compactMap { $0 }, "\(entry)")
+      #expect(UnknownEnumProbe.groups[group] == Self.payloadUnknownGroups[group], "\(entry)")
+    }
+  }
+
+  /// Like `UnknownEnumProbe.collectUnknown`, but keeps every occurrence so a count can be asserted.
+  static func collectUnknown(_ value: Any, into found: inout [ObjectIdentifier]) {
+    if let probe = value as? any OpenEnumProbe {
+      if probe.probeIsUnknown { found.append(probe.probeKnownType) }
+      return
+    }
+    for child in Mirror(reflecting: value).children { collectUnknown(child.value, into: &found) }
   }
 }

@@ -40,6 +40,12 @@ enum UnknownEnumProbe {
     "history-severity": ObjectIdentifier(HistorySeverity.self),
     "bundle-error-kind": ObjectIdentifier(BundleErrorKind.self), "api-error-code": ObjectIdentifier(APIErrorCode.self),
     "auth-mode": ObjectIdentifier(AuthMode.self),
+    // Push payload groups. `push-environment` is absent on purpose: its only unknown-enum fixture is a request the
+    // client must reject, so the probe never sees it.
+    "push-alert-status": ObjectIdentifier(PushAlertStatus.self), "push-category": ObjectIdentifier(PushCategory.self),
+    "push-interruption-level": ObjectIdentifier(PushInterruptionLevel.self),
+    "push-kind": ObjectIdentifier(PushKind.self), "push-severity": ObjectIdentifier(PushSeverity.self),
+    "push-target-screen": ObjectIdentifier(PushTargetScreen.self),
   ]
 
   /// For `unknown-enum-*` scenarios of decoded kinds: at least one `.unknown` of the group's type was decoded.

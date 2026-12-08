@@ -46,13 +46,9 @@ enum FixtureCheckFailure: Error, Equatable, CustomStringConvertible {
 
 /// Dispatches each `contract/index.json` entry to the assertion for its kind and operation.
 enum FixtureDecoderRegistry {
-  /// Operations whose fixtures are deliberately not modelled in this client: exactly the push operations.
-  /// The notifications feature removes entries as it models them.
-  static let deferredOperations: Set<String> = [
-    "POST /api/push/pairings/redeem",
-    "PUT /api/push/device",
-    "push-payload",
-  ]
+  /// Operations whose fixtures are deliberately not modelled. Empty: every push key is modelled by
+  /// `PushFixtureCheck`. Kept so a future deferral stays visible and checked.
+  static let deferredOperations: Set<String> = []
 
   /// What a passing case did.
   enum Disposition: Equatable, Sendable { case verified, deferred }
@@ -78,6 +74,10 @@ enum FixtureDecoderRegistry {
   /// Runs the assertion for `entry`. Throws `FixtureCheckFailure` (or a `FixtureCatalogError` for a missing file).
   static func check(_ entry: FixtureEntry, in catalog: FixtureCatalog) throws -> Disposition {
     if deferredOperations.contains(entry.operation) { return .deferred }
+    if entry.group.hasPrefix(PushFixtureCheck.groupPrefix) {
+      try PushFixtureCheck.verify(entry, try catalog.data(for: entry))
+      return .verified
+    }
     guard let kind = entry.kind.known else { throw FixtureCheckFailure.unknownKind(entry.kind.rawValue) }
     let unmodelled = FixtureCheckFailure.unmodelledOperation(operation: entry.operation, kind: kind.rawValue)
 
@@ -123,7 +123,7 @@ enum FixtureDecoderRegistry {
       assertion = { data in try ConnectLinkCheck.verify(entry, data) }
 
     case .request, .payload:
-      throw unmodelled
+      throw unmodelled  // only the push groups carry these kinds, and they are dispatched above
     }
 
     // Only a modelled entry reaches the read.

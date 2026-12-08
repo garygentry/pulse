@@ -176,7 +176,7 @@ public struct FixtureEntry: Codable, Sendable, Hashable, CustomStringConvertible
   /// The fixture directory, e.g. `history-target`.
   public let group: String
   /// The operation key, e.g. `GET /api/overview`, `SSE /api/events`, `handshake`, `connect-link`, `GET /api/*`,
-  /// or a push key. Kept as `String` because the push keys have no `ContractOperation` case.
+  /// or a push key. Kept as `String` because `push-payload` is not an HTTP operation and has no `ContractOperation`.
   public let operation: String
   /// E.g. `typical`, `error-not-ready`, `stream-typical`.
   public let scenario: String
@@ -195,7 +195,7 @@ public struct FixtureEntry: Codable, Sendable, Hashable, CustomStringConvertible
   /// Rejecting connect-link fixtures (`not-https`, …) and rejecting request fixtures (an error code).
   public let rejection: String?
 
-  /// `ContractOperation(rawValue: operation)`; `nil` for push keys.
+  /// `ContractOperation(rawValue: operation)`; `nil` for `push-payload`.
   public var contractOperation: ContractOperation? { ContractOperation(rawValue: operation) }
   /// `"<group>/<scenario> (<kind>)"`, used as the parameterised test-case name.
   public var description: String { "\(group)/\(scenario) (\(kind.rawValue))" }

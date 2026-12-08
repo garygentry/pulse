@@ -21,10 +21,17 @@ struct FixtureRegistrySelfTests {
     #expect(throws: FixtureCheckFailure.unknownKind("hologram")) { try FixtureDecoderRegistry.check(e, in: try FixtureCatalog.locate()) }
   }
 
-  @Test("The deferral set is exactly the three push operations")
+  @Test("The deferral set is empty: every push operation is modelled")
   func deferralSetIsExact() {
-    #expect(FixtureDecoderRegistry.deferredOperations ==
-            ["POST /api/push/pairings/redeem", "PUT /api/push/device", "push-payload"])
+    #expect(FixtureDecoderRegistry.deferredOperations.isEmpty)
+  }
+
+  @Test("A push group with an unmodelled kind fails as unmodelled before its file is read")
+  func pushUnmodelledKindFails() throws {
+    let e = try Self.entry(#"{"path":"fixtures/missing/none.json","group":"push-device","operation":"PUT /api/push/device","scenario":"typical","kind":"event","status":null,"expect":"accept","webValidator":null}"#)
+    #expect(throws: FixtureCheckFailure.unmodelledOperation(operation: "PUT /api/push/device", kind: "event")) {
+      try PushFixtureCheck.verify(e, Data())
+    }
   }
 
   @Test("The stream oracle ignores an unterminated final block")
@@ -38,16 +45,6 @@ struct FixtureRegistrySelfTests {
     let e = try Self.entry(#"{"path":"fixtures/x/y.json","group":"x","operation":"GET /api/overview","scenario":"typical","kind":"\#(kind)","status":null,"expect":"accept","webValidator":null}"#)
     #expect(throws: FixtureCheckFailure.unmodelledOperation(operation: "GET /api/overview", kind: kind)) {
       try FixtureDecoderRegistry.check(e, in: try FixtureCatalog.locate())
-    }
-  }
-
-  @Test("Every kind of a push operation is deferred before its file is read")
-  func pushOperationsDeferAllKinds() throws {
-    for op in FixtureDecoderRegistry.deferredOperations {
-      for kind in FixtureKind.allCases {
-        let e = try Self.entry(#"{"path":"fixtures/missing/none.json","group":"x","operation":"\#(op)","scenario":"typical","kind":"\#(kind.rawValue)","status":null,"expect":"accept","webValidator":null}"#)
-        #expect(try FixtureDecoderRegistry.check(e, in: try FixtureCatalog.locate()) == .deferred)
-      }
     }
   }
 

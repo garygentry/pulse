@@ -9,7 +9,7 @@ struct FixtureIndexTests {
     let catalog = try FixtureCatalog.locate()
     let disposition = try FixtureDecoderRegistry.check(entry, in: catalog)
     if disposition == .deferred {
-      // Deferred is visible, never silent: the case passes only for the three push keys.
+      // Deferred is visible, never silent: the case passes only for an operation listed in deferredOperations.
       #expect(FixtureDecoderRegistry.deferredOperations.contains(entry.operation))
     }
   }
@@ -25,11 +25,20 @@ struct FixtureIndexCoverageTests {
     for entry in entries { #expect(try FixtureDecoderRegistry.check(entry, in: catalog) == .verified, "\(entry)") }
   }
 
-  @Test("The only deferred entries belong to push operations")
-  func onlyPushIsDeferred() throws {
+  @Test("Every entry has a ContractOperation case or is a known non-HTTP push key")
+  func everyEntryIsModelled() throws {
     let catalog = try FixtureCatalog.locate()
-    for entry in try catalog.entries() where !FixtureDecoderRegistry.deferredOperations.contains(entry.operation) {
-      #expect(entry.contractOperation != nil, "\(entry) has an operation with no ContractOperation case")
+    for entry in try catalog.entries() {
+      #expect(entry.contractOperation != nil || PushFixtureCheck.nonHTTPOperations.contains(entry.operation),
+              "\(entry) has an operation with no ContractOperation case")
     }
+  }
+
+  @Test("Every push fixture is verified, not deferred", arguments: ["push-pairing", "push-device", "push-payload"])
+  func pushIsVerified(_ group: String) throws {
+    let catalog = try FixtureCatalog.locate()
+    let entries = try catalog.entries().filter { $0.group == group }
+    #expect(!entries.isEmpty)
+    for entry in entries { #expect(try FixtureDecoderRegistry.check(entry, in: catalog) == .verified, "\(entry)") }
   }
 }

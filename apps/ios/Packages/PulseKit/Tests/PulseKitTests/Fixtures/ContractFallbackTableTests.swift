@@ -36,6 +36,10 @@ enum ContractFallbackTable {
     .of(Attribution.self, group: "attribution"),
     .of(IntervalState.self, group: "interval-state"),
     .of(HistorySeverity.self, group: "history-severity"),
+    .of(PushAlertStatus.self, group: "push-alert-status"),
+    .of(PushInterruptionLevel.self, group: "push-interruption-level"),
+    .of(PushSeverity.self, group: "push-severity"),
+    .of(PushTargetScreen.self, group: "push-target-screen"),
   ]
 }
 
@@ -110,7 +114,7 @@ struct ContractFallbackTableTests {
     }
   }
 
-  @Test("Every deferred push group still exists in CONTRACT.md")
+  @Test("Every deferred group still exists in CONTRACT.md")
   func deferredGroupsAreLive() throws {
     let groups = Set(try Self.doc().map(\.group))
     for g in Self.deferredGroups.subtracting(groups) {
@@ -118,18 +122,18 @@ struct ContractFallbackTableTests {
     }
   }
 
-  @Test("The table lists every ContractFallback conformance in Enums.swift", .tags(.sourceScan))
+  @Test("The table lists every ContractFallback conformance in the wire models", .tags(.sourceScan))
   func tableIsComplete() throws {
-    let text = try SourceTree.read("Packages/PulseKit/Sources/PulseKit/Models/Enums.swift")
-    #expect(text.matches(of: /:\s*String,\s*ContractFallback/).count == ContractFallbackTable.rows.count)
+    let files = ["Packages/PulseKit/Sources/PulseKit/Models/Enums.swift",
+                 "Packages/PulseKit/Sources/PulseKit/Push/PushModels.swift"]
+    var count = 0
+    for file in files { count += try SourceTree.read(file).matches(of: /:\s*String,\s*ContractFallback/).count }
+    #expect(count == ContractFallbackTable.rows.count)
   }
 
   /// Groups whose "treat as" text names a behaviour rather than a member; empty unless CONTRACT.md has one.
   static let nonMemberFallbacks: Set<String> = []
 
-  /// "Treat as" groups of the push payload, which this client does not model yet. The notifications feature removes
-  /// each one as it adds the conformance.
-  static let deferredGroups: Set<String> = [
-    "push-alert-status", "push-interruption-level", "push-severity", "push-target-screen",
-  ]
+  /// "Treat as" groups this client deliberately does not model. Empty: every push group has a conformance.
+  static let deferredGroups: Set<String> = []
 }
