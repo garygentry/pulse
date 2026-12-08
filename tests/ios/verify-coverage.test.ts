@@ -71,12 +71,14 @@ async function coverageSources(): Promise<string[]> {
 }
 
 describe("verify coverage sources", () => {
-  test("reports the four libraries over their own source trees", async () => {
+  test("reports the six libraries over their own source trees", async () => {
     expect(await coverageSources()).toEqual([
       "PulseKit:/Packages/PulseKit/Sources/PulseKit/",
       "ConnectionStore:/Packages/PulseApp/Sources/ConnectionStore/",
       "MonitoringCore:/Packages/PulseKit/Sources/MonitoringCore/",
       "Monitoring:/Packages/PulseApp/Sources/Monitoring/",
+      "NotificationsCore:/Packages/PulseKit/Sources/NotificationsCore/",
+      "Notifications:/Packages/PulseApp/Sources/Notifications/",
     ]);
   });
 

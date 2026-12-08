@@ -20,6 +20,8 @@
 		0A000000000000000000008A /* PulseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007A /* PulseKit */; };
 		0A000000000000000000008B /* Monitoring in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007B /* Monitoring */; };
 		0A000000000000000000008C /* MonitoringCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007C /* MonitoringCore */; };
+		0A00000000000000000000B8 /* Notifications in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000BA /* Notifications */; };
+		0A00000000000000000000B9 /* NotificationsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000BB /* NotificationsCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +99,8 @@
 				0A0000000000000000000086 /* DebugSupport in Frameworks */,
 				0A000000000000000000008B /* Monitoring in Frameworks */,
 				0A000000000000000000008C /* MonitoringCore in Frameworks */,
+				0A00000000000000000000B8 /* Notifications in Frameworks */,
+				0A00000000000000000000B9 /* NotificationsCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -183,6 +187,8 @@
 				0A0000000000000000000076 /* DebugSupport */,
 				0A000000000000000000007B /* Monitoring */,
 				0A000000000000000000007C /* MonitoringCore */,
+				0A00000000000000000000BA /* Notifications */,
+				0A00000000000000000000BB /* NotificationsCore */,
 			);
 			productName = Pulse;
 			productReference = 0A0000000000000000000020 /* Pulse.app */;
@@ -593,6 +599,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
 			productName = MonitoringCore;
+		};
+		0A00000000000000000000BA /* Notifications */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000061 /* XCLocalSwiftPackageReference "Packages/PulseApp" */;
+			productName = Notifications;
+		};
+		0A00000000000000000000BB /* NotificationsCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
+			productName = NotificationsCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

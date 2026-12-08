@@ -10,6 +10,7 @@ let package = Package(
     .library(name: "PulseMock", targets: ["PulseMock"]),
     .executable(name: "pulse-mock", targets: ["pulse-mock"]),
     .library(name: "PulseTestSupport", targets: ["PulseTestSupport"]),
+    .library(name: "NotificationsCore", targets: ["NotificationsCore"]),
   ],
   targets: [
     .target(
@@ -18,6 +19,11 @@ let package = Package(
     ),
     .target(
       name: "MonitoringCore",
+      dependencies: ["PulseKit"],
+      swiftSettings: [.swiftLanguageMode(.v6)]
+    ),
+    .target(
+      name: "NotificationsCore",
       dependencies: ["PulseKit"],
       swiftSettings: [.swiftLanguageMode(.v6)]
     ),
@@ -39,5 +45,8 @@ let package = Package(
     .testTarget(name: "MonitoringCoreTests",
                 dependencies: ["MonitoringCore", "PulseMock", "PulseTestSupport"],
                 resources: [.copy("Resources/web-monitoring-parity.json")]),
+    // PulseMock is test-only here: the tests read contract fixtures through FixtureCatalog.
+    .testTarget(name: "NotificationsCoreTests",
+                dependencies: ["NotificationsCore", "PulseMock", "PulseTestSupport"]),
   ]
 )

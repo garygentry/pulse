@@ -45,6 +45,13 @@
     },
     {
       "target" : {
+        "containerPath" : "container:Packages/PulseKit",
+        "identifier" : "NotificationsCoreTests",
+        "name" : "NotificationsCoreTests"
+      }
+    },
+    {
+      "target" : {
         "containerPath" : "container:Packages/PulseApp",
         "identifier" : "ConnectionStoreTests",
         "name" : "ConnectionStoreTests"
@@ -90,6 +97,13 @@
         "containerPath" : "container:Packages/PulseApp",
         "identifier" : "MonitoringTests",
         "name" : "MonitoringTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "NotificationsTests",
+        "name" : "NotificationsTests"
       }
     },
     {

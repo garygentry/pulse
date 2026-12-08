@@ -193,15 +193,17 @@ stage_build_for_testing() {
   fi
 }
 
-# Coverage is reported, never gated. Target: ≥ 85% line coverage for PulseKit, ConnectionStore, MonitoringCore and
-# Monitoring, measured over each library's own source tree; a library below that prints a warning and the stage still
-# passes.
+# Coverage is reported, never gated. Target: ≥ 85% line coverage for PulseKit, ConnectionStore, MonitoringCore,
+# Monitoring, NotificationsCore and Notifications, measured over each library's own source tree; a library below that
+# prints a warning and the stage still passes.
 COVERAGE_TARGET_PERCENT=85
 COVERAGE_SOURCES=(
   "PulseKit:/Packages/PulseKit/Sources/PulseKit/"
   "ConnectionStore:/Packages/PulseApp/Sources/ConnectionStore/"
   "MonitoringCore:/Packages/PulseKit/Sources/MonitoringCore/"
   "Monitoring:/Packages/PulseApp/Sources/Monitoring/"
+  "NotificationsCore:/Packages/PulseKit/Sources/NotificationsCore/"
+  "Notifications:/Packages/PulseApp/Sources/Notifications/"
 )
 coverage_report() {
   local report entry name dir result pct
