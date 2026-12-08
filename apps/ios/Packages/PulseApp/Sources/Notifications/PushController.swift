@@ -246,6 +246,8 @@ enum PushOperation: Sendable {
   case capabilityChanged(ServerID, hasPush: Bool)
   /// Applied synchronously: requests a `.tokenChanged` refresh.
   case tokenChanged(Data)
+  /// The operator confirmed turning push off.
+  case turnOff
 
   var logName: String {
     switch self {
@@ -255,6 +257,7 @@ enum PushOperation: Sendable {
     case .revoked: "revoked"
     case .capabilityChanged: "capabilityChanged"
     case .tokenChanged: "tokenChanged"
+    case .turnOff: "turnOff"
     }
   }
 }
@@ -404,6 +407,11 @@ extension PushController {
       PushLog.logger.info(
         "push.capability server=\(id.raw.uuidString, privacy: .public) hasPush=\(hasPush, privacy: .public)")
       guard await dispatch(.capabilityChanged(key, hasPush: hasPush), ticket: &ticket, op: op.logName) else {
+        return .dropped(.serverRemoved)
+      }
+      return .completed
+    case .turnOff:
+      guard await dispatch(.turnOffRequested, ticket: &ticket, op: op.logName) else {
         return .dropped(.serverRemoved)
       }
       return .completed
@@ -912,6 +920,67 @@ extension PushController {
     case .fresh: "fresh"
     case .repair: "repair"
     case .move: "move"
+    }
+  }
+}
+
+// MARK: - Turn off, removal and repair
+
+extension PushController {
+  /// The turn-off job body: `.turnOffRequested`, then the DELETE and the local release. Run inside a lane job.
+  func runTurnOff() async -> PushOperationResult { await run(.turnOff) }
+
+  /// Set by the coordinator around the turn-off job, so the view shows progress until it ends.
+  func markTurnOffPending(_ pending: Bool) { turnOffPending = pending }
+
+  /// The removal participant's work. Not a lane job: it fences the generation so any running job stops without
+  /// writing, makes one bounded DELETE, then releases the server locally. It makes no store mutation.
+  func prepareRemoval(of server: ServerID) async {
+    let key = PushServerKey(server)
+    guard machine.server == key else { return }
+    removing.insert(key)
+    machine.generation &+= 1
+    defer { removing.remove(key) }
+    let saved = store.server(server)
+    removalNickname[key] = saved?.nickname
+    var succeeded = false
+    do {
+      if let credential = try pairingStore.credential(for: server) {
+        if let saved {
+          let client = store.makeClient(for: saved.baseURL)
+          let result = await Deadline.run(Timing.removalCleanup - .seconds(1), clock: platform.clock) {
+            do throws(PulseError) {
+              try await client.deleteDevice(credential: credential)
+              return RegistrationOutcome.ok
+            } catch {
+              return RefusalMapping.registrationOutcome(error)
+            }
+          }
+          succeeded = result.map(RefusalMapping.unregisterSucceeded) ?? false
+          logUnregister(server, cause: "removal", outcome: result?.logName ?? "timeout")
+        }
+      } else {
+        succeeded = true
+      }
+    } catch {
+      PushLog.storeFault("credential.read", error)
+      logUnregister(server, cause: "removal", outcome: "storage")
+    }
+    var ticket = Ticket(generation: machine.generation)
+    await dispatch(.removalPrepared(key, unregisterSucceeded: succeeded), ticket: &ticket, op: "prepareRemoval")
+  }
+
+  /// The push server vanished from the list without removal participants running: ends push locally, no network.
+  func finishVanished(_ key: PushServerKey) async {
+    guard machine.server == key else { return }
+    var ticket = Ticket(generation: machine.generation)
+    await dispatch(.removalPrepared(key, unregisterSucceeded: true), ticket: &ticket, op: "finishVanished")
+  }
+
+  /// Retries deleting the attachments of every server whose earlier delete failed; successes are forgotten.
+  func retryUndeleted() {
+    for key in undeleted where pairingStore.deleteAll(for: ServerID(key)) == 0 {
+      undeleted.remove(key)
     }
   }
 }

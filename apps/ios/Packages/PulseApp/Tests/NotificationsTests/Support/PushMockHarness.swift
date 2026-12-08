@@ -160,6 +160,17 @@ final class ForwardingSink: APNsTokenSink {
   func didFailAPNs(_ error: any Error) { controller.tokenWaiter.deliver(nil) }
 }
 
+/// Polls `condition` on the main actor for up to `seconds` of real time (network-bound waits).
+@MainActor
+func mainWithin(seconds: Double = 5, _ condition: () -> Bool) async -> Bool {
+  let deadline = ContinuousClock.now + .milliseconds(Int(seconds * 1000))
+  while ContinuousClock.now < deadline {
+    if condition() { return true }
+    try? await Task.sleep(for: .milliseconds(10))
+  }
+  return condition()
+}
+
 /// A registrar that never answers.
 struct SilentRegistrar: RemoteRegistrar {
   @MainActor func register() {}
@@ -180,16 +191,26 @@ extension PushController {
 final class FailableSecureStore: SecureStore {
   let inner: InMemorySecureStore
   private let failing = Mutex<Set<String>>([])
+  private let failingReads = Mutex<Set<String>>([])
+  private let written = Mutex<[String]>([])
 
   init(inner: InMemorySecureStore) { self.inner = inner }
 
   /// Every later write to an account ending with `suffix` fails.
   func failWrites(endingWith suffix: String) { failing.withLock { _ = $0.insert(suffix) } }
+  /// Every later read of an account ending with `suffix` fails.
+  func failReads(endingWith suffix: String) { failingReads.withLock { _ = $0.insert(suffix) } }
+  /// How many successful writes went to accounts ending with `suffix`.
+  func writeCount(endingWith suffix: String) -> Int { written.withLock { $0.filter { $0.hasSuffix(suffix) }.count } }
 
-  func read(account: String) throws(StoreError) -> Data? { try inner.read(account: account) }
+  func read(account: String) throws(StoreError) -> Data? {
+    if failingReads.withLock({ s in s.contains { account.hasSuffix($0) } }) { throw .keychain(-25308) }
+    return try inner.read(account: account)
+  }
   func write(_ data: Data, account: String) throws(StoreError) {
     if failing.withLock({ s in s.contains { account.hasSuffix($0) } }) { throw .keychain(-25299) }
     try inner.write(data, account: account)
+    written.withLock { $0.append(account) }
   }
   func delete(account: String) throws(StoreError) { try inner.delete(account: account) }
   func accounts(withPrefix prefix: String) throws(StoreError) -> [String] {

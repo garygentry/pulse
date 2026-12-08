@@ -76,5 +76,5 @@ extension RedeemOutcome {
 
 extension PushLog {
   /// `push.generation.drop op=<op>`: a lane job stopped because the push server changed underneath it.
-  static func drop(_ op: String) { logger.debug("push.generation.drop op=\(op, privacy: .public)") }
+  static func drop(_ op: String) { logger.info("push.generation.drop op=\(op, privacy: .public)") }
 }
