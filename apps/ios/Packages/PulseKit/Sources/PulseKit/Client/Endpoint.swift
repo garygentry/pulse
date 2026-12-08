@@ -24,13 +24,56 @@ public enum ContractOperation: String, CaseIterable, Sendable {
   case deviceRemove = "DELETE /api/push/device"
 }
 
-/// The HTTP methods this feature uses. Only reads exist today.
-enum HTTPMethod: String, Sendable { case get = "GET" }
+/// The HTTP methods PulseKit sends. Writes exist only for the three push operations.
+enum HTTPMethod: String, Sendable {
+  case get = "GET", post = "POST", put = "PUT", delete = "DELETE"
+}
 
-/// The media type a 2xx response must carry.
-enum ExpectedMediaType: String, Sendable {
-  case json = "application/json"
-  case eventStream = "text/event-stream"
+/// How row 6 of the Classifier treats a 401 or 403.
+enum AuthFailureProfile: Sendable, Equatable {
+  /// Every 401/403 is `.nonPulse(.unauthorized)`: an auth proxy in front of a read route. The default.
+  case nonPulse
+  /// A 401/403 carrying a parseable JSON `ErrorEnvelope` is a Pulse refusal, `.server(…)`. Push routes only.
+  case envelope
+}
+
+/// What a 2xx response must carry.
+enum ExpectedMediaType: Sendable, Equatable {
+  case json
+  case eventStream
+  /// No body: only a 204 succeeds (Classifier row 6b). `DELETE /api/push/device`.
+  case none
+
+  /// The media type a 2xx must have, compared after `Classifier.mediaType(of:)`. `nil` for `.none`.
+  var successMediaType: String? {
+    switch self {
+    case .json: "application/json"
+    case .eventStream: "text/event-stream"
+    case .none: nil
+    }
+  }
+
+  /// The `Accept` header value. `.none` asks for JSON, because its error bodies are JSON envelopes.
+  var accept: String {
+    switch self {
+    case .json, .none: "application/json"
+    case .eventStream: "text/event-stream"
+    }
+  }
+}
+
+/// The device credential, held for one request. `Equatable` so `Endpoint` stays `Equatable`; redacted in every
+/// textual form, so a failing test or a stray print never shows it.
+struct BearerAuthorization: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible,
+                            CustomReflectable {
+  /// The raw credential. Private.
+  private let credential: String
+  init(_ credential: DeviceCredential) { self.credential = credential.revealForAuthorization() }
+  /// `Bearer <credential>`, the contract's bearer credential form.
+  var headerValue: String { "Bearer " + credential }
+  var description: String { "Bearer <redacted>" }
+  var debugDescription: String { "Bearer <redacted>" }
+  var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
 }
 
 /// One path segment: a fixed literal, or a parameter value that is percent-encoded when the URL is built.
@@ -43,7 +86,7 @@ enum PathSegment: Sendable, Equatable {
 struct Endpoint: Sendable, Equatable {
   /// The contract operation key. Used for logging and `DecodingDiagnostics`.
   let operation: ContractOperation
-  /// Always `.get` in this feature.
+  /// `.get` for every read; `.post`/`.put`/`.delete` only for the three push factories.
   let method: HTTPMethod
   /// Path below the base URL, e.g. `[.literal("api"), .literal("history"), .literal("checks"), .parameter(name)]`.
   let path: [PathSegment]
@@ -58,6 +101,30 @@ struct Endpoint: Sendable, Equatable {
   /// Extra request headers (announcement on session; `Last-Event-ID` on events). Set with `setValue`, so each
   /// appears exactly once.
   let headers: [String: String]
+  /// The JSON request body, or `nil`. When present, `Content-Type: application/json` is sent. At most
+  /// `PushLimits.requestBodyBytes`; `PulseClient` checks this before sending.
+  let body: Data?
+  /// The device credential for `Authorization`, or `nil`. Never placed in `headers`.
+  let authorization: BearerAuthorization?
+  /// Row 6 behaviour. `.nonPulse` for every read.
+  let authFailure: AuthFailureProfile
+
+  /// Explicit memberwise init. The three push parameters default, so the read factories compile unchanged.
+  init(operation: ContractOperation, method: HTTPMethod, path: [PathSegment], query: [URLQueryItem],
+       conditionalView: ViewKind?, timeout: Duration, expects: ExpectedMediaType, headers: [String: String],
+       body: Data? = nil, authorization: BearerAuthorization? = nil, authFailure: AuthFailureProfile = .nonPulse) {
+    self.operation = operation
+    self.method = method
+    self.path = path
+    self.query = query
+    self.conditionalView = conditionalView
+    self.timeout = timeout
+    self.expects = expects
+    self.headers = headers
+    self.body = body
+    self.authorization = authorization
+    self.authFailure = authFailure
+  }
 }
 
 extension Endpoint {
@@ -121,6 +188,33 @@ extension Endpoint {
 }
 
 extension Endpoint {
+  private static let push: [PathSegment] = [.literal("api"), .literal("push")]
+
+  /// `POST /api/push/pairings/redeem`. Authorised by the token in the body; no `Authorization` header.
+  /// `authFailure: .envelope` so `403 PAIRING_REFUSED` is a `.server` refusal.
+  static func pairingRedeem(body: Data) -> Endpoint {
+    Endpoint(operation: .pairingRedeem, method: .post,
+             path: push + [.literal("pairings"), .literal("redeem")], query: [],
+             conditionalView: nil, timeout: Timing.pushWriteTimeout, expects: .json, headers: [:],
+             body: body, authorization: nil, authFailure: .envelope)
+  }
+
+  /// `PUT /api/push/device` with `Authorization: Bearer <credential>`.
+  static func deviceRegister(body: Data, credential: DeviceCredential) -> Endpoint {
+    Endpoint(operation: .deviceRegister, method: .put, path: push + [.literal("device")], query: [],
+             conditionalView: nil, timeout: Timing.pushWriteTimeout, expects: .json, headers: [:],
+             body: body, authorization: BearerAuthorization(credential), authFailure: .envelope)
+  }
+
+  /// `DELETE /api/push/device`, no body, 204 only.
+  static func deviceRemove(credential: DeviceCredential) -> Endpoint {
+    Endpoint(operation: .deviceRemove, method: .delete, path: push + [.literal("device")], query: [],
+             conditionalView: nil, timeout: Timing.pushWriteTimeout, expects: .none, headers: [:],
+             body: nil, authorization: BearerAuthorization(credential), authFailure: .envelope)
+  }
+}
+
+extension Endpoint {
   /// RFC 3986 unreserved characters, ASCII only. (`CharacterSet.alphanumerics` is not used: it includes non-ASCII
   /// letters.)
   static let unreserved = CharacterSet(
@@ -164,9 +258,15 @@ extension Endpoint {
     var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout.timeInterval)
     r.httpMethod = method.rawValue
     r.httpShouldHandleCookies = false
-    r.setValue(expects.rawValue, forHTTPHeaderField: "Accept")
+    r.setValue(expects.accept, forHTTPHeaderField: "Accept")
     for (name, value) in headers { r.setValue(value, forHTTPHeaderField: name) }
     if let ifNoneMatch, conditionalView != nil { r.setValue(ifNoneMatch, forHTTPHeaderField: "If-None-Match") }
+    if let body {
+      r.httpBody = body
+      r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    }
+    // Last, with setValue: exactly one Authorization header, whatever `headers` holds.
+    if let authorization { r.setValue(authorization.headerValue, forHTTPHeaderField: "Authorization") }
     return r
   }
 }

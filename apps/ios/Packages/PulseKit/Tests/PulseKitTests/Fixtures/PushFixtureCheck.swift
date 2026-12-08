@@ -121,15 +121,40 @@ enum PushFixtureCheck {
     }
   }
 
-  /// Error fixtures carry an `ErrorEnvelope` with a contract (`.known`) code.
+  /// Error fixtures carry an `ErrorEnvelope` with a contract (`.known`) code, and classify against their operation's
+  /// endpoint as `.server(status, code, message, nil)`. That includes the 401/403 fixtures, which exercise row 6
+  /// under the `.envelope` profile.
   static func errorBody(_ entry: FixtureEntry, _ data: Data) throws {
     guard let envelope = try decodeAccepted(entry, { try JSONDecoder().decode(ErrorEnvelope.self, from: data) })
     else { return }
     guard envelope.code.known != nil else {
       throw FixtureCheckFailure.outcomeMismatch(entry: entry.description, expected: "a contract error code", actual: "unknown code")
     }
-    guard entry.status != nil else {
+    guard let status = entry.status else {
       throw FixtureCheckFailure.missingIndexField(field: "status", entry: entry.description)
+    }
+    guard let endpoint = endpoint(for: entry.operation) else {
+      throw FixtureCheckFailure.unmodelledOperation(operation: entry.operation, kind: "error")
+    }
+    let response = HTTPURLResponse(url: URL(string: "https://pulse.example.com/")!, statusCode: status,
+                                   httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
+    let disposition = Classifier.classify(response: response, body: data, endpoint: endpoint,
+                                          sentConditional: false, now: Date(timeIntervalSince1970: 1_800_000_000))
+    let expected = ResponseDisposition.failure(.server(status: status, code: envelope.code,
+                                                       message: envelope.message, retryAfter: nil))
+    guard disposition == expected else {
+      throw FixtureCheckFailure.outcomeMismatch(entry: entry.description, expected: "classified as .server(\(status), \(envelope.code.rawValue))", actual: "a different classification")
+    }
+  }
+
+  /// The endpoint an error fixture is classified against, by index operation key (credentials are
+  /// `TestCredential.a`). `nil` for an operation that is not a push HTTP operation.
+  static func endpoint(for operation: String) -> Endpoint? {
+    switch ContractOperation(rawValue: operation) {
+    case .pairingRedeem?: .pairingRedeem(body: Data("{}".utf8))
+    case .deviceRegister?: .deviceRegister(body: Data("{}".utf8), credential: TestCredential.a)
+    case .deviceRemove?: .deviceRemove(credential: TestCredential.a)
+    default: nil
     }
   }
 

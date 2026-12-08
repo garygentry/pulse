@@ -25,7 +25,9 @@ enum ResponseDisposition: Sendable, Equatable {
 /// | 4b | any other error | `.unreachable(.lost)` |
 /// | 5a | 304 answering an `If-None-Match` | not modified |
 /// | 5 | any other 3xx | `.nonPulse(.redirect(status:))` |
-/// | 6 | 401, 403 | `.nonPulse(.unauthorized(status:))` |
+/// | 6 | 401, 403 | `.envelope` profile with a JSON `ErrorEnvelope` → `.server(status:code:message:retryAfter:)`;
+/// |   |          | otherwise `.nonPulse(.unauthorized(status:))` |
+/// | 6b | 2xx when no body is expected (`.none`) | 204 → success, body ignored; other 2xx → `.nonPulse(.notJSON(contentType:))` |
 /// | 7 | unexpected media type | `.nonPulse(.notJSON(contentType:))` |
 /// | — | 2xx with the expected media type | decode |
 /// | 8 | 503 `NOT_READY` | `.notReady` |
@@ -93,11 +95,29 @@ extension Classifier {
 
     if status == 304 && sentConditional { return .notModified }                                     // 5a
     if (300...399).contains(status) { return .failure(.nonPulse(.redirect(status: status))) }      // 5
-    if status == 401 || status == 403 { return .failure(.nonPulse(.unauthorized(status: status))) } // 6
+    if status == 401 || status == 403 {                                                             // 6
+      // Decoded directly, not through classifyErrorBody, so a 401/403 never becomes .notReady or .bundle.
+      if endpoint.authFailure == .envelope,
+         mediaType(of: contentType) == ExpectedMediaType.json.successMediaType,
+         let envelope = try? JSONDecoder().decode(ErrorEnvelope.self, from: body) {
+        return .failure(.server(status: status, code: envelope.code, message: envelope.message,
+                                retryAfter: parseRetryAfter(response.value(forHTTPHeaderField: "Retry-After"),
+                                                            now: now)))
+      }
+      return .failure(.nonPulse(.unauthorized(status: status)))
+    }
 
-    // Contract error bodies are always JSON, even for the stream operation.
     let isSuccess = (200...299).contains(status)
-    let expected = isSuccess ? endpoint.expects.rawValue : ExpectedMediaType.json.rawValue
+    if endpoint.expects == .none, isSuccess {                                                       // 6b
+      // A 204 succeeds whatever its Content-Type; a body the server should not send is discarded, never read.
+      return status == 204
+        ? .success(body: Data(), etag: nil, contentType: contentType)
+        : .failure(.nonPulse(.notJSON(contentType: contentType)))
+    }
+
+    // Contract error bodies are always JSON, even for the stream operation. `expected` is nil only for `.none`,
+    // and row 6b has already returned for a 2xx there.
+    let expected = isSuccess ? endpoint.expects.successMediaType : ExpectedMediaType.json.successMediaType
     guard mediaType(of: contentType) == expected else {                                             // 7
       return .failure(.nonPulse(.notJSON(contentType: contentType)))
     }

@@ -8,6 +8,7 @@ struct EndpointTests {
     let name: String
     let endpoint: Endpoint
     let operation: ContractOperation
+    let method: HTTPMethod
     let path: String
     let conditional: ViewKind?
     let timeout: Duration
@@ -16,37 +17,49 @@ struct EndpointTests {
   }
 
   static let shapes: [Shape] = [
-    Shape(name: "session", endpoint: .session(announcing: .current), operation: .session, path: "/api/session",
+    Shape(name: "session", endpoint: .session(announcing: .current), operation: .session, method: .get, path: "/api/session",
           conditional: nil, timeout: .seconds(8), expects: .json),
-    Shape(name: "overview", endpoint: .view(.overview), operation: .overview, path: "/api/overview",
+    Shape(name: "overview", endpoint: .view(.overview), operation: .overview, method: .get, path: "/api/overview",
           conditional: .overview, timeout: .seconds(15), expects: .json),
-    Shape(name: "alerts", endpoint: .view(.alerts), operation: .alerts, path: "/api/alerts",
+    Shape(name: "alerts", endpoint: .view(.alerts), operation: .alerts, method: .get, path: "/api/alerts",
           conditional: .alerts, timeout: .seconds(15), expects: .json),
-    Shape(name: "estate", endpoint: .view(.estate), operation: .estate, path: "/api/estate",
+    Shape(name: "estate", endpoint: .view(.estate), operation: .estate, method: .get, path: "/api/estate",
           conditional: .estate, timeout: .seconds(15), expects: .json),
-    Shape(name: "timeline", endpoint: .view(.timeline), operation: .timeline, path: "/api/timeline",
+    Shape(name: "timeline", endpoint: .view(.timeline), operation: .timeline, method: .get, path: "/api/timeline",
           conditional: .timeline, timeout: .seconds(15), expects: .json),
     Shape(name: "estate history", endpoint: .estateHistory(.known(.estateLiveness), range: nil),
-          operation: .estateHistory, path: "/api/history/estate/estate.liveness", conditional: nil,
+          operation: .estateHistory, method: .get, path: "/api/history/estate/estate.liveness", conditional: nil,
           timeout: .seconds(15), expects: .json),
     Shape(name: "target history",
           endpoint: .targetHistory(drilldownID: "host-1", query: .known(.hostCPUUtilization), range: nil),
-          operation: .targetHistory, path: "/api/history/target/host-1/host.cpu.utilization", conditional: nil,
+          operation: .targetHistory, method: .get, path: "/api/history/target/host-1/host.cpu.utilization", conditional: nil,
           timeout: .seconds(15), expects: .json),
-    Shape(name: "alert history", endpoint: .alertHistory(range: nil), operation: .alertHistory,
+    Shape(name: "alert history", endpoint: .alertHistory(range: nil), operation: .alertHistory, method: .get,
           path: "/api/history/alerts", conditional: nil, timeout: .seconds(15), expects: .json),
-    Shape(name: "check history", endpoint: .checkHistory(endpoint: "edge", range: nil), operation: .checkHistory,
+    Shape(name: "check history", endpoint: .checkHistory(endpoint: "edge", range: nil), operation: .checkHistory, method: .get,
           path: "/api/history/checks/edge", conditional: nil, timeout: .seconds(15), expects: .json),
-    Shape(name: "events", endpoint: .events(lastEventID: nil), operation: .events, path: "/api/events",
+    Shape(name: "events", endpoint: .events(lastEventID: nil), operation: .events, method: .get, path: "/api/events",
           conditional: nil, timeout: .seconds(60), expects: .eventStream),
+  ] + pushShapes
+
+  static let pushShapes: [Shape] = [
+    Shape(name: "pairing redeem", endpoint: .pairingRedeem(body: Data("{}".utf8)), operation: .pairingRedeem,
+          method: .post, path: "/api/push/pairings/redeem", conditional: nil, timeout: .seconds(10), expects: .json),
+    Shape(name: "device register", endpoint: .deviceRegister(body: Data("{}".utf8), credential: TestCredential.a),
+          operation: .deviceRegister, method: .put, path: "/api/push/device", conditional: nil,
+          timeout: .seconds(10), expects: .json),
+    Shape(name: "device remove", endpoint: .deviceRemove(credential: TestCredential.a), operation: .deviceRemove,
+          method: .delete, path: "/api/push/device", conditional: nil, timeout: .seconds(10), expects: .none),
   ]
+
+  static var readShapes: [Shape] { shapes.filter { $0.method == .get } }
 
   @Test("Each factory describes its operation, path, conditionality, timeout and media type",
         arguments: shapes)
   func factoryShape(_ shape: Shape) throws {
     let e = shape.endpoint
     #expect(e.operation == shape.operation)
-    #expect(e.method == .get)
+    #expect(e.method == shape.method)
     #expect(e.conditionalView == shape.conditional)
     #expect(e.timeout == shape.timeout)
     #expect(e.expects == shape.expects)
@@ -124,16 +137,19 @@ struct EndpointTests {
     }
   }
 
-  @Test("Requests set Accept, the timeout, no cookies and no credentials")
+  @Test("Requests set the method, Accept, the timeout and no cookies; reads carry no credentials")
   func requestBasics() throws {
+    for shape in Self.readShapes {
+      let r = try #require(shape.endpoint.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+      #expect(r.value(forHTTPHeaderField: "Authorization") == nil)
+    }
     for shape in Self.shapes {
       let r = try #require(shape.endpoint.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
-      #expect(r.httpMethod == "GET")
-      #expect(r.value(forHTTPHeaderField: "Accept") == shape.expects.rawValue)
+      #expect(r.httpMethod == shape.method.rawValue)
+      #expect(r.value(forHTTPHeaderField: "Accept") == shape.expects.accept)
       #expect(r.timeoutInterval == shape.timeout.timeInterval)
       #expect(r.httpShouldHandleCookies == false)
       #expect(r.cachePolicy == .reloadIgnoringLocalCacheData)
-      #expect(r.value(forHTTPHeaderField: "Authorization") == nil)
       #expect(r.value(forHTTPHeaderField: "Cookie") == nil)
     }
   }
@@ -155,5 +171,64 @@ struct EndpointTests {
     let without = try #require(Endpoint.events(lastEventID: nil)
       .urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
     #expect(without.value(forHTTPHeaderField: "Last-Event-ID") == nil)
+  }
+
+  @Test("Every read factory has no body, no authorization and the nonPulse auth profile")
+  func readsCarryNoWriteFields() {
+    for shape in Self.readShapes {
+      #expect(shape.endpoint.body == nil, "\(shape)")
+      #expect(shape.endpoint.authorization == nil, "\(shape)")
+      #expect(shape.endpoint.authFailure == .nonPulse, "\(shape)")
+    }
+  }
+
+  @Test("Every push factory uses the envelope auth profile and is never conditional")
+  func pushFactoriesProfile() throws {
+    #expect(Self.pushShapes.count == 3)
+    for shape in Self.pushShapes {
+      #expect(shape.endpoint.authFailure == .envelope, "\(shape)")
+      #expect(shape.endpoint.conditionalView == nil, "\(shape)")
+      let r = try #require(shape.endpoint.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: "\"a\""))
+      #expect(r.value(forHTTPHeaderField: "If-None-Match") == nil, "\(shape)")
+    }
+    #expect(Endpoint.pairingRedeem(body: Data("{}".utf8)).authorization == nil)
+    let put = try #require(Endpoint.deviceRegister(body: Data("{}".utf8), credential: TestCredential.a)
+      .urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+    #expect(put.value(forHTTPHeaderField: "Authorization")
+            == "Bearer " + TestCredential.a.revealForAuthorization())
+  }
+
+  @Test("A body endpoint sends the body with Content-Type application/json")
+  func bodyIsSent() throws {
+    let body = Data(#"{"token":"x"}"#.utf8)
+    for endpoint in [Endpoint.pairingRedeem(body: body),
+                     Endpoint.deviceRegister(body: body, credential: TestCredential.b)] {
+      let r = try #require(endpoint.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+      #expect(r.httpBody == body)
+      #expect(r.value(forHTTPHeaderField: "Content-Type") == "application/json")
+    }
+  }
+
+  @Test("deviceRemove sends no body and no Content-Type, and accepts JSON for its error bodies")
+  func removeHasNoBody() throws {
+    let e = Endpoint.deviceRemove(credential: TestCredential.a)
+    #expect(e.body == nil)
+    let r = try #require(e.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+    #expect(r.httpBody == nil)
+    #expect(r.value(forHTTPHeaderField: "Content-Type") == nil)
+    #expect(r.value(forHTTPHeaderField: "Accept") == "application/json")
+    #expect(r.value(forHTTPHeaderField: "Authorization")
+            == "Bearer " + TestCredential.a.revealForAuthorization())
+  }
+
+  @Test("A device endpoint never prints the credential")
+  func deviceEndpointRedacted() {
+    let raw = TestCredential.a.revealForAuthorization()
+    for e in [Endpoint.deviceRegister(body: Data("{}".utf8), credential: TestCredential.a),
+              Endpoint.deviceRemove(credential: TestCredential.a)] {
+      var dumped = ""
+      dump(e, to: &dumped)
+      for text in [String(describing: e), String(reflecting: e), dumped] { #expect(!text.contains(raw)) }
+    }
   }
 }
