@@ -34,14 +34,38 @@ struct TabRoot: View {
     @Bindable var router = router
     TabView(selection: $router.selectedSection) {
       ForEach(AppSection.allCases, id: \.self) { section in
+        let indicator = sections?.indicator(for: section)
         Tab(value: section) {
           SectionHost(section: section, registry: sections)
         } label: {
           Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
         }
-        .badge(sections?.badge(for: section) ?? 0)
+        .badge(TabBadge.label(for: indicator))
+        .accessibilityValue(TabBadge.accessibilityValue(for: indicator))
         .accessibilityIdentifier("tab.\(section.rawValue)")
       }
+    }
+  }
+}
+
+/// How a `SectionIndicator` appears on a tab. One badge modifier taking `Text?` covers both kinds, so a tab never carries two badge
+/// modifiers and never changes identity (which would reset its content's `@State`). Internal and pure.
+enum TabBadge {
+  /// `nil` hides the badge. `.count(n)` shows the number; `.attention` shows "!", a glyph rather than words.
+  static func label(for indicator: SectionIndicator?) -> Text? {
+    switch indicator {
+    case .count(let n)?: Text(n, format: .number)
+    case .attention?: Text(verbatim: "!")
+    case nil: nil
+    }
+  }
+
+  /// What VoiceOver reads after the tab title, for example the attention phrase. Never "exclamation mark".
+  static func accessibilityValue(for indicator: SectionIndicator?) -> Text {
+    switch indicator {
+    case .count(let n)?: Text(n, format: .number)
+    case .attention(let label)?: Text(label)
+    case nil: Text(verbatim: "")
     }
   }
 }
