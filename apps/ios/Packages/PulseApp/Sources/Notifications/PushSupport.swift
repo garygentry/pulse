@@ -73,3 +73,8 @@ extension RedeemOutcome {
   /// The case name. No case carries a payload.
   var logName: String { String(describing: self) }
 }
+
+extension PushLog {
+  /// `push.generation.drop op=<op>`: a lane job stopped because the push server changed underneath it.
+  static func drop(_ op: String) { logger.debug("push.generation.drop op=\(op, privacy: .public)") }
+}

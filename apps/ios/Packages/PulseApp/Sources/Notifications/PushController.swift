@@ -1,5 +1,8 @@
+import AppShell
+import ConnectionStore
 import Foundation
 import NotificationsCore
+import PulseKit
 
 // MARK: - PushLane
 
@@ -151,5 +154,549 @@ final class TokenWaiter {
   private func resume(_ id: UUID, with token: Data?) {
     timers.removeValue(forKey: id)?.cancel()
     waiters.removeValue(forKey: id)?.resume(returning: token)
+  }
+}
+
+// MARK: - PushController
+
+/// Runs every push-state change one at a time. Drives `RegistrationMachine.reduce` and executes its effects in order.
+///
+/// Push state changes in exactly three places: a lane job (one at a time, FIFO), `applyPreferences` (synchronous),
+/// and the removal fence. Each record read-modify-write is one synchronous main-actor segment, and a job that finds
+/// the generation changed after an `await` stops without writing anything.
+@MainActor @Observable
+final class PushController {
+  /// Written only by `dispatch` and the removal fence.
+  private(set) var machine: PushState = .initial
+  /// The push server's saved entry; `nil` when push is off. Kept in step with `machine.server`.
+  private(set) var server: SavedServer?
+  /// In-memory mirror of the Keychain record for `server`, refreshed on every write.
+  private(set) var record: PairingRecord?
+  /// A record write failed and no later write succeeded. Forces `registrationFailed`.
+  private(set) var storageFault = false
+  private(set) var coalescer = RefreshCoalescer()
+  /// Lowercase hex of the latest APNs token. In memory only, never persisted, never logged in full.
+  private(set) var apnsTokenHex: String?
+  /// True while a turn-off job is queued or running.
+  private(set) var turnOffPending = false
+  @ObservationIgnored private(set) var apnsToken: Data?
+  @ObservationIgnored private(set) var isStarted = false
+
+  @ObservationIgnored let lane = PushLane()
+  @ObservationIgnored let tokenWaiter: TokenWaiter
+  @ObservationIgnored let pairingStore: PairingStore
+  @ObservationIgnored let pushDefaultsStore: PushDefaultsStore
+  @ObservationIgnored let store: ConnectionStore
+  @ObservationIgnored let notices: NoticeCenter
+  @ObservationIgnored let platform: NotificationsPlatform
+  @ObservationIgnored let background: BackgroundRefresh
+  /// Servers being removed: jobs for them drop at entry.
+  @ObservationIgnored var removing: Set<PushServerKey> = []
+  /// Servers whose attachments could not be deleted; retried later.
+  @ObservationIgnored private(set) var undeleted: Set<PushServerKey> = []
+  /// Nicknames remembered for servers being removed, for a warning recorded after the entry is gone.
+  @ObservationIgnored var removalNickname: [PushServerKey: String] = [:]
+  @ObservationIgnored var hooks = Hooks()
+
+  /// The removed notice's id.
+  static let removedNoticeID = NotificationNotices.removedID
+
+  struct Hooks {
+    /// Controller state changed: recompute identity and status.
+    var changed: @MainActor () -> Void = {}
+    /// Publish an identity change. Called after the credential is deleted.
+    var published: @MainActor (DeviceIdentityChange) -> Void = { _ in }
+    /// Removes delivered notifications, ends the tap handoff and clears the badge.
+    var cleanUp: @MainActor () async -> Void = {}
+    /// A permission snapshot became known (from a pairing job).
+    var permissionObserved: @MainActor (PermissionSnapshot) -> Void = { _ in }
+    /// Whether the scene is in the foreground (for the removed notice).
+    var isForeground: @MainActor () -> Bool = { true }
+    /// Posts the removed notice now; bound by the coordinator, which posts it once per process.
+    var postRemovedNotice: @MainActor () -> Void = {}
+  }
+
+  init(store: ConnectionStore, pairingStore: PairingStore, pushDefaultsStore: PushDefaultsStore, notices: NoticeCenter,
+       platform: NotificationsPlatform, background: BackgroundRefresh) {
+    self.store = store
+    self.pairingStore = pairingStore
+    self.pushDefaultsStore = pushDefaultsStore
+    self.notices = notices
+    self.platform = platform
+    self.background = background
+    tokenWaiter = TokenWaiter(clock: platform.clock)
+  }
+}
+
+// MARK: - Operations
+
+/// A lane job. Removal is not a case: it runs outside the lane so it never waits behind a PUT.
+enum PushOperation: Sendable {
+  case refresh(RefreshReason)
+  /// Applied synchronously, never queued; requests a refresh.
+  case setPreferences(NotificationPreferences)
+  /// A credential refusal observed outside a PUT.
+  case revoked(ServerID)
+  case capabilityChanged(ServerID, hasPush: Bool)
+  /// Applied synchronously: requests a `.tokenChanged` refresh.
+  case tokenChanged(Data)
+
+  var logName: String {
+    switch self {
+    case .refresh(let r): "refresh.\(r.rawValue)"
+    case .setPreferences: "setPreferences"
+    case .revoked: "revoked"
+    case .capabilityChanged: "capabilityChanged"
+    case .tokenChanged: "tokenChanged"
+    }
+  }
+}
+
+/// The result of a lane job.
+enum PushOperationResult: Sendable, Equatable {
+  case dropped(PushDropReason)
+  /// Any non-redeem operation that completed.
+  case completed
+}
+
+/// Why a job was dropped.
+enum PushDropReason: Sendable, Equatable { case tokenWithdrawn, pushServerChanged, serverRemoved }
+
+extension PushController {
+  /// Fire-and-forget enqueue. Preference and token changes apply synchronously and only request a refresh.
+  func perform(_ op: PushOperation) {
+    switch op {
+    case .setPreferences(let p): applyPreferences(p)
+    case .tokenChanged: requestRefresh(.tokenChanged, origin: .demand)
+    default: lane.enqueue { [weak self] in _ = await self?.run(op) }
+    }
+  }
+
+  /// Requests one registration, coalesced: at most one in flight plus one follow-up.
+  func requestRefresh(_ reason: RefreshReason, origin: RefreshCoalescer.Origin) {
+    if case .enqueue = coalescer.request(reason, origin: origin) {
+      lane.enqueue { [weak self] in _ = await self?.run(.refresh(reason)) }
+    }
+  }
+
+  /// The latest APNs token, in memory only.
+  func setAPNsToken(_ token: Data?, hex: String?) {
+    apnsToken = token
+    apnsTokenHex = hex
+  }
+
+  func isCurrent(_ ticket: Ticket) -> Bool { machine.generation == ticket.generation }
+
+  /// The job body for every queued operation: the entry check, then the per-case handling.
+  func run(_ op: PushOperation) async -> PushOperationResult {
+    if case .refresh = op { coalescer.dequeued() }
+    if let key = machine.server, removing.contains(key) {
+      PushLog.drop(op.logName)
+      return .dropped(.serverRemoved)
+    }
+    var ticket = Ticket(generation: machine.generation)
+    switch op {
+    case .refresh(let reason):
+      if reason == .tokenChanged, let record, apnsTokenHex == record.confirmedApnsTokenHex,
+         !record.lastRefreshFailed, record.confirmedPreferences == record.preferences {
+        return .completed
+      }
+      guard await dispatch(.refreshRequested(reason), ticket: &ticket, op: op.logName) else {
+        return .dropped(.serverRemoved)
+      }
+      return .completed
+    case .setPreferences(let p):
+      applyPreferences(p)
+      return .completed
+    case .tokenChanged:
+      requestRefresh(.tokenChanged, origin: .demand)
+      return .completed
+    case .revoked(let id):
+      let key = PushServerKey(id)
+      guard machine.server == key else { return .completed }
+      switch machine.phase {
+      case .registered, .suspended:
+        PushLog.logger.error("push.revoked server=\(id.raw.uuidString, privacy: .public)")
+        // The machine accepts a refusal from a registration or from suspension. A refusal seen while idle runs the
+        // same sequence, so the event is reduced as if suspended.
+        guard await dispatch(.registrationFinished(.revoked), ticket: &ticket, op: op.logName,
+                             assumingPhase: .suspended) else { return .dropped(.serverRemoved) }
+      default:
+        break
+      }
+      return .completed
+    case .capabilityChanged(let id, let hasPush):
+      let key = PushServerKey(id)
+      guard machine.server == key else { return .completed }
+      PushLog.logger.info(
+        "push.capability server=\(id.raw.uuidString, privacy: .public) hasPush=\(hasPush, privacy: .public)")
+      guard await dispatch(.capabilityChanged(key, hasPush: hasPush), ticket: &ticket, op: op.logName) else {
+        return .dropped(.serverRemoved)
+      }
+      return .completed
+    }
+  }
+}
+
+// MARK: - Dispatch
+
+extension PushController {
+  /// Reduces `first`, executes its effects in order, and feeds result events back until none remain. Adopts the
+  /// generations its own transitions produce. Returns `false` if the operation was dropped as stale.
+  ///
+  /// `assumingPhase` reduces only the first event as if the machine were in that phase (same server and generation).
+  @discardableResult
+  func dispatch(_ first: PushEvent, ticket: inout Ticket, op: String,
+                assumingPhase: PushState.Phase? = nil) async -> Bool {
+    var queue: [PushEvent] = [first]
+    var base = assumingPhase.map { PushState(server: machine.server, generation: machine.generation, phase: $0) }
+    while !queue.isEmpty {
+      let event = queue.removeFirst()
+      guard isCurrent(ticket) else { PushLog.drop(op); return false }
+      let (next, effects) = RegistrationMachine.reduce(base ?? machine, event)
+      base = nil
+      machine = next
+      ticket.generation = next.generation
+      for effect in effects {
+        let result = await execute(effect, phase: next.phase, ticket: ticket, op: op)
+        guard isCurrent(ticket) else { PushLog.drop(op); return false }
+        if let result { queue.append(result) }
+      }
+      syncServerMirror()
+      hooks.changed()
+    }
+    return true
+  }
+
+  /// Keeps `server` and `record` in step with `machine.server`. Synchronous.
+  func syncServerMirror() {
+    guard let key = machine.server else {
+      server = nil
+      record = nil
+      return
+    }
+    let id = ServerID(key)
+    server = store.server(id)
+    do {
+      record = try pairingStore.record(for: id)
+    } catch {
+      PushLog.storeFault("pairing.read", error)
+      record = nil
+    }
+  }
+
+  /// Reads the latest record for the push server, applies `body`, writes it and mirrors it. On failure: logs
+  /// `pairing.write`, sets `storageFault`, returns `false`. On success: clears `storageFault`.
+  @discardableResult
+  func mutateRecord(_ op: String, _ body: (inout PairingRecord) -> Void) -> Bool {
+    guard let key = machine.server else { return false }
+    let id = ServerID(key)
+    do {
+      guard var next = try pairingStore.record(for: id) else {
+        PushLog.storeFault("pairing.write", nil)
+        storageFault = true
+        return false
+      }
+      body(&next)
+      try pairingStore.update(next, for: id)
+      record = next
+      storageFault = false
+      return true
+    } catch {
+      PushLog.storeFault("pairing.write", error)
+      storageFault = true
+      return false
+    }
+  }
+}
+
+// MARK: - Effects
+
+extension PushController {
+  /// Returns the result event for `unregister`, `redeem` and `register`; otherwise `nil`.
+  func execute(_ effect: PushEffect, phase: PushState.Phase, ticket: Ticket, op: String) async -> PushEvent? {
+    switch effect {
+    case .unregister(let key):
+      let cause: String = switch phase {
+      case .redeeming(.move): "move"
+      case .redeeming(.repair): "repair"
+      default: "turnOff"
+      }
+      let ok = await unregister(key, cause: cause, ticket: ticket)
+      if case .redeeming = phase { return .oldReleased(unregisterSucceeded: ok) }
+      return .unregisterFinished(succeeded: ok)
+    case .deleteAttachments(let key):
+      let id = ServerID(key)
+      if pairingStore.deleteAll(for: id) > 0, pairingStore.deleteAll(for: id) > 0 {
+        undeleted.insert(key)
+      }
+      if server?.id == id {
+        server = nil
+        record = nil
+      }
+      return nil
+    case .appendEpoch(let key):
+      let epoch = PushEpoch(server: key, since: platform.wallClock())
+      pushDefaultsStore.update { $0.epochs = PushEpochLog.appending(epoch, to: $0.epochs) }
+      return nil
+    case .cleanUp:
+      await hooks.cleanUp()
+      return nil
+    case .redeem:
+      assertionFailure("redeem is not wired yet")
+      return nil
+    case .register(let reason):
+      return await executeRegister(reason, ticket: ticket)
+    case .recordWarning(let old):
+      recordWarning(old)
+      return nil
+    case .postRemovedNotice(let key):
+      postRemovedNotice(key)
+      return nil
+    case .publish(let kind):
+      syncServerMirror()
+      hooks.changed()
+      #if DEBUG
+      if let ending = Self.endingServer(kind), !undeleted.contains(ending) {
+        assert((try? pairingStore.credential(for: ServerID(ending))) == nil, "credential outlived its pairing")
+      }
+      #endif
+      hooks.published(DeviceIdentityChange(kind))
+      return nil
+    case .setSuspended(let flag):
+      mutateRecord("setSuspended") { $0.capabilitySuspended = flag }
+      if let key = machine.server {
+        PushLog.logger.info(
+          "push.capability server=\(key.raw.uuidString, privacy: .public) hasPush=\(!flag, privacy: .public)")
+      }
+      return nil
+    }
+  }
+
+  /// The server whose push ends with `kind`, if any.
+  static func endingServer(_ kind: IdentityChangeKind) -> PushServerKey? {
+    switch kind {
+    case .enabled: nil
+    case .moved(let from, _): from
+    case .revoked(let k), .turnedOff(let k), .serverRemoved(let k): k
+    }
+  }
+
+  /// Best-effort DELETE. `true` when the server no longer holds the device (a refusal means already gone).
+  func unregister(_ key: PushServerKey, cause: String, ticket: Ticket) async -> Bool {
+    let id = ServerID(key)
+    let credential: DeviceCredential?
+    do {
+      credential = try pairingStore.credential(for: id)
+    } catch {
+      PushLog.storeFault("credential.read", error)
+      logUnregister(id, cause: cause, outcome: "storage")
+      return false
+    }
+    guard let credential else {
+      logUnregister(id, cause: cause, outcome: "noCredential")
+      return true
+    }
+    guard let saved = store.server(id) else {
+      logUnregister(id, cause: cause, outcome: "notSaved")
+      return false
+    }
+    do {
+      try await store.makeClient(for: saved.baseURL).deleteDevice(credential: credential)
+      logUnregister(id, cause: cause, outcome: "ok")
+      return true
+    } catch {
+      let outcome = RefusalMapping.registrationOutcome(error)
+      logUnregister(id, cause: cause, outcome: outcome.logName)
+      return RefusalMapping.unregisterSucceeded(outcome)
+    }
+  }
+
+  /// `push.unregister.outcome server cause outcome`: info when ok, error otherwise.
+  func logUnregister(_ server: ServerID, cause: String, outcome: String) {
+    if outcome == "ok" || outcome == "noCredential" {
+      PushLog.logger.info("""
+        push.unregister.outcome server=\(server.raw.uuidString, privacy: .public) \
+        cause=\(cause, privacy: .public) outcome=\(outcome, privacy: .public)
+        """)
+    } else {
+      PushLog.logger.error("""
+        push.unregister.outcome server=\(server.raw.uuidString, privacy: .public) \
+        cause=\(cause, privacy: .public) outcome=\(outcome, privacy: .public)
+        """)
+    }
+  }
+}
+
+// MARK: - Registration
+
+extension PushController {
+  /// One PUT with the latest values. Always ends with `coalescer.finished()`, enqueueing the follow-up if any.
+  func executeRegister(_ reason: RefreshReason, ticket: Ticket) async -> PushEvent? {
+    coalescer.began()
+    let event = await registerOnce(reason, ticket: ticket)
+    if let followUp = coalescer.finished() {
+      lane.enqueue { [weak self] in _ = await self?.run(.refresh(followUp)) }
+    }
+    return event
+  }
+
+  private func registerOnce(_ reason: RefreshReason, ticket: Ticket) async -> PushEvent? {
+    guard let key = machine.server, let saved = store.server(ServerID(key)) else {
+      assertionFailure("register without a saved push server")
+      return nil
+    }
+    let id = saved.id
+    let now = { [platform] in platform.wallClock() }
+
+    // Credential and the latest record, read fresh at send time.
+    let credential: DeviceCredential?
+    let current: PairingRecord?
+    do {
+      credential = try pairingStore.credential(for: id)
+      current = try pairingStore.record(for: id)
+    } catch {
+      PushLog.storeFault("credential.read", error)
+      return fail(.storage, id: id, reason: reason, at: now())
+    }
+    guard let credential, let current else {
+      PushLog.storeFault("credential.read", nil)
+      return fail(.storage, id: id, reason: reason, at: now())
+    }
+
+    // Token.
+    if apnsToken == nil {
+      platform.registrar.register()
+      let waited = await tokenWaiter.wait(Timing.apnsTokenWait)
+      guard isCurrent(ticket) else { return nil }
+      if apnsToken == nil, let waited { setAPNsToken(waited, hex: Self.hex(waited)) }
+    }
+    guard let token = apnsToken,
+          let request = try? DeviceRegistrationRequest(apnsToken: token, environment: platform.environment,
+                                                       preferences: current.preferences) else {
+      return fail(.apnsUnavailable, id: id, reason: reason, at: now())
+    }
+    let sentHex = request.apnsToken
+    mutateRecord("register.attempt") { r in
+      r.lastRefreshAttemptAt = now()
+      if reason == .environmentUnknown { r.needsRefresh = false }
+    }
+
+    // Send, only to the push server's own address.
+    let result: Result<DeviceRegistrationResponse, PulseError>
+    do {
+      result = .success(try await store.makeClient(for: saved.baseURL).putDevice(request, credential: credential))
+    } catch {
+      result = .failure(error)
+    }
+    guard isCurrent(ticket) else { return nil }
+
+    switch result {
+    case .failure(.cancelled):
+      return cancelled(id: id, reason: reason, hex: sentHex)
+    case .success where Task.isCancelled:
+      return cancelled(id: id, reason: reason, hex: sentHex)
+    case .success(let response):
+      let at = now()
+      mutateRecord("register.ok") { r in
+        r.confirmedPreferences = response.preferences
+        r.confirmedApnsTokenHex = sentHex
+        switch response.environment {
+        case .known(let env):
+          r.environment = env
+          r.needsRefresh = false
+        case .unknown:
+          r.needsRefresh = true
+        }
+        r.registeredAt = r.registeredAt ?? at
+        r.lastRefreshAt = at
+        r.lastError = nil
+        r.lastRefreshFailed = false
+      }
+      background.submitNext(lastRefreshAt: at)
+      logOutcome(id, reason: reason, outcome: RegistrationOutcome.ok.logName, hex: sentHex)
+      return .registrationFinished(.ok)
+    case .failure(let error):
+      let outcome = RefusalMapping.registrationOutcome(error)
+      switch outcome {
+      case .revoked:
+        PushLog.logger.error("push.revoked server=\(id.raw.uuidString, privacy: .public)")
+      case .transient(let code):
+        let at = now()
+        mutateRecord("register.failed") { r in
+          r.lastError = RegistrationErrorSummary(code: code, at: at)
+          r.lastRefreshFailed = true
+        }
+      case .ok, .capabilityLost:
+        break
+      }
+      logOutcome(id, reason: reason, outcome: outcome.logName, hex: sentHex)
+      return .registrationFinished(outcome)
+    }
+  }
+
+  /// Records a local failure (no request was sent) and reports it as transient.
+  private func fail(_ code: RegistrationErrorCode, id: ServerID, reason: RefreshReason, at: Date) -> PushEvent {
+    mutateRecord("register.failed") { r in
+      r.lastError = RegistrationErrorSummary(code: code, at: at)
+      r.lastRefreshFailed = true
+    }
+    let outcome = RegistrationOutcome.transient(code)
+    logOutcome(id, reason: reason, outcome: outcome.logName, hex: apnsTokenHex)
+    return .registrationFinished(outcome)
+  }
+
+  /// Background expiration: nothing is recorded, and the machine leaves `.registering`.
+  private func cancelled(id: ServerID, reason: RefreshReason, hex: String) -> PushEvent {
+    logOutcome(id, reason: reason, outcome: "cancelled", hex: hex)
+    return .registrationFinished(.transient(.timeout))
+  }
+
+  /// `push.register.outcome server reason outcome tokenSuffix`: info for `ok`, error otherwise.
+  private func logOutcome(_ id: ServerID, reason: RefreshReason, outcome: String, hex: String?) {
+    let suffix = PushLog.tokenSuffix(hex)
+    if outcome == "ok" {
+      PushLog.logger.info("""
+        push.register.outcome server=\(id.raw.uuidString, privacy: .public) \
+        reason=\(reason.rawValue, privacy: .public) outcome=\(outcome, privacy: .public) \
+        tokenSuffix=\(suffix, privacy: .public)
+        """)
+    } else {
+      PushLog.logger.error("""
+        push.register.outcome server=\(id.raw.uuidString, privacy: .public) \
+        reason=\(reason.rawValue, privacy: .public) outcome=\(outcome, privacy: .public) \
+        tokenSuffix=\(suffix, privacy: .public)
+        """)
+    }
+  }
+
+  /// Lowercase hex of `data`.
+  static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
+}
+
+// MARK: - Preferences, warnings and the removed notice
+
+extension PushController {
+  /// Synchronous: saved locally at once, then one refresh requested.
+  func applyPreferences(_ p: NotificationPreferences) {
+    let ok = mutateRecord("setPreferences") { $0.preferences = p }
+    hooks.changed()
+    if ok { requestRefresh(.preferencesChanged, origin: .demand) }
+  }
+
+  /// `.recordWarning(old)`: persisted, then posted at once.
+  func recordWarning(_ old: PushServerKey) {
+    let nickname = store.server(ServerID(old))?.nickname ?? removalNickname[old] ?? ""
+    let warning = PushWarning(id: UUID(), kind: .oldServerMaySend(nickname: nickname), at: platform.wallClock())
+    pushDefaultsStore.update { $0.pendingWarnings.append(warning) }
+    notices.post(NotificationNotices.oldServerMaySend(warning))
+  }
+
+  /// `.postRemovedNotice(key)`: persisted; posted now if foreground, else at the next activation.
+  func postRemovedNotice(_ key: PushServerKey) {
+    let nickname = store.server(ServerID(key))?.nickname ?? removalNickname[key] ?? ""
+    let notice = RemovedNotice(nickname: nickname, at: platform.wallClock())
+    pushDefaultsStore.update { $0.pendingRemovedNotice = notice }
+    if hooks.isForeground() { hooks.postRemovedNotice() }
   }
 }
