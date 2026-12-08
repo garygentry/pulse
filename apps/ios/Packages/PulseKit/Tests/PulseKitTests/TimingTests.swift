@@ -14,6 +14,11 @@ import PulseKit
     #expect(Timing.claimHold == .seconds(30))
     #expect(Timing.removalCleanup == .seconds(5))
     #expect(Timing.scanDebounce == .seconds(2))
+    #expect(Timing.pushWriteTimeout == .seconds(10))
+    #expect(Timing.apnsTokenWait == .seconds(5))
+    #expect(Timing.tapReadinessHold == .milliseconds(1500))
+    #expect(Timing.pushActivationRefresh == .seconds(24 * 60 * 60))
+    #expect(Timing.pushBackgroundRefresh == .seconds(24 * 60 * 60))
   }
 
   @Test("The stream idle backstop sits above the stale threshold")

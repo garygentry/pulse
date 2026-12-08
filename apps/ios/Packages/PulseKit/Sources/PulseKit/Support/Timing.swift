@@ -22,6 +22,17 @@ public enum Timing {
   public static let removalCleanup: Duration = .seconds(5)
   /// Scanner ignores a repeat of the same rejected payload for this long.
   public static let scanDebounce: Duration = .seconds(2)
+  /// Push write timeout: redeem, PUT, DELETE. A timeout stays distinct from unreachable.
+  public static let pushWriteTimeout: Duration = .seconds(10)
+  /// How long registration waits for the APNs token after asking the system to register.
+  public static let apnsTokenWait: Duration = .seconds(5)
+  /// How long a notification tap waits for notifications start-up before it is released anyway. Below the 2 s
+  /// cold-launch budget, so the hold-expired path still lands within it.
+  public static let tapReadinessHold: Duration = .milliseconds(1500)
+  /// An activation refreshes the push registration when the last successful refresh is older than this.
+  public static let pushActivationRefresh: Duration = .seconds(24 * 60 * 60)
+  /// Earliest-begin floor for the background push-registration refresh.
+  public static let pushBackgroundRefresh: Duration = .seconds(24 * 60 * 60)
 }
 
 extension Duration {
