@@ -98,12 +98,18 @@ final class PairingFlow {
   @ObservationIgnored private var current: PairingRun?
   /// The newest token that arrived while `current` was committed. Older queued tokens are discarded at once.
   @ObservationIgnored private var queued: (server: ServerID, token: PairingTokenBox)?
+  /// Continuations to run once the sheet has dismissed (`yield(then:)`). Emptied when they run, so each runs once.
+  @ObservationIgnored private var afterDismiss: [@MainActor () -> Void] = []
+  /// Runs `afterDismiss` when no dismissal is reported within `dismissFallback`.
+  @ObservationIgnored private var dismissFallbackTask: Task<Void, Never>?
   @ObservationIgnored private var attached = false
   @ObservationIgnored let dependencies: PairingDependencies
   @ObservationIgnored private let signposter = OSSignposter(logger: PushLog.logger)
   #if DEBUG
   /// Test seam: the most recent run's token box, so tests can assert it was discarded. Never read in the app.
   @ObservationIgnored private(set) var debugLastToken: PairingTokenBox?
+  /// Test seam: the token waiting behind a committed run. Never read in the app.
+  var debugQueuedToken: PairingTokenBox? { queued?.token }
   #endif
 
   init(dependencies: PairingDependencies) { self.dependencies = dependencies }
@@ -143,6 +149,62 @@ final class PairingFlow {
       supersede(run)
     }
     start(server: server, token: box)
+  }
+
+  /// Takes the sheet down, then calls `deliver` once it has dismissed. Called before another connect link is
+  /// presented. Calls `deliver` at once when no sheet is up and no earlier dismissal is still pending.
+  ///
+  /// A run that has not committed is cancelled (the new link supersedes it). A committed redemption continues
+  /// headless: its outcome is logged but not presented. A result or guidance on screen finishes its run.
+  func yield(then deliver: @escaping @MainActor () -> Void) {
+    guard presentation != nil || !afterDismiss.isEmpty else {
+      deliver()
+      return
+    }
+    afterDismiss.append(deliver)
+    if let run = current, presentation?.id == run.id {
+      switch run.step {
+      case .showingResult(let end):
+        finish(run, end)
+      case .permissionGuidance:
+        finish(run, .permissionDenied)
+      case .redeeming where run.isCommitted:
+        run.isHeadless = true
+      case .redeeming:
+        // The lane has not taken the token yet: withdrawing it ends the run `.superseded` when the lane returns.
+        run.isHeadless = true
+        supersede(run)
+      case .awaitingReadiness, .checkingCapability, .confirming, .requestingPermission:
+        supersede(run)
+      case .finished:
+        break
+      }
+    }
+    presentation = nil
+    armDismissFallback()
+  }
+
+  /// Bound to the sheet's `onDismiss`: runs the pending `yield` continuations exactly once.
+  func presentationDidDismiss() {
+    runAfterDismiss()
+  }
+
+  private func armDismissFallback() {
+    guard dismissFallbackTask == nil else { return }
+    let clock = dependencies.clock
+    dismissFallbackTask = Task { @MainActor [weak self] in
+      try? await clock.sleep(for: Self.dismissFallback)
+      guard !Task.isCancelled else { return }
+      self?.runAfterDismiss()
+    }
+  }
+
+  private func runAfterDismiss() {
+    dismissFallbackTask?.cancel()
+    dismissFallbackTask = nil
+    let pending = afterDismiss
+    afterDismiss = []
+    for deliver in pending { deliver() }
   }
 
   /// The operator swiped the sheet down. Runs the step's cancel action. Working steps cannot be swiped away.

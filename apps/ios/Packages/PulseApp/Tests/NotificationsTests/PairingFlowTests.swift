@@ -72,6 +72,8 @@ final class FakeLane: PairingLane {
   var started = true
   /// While `true`, `enqueue` holds before taking the token.
   var holding = false
+  /// When `true`, `enqueue` takes the token before holding, so the run is committed while held.
+  @ObservationIgnored var takeBeforeHold = false
   @ObservationIgnored var script: [PushOperationResult] = []
   @ObservationIgnored var jobs: [PairingRedeemJob] = []
   @ObservationIgnored var onEnqueue: (@MainActor (PairingRedeemJob) -> Void)?
@@ -87,6 +89,11 @@ final class FakeLane: PairingLane {
     guard case .redeem(let job) = op else { return .completed }
     jobs.append(job)
     onEnqueue?(job)
+    if takeBeforeHold {
+      guard job.token.take() != nil else { return .dropped(.tokenWithdrawn) }
+      await PairingFlow.awaitCondition { [unowned self] in !self.holding }
+      return script.isEmpty ? Self.redeemedOK : script.removeFirst()
+    }
     await PairingFlow.awaitCondition { [unowned self] in !self.holding }
     let next = script.isEmpty ? Self.redeemedOK : script.removeFirst()
     switch next {
@@ -598,6 +605,178 @@ struct PairingFlowTests {
     failed.flow.presentationSwipedAway()
     #expect(failed.flow.presentation == nil)
     #expect(failed.outcomeLines == ["push.pair.outcome server=\(H.a.raw.uuidString) mode=fresh outcome=timedOut"])
+  }
+
+  // MARK: Second token, yield and swipe
+
+  @Test func secondTokenCancelsPreCommit() async {
+    let h = await H()
+    h.receive(H.a)
+    #expect(await h.awaitConfirmation()?.serverName == "pulse-a")
+    let box1 = h.flow.debugLastToken
+    let id1 = h.flow.presentation?.id
+    h.receive(H.b)
+    #expect(box1?.isLive == false)
+    #expect(h.outcomeLines == ["push.pair.outcome server=\(H.a.raw.uuidString) mode=fresh outcome=superseded"])
+    #expect(await h.awaitConfirmation()?.serverName == "pulse-b")
+    #expect(h.flow.presentation?.id != id1)
+    #expect(h.flow.currentStep == .confirming(.fresh))
+    #expect(h.tokenIsLive)
+    #expect(h.lane.jobs.isEmpty)
+  }
+
+  @Test func secondTokenWithdrawsQueuedJob() async {
+    let h = await H()
+    h.lane.holding = true
+    h.receive(H.a)
+    #expect(await h.awaitConfirmation() != nil)
+    h.flow.confirm(displayName: "iPhone")
+    await h.drive { h.lane.jobs.count == 1 }
+    let box1 = h.lane.jobs.first?.token
+    #expect(box1?.isTaken == false)
+    h.receive(H.b)
+    #expect(box1?.isLive == false)
+    h.lane.holding = false
+    await h.drive { h.confirmation?.serverName == "pulse-b" }
+    #expect(h.confirmation?.serverName == "pulse-b")
+    #expect(box1?.isTaken == false)
+    #expect(h.outcomeLines == ["push.pair.outcome server=\(H.a.raw.uuidString) mode=fresh outcome=superseded"])
+    #expect(h.lane.jobs.count == 1)
+  }
+
+  @Test func secondTokenQueuedAfterCommit() async {
+    let h = await H()
+    h.lane.holding = true
+    h.lane.takeBeforeHold = true
+    h.receive(H.a)
+    #expect(await h.awaitConfirmation() != nil)
+    h.flow.confirm(displayName: "iPhone")
+    await h.drive { h.lane.jobs.first?.token.isTaken == true }
+    let box1 = h.flow.debugLastToken
+    h.receive(H.b)
+    let box2 = h.flow.debugQueuedToken
+    #expect(box2?.isLive == true)
+    h.receive(H.a)
+    let box3 = h.flow.debugQueuedToken
+    #expect(box2?.isLive == false)
+    #expect(box3?.isLive == true)
+    #expect(box3 !== box2)
+    #expect(h.flow.currentStep == .redeeming(.fresh))
+    #expect(h.flow.debugLastToken === box1)
+    h.lane.holding = false
+    #expect(await h.awaitResult()?.end == .redeem(.redeemed, registration: .ok))
+    #expect(h.flow.debugLastToken === box1)
+    h.flow.finish()
+    #expect(h.flow.debugLastToken === box3)
+    #expect(h.flow.debugQueuedToken == nil)
+    #expect(await h.awaitConfirmation()?.serverName == "pulse-a")
+    #expect(h.outcomeLines == ["push.pair.outcome server=\(H.a.raw.uuidString) mode=fresh outcome=redeemed"])
+  }
+
+  @Test func yieldWithoutSheetDeliversAtOnce() async {
+    let h = await H()
+    var delivered = 0
+    h.flow.yield { delivered += 1 }
+    #expect(delivered == 1)
+  }
+
+  @Test func yieldBeforeCommit() async {
+    let h = await H()
+    h.receive(H.a)
+    #expect(await h.awaitConfirmation() != nil)
+    var delivered = 0
+    h.flow.yield { delivered += 1 }
+    #expect(h.flow.presentation == nil)
+    #expect(h.flow.currentStep == nil)
+    #expect(!h.tokenIsLive)
+    #expect(delivered == 0)
+    #expect(h.outcomeLines == ["push.pair.outcome server=\(H.a.raw.uuidString) mode=fresh outcome=superseded"])
+    h.flow.presentationDidDismiss()
+    #expect(delivered == 1)
+    h.flow.presentationDidDismiss()
+    await h.drive(budget: .seconds(2))
+    #expect(delivered == 1)
+    #expect(h.lane.jobs.isEmpty)
+    #expect(h.center.requestedOptions.isEmpty)
+  }
+
+  @Test func yieldDuringRedeem() async {
+    let h = await H()
+    h.lane.holding = true
+    h.lane.takeBeforeHold = true
+    h.receive(H.a)
+    #expect(await h.awaitConfirmation() != nil)
+    h.flow.confirm(displayName: "iPhone")
+    await h.drive { h.lane.jobs.first?.token.isTaken == true }
+    #expect(h.isWorking)
+    var delivered = 0
+    h.flow.yield { delivered += 1 }
+    #expect(h.flow.presentation == nil)
+    #expect(h.flow.currentStep == .redeeming(.fresh))
+    h.flow.presentationDidDismiss()
+    #expect(delivered == 1)
+    h.lane.holding = false
+    await h.drive { h.flow.currentStep == nil }
+    #expect(h.flow.currentStep == nil)
+    #expect(h.flow.presentation == nil)
+    #expect(h.outcomeLines == ["push.pair.outcome server=\(H.a.raw.uuidString) mode=fresh outcome=redeemed"])
+    await h.drive(budget: .seconds(2))
+    #expect(delivered == 1)
+  }
+
+  @Test func yieldFallback() async {
+    let h = await H()
+    h.receive(H.a)
+    #expect(await h.awaitConfirmation() != nil)
+    var delivered = 0
+    h.flow.yield { delivered += 1 }
+    var second = 0
+    h.flow.yield { second += 1 }
+    #expect(second == 0)
+    await h.drive(budget: .milliseconds(900))
+    #expect(delivered == 0)
+    await h.drive(budget: .milliseconds(200)) { delivered == 1 }
+    #expect(delivered == 1)
+    #expect(second == 1)
+    h.flow.presentationDidDismiss()
+    await h.drive(budget: .seconds(2))
+    #expect(delivered == 1)
+    #expect(second == 1)
+  }
+
+  @Test func yieldOnResultFinishes() async {
+    let h = await H()
+    #expect(await h.runToResult(H.a) != nil)
+    var delivered = 0
+    h.flow.yield { delivered += 1 }
+    #expect(h.flow.presentation == nil)
+    #expect(h.flow.currentStep == nil)
+    h.flow.presentationDidDismiss()
+    #expect(delivered == 1)
+    #expect(h.outcomeLines.count == 1)
+  }
+
+  @Test func swipeOnConfirmationDeclines() async {
+    let h = await H(center: RecordingCenter(permission: snapshot(.notDetermined)))
+    h.receive(H.a)
+    #expect(await h.awaitConfirmation() != nil)
+    h.flow.presentationSwipedAway()
+    await h.drive(budget: .seconds(1)) { h.flow.currentStep == nil }
+    #expect(h.flow.presentation == nil)
+    #expect(!h.tokenIsLive)
+    #expect(h.center.requestedOptions.isEmpty)
+    #expect(h.lane.jobs.isEmpty)
+    #expect(h.outcomeLines == ["push.pair.outcome server=\(H.a.raw.uuidString) mode=fresh outcome=declined"])
+  }
+
+  @Test func swipeOnResultFinishes() async {
+    let h = await H()
+    #expect(await h.runToResult(H.a) != nil)
+    #expect(h.flow.currentStep == .showingResult(.redeem(.redeemed, registration: .ok)))
+    h.flow.presentationSwipedAway()
+    #expect(h.flow.presentation == nil)
+    #expect(h.flow.currentStep == nil)
+    #expect(h.outcomeLines == ["push.pair.outcome server=\(H.a.raw.uuidString) mode=fresh outcome=redeemed"])
   }
 
   @Test func requestAuthorizationHasOneCallSite() throws {
