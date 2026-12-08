@@ -49,6 +49,12 @@ enum PushLog {
 
   /// The last 6 hex characters, as in the server's device list; `"none"` without a token.
   static func tokenSuffix(_ hex: String?) -> String { hex.map { String($0.suffix(6)) } ?? "none" }
+
+  /// `push.store.fault op=<op> status=<OSStatus>`; `status=0` when not a Keychain status.
+  static func storeFault(_ op: String, _ error: PairingStoreError?) {
+    let status: Int32 = if case .keychain(let s)? = error { s } else { 0 }
+    logger.fault("push.store.fault op=\(op, privacy: .public) status=\(status, privacy: .public)")
+  }
 }
 
 extension RegistrationOutcome {
