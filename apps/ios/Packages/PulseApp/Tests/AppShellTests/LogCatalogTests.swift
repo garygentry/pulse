@@ -74,6 +74,8 @@ struct LogCatalogTests {
     .init("push.unregister.outcome", "notifications"),
     .init("push.generation.drop", "notifications"),
     .init("push.pair.outcome", "notifications"),
+    .init("push.pair.claimed", "notifications"),
+    .init("push.permission", "notifications"),
     .init("push.payload.decode", "notifications"),
     .init("push.category.duplicateAction", "notifications"),
     .init("push.tap", "notifications"),
