@@ -76,6 +76,7 @@ struct LogCatalogTests {
     .init("push.pair.outcome", "notifications"),
     .init("push.payload.decode", "notifications"),
     .init("push.category.duplicateAction", "notifications"),
+    .init("push.tap", "notifications"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
