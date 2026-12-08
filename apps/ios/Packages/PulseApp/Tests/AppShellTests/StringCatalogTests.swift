@@ -100,6 +100,7 @@ struct StringCatalogTests {
 
   static let modules = [
     Module(name: "Settings"), Module(name: "Diagnostics"), Module(name: "AppShell"), Module(name: "Onboarding"),
+    Module(name: "Notifications"),
   ]
 
   /// Keys named by literal-key initialisers: `LocalizedStringResource("key", …)`, `String(localized: "key", …)` and

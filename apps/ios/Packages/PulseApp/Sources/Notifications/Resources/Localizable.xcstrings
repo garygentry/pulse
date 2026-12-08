@@ -1,7 +1,1434 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "notifications.common.cancel" : {
+      "comment" : "Cancel button of a notifications confirmation dialog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "notifications.common.dismiss" : {
+      "comment" : "Button that dismisses a notification warning or the removed-by-server status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
+    "notifications.common.done" : {
+      "comment" : "Button that closes a notifications sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "notifications.detail.needsPermission" : {
+      "comment" : "Settings › Notifications explanation under the Needs permission status. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are turned off in iOS Settings. This iPhone is still registered, so notifications resume as soon as you turn them back on."
+          }
+        }
+      }
+    },
+    "notifications.detail.off" : {
+      "comment" : "Settings › Notifications explanation under the Off status: how to turn notifications on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To turn on notifications, create a pairing link for this iPhone in the Pulse web UI or with the Pulse CLI, then scan it with this iPhone."
+          }
+        }
+      }
+    },
+    "notifications.detail.on %@" : {
+      "comment" : "Settings › Notifications explanation under the On status. The argument is the push server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sends notifications to this iPhone."
+          }
+        }
+      }
+    },
+    "notifications.detail.onUnnamed" : {
+      "comment" : "Settings › Notifications explanation under the On status when the server's nickname is unknown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The push server sends notifications to this iPhone."
+          }
+        }
+      }
+    },
+    "notifications.detail.refreshOverdue %@" : {
+      "comment" : "Settings › Notifications explanation under the Refresh overdue status. The argument is a relative time, such as 3 weeks ago.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone's registration was last refreshed %@. If Pulse can't refresh it, the server may eventually stop sending notifications."
+          }
+        }
+      }
+    },
+    "notifications.detail.refreshOverdue.never" : {
+      "comment" : "Settings › Notifications explanation under the Refresh overdue status when no refresh ever succeeded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone's registration hasn't been refreshed. If Pulse can't refresh it, the server may eventually stop sending notifications."
+          }
+        }
+      }
+    },
+    "notifications.detail.registrationFailed" : {
+      "comment" : "Settings › Notifications explanation under the Registration failed status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone isn't registered for notifications. Pulse tries again the next time the app becomes active."
+          }
+        }
+      }
+    },
+    "notifications.detail.registrationFailed.apns" : {
+      "comment" : "Settings › Notifications cause line under Registration failed: Apple's push service gave no device token.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple's push service didn't provide a device token for this iPhone."
+          }
+        }
+      }
+    },
+    "notifications.detail.registrationFailed.storage" : {
+      "comment" : "Settings › Notifications cause line under Registration failed: saving on the device failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't save its notification settings on this iPhone."
+          }
+        }
+      }
+    },
+    "notifications.detail.removed" : {
+      "comment" : "Settings › Notifications explanation under the Removed by the server status. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off: this phone was removed by the server. To turn notifications back on, create a new pairing link in the web UI or CLI and scan it."
+          }
+        }
+      }
+    },
+    "notifications.detail.settingUp %@" : {
+      "comment" : "Settings › Notifications explanation under the Setting up status. The argument is the push server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registering this iPhone with %@."
+          }
+        }
+      }
+    },
+    "notifications.detail.settingUpUnnamed" : {
+      "comment" : "Settings › Notifications explanation under the Setting up status when the server's nickname is unknown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registering this iPhone with the server."
+          }
+        }
+      }
+    },
+    "notifications.detail.unavailable" : {
+      "comment" : "Settings › Notifications explanation under the Unavailable on this server status. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications unavailable on this server. Pulse keeps this iPhone's pairing and resumes notifications automatically when the server offers them again."
+          }
+        }
+      }
+    },
+    "notifications.diag.answer-no" : {
+      "comment" : "Diagnostics value: no.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
+    "notifications.diag.answer-yes" : {
+      "comment" : "Diagnostics value: yes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        }
+      }
+    },
+    "notifications.diag.deviceID" : {
+      "comment" : "Diagnostics row label: the identifier the server gave this iPhone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device ID"
+          }
+        }
+      }
+    },
+    "notifications.diag.environment" : {
+      "comment" : "Diagnostics row label: Apple's push environment, sandbox or production.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push environment"
+          }
+        }
+      }
+    },
+    "notifications.diag.header" : {
+      "comment" : "Header of the Notifications group in Settings › Diagnostics.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
+    "notifications.diag.lastBackground" : {
+      "comment" : "Diagnostics row label: when the last background refresh ran.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last background refresh"
+          }
+        }
+      }
+    },
+    "notifications.diag.lastError" : {
+      "comment" : "Diagnostics row label: the last registration error code and time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last registration error"
+          }
+        }
+      }
+    },
+    "notifications.diag.lastRefresh" : {
+      "comment" : "Diagnostics row label: when the registration was last refreshed successfully.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last successful refresh"
+          }
+        }
+      }
+    },
+    "notifications.diag.never" : {
+      "comment" : "Diagnostics value for a time that has never happened.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never"
+          }
+        }
+      }
+    },
+    "notifications.diag.none" : {
+      "comment" : "Diagnostics value when there is nothing to show, such as no push server or no error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "notifications.diag.pendingSync" : {
+      "comment" : "Diagnostics row label: whether changed preferences still have to reach the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferences pending sync"
+          }
+        }
+      }
+    },
+    "notifications.diag.permission" : {
+      "comment" : "Diagnostics row label: the iOS notification permission summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS permission"
+          }
+        }
+      }
+    },
+    "notifications.diag.pushServer" : {
+      "comment" : "Diagnostics row label: the nickname of the server that sends notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push server"
+          }
+        }
+      }
+    },
+    "notifications.diag.state" : {
+      "comment" : "Diagnostics row label: the current notification status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registration state"
+          }
+        }
+      }
+    },
+    "notifications.indicator.attention" : {
+      "comment" : "VoiceOver value of the Settings tab when a notification problem needs attention.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications need attention"
+          }
+        }
+      }
+    },
+    "notifications.marker.a11y" : {
+      "comment" : "VoiceOver label of the marker under the push server's row in the Settings server list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends notifications to this iPhone"
+          }
+        }
+      }
+    },
+    "notifications.marker.label" : {
+      "comment" : "Small marker under the push server's row in the Settings server list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
+    "notifications.notice.removed.message %@" : {
+      "comment" : "Message of the banner shown once after the server revoked this iPhone. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ removed this iPhone, so its notifications have stopped. To turn them back on, scan a new pairing link from the web UI or CLI."
+          }
+        }
+      }
+    },
+    "notifications.notice.removed.title" : {
+      "comment" : "Title of the banner shown once after the server revoked this iPhone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications turned off"
+          }
+        }
+      }
+    },
+    "notifications.openSettings" : {
+      "comment" : "Button that opens the iOS notification settings for Pulse.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open iOS Settings"
+          }
+        }
+      }
+    },
+    "notifications.openSettings.hint" : {
+      "comment" : "VoiceOver hint of the Open iOS Settings button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the notification settings for Pulse."
+          }
+        }
+      }
+    },
+    "notifications.pairing.decline" : {
+      "comment" : "Button that declines a pairing confirmation; nothing changes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        }
+      }
+    },
+    "notifications.pairing.displayName.empty" : {
+      "comment" : "Inline problem under the device name field: the name is empty.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a name for this iPhone."
+          }
+        }
+      }
+    },
+    "notifications.pairing.displayName.footer" : {
+      "comment" : "Footer under the device name field explaining the allowed characters and length.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server lists this iPhone under this name. Use letters, numbers, spaces and ' ’ . - _ ( ) #, up to 64 bytes."
+          }
+        }
+      }
+    },
+    "notifications.pairing.displayName.invalid" : {
+      "comment" : "Inline problem under the device name field: the name contains characters the server rejects.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This name has characters the server doesn't accept. Use letters, numbers, spaces and ' ’ . - _ ( ) #."
+          }
+        }
+      }
+    },
+    "notifications.pairing.displayName.label" : {
+      "comment" : "Label of the text field for the name the server lists this iPhone under.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device name"
+          }
+        }
+      }
+    },
+    "notifications.pairing.displayName.tooLong" : {
+      "comment" : "Inline problem under the device name field: the name is over 64 bytes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This name is too long. Use a shorter name."
+          }
+        }
+      }
+    },
+    "notifications.pairing.enable.confirm" : {
+      "comment" : "Confirm button of the turn-on confirmation sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On"
+          }
+        }
+      }
+    },
+    "notifications.pairing.enable.message" : {
+      "comment" : "Message of the turn-on confirmation sheet, above the device name field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse will ask iOS for permission to show notifications, then pair this iPhone with the server. The server lists this iPhone under the name below."
+          }
+        }
+      }
+    },
+    "notifications.pairing.enable.title %@" : {
+      "comment" : "Title of the sheet that confirms turning on notifications from a pairing link. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on notifications from %@?"
+          }
+        }
+      }
+    },
+    "notifications.pairing.move.confirm" : {
+      "comment" : "Confirm button of the move confirmation sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "notifications.pairing.move.message %1$@ %2$@" : {
+      "comment" : "Move confirmation message. The first argument is the current push server's nickname, the second the new server's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ will stop sending notifications to this iPhone, and its notifications will be removed. If pairing with %2$@ fails, notifications stay off until you scan a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.pairing.move.title %1$@ %2$@" : {
+      "comment" : "Move confirmation title. The first argument is the current push server's nickname, the second the new server's. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move notifications from %1$@ to %2$@?"
+          }
+        }
+      }
+    },
+    "notifications.pairing.repair.confirm" : {
+      "comment" : "Confirm button of the re-pair confirmation sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Re-pair"
+          }
+        }
+      }
+    },
+    "notifications.pairing.repair.message %@" : {
+      "comment" : "Re-pair confirmation message. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse replaces this iPhone's pairing with %@. Use this after the phone was removed on the server. If pairing fails, notifications stay off until you scan a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.pairing.repair.title %@" : {
+      "comment" : "Re-pair confirmation title. The argument is the server's nickname. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Re-pair this phone with %@?"
+          }
+        }
+      }
+    },
+    "notifications.pairing.unknownServer" : {
+      "comment" : "Placeholder used in place of a server nickname that could not be read, as in Move notifications from this server to Home lab?",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this server"
+          }
+        }
+      }
+    },
+    "notifications.pairing.working %@" : {
+      "comment" : "Pairing sheet progress text while permission and pairing are in progress. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setting up notifications from %@…"
+          }
+        }
+      }
+    },
+    "notifications.payload.handoff %@" : {
+      "comment" : "Note on the notification-content sheet: the live alert opens automatically. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse opens the live alert when %@ is reachable."
+          }
+        }
+      }
+    },
+    "notifications.payload.label.noLongerConnected" : {
+      "comment" : "Label on the notification-content sheet: the notification came from a server that no longer sends to this iPhone. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From notification · Server no longer connected"
+          }
+        }
+      }
+    },
+    "notifications.payload.label.unreachable" : {
+      "comment" : "Label on the notification-content sheet: the content comes from the notification because its server cannot be reached. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From notification · Server unreachable"
+          }
+        }
+      }
+    },
+    "notifications.payload.received" : {
+      "comment" : "Row label on the notification-content sheet; the value is when the notification arrived.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Received"
+          }
+        }
+      }
+    },
+    "notifications.payload.server" : {
+      "comment" : "Row label on the notification-content sheet; the value is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        }
+      }
+    },
+    "notifications.payload.status.firing" : {
+      "comment" : "Alert status on the notification-content sheet: the alert is firing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing"
+          }
+        }
+      }
+    },
+    "notifications.payload.status.resolved" : {
+      "comment" : "Alert status on the notification-content sheet: the alert has resolved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolved"
+          }
+        }
+      }
+    },
+    "notifications.payload.title" : {
+      "comment" : "Navigation title of the sheet that shows a tapped notification's own content.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notification"
+          }
+        }
+      }
+    },
+    "notifications.permission.message" : {
+      "comment" : "Cause on the permission guidance step of the pairing sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS isn't allowing Pulse to show notifications, so the pairing link wasn't used."
+          }
+        }
+      }
+    },
+    "notifications.permission.nextStep" : {
+      "comment" : "Next step on the permission guidance step of the pairing sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on notifications for Pulse in iOS Settings, then scan a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.permission.title" : {
+      "comment" : "Title of the pairing sheet step shown when iOS does not allow Pulse notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off for Pulse"
+          }
+        }
+      }
+    },
+    "notifications.prefs.critical.detail" : {
+      "comment" : "Detail under the Critical severity switch: how critical notifications are delivered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time Sensitive: can break through Focus."
+          }
+        }
+      }
+    },
+    "notifications.prefs.header" : {
+      "comment" : "Header of the per-severity notification switches in Settings › Notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify me about"
+          }
+        }
+      }
+    },
+    "notifications.prefs.info.detail" : {
+      "comment" : "Detail under the Info severity switch: how info notifications are delivered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivered quietly, without sound."
+          }
+        }
+      }
+    },
+    "notifications.prefs.pending" : {
+      "comment" : "Row label: changed severity preferences have not reached the server yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending sync"
+          }
+        }
+      }
+    },
+    "notifications.prefs.pending.detail" : {
+      "comment" : "Explanation under the Pending sync row of the notification preferences.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is still using your previous settings. Pulse sends your change at the next successful refresh."
+          }
+        }
+      }
+    },
+    "notifications.prefs.unknownNote" : {
+      "comment" : "Footer of the notification preferences: how alerts with an unrecognised severity are handled.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts with an unknown severity are treated as Warning by the server."
+          }
+        }
+      }
+    },
+    "notifications.prefs.warning.detail" : {
+      "comment" : "Detail under the Warning severity switch: how warning notifications are delivered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivered as a standard notification."
+          }
+        }
+      }
+    },
+    "notifications.result.capReached.cause %@" : {
+      "comment" : "Pairing result cause: the server has too many paired devices. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ has reached its limit of paired devices."
+          }
+        }
+      }
+    },
+    "notifications.result.capReached.next" : {
+      "comment" : "Pairing result next step after the device limit was reached.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke a device you no longer use in the web UI or CLI, then scan a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.result.failure.title" : {
+      "comment" : "Pairing result title after pairing failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications weren't turned on"
+          }
+        }
+      }
+    },
+    "notifications.result.nextStep" : {
+      "comment" : "Small heading above the next step on a failed pairing result.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What to do"
+          }
+        }
+      }
+    },
+    "notifications.result.notReady.cause" : {
+      "comment" : "Pairing result cause: the app was not ready in time; nothing was sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse is still starting. Wait a moment, then scan a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.result.notRegistered.cause" : {
+      "comment" : "Pairing result cause: paired with the server, but the first registration did not succeed yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paired, but not registered yet. Pulse will retry when it next refreshes."
+          }
+        }
+      }
+    },
+    "notifications.result.notSetUp.cause %@" : {
+      "comment" : "Pairing result cause: the server has no push notifications configured. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications aren't set up on %@."
+          }
+        }
+      }
+    },
+    "notifications.result.notSetUp.next" : {
+      "comment" : "Pairing result next step when the server has no push notifications configured.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up push notifications on the server, then scan a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.result.oldServer %@" : {
+      "comment" : "Pairing result warning row: unregistering from the former push server failed. The argument is that server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ may keep sending notifications until this phone is revoked there."
+          }
+        }
+      }
+    },
+    "notifications.result.pushUnavailable.cause %@" : {
+      "comment" : "Pairing result cause: the server's push service is temporarily unavailable. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are temporarily unavailable on %@."
+          }
+        }
+      }
+    },
+    "notifications.result.pushUnavailable.next" : {
+      "comment" : "Pairing result next step when push is temporarily unavailable on the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again later with a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.result.rateLimited.cause %@" : {
+      "comment" : "Pairing result cause: too many attempts. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many pairing attempts. %@ has cancelled its outstanding pairing links."
+          }
+        }
+      }
+    },
+    "notifications.result.rateLimited.next" : {
+      "comment" : "Pairing result next step after too many pairing attempts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait a few minutes, then create and scan a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.result.released %@" : {
+      "comment" : "Pairing result line after a failed move or re-pair: the previous server was already released. The argument is that server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications from %@ were turned off before pairing failed, so notifications are off now. Scan a new pairing link for either server to turn them back on."
+          }
+        }
+      }
+    },
+    "notifications.result.serverError.cause %@" : {
+      "comment" : "Pairing result cause: the server failed with an error. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ couldn't complete the pairing."
+          }
+        }
+      }
+    },
+    "notifications.result.serverError.next" : {
+      "comment" : "Pairing result next step after a server error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan a new pairing link. If it keeps failing, check the server's logs."
+          }
+        }
+      }
+    },
+    "notifications.result.serverRemoved.cause" : {
+      "comment" : "Pairing result cause: the server was removed from the app during pairing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server was removed while setting up notifications. Nothing was sent to it."
+          }
+        }
+      }
+    },
+    "notifications.result.storageFailed.cause" : {
+      "comment" : "Pairing result cause: saving the pairing on the device failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't save the pairing on this iPhone."
+          }
+        }
+      }
+    },
+    "notifications.result.storageFailed.next" : {
+      "comment" : "Pairing result next step after saving the pairing on the device failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan a new pairing link to try again."
+          }
+        }
+      }
+    },
+    "notifications.result.success.title %@" : {
+      "comment" : "Pairing result title after a successful pairing. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications set up for %@"
+          }
+        }
+      }
+    },
+    "notifications.result.timedOut.cause %@" : {
+      "comment" : "Pairing result cause: the server did not answer in time. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ didn't respond in time."
+          }
+        }
+      }
+    },
+    "notifications.result.timedOut.orphan %@" : {
+      "comment" : "Pairing result hint after a timeout. The argument is the device name that was sent to the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server may have recorded this iPhone anyway. If an extra “%@” entry appears in its device list, revoke it in the web UI or CLI."
+          }
+        }
+      }
+    },
+    "notifications.result.tokenRefused.cause" : {
+      "comment" : "Pairing result cause: the server refused the pairing link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server refused this pairing link. It may be invalid, expired or already used."
+          }
+        }
+      }
+    },
+    "notifications.result.tokenRefused.next" : {
+      "comment" : "Pairing result next step after the server refused the pairing link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a new pairing link in the web UI or CLI, then scan it."
+          }
+        }
+      }
+    },
+    "notifications.result.unreachable.cause %@" : {
+      "comment" : "Pairing result cause: the server could not be reached. The argument is the server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't reach %@."
+          }
+        }
+      }
+    },
+    "notifications.result.unreachable.next" : {
+      "comment" : "Pairing result next step after the server could not be reached or did not answer in time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan a new pairing link once this iPhone is connected to the server."
+          }
+        }
+      }
+    },
+    "notifications.section.header" : {
+      "comment" : "Header of the Notifications section in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
+    "notifications.section.pushServer" : {
+      "comment" : "Settings › Notifications row label; the value is the nickname of the server that sends notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push server"
+          }
+        }
+      }
+    },
+    "notifications.status.needsPermission" : {
+      "comment" : "Notification status label: notifications for Pulse are turned off in iOS Settings. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs permission (iOS Settings)"
+          }
+        }
+      }
+    },
+    "notifications.status.off" : {
+      "comment" : "Notification status label: push is not enabled for any server. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "notifications.status.on %@" : {
+      "comment" : "Notification status label: healthy. The argument is the push server's nickname. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On for %@"
+          }
+        }
+      }
+    },
+    "notifications.status.onUnnamed" : {
+      "comment" : "Notification status label: healthy, when the push server's nickname is unknown. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
+    "notifications.status.pendingSync" : {
+      "comment" : "Notification status label: changed severity preferences have not reached the server yet. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferences pending sync"
+          }
+        }
+      }
+    },
+    "notifications.status.refreshOverdue" : {
+      "comment" : "Notification status label: the registration has not been refreshed for more than 14 days. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh overdue"
+          }
+        }
+      }
+    },
+    "notifications.status.registrationFailed" : {
+      "comment" : "Notification status label: this iPhone could not register with the push server. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registration failed"
+          }
+        }
+      }
+    },
+    "notifications.status.removed" : {
+      "comment" : "Notification status label: the server revoked this iPhone. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed by the server"
+          }
+        }
+      }
+    },
+    "notifications.status.settingUp" : {
+      "comment" : "Notification status label: this iPhone is paired and its first registration is in progress. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setting up"
+          }
+        }
+      }
+    },
+    "notifications.status.unavailable" : {
+      "comment" : "Notification status label: the push server no longer offers notifications. PRD copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable on this server"
+          }
+        }
+      }
+    },
+    "notifications.timeSensitive.note" : {
+      "comment" : "Settings › Notifications informational note when Time Sensitive notifications are off in iOS Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time Sensitive notifications are off for Pulse, so critical alerts won't break through Focus."
+          }
+        }
+      }
+    },
+    "notifications.turnOff.button" : {
+      "comment" : "Settings › Notifications destructive button that unpairs this iPhone from the push server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off notifications"
+          }
+        }
+      }
+    },
+    "notifications.turnOff.confirm" : {
+      "comment" : "Destructive confirm button of the turn-off confirmation dialog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn Off"
+          }
+        }
+      }
+    },
+    "notifications.turnOff.message %@" : {
+      "comment" : "Message of the turn-off confirmation dialog. The argument is the push server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ will stop sending notifications to this iPhone, and its notifications will be removed. To turn them back on, you'll need a new pairing link."
+          }
+        }
+      }
+    },
+    "notifications.turnOff.progress" : {
+      "comment" : "Settings › Notifications progress row while notifications are being turned off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turning off notifications…"
+          }
+        }
+      }
+    },
+    "notifications.turnOff.title %@" : {
+      "comment" : "Title of the turn-off confirmation dialog. The argument is the push server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off notifications from %@?"
+          }
+        }
+      }
+    },
+    "notifications.warning.oldServer.message %@" : {
+      "comment" : "Warning message (Settings row and banner) after unregistering from a former push server failed. The argument is that server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse couldn't unregister this iPhone from %@. Notifications and the app badge may keep coming from it until you revoke this iPhone there in the web UI or CLI, or until it expires after 90 days without contact."
+          }
+        }
+      }
+    },
+    "notifications.warning.oldServer.title %@" : {
+      "comment" : "Warning title (Settings row and banner) after unregistering from a former push server failed. The argument is that server's nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ may keep sending notifications"
+          }
+        }
+      }
+    },
+    "notifications.warnings.header" : {
+      "comment" : "Header of the notification warnings list in Settings › Notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnings"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }
