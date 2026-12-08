@@ -67,6 +67,7 @@ struct LogCatalogTests {
     .init("monitoring.route.rejected", "monitoring"),
     .init("push.store.fault", "notifications"),
     .init("push.locate.duplicate", "notifications"),
+    .init("push.bg.submit", "notifications"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
