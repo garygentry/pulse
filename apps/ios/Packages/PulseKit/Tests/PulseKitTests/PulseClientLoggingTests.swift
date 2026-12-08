@@ -124,4 +124,56 @@ struct PulseClientLoggingTests {
     #expect(entries.allSatisfy { $0.level == .fault })
     #expect(entries.allSatisfy { !Self.publicText($0).contains(stub.host.name) })
   }
+
+  @Test("Push calls never log the pairing token, the credential or the APNs hex")
+  func pushSecretsNeverLogged() async throws {
+    let start = Date().addingTimeInterval(-1)
+    let token = "PulseLogProbeTokenQ_Z9"
+    let apnsToken = Data(repeating: 0xAB, count: 32)
+    let apnsHex = String(repeating: "ab", count: 32)
+    let credential = TestCredential.b
+    let refused = try ContractFixtures.data("fixtures/push-pairing/pairing-refused.json")
+    let unauthorized = try ContractFixtures.data("fixtures/push-device/unauthorized.json")
+    let mismatch = Data(#"{"credential":"pulse-logging-probe-credential","deviceId":"dev_AAAAAAAAAAI"}"#.utf8)
+    let redeem = try PairingRedeemRequest(validatingToken: token, displayName: "Example iPhone")
+    let register = try DeviceRegistrationRequest(apnsToken: apnsToken, environment: .sandbox, preferences: .defaults)
+
+    let stub = StubClient([.json(403, refused), .json(401, unauthorized), .json(401, unauthorized), .json(201, mismatch)])
+    await #expect(throws: PulseError.self) { try await stub.client.redeemPairing(redeem) }
+    await #expect(throws: PulseError.self) { try await stub.client.putDevice(register, credential: credential) }
+    await #expect(throws: PulseError.self) { try await stub.client.deleteDevice(credential: credential) }
+    await #expect(throws: PulseError.self) { try await stub.client.redeemPairing(redeem) }
+    #expect(stub.host.requests.count == 4)
+
+    // Wait for each call's single entry (the last one written makes every earlier one readable).
+    let refusal = try await Self.matching(since: start) {
+      $0.composedMessage.hasPrefix("client.error op=POST /api/push/pairings/redeem error=server.403.PAIRING_REFUSED")
+    }
+    let put = try await Self.matching(since: start) {
+      $0.composedMessage.hasPrefix("client.error op=PUT /api/push/device error=server.401.UNAUTHORIZED")
+    }
+    let delete = try await Self.matching(since: start) {
+      $0.composedMessage.hasPrefix("client.error op=DELETE /api/push/device error=server.401.UNAUTHORIZED")
+    }
+    let pattern = try await Self.matching(since: start) {
+      $0.composedMessage.hasPrefix("decode.failure op=POST /api/push/pairings/redeem") &&
+        $0.composedMessage.contains("kind=patternMismatch")
+    }
+    // PushClientTests provoke the same error names in parallel, so "once" is checked on this stub's host where the
+    // process store returns private arguments in clear; elsewhere only presence is checked.
+    for group in [refusal, put, delete, pattern] {
+      #expect(!group.isEmpty)
+      let own = group.filter { $0.composedMessage.contains(stub.host.name) }
+      if !own.isEmpty { #expect(own.count == 1) }
+    }
+
+    let secrets = [token, credential.revealForAuthorization(), apnsHex, "pulse-logging-probe-credential"]
+    let entries = try Self.clientEntries(since: start)
+    #expect(!entries.isEmpty)
+    for entry in entries {
+      for secret in secrets {
+        #expect(!entry.composedMessage.contains(secret))
+      }
+    }
+  }
 }

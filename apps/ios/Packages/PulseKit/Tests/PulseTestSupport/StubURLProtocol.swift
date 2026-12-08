@@ -8,6 +8,9 @@ public struct RecordedRequest: Sendable, Hashable {
   /// Header fields as set on the request, plus session `httpAdditionalHeaders` where URLSession merged them.
   public let headers: [String: String]
   public let timeoutInterval: TimeInterval
+  /// The request body: `httpBody`, or the drained `httpBodyStream` (URLSession delivers bodies to a URLProtocol as a
+  /// stream). `nil` when the request has none.
+  public let body: Data?
 }
 
 /// Delivers a response piece by piece, under test control. Events sent before the request arrives are buffered.
@@ -200,7 +203,8 @@ public final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     }
     host.withLock { $0 = stub }
     let record = RecordedRequest(url: url, method: request.httpMethod ?? "GET",
-                                 headers: request.allHTTPHeaderFields ?? [:], timeoutInterval: request.timeoutInterval)
+                                 headers: request.allHTTPHeaderFields ?? [:], timeoutInterval: request.timeoutInterval,
+                                 body: request.httpBody ?? request.httpBodyStream.map(Self.drain))
     let loader = Loader(proto: self, client: client, url: url)
     switch stub.take(record) {
     case nil:
@@ -221,6 +225,20 @@ public final class StubURLProtocol: URLProtocol, @unchecked Sendable {
       channel.withLock { $0 = c }
       c.attach(loader)
     }
+  }
+
+  /// Reads the whole stream in 4 KiB chunks. Opens and closes the stream; a read error yields what was read so far.
+  static func drain(_ stream: InputStream) -> Data {
+    stream.open()
+    defer { stream.close() }
+    var data = Data()
+    var buffer = [UInt8](repeating: 0, count: 4096)
+    while true {
+      let read = stream.read(&buffer, maxLength: buffer.count)
+      if read <= 0 { break }
+      data.append(buffer, count: read)
+    }
+    return data
   }
 
   public override func stopLoading() {

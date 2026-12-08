@@ -40,6 +40,30 @@ import PulseTestSupport
     #expect(host.unscriptedRequestCount == 0)
   }
 
+  @Test("A POST body is recorded byte-exact")
+  func postBodyRecorded() async throws {
+    let host = StubURLProtocol.register([.respond(status: 201)])
+    defer { StubURLProtocol.unregister(host) }
+    let session = StubURLProtocol.makeSession()
+    let body = Data((0..<300).map { UInt8($0 % 251) })
+    var request = URLRequest(url: host.baseURL.appending(path: "api/push/pairings/redeem"))
+    request.httpMethod = "POST"
+    request.httpBody = body
+    _ = try await session.data(for: request)
+    let recorded = try #require(host.requests.first)
+    #expect(recorded.method == "POST")
+    #expect(recorded.body == body)
+    #expect(recorded.body?.count == 300)
+  }
+
+  @Test("A GET carries no recorded body")
+  func getHasNoBody() async throws {
+    let host = StubURLProtocol.register([.respond(status: 200)])
+    defer { StubURLProtocol.unregister(host) }
+    _ = try await StubURLProtocol.makeSession().data(from: host.baseURL)
+    #expect(host.requests.first?.body == nil)
+  }
+
   @Test("Steps are consumed in order and enqueue appends to the script")
   func stepsConsumedInOrder() async throws {
     let host = StubURLProtocol.register([.respond(status: 200, body: Data("one".utf8))])

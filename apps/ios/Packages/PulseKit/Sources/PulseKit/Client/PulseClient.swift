@@ -168,8 +168,18 @@ public actor PulseClient {
 // MARK: - Pipeline
 
 extension PulseClient {
-  /// Runs one request and logs any thrown error once.
-  private func perform<Value: Decodable & Sendable>(_ endpoint: Endpoint, as type: Value.Type)
+  /// The synthesised refusal for a request body the client will not send (over `PushLimits.requestBodyBytes`, or
+  /// not encodable). It is exactly what the server would answer, so callers need no client-side validation case.
+  static var oversizedBodyError: PulseError {
+    .server(status: 413, code: .known(.payloadTooLarge), message: "", retryAfter: nil)
+  }
+
+  /// Called when `transfer` refuses an over-limit body. The branch is unreachable with validated requests, so the
+  /// default traps in Debug. Tests that drive the branch on purpose bind a no-op with `$oversizedBodyHook.withValue`.
+  @TaskLocal static var oversizedBodyHook: @Sendable () -> Void = { assertionFailure("push body over limit") }
+
+  /// Runs one request, decodes a 2xx and logs any thrown error once.
+  func perform<Value: Decodable & Sendable>(_ endpoint: Endpoint, as type: Value.Type)
     async throws(PulseError) -> ViewResponse<Value> {
     do throws(PulseError) {
       return try await performUnlogged(endpoint, as: type)
@@ -179,19 +189,81 @@ extension PulseClient {
     }
   }
 
+  /// Runs one request whose success is a body-less 204 (`expects == .none`, Classifier row 6b). The body is never
+  /// read. Logs any thrown error once.
+  func performNoContent(_ endpoint: Endpoint) async throws(PulseError) {
+    do throws(PulseError) {
+      let (disposition, status, started) = try await transfer(endpoint, snapshotETag: nil)
+      switch disposition {
+      case .failure(let error):
+        throw error
+      case .notModified:
+        // Never conditional, so a 304 cannot answer our request; treat it as the refused redirect it is.
+        throw .nonPulse(.redirect(status: status))
+      case .success:
+        logRequest(endpoint.operation, status: status, notModified: false, since: started)
+      }
+    } catch {
+      log(error, operation: endpoint.operation)
+      throw error
+    }
+  }
+
+  /// The decoding finisher of `perform`: session-shape check, decode and the conditional cache.
   private func performUnlogged<Value: Decodable & Sendable>(_ endpoint: Endpoint, as _: Value.Type)
     async throws(PulseError) -> ViewResponse<Value> {
+    // Snapshot the conditional entry before suspending (reentrancy-safe).
+    let snapshot = endpoint.conditionalView.flatMap { cache.snapshot(for: $0, as: Value.self) }
+    let (disposition, status, started) = try await transfer(endpoint, snapshotETag: snapshot?.etag)
+
+    switch disposition {
+    case .failure(let error):
+      throw error
+    case .notModified:
+      // Only returned when a conditional request was sent, so `snapshot` is non-nil.
+      guard let snapshot else { throw .nonPulse(.redirect(status: status)) }
+      logRequest(endpoint.operation, status: status, notModified: true, since: started)
+      return ViewResponse(value: snapshot.value, etag: snapshot.etag, origin: .notModified)
+    case .success(let body, let etag, let contentType):
+      // Session shape check before decoding (a non-Pulse body wins over a missing `contract`).
+      if endpoint.operation == .session, !Classifier.hasPulseSessionShape(body) {
+        throw .nonPulse(.notJSON(contentType: contentType))
+      }
+      // Decode; a failure clears the view's entry and surfaces `.decoding`.
+      let value: Value
+      do throws(PulseError) {
+        value = try Classifier.decode(Value.self, from: body, operation: endpoint.operation, decoder: decoder)
+      } catch {
+        if let view = endpoint.conditionalView { cache.clear(view) }
+        throw error
+      }
+      // Record the ETag (or its absence) for current views.
+      if let view = endpoint.conditionalView { cache.record(value, etag: etag, for: view) }
+      logRequest(endpoint.operation, status: status, notModified: false, since: started)
+      return ViewResponse(value: value, etag: etag, origin: .network)
+    }
+  }
+
+  /// Preconditions, the body-size check, the request, transport, the cancellation drop and classification. One
+  /// call sends at most one request: there are no retries. Never logs.
+  private func transfer(_ endpoint: Endpoint, snapshotETag: String?)
+    async throws(PulseError) -> (disposition: ResponseDisposition, status: Int, started: ContinuousClock.Instant) {
     // 1. Preconditions: invalidated client, refused transport, already-cancelled task.
     if isInvalidated || Task.isCancelled { throw .cancelled }
     guard transportAdmitted else { throw .unreachable(.noRoute) }
 
-    // 2. Snapshot the conditional entry before suspending (reentrancy-safe).
-    let snapshot = endpoint.conditionalView.flatMap { cache.snapshot(for: $0, as: Value.self) }
-    guard let request = endpoint.urlRequest(baseURL: baseURL, ifNoneMatch: snapshot?.etag) else {
+    // 2. Body size: never send a body the server would refuse.
+    if let body = endpoint.body, body.count > PushLimits.requestBodyBytes {
+      Self.oversizedBodyHook()
+      throw Self.oversizedBodyError
+    }
+
+    // 3. Request.
+    guard let request = endpoint.urlRequest(baseURL: baseURL, ifNoneMatch: snapshotETag) else {
       throw .unreachable(.noRoute)   // undecomposable base URL
     }
 
-    // 3. Transport. Cancellation of the calling task cancels the URLSession task.
+    // 4. Transport. Cancellation of the calling task cancels the URLSession task. Redirects are not followed.
     let started = ContinuousClock.now
     let data: Data
     let response: URLResponse
@@ -201,38 +273,14 @@ extension PulseClient {
       throw Classifier.classify(transportError: error, taskIsCancelled: Task.isCancelled)
     }
 
-    // 4. A result that arrives after cancellation is dropped, never applied.
+    // 5. A result that arrives after cancellation is dropped, never applied.
     if Task.isCancelled || isInvalidated { throw .cancelled }
     guard let http = response as? HTTPURLResponse else { throw .nonPulse(.notJSON(contentType: nil)) }
 
-    // 5. Classify the HTTP result.
-    switch Classifier.classify(response: http, body: data, endpoint: endpoint,
-                               sentConditional: snapshot != nil, now: Date()) {
-    case .failure(let error):
-      throw error
-    case .notModified:
-      // Only returned when `sentConditional`, so `snapshot` is non-nil.
-      guard let snapshot else { throw .nonPulse(.redirect(status: http.statusCode)) }
-      logRequest(endpoint.operation, status: http.statusCode, notModified: true, since: started)
-      return ViewResponse(value: snapshot.value, etag: snapshot.etag, origin: .notModified)
-    case .success(let body, let etag, let contentType):
-      // 6. Session shape check before decoding (a non-Pulse body wins over a missing `contract`).
-      if endpoint.operation == .session, !Classifier.hasPulseSessionShape(body) {
-        throw .nonPulse(.notJSON(contentType: contentType))
-      }
-      // 7. Decode; a failure clears the view's entry and surfaces `.decoding`.
-      let value: Value
-      do throws(PulseError) {
-        value = try Classifier.decode(Value.self, from: body, operation: endpoint.operation, decoder: decoder)
-      } catch {
-        if let view = endpoint.conditionalView { cache.clear(view) }
-        throw error
-      }
-      // 8. Record the ETag (or its absence) for current views.
-      if let view = endpoint.conditionalView { cache.record(value, etag: etag, for: view) }
-      logRequest(endpoint.operation, status: http.statusCode, notModified: false, since: started)
-      return ViewResponse(value: value, etag: etag, origin: .network)
-    }
+    // 6. Classify the HTTP result.
+    let disposition = Classifier.classify(response: http, body: data, endpoint: endpoint,
+                                          sentConditional: snapshotETag != nil, now: Date())
+    return (disposition, http.statusCode, started)
   }
 
   /// Writes the debug entry for a request that produced a value (fresh or not modified).
@@ -245,7 +293,7 @@ extension PulseClient {
   }
 
   /// Writes the single log entry for `error`.
-  private func log(_ error: PulseError, operation: ContractOperation) {
+  func log(_ error: PulseError, operation: ContractOperation) {
     let host = baseURL.host() ?? ""
     switch error {
     case .cancelled:
