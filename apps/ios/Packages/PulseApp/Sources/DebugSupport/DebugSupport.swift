@@ -24,11 +24,16 @@ public enum DebugSupport {
 public struct DebugBootstrap {
   /// The parsed launch arguments this bootstrap acts on.
   public let arguments: DebugLaunchArguments
+  /// The launch's raw arguments (argv minus argv[0]) behind `arguments`, saved for the next argument-less launch when
+  /// `arguments.stickyArguments` is set.
+  public let rawArguments: [String]
 
-  public init(arguments: DebugLaunchArguments) {
+  public init(arguments: DebugLaunchArguments, rawArguments: [String] = []) {
     self.arguments = arguments
+    self.rawArguments = rawArguments
   }
 
+  /// 0. Saves `rawArguments` for the next argument-less launch when `arguments.stickyArguments` is set.
   /// 1. Logs ignored arguments.
   /// 2. If `resetState`: wipes the store before the first load (a failure is logged; the launch continues).
   /// 3. `await start()` — the store's normal initial load.
@@ -40,6 +45,7 @@ public struct DebugBootstrap {
     start: @MainActor () async -> Void,
     addMock: @MainActor (URL) async -> Void
   ) async {
+    DebugStickyArguments.save(rawArguments, for: arguments)
     let logger = Logger.pulse(.store)
     arguments.logIgnored()
     if !arguments.mockServers.isEmpty {

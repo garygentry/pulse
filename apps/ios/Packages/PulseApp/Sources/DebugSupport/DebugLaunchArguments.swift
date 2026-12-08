@@ -6,7 +6,8 @@ import ConnectionStore
 
 /// The debug launch arguments of this process. Debug builds only.
 ///
-/// Read from `ProcessInfo.processInfo.arguments` only, never through `UserDefaults`.
+/// Read from `ProcessInfo.processInfo.arguments` (or the arguments a sticky launch saved), never through
+/// `UserDefaults`.
 public struct DebugLaunchArguments: Sendable, Equatable {
   public static let mockServerFlag = "-PulseDebugMockServer"
   public static let stateOverrideFlag = "-PulseDebugStateOverride"
@@ -16,11 +17,33 @@ public struct DebugLaunchArguments: Sendable, Equatable {
   /// `-PulseDebugTimelinePausedOffset <seconds>`: seeds each new monitoring session's paused Timeline window this far
   /// in the past, so UI tests can reach the out-of-history state without waiting. Debug only.
   public static let timelinePausedOffsetFlag = "-PulseDebugTimelinePausedOffset"
+  /// `-PulseStubAPNsToken <hex>`: the stub registrar delivers this token instead of asking APNs. Lowercase hex, 64–200
+  /// characters. Tests use the all-zero placeholder (64 × "0"); never a real token.
+  public static let stubAPNsTokenFlag = "-PulseStubAPNsToken"
+  /// `-PulseStubNotificationPermission <state>`: the notification permission the app reads and the outcome of its
+  /// prompt. One of the `DebugNotificationPermission` raw values.
+  public static let stubNotificationPermissionFlag = "-PulseStubNotificationPermission"
+  /// `-PulseDebugInjectNotification <scenario>` (repeatable): posts that push-payload fixture as a local notification
+  /// once the app has started.
+  public static let injectNotificationFlag = "-PulseDebugInjectNotification"
+  /// `-PulseDebugBGRefreshNow`: runs the background refresh handler once after start.
+  public static let backgroundRefreshNowFlag = "-PulseDebugBGRefreshNow"
+  /// `-PulseDebugStickyArguments`: keep this launch's debug arguments for the next launch that has none (a
+  /// Springboard cold launch from a notification tap). See `DebugStickyArguments`.
+  public static let stickyArgumentsFlag = "-PulseDebugStickyArguments"
+  /// `-PulseDebugSeedPushStatus <statusKey>`: seeds the stored push records for one notification status key before
+  /// notifications start. Checked here by syntax only; the Notifications seed rejects an unknown key.
+  public static let seedPushStatusFlag = "-PulseDebugSeedPushStatus"
+  /// `-PulseDebugDelayNotificationsStart <ms>`: the notifications coordinator's `start()` sleeps this many milliseconds
+  /// (1...60000) before it marks readiness, so the tap readiness hold can expire and a pair link can arrive before
+  /// readiness. Tests use 2000 (hold expiry); the not-ready audit uses 30000 (past the 10 s pairing readiness bound).
+  public static let delayNotificationsStartFlag = "-PulseDebugDelayNotificationsStart"
 
   /// Every debug flag name, in declaration order.
   public static let allFlags = [
     mockServerFlag, stateOverrideFlag, stubScannerFlag, stubCameraPermissionFlag, resetStateFlag,
-    timelinePausedOffsetFlag,
+    timelinePausedOffsetFlag, stubAPNsTokenFlag, stubNotificationPermissionFlag, injectNotificationFlag,
+    backgroundRefreshNowFlag, stickyArgumentsFlag, seedPushStatusFlag, delayNotificationsStartFlag,
   ]
 
   /// Canonical `http://127.0.0.1:<port>` URLs, in argument order, de-duplicated.
@@ -36,6 +59,20 @@ public struct DebugLaunchArguments: Sendable, Equatable {
   public let resetState: Bool
   /// The parsed `-PulseDebugTimelinePausedOffset` offset, or `nil` when the flag is absent or refused.
   public let timelinePausedOffset: Duration?
+  /// The `-PulseStubAPNsToken` hex (lowercase, 64–200 characters), or `nil`. Last valid one wins.
+  public let stubAPNsTokenHex: String?
+  /// The `-PulseStubNotificationPermission` value, or `nil` for the live permission. Last valid one wins.
+  public let stubNotificationPermission: DebugNotificationPermission?
+  /// The `-PulseDebugInjectNotification` scenarios, in argument order, duplicates kept.
+  public let injectNotificationScenarios: [String]
+  /// `-PulseDebugBGRefreshNow` was present.
+  public let backgroundRefreshNow: Bool
+  /// `-PulseDebugStickyArguments` was present.
+  public let stickyArguments: Bool
+  /// The `-PulseDebugSeedPushStatus` key (syntax-checked only), or `nil`. Last valid one wins.
+  public let seedPushStatus: String?
+  /// The `-PulseDebugDelayNotificationsStart` milliseconds (1...60000), or `nil`. Last valid one wins.
+  public let delayNotificationsStartMs: Int?
   /// Arguments that named a debug flag but were refused; each is logged once at launch.
   public let ignored: [IgnoredArgument]
 
@@ -73,6 +110,18 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     case unknownState
     /// Not a positive whole number of seconds.
     case notPositiveSeconds
+    /// Not lowercase hex of 64–200 characters (never lower-cased on the way in).
+    case notAPNsToken
+    /// Not a `DebugNotificationPermission` raw value.
+    case unknownPermission
+    /// Not a scenario name (`^[a-z0-9-]{1,64}$`).
+    case invalidScenarioName
+    /// Not a status key (`^[a-zA-Z]{1,32}$`).
+    case unknownStatusKey
+    /// The status-key flag was last, or followed by another `-` token.
+    case missingStatusKey
+    /// Not a decimal integer in 1...60000.
+    case invalidDelay
   }
 
   /// Memberwise initialiser.
@@ -83,7 +132,14 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     stubCameraPermission: String? = nil,
     resetState: Bool = false,
     ignored: [IgnoredArgument] = [],
-    timelinePausedOffset: Duration? = nil
+    timelinePausedOffset: Duration? = nil,
+    stubAPNsTokenHex: String? = nil,
+    stubNotificationPermission: DebugNotificationPermission? = nil,
+    injectNotificationScenarios: [String] = [],
+    backgroundRefreshNow: Bool = false,
+    stickyArguments: Bool = false,
+    seedPushStatus: String? = nil,
+    delayNotificationsStartMs: Int? = nil
   ) {
     self.mockServers = mockServers
     self.stateOverride = stateOverride
@@ -92,6 +148,13 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     self.resetState = resetState
     self.ignored = ignored
     self.timelinePausedOffset = timelinePausedOffset
+    self.stubAPNsTokenHex = stubAPNsTokenHex
+    self.stubNotificationPermission = stubNotificationPermission
+    self.injectNotificationScenarios = injectNotificationScenarios
+    self.backgroundRefreshNow = backgroundRefreshNow
+    self.stickyArguments = stickyArguments
+    self.seedPushStatus = seedPushStatus
+    self.delayNotificationsStartMs = delayNotificationsStartMs
   }
 
   /// Parses `arguments` (the first element, the executable path, is skipped). Never throws; refusals go to `ignored`.
@@ -103,19 +166,27 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     var cameraPermission: String?
     var reset = false
     var pausedOffset: Duration?
+    var apnsToken: String?
+    var permission: DebugNotificationPermission?
+    var injects: [String] = []
+    var bgRefresh = false
+    var sticky = false
+    var seedKey: String?
+    var delayMs: Int?
     guard !arguments.isEmpty else { return DebugLaunchArguments() }
     var i = arguments.index(after: arguments.startIndex)  // skip argv[0]
 
     // Does not consume a following "-…" token.
     // `acceptingNegativeNumbers` lets a numeric flag read "-5" as its (refused) value rather than as a missing one.
-    func value(after flag: String, acceptingNegativeNumbers: Bool = false) -> String? {
+    func value(after flag: String, acceptingNegativeNumbers: Bool = false,
+               missing: IgnoreReason = .missingValue) -> String? {
       let next = arguments.index(after: i)
       guard next < arguments.endIndex,
             !arguments[next].hasPrefix("-")
               || (acceptingNegativeNumbers && arguments[next].dropFirst().first?.isASCII == true
                   && arguments[next].dropFirst().first?.isNumber == true)
       else {
-        ignored.append(IgnoredArgument(flag: flag, value: nil, reason: .missingValue))
+        ignored.append(IgnoredArgument(flag: flag, value: nil, reason: missing))
         return nil
       }
       i = next
@@ -154,6 +225,50 @@ public struct DebugLaunchArguments: Sendable, Equatable {
             ignored.append(IgnoredArgument(flag: timelinePausedOffsetFlag, value: raw, reason: .notPositiveSeconds))
           }
         }
+      case stubAPNsTokenFlag:
+        if let raw = value(after: stubAPNsTokenFlag) {
+          if PushLimits.isAPNsToken(raw) {
+            apnsToken = raw
+          } else {
+            ignored.append(IgnoredArgument(flag: stubAPNsTokenFlag, value: raw, reason: .notAPNsToken))
+          }
+        }
+      case stubNotificationPermissionFlag:
+        if let raw = value(after: stubNotificationPermissionFlag) {
+          if let parsed = DebugNotificationPermission(rawValue: raw) {
+            permission = parsed
+          } else {
+            ignored.append(IgnoredArgument(flag: stubNotificationPermissionFlag, value: raw, reason: .unknownPermission))
+          }
+        }
+      case injectNotificationFlag:
+        if let raw = value(after: injectNotificationFlag) {
+          if isScenarioName(raw) {
+            injects.append(raw)
+          } else {
+            ignored.append(IgnoredArgument(flag: injectNotificationFlag, value: raw, reason: .invalidScenarioName))
+          }
+        }
+      case backgroundRefreshNowFlag:
+        bgRefresh = true
+      case stickyArgumentsFlag:
+        sticky = true
+      case seedPushStatusFlag:
+        if let raw = value(after: seedPushStatusFlag, missing: .missingStatusKey) {
+          if isStatusKey(raw) {
+            seedKey = raw
+          } else {
+            ignored.append(IgnoredArgument(flag: seedPushStatusFlag, value: raw, reason: .unknownStatusKey))
+          }
+        }
+      case delayNotificationsStartFlag:
+        if let raw = value(after: delayNotificationsStartFlag, acceptingNegativeNumbers: true) {
+          if let ms = delayMilliseconds(raw) {
+            delayMs = ms
+          } else {
+            ignored.append(IgnoredArgument(flag: delayNotificationsStartFlag, value: raw, reason: .invalidDelay))
+          }
+        }
       default:
         break  // every other argument is not ours
       }
@@ -162,7 +277,29 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     return DebugLaunchArguments(
       mockServers: servers, stateOverride: override, stubScannerPayloads: stubs,
       stubCameraPermission: cameraPermission, resetState: reset, ignored: ignored,
-      timelinePausedOffset: pausedOffset)
+      timelinePausedOffset: pausedOffset, stubAPNsTokenHex: apnsToken, stubNotificationPermission: permission,
+      injectNotificationScenarios: injects, backgroundRefreshNow: bgRefresh, stickyArguments: sticky,
+      seedPushStatus: seedKey, delayNotificationsStartMs: delayMs)
+  }
+
+  /// `^[a-z0-9-]{1,64}$`: a push-payload fixture scenario name (index membership is checked at injection).
+  static func isScenarioName(_ raw: String) -> Bool {
+    (1...64).contains(raw.utf8.count)
+      && raw.utf8.allSatisfy { (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x2D }
+  }
+
+  /// `^[a-zA-Z]{1,32}$`: a status key, by syntax only.
+  static func isStatusKey(_ raw: String) -> Bool {
+    (1...32).contains(raw.utf8.count)
+      && raw.utf8.allSatisfy { (0x61...0x7A).contains($0) || (0x41...0x5A).contains($0) }
+  }
+
+  /// A decimal integer written as 1…5 ASCII digits whose value is in 1...60000, or `nil`.
+  static func delayMilliseconds(_ raw: String) -> Int? {
+    guard (1...5).contains(raw.utf8.count), raw.utf8.allSatisfy({ (0x30...0x39).contains($0) }),
+          let value = Int(raw), (1...60_000).contains(value)
+    else { return nil }
+    return value
   }
 
   /// A positive decimal integer written as 1…9 ASCII digits, or `nil`.
@@ -173,8 +310,11 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     return value
   }
 
-  /// `parse(ProcessInfo.processInfo.arguments)`.
-  public static var current: DebugLaunchArguments { parse(ProcessInfo.processInfo.arguments) }
+  /// `parse(DebugStickyArguments.resolve(ProcessInfo.processInfo.arguments))`: an argument-less launch picks up the
+  /// arguments a previous sticky launch saved.
+  public static var current: DebugLaunchArguments {
+    parse(DebugStickyArguments.resolve(ProcessInfo.processInfo.arguments))
+  }
 
   /// Canonicalises a mock address to `http://127.0.0.1:<port>` form, or says why not.
   static func loopbackMockURL(_ raw: String) -> Result<URL, IgnoreReason> {
@@ -228,5 +368,20 @@ public struct DebugLaunchArguments: Sendable, Equatable {
         """)
     }
   }
+}
+
+/// The `-PulseStubNotificationPermission` values. DebugSupport does not depend on Notifications, so the app target
+/// maps these to its permission snapshot.
+public enum DebugNotificationPermission: String, CaseIterable, Sendable, Equatable {
+  /// Not yet asked. The stub prompt grants when asked.
+  case notDetermined
+  /// Authorized, every setting enabled.
+  case granted
+  /// Denied. The stub prompt is never shown.
+  case denied
+  /// Authorized, but lock screen, notification center and alert style all disabled (counts as off).
+  case alertsOff
+  /// Authorized, everything enabled except Time Sensitive (an informational note).
+  case timeSensitiveOff
 }
 #endif

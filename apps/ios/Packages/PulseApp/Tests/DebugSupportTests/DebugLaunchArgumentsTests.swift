@@ -15,7 +15,11 @@ import PulseKit
     #expect(Args.allFlags == [
       "-PulseDebugMockServer", "-PulseDebugStateOverride", "-PulseStubScanner",
       "-PulseStubCameraPermission", "-PulseResetState", "-PulseDebugTimelinePausedOffset",
+      "-PulseStubAPNsToken", "-PulseStubNotificationPermission", "-PulseDebugInjectNotification",
+      "-PulseDebugBGRefreshNow", "-PulseDebugStickyArguments", "-PulseDebugSeedPushStatus",
+      "-PulseDebugDelayNotificationsStart",
     ])
+    #expect(Args.allFlags.count == 13)
   }
 
   @Test("No arguments, or only argv[0], parse to empty defaults")
@@ -210,6 +214,191 @@ import PulseKit
     let beforeFlag = parse("-PulseDebugTimelinePausedOffset", "-PulseResetState")
     #expect(beforeFlag.resetState)
     #expect(beforeFlag.ignored == [.init(flag: Args.timelinePausedOffsetFlag, value: nil, reason: .missingValue)])
+  }
+
+  // MARK: -PulseDebugDelayNotificationsStart
+
+  @Test("Delay: 1...60000 ms parse, everything else is invalidDelay, missing is missingValue, last wins")
+  func delayStart() {
+    #expect(parse("-PulseDebugDelayNotificationsStart", "2000").delayNotificationsStartMs == 2000)
+    #expect(parse("-PulseDebugDelayNotificationsStart", "60000").delayNotificationsStartMs == 60000)
+    #expect(parse("-PulseDebugDelayNotificationsStart", "1").delayNotificationsStartMs == 1)
+    #expect(parse("-PulseDebugDelayNotificationsStart", "30000").ignored.isEmpty)
+    for raw in ["0", "-5", "60001", "1.5", "abc", "", "+5", "0x10"] {
+      let parsed = parse("-PulseDebugDelayNotificationsStart", raw)
+      #expect(parsed.delayNotificationsStartMs == nil, "\(raw)")
+      #expect(parsed.ignored == [.init(flag: Args.delayNotificationsStartFlag, value: raw, reason: .invalidDelay)])
+    }
+    let missing = parse("-PulseDebugDelayNotificationsStart")
+    #expect(missing.delayNotificationsStartMs == nil)
+    #expect(missing.ignored == [.init(flag: Args.delayNotificationsStartFlag, value: nil, reason: .missingValue)])
+    let beforeFlag = parse("-PulseDebugDelayNotificationsStart", "-PulseResetState")
+    #expect(beforeFlag.resetState)
+    #expect(beforeFlag.ignored.map(\.reason) == [.missingValue])
+    #expect(parse("-PulseDebugDelayNotificationsStart", "2000", "-PulseDebugDelayNotificationsStart", "500")
+      .delayNotificationsStartMs == 500)
+    #expect(parse().delayNotificationsStartMs == nil)
+  }
+
+  // MARK: -PulseDebugSeedPushStatus
+
+  @Test("Seed key: letters 1…32 parse; other syntax is unknownStatusKey; missing is missingStatusKey")
+  func seedKey() {
+    let parsed = parse("-PulseDebugSeedPushStatus", "refreshOverdue")
+    #expect(parsed.seedPushStatus == "refreshOverdue")
+    #expect(parsed.ignored.isEmpty)
+    // Membership is not checked here: any letters-only key is accepted.
+    #expect(parse("-PulseDebugSeedPushStatus", "notARealKey").seedPushStatus == "notARealKey")
+    #expect(parse("-PulseDebugSeedPushStatus", String(repeating: "a", count: 32)).seedPushStatus != nil)
+    for raw in ["refresh-overdue", "", String(repeating: "a", count: 33), "on1", "é"] {
+      let refused = parse("-PulseDebugSeedPushStatus", raw)
+      #expect(refused.seedPushStatus == nil, "\(raw)")
+      #expect(refused.ignored == [.init(flag: Args.seedPushStatusFlag, value: raw, reason: .unknownStatusKey)])
+    }
+    let missing = parse("-PulseDebugSeedPushStatus")
+    #expect(missing.seedPushStatus == nil)
+    #expect(missing.ignored == [.init(flag: Args.seedPushStatusFlag, value: nil, reason: .missingStatusKey)])
+    #expect(parse("-PulseDebugSeedPushStatus", "on", "-PulseDebugSeedPushStatus", "off").seedPushStatus == "off")
+  }
+
+  // MARK: -PulseStubAPNsToken
+
+  @Test("APNs token: lowercase hex 64…200 accepted; others notAPNsToken, never lower-cased; last wins")
+  func apnsToken() {
+    let zeros = String(repeating: "0", count: 64)
+    #expect(parse("-PulseStubAPNsToken", zeros).stubAPNsTokenHex == zeros)
+    let long = String(repeating: "a", count: 200)
+    #expect(parse("-PulseStubAPNsToken", long).stubAPNsTokenHex == long)
+    let upper = String(repeating: "A", count: 64)
+    for raw in [String(repeating: "0", count: 63), String(repeating: "0", count: 201), upper,
+                String(repeating: "g", count: 64)] {
+      let refused = parse("-PulseStubAPNsToken", raw)
+      #expect(refused.stubAPNsTokenHex == nil)
+      #expect(refused.ignored == [.init(flag: Args.stubAPNsTokenFlag, value: raw, reason: .notAPNsToken)])
+    }
+    let missing = parse("-PulseStubAPNsToken")
+    #expect(missing.stubAPNsTokenHex == nil)
+    #expect(missing.ignored == [.init(flag: Args.stubAPNsTokenFlag, value: nil, reason: .missingValue)])
+    let ones = String(repeating: "1", count: 64)
+    #expect(parse("-PulseStubAPNsToken", zeros, "-PulseStubAPNsToken", ones).stubAPNsTokenHex == ones)
+  }
+
+  // MARK: -PulseStubNotificationPermission
+
+  @Test("Every notification permission raw value parses", arguments: DebugNotificationPermission.allCases)
+  func permission(value: DebugNotificationPermission) {
+    let parsed = parse("-PulseStubNotificationPermission", value.rawValue)
+    #expect(parsed.stubNotificationPermission == value)
+    #expect(parsed.ignored.isEmpty)
+  }
+
+  @Test("Unknown notification permissions are unknownPermission; missing is missingValue")
+  func permissionRefused() {
+    #expect(DebugNotificationPermission.allCases.map(\.rawValue)
+      == ["notDetermined", "granted", "denied", "alertsOff", "timeSensitiveOff"])
+    for raw in ["Granted", "allowed"] {
+      let parsed = parse("-PulseStubNotificationPermission", raw)
+      #expect(parsed.stubNotificationPermission == nil)
+      #expect(parsed.ignored == [.init(flag: Args.stubNotificationPermissionFlag, value: raw,
+                                       reason: .unknownPermission)])
+    }
+    let missing = parse("-PulseStubNotificationPermission")
+    #expect(missing.ignored == [.init(flag: Args.stubNotificationPermissionFlag, value: nil, reason: .missingValue)])
+    #expect(parse("-PulseStubNotificationPermission", "denied", "-PulseStubNotificationPermission", "granted")
+      .stubNotificationPermission == .granted)
+  }
+
+  // MARK: -PulseDebugInjectNotification
+
+  @Test("Inject scenarios keep order and duplicates; bad syntax is invalidScenarioName")
+  func inject() {
+    let parsed = parse("-PulseDebugInjectNotification", "firing-critical",
+                       "-PulseDebugInjectNotification", "resolved",
+                       "-PulseDebugInjectNotification", "firing-critical")
+    #expect(parsed.injectNotificationScenarios == ["firing-critical", "resolved", "firing-critical"])
+    #expect(parsed.ignored.isEmpty)
+    for raw in ["Firing_Critical", "", String(repeating: "a", count: 65)] {
+      let refused = parse("-PulseDebugInjectNotification", raw)
+      #expect(refused.injectNotificationScenarios.isEmpty)
+      #expect(refused.ignored == [.init(flag: Args.injectNotificationFlag, value: raw, reason: .invalidScenarioName)])
+    }
+    let missing = parse("-PulseDebugInjectNotification")
+    #expect(missing.ignored == [.init(flag: Args.injectNotificationFlag, value: nil, reason: .missingValue)])
+  }
+
+  // MARK: Bare push flags
+
+  @Test("BG refresh and sticky are bare flags that set their booleans")
+  func boolFlags() {
+    #expect(parse("-PulseDebugBGRefreshNow").backgroundRefreshNow)
+    #expect(parse("-PulseDebugStickyArguments").stickyArguments)
+    #expect(!parse().backgroundRefreshNow)
+    #expect(!parse().stickyArguments)
+    let parsed = parse("-PulseDebugBGRefreshNow", "-PulseDebugStickyArguments", "-PulseResetState")
+    #expect(parsed.backgroundRefreshNow && parsed.stickyArguments && parsed.resetState)
+    #expect(parsed.ignored.isEmpty)
+  }
+
+  @Test("The memberwise defaults equal parsing argv[0] alone")
+  func memberwiseDefaults() {
+    let defaults = Args()
+    #expect(defaults == Args.parse([Self.exe]))
+    #expect(defaults.stubAPNsTokenHex == nil)
+    #expect(defaults.stubNotificationPermission == nil)
+    #expect(defaults.injectNotificationScenarios.isEmpty)
+    #expect(!defaults.backgroundRefreshNow)
+    #expect(!defaults.stickyArguments)
+    #expect(defaults.seedPushStatus == nil)
+    #expect(defaults.delayNotificationsStartMs == nil)
+  }
+
+  // MARK: Sticky arguments
+
+  @Test("Sticky: save drops the one-shot flags; resolve serves one argument-less launch, then deletes the file")
+  func stickyResolve() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "sticky-\(UUID().uuidString)")
+    let file = directory.appending(path: "PulseDebugStickyArguments.plist")
+    let original = DebugStickyArguments.fileURL
+    DebugStickyArguments.fileURL = file
+    defer {
+      DebugStickyArguments.fileURL = original
+      try? FileManager.default.removeItem(at: directory)
+    }
+    #expect(DebugStickyArguments.fileURL == file)
+    #expect(original.lastPathComponent == "PulseDebugStickyArguments.plist")
+    #expect(original.deletingLastPathComponent().lastPathComponent == "Caches")
+
+    let raw = ["-PulseResetState", "-PulseDebugMockServer", "http://127.0.0.1:9001",
+               "-PulseDebugInjectNotification", "firing-critical", "-PulseDebugBGRefreshNow",
+               "-PulseDebugStickyArguments", "-PulseStubAPNsToken", String(repeating: "0", count: 64),
+               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+    let carried = ["-PulseDebugMockServer", "http://127.0.0.1:9001",
+                   "-PulseStubAPNsToken", String(repeating: "0", count: 64),
+                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+
+    // Not sticky: nothing is written.
+    DebugStickyArguments.save(raw, for: Args.parse([Self.exe] + raw.filter { $0 != "-PulseDebugStickyArguments" }))
+    #expect(!FileManager.default.fileExists(atPath: file.path))
+
+    DebugStickyArguments.save(raw, for: Args.parse([Self.exe] + raw))
+    #expect(FileManager.default.fileExists(atPath: file.path))
+
+    // A launch with any debug flag ignores the file and keeps it.
+    let flagged = [Self.exe, "-PulseResetState"]
+    #expect(DebugStickyArguments.resolve(flagged) == flagged)
+    #expect(FileManager.default.fileExists(atPath: file.path))
+
+    // The first argument-less launch gets the saved list once.
+    let resolved = DebugStickyArguments.resolve([Self.exe])
+    #expect(resolved == [Self.exe] + carried)
+    #expect(!FileManager.default.fileExists(atPath: file.path))
+    let parsed = Args.parse(resolved)
+    #expect(!parsed.resetState && !parsed.backgroundRefreshNow && !parsed.stickyArguments)
+    #expect(parsed.injectNotificationScenarios.isEmpty)
+    #expect(parsed.mockServers.map(\.absoluteString) == ["http://127.0.0.1:9001"])
+
+    // The next argument-less launch gets its own arguments.
+    #expect(DebugStickyArguments.resolve([Self.exe, "-AppleLanguages", "(en)"]) == [Self.exe, "-AppleLanguages", "(en)"])
   }
 
   // MARK: Mixed

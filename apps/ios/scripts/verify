@@ -264,7 +264,9 @@ DEBUG_PLIST="$PULSE_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Pulse.app/
 DEBUG_ONLY_ATS_KEYS=(NSAppTransportSecurity.NSAllowsLocalNetworking)
 # Debug launch-argument names. They exist only as literals in #if DEBUG code, so they must be absent from the
 # Release app (the debug argument parser is not compiled in) and present in the Debug app (the scan can see them).
-DEBUG_FLAG_STRINGS=(PulseDebugMockServer PulseDebugStateOverride PulseStubScanner PulseStubCameraPermission PulseResetState)
+DEBUG_FLAG_STRINGS=(PulseDebugMockServer PulseDebugStateOverride PulseStubScanner PulseStubCameraPermission PulseResetState
+  PulseDebugTimelinePausedOffset PulseStubAPNsToken PulseStubNotificationPermission PulseDebugInjectNotification
+  PulseDebugBGRefreshNow PulseDebugStickyArguments PulseDebugSeedPushStatus PulseDebugDelayNotificationsStart)
 
 stage_release_build() {
   local bundle release_plist

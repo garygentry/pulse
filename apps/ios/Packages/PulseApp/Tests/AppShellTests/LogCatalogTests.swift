@@ -87,6 +87,7 @@ struct LogCatalogTests {
     .init("debug.reset", "store", debugOnly: true),
     .init("debug.reset.failed", "store", debugOnly: true),
     .init("debug.state-override.ignored", "store", debugOnly: true),
+    .init("debug.sticky.save-failed", "store", debugOnly: true),
   ]
 
   static let scannedDirectories = [
