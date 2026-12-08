@@ -1,5 +1,6 @@
 import AppShell
-import ConnectionStore
+@testable import ConnectionStore
+import Synchronization
 import Foundation
 import NotificationsCore
 import PulseKit
@@ -11,6 +12,10 @@ import PulseMock
 @MainActor
 final class PushMockHarness {
   let mock: MockServer
+  /// Extra mocks, one per extra server, in the order given to `start`.
+  let extraMocks: [MockServer]
+  /// The Keychain fake behind `store`; can fail writes.
+  let secure: FailableSecureStore
   let store: ConnectionStore
   let platform: NotificationsPlatform
   let controller: PushController
@@ -36,20 +41,38 @@ final class PushMockHarness {
   static func start(scenarios: [MockOperation: String] = [:], capability: Bool = true,
                     pushHold: Duration = MockServer.Configuration.defaultPushHold,
                     registrar: (any RemoteRegistrar)? = nil, clock: any Clock<Duration> = ContinuousClock(),
-                    nickname: String = "pulse-a") async throws -> PushMockHarness {
+                    nickname: String = "pulse-a",
+                    extraServers: [String] = []) async throws -> PushMockHarness {
     let mock = try await MockServer.start(configuration: .init(
       scenarios: scenarios, pushCapability: capability, pushHold: pushHold))
-    let allowance = DebugTransportAllowance(loopbackEndpoints: [.init(host: "127.0.0.1", port: Int(mock.port))])
-    let store = ConnectionStore.inMemory(servers: [(mock.baseURL, nickname)], transport: .debug(allowance))
+    var extraMocks: [MockServer] = []
+    for _ in extraServers {
+      extraMocks.append(try await MockServer.start(configuration: .init(pushCapability: capability)))
+    }
+    let all = [mock] + extraMocks
+    let allowance = DebugTransportAllowance(
+      loopbackEndpoints: Set(all.map { DebugTransportAllowance.LoopbackEndpoint(host: "127.0.0.1", port: Int($0.port)) }))
+    let seeds: [(baseURL: URL, nickname: String?)] =
+      zip(all, [nickname] + extraServers).map { ($0.0.baseURL, $0.1) }
+    let secure = FailableSecureStore(inner: InMemorySecureStore.seeded(servers: seeds))
+    let store = ConnectionStore(dependencies: ConnectionStore.Dependencies(
+      secureStore: secure, clock: ContinuousClock(), wallClock: { Date() },
+      makeConnection: { PulseServerConnection(server: $0, transport: .debug(allowance)) },
+      transport: .debug(allowance), makeReconnectPolicy: { ReconnectPolicy() },
+      makeRandomSource: { SystemRandomSource() }, pathObserver: nil))
     await store.start()
     let suiteName = "test.push.\(UUID().uuidString)"
     var platform = StubPlatform.make(clock: clock, wallClock: { PushMockHarness.now }, suiteName: suiteName)
     if let registrar { platform.registrar = registrar }
-    return PushMockHarness(mock: mock, store: store, platform: platform, suiteName: suiteName)
+    return PushMockHarness(mock: mock, extraMocks: extraMocks, secure: secure, store: store, platform: platform,
+                           suiteName: suiteName)
   }
 
-  private init(mock: MockServer, store: ConnectionStore, platform: NotificationsPlatform, suiteName: String) {
+  private init(mock: MockServer, extraMocks: [MockServer], secure: FailableSecureStore, store: ConnectionStore,
+               platform: NotificationsPlatform, suiteName: String) {
     self.mock = mock
+    self.extraMocks = extraMocks
+    self.secure = secure
     self.store = store
     self.platform = platform
     self.suiteName = suiteName
@@ -74,8 +97,10 @@ final class PushMockHarness {
       postRemovedNotice: { [weak self] in self?.events.append("postRemovedNotice") })
   }
 
-  /// The single saved server.
+  /// The first saved server (the main mock's).
   var serverID: ServerID { store.servers[0].id }
+  /// The saved server with this nickname.
+  func server(named nickname: String) -> SavedServer { store.servers.first { $0.nickname == nickname }! }
   var key: PushServerKey { PushServerKey(serverID) }
   var pairingStore: PairingStore { controller.pairingStore }
   var defaults: PushDefaultsStore { controller.pushDefaultsStore }
@@ -116,6 +141,7 @@ final class PushMockHarness {
   /// Stops the mock and removes the defaults suite.
   func stop() async {
     await mock.stop()
+    for extra in extraMocks { await extra.stop() }
     UserDefaults().removePersistentDomain(forName: suiteName)
   }
 }
@@ -147,5 +173,26 @@ extension PushController {
     setAPNsToken(token, hex: hex)
     tokenWaiter.deliver(token)
     if let record, hex != record.confirmedApnsTokenHex { perform(.tokenChanged(token)) }
+  }
+}
+
+/// The in-memory Keychain fake, with writes failable by account suffix.
+final class FailableSecureStore: SecureStore {
+  let inner: InMemorySecureStore
+  private let failing = Mutex<Set<String>>([])
+
+  init(inner: InMemorySecureStore) { self.inner = inner }
+
+  /// Every later write to an account ending with `suffix` fails.
+  func failWrites(endingWith suffix: String) { failing.withLock { _ = $0.insert(suffix) } }
+
+  func read(account: String) throws(StoreError) -> Data? { try inner.read(account: account) }
+  func write(_ data: Data, account: String) throws(StoreError) {
+    if failing.withLock({ s in s.contains { account.hasSuffix($0) } }) { throw .keychain(-25299) }
+    try inner.write(data, account: account)
+  }
+  func delete(account: String) throws(StoreError) { try inner.delete(account: account) }
+  func accounts(withPrefix prefix: String) throws(StoreError) -> [String] {
+    try inner.accounts(withPrefix: prefix)
   }
 }

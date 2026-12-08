@@ -196,6 +196,10 @@ final class PushController {
   @ObservationIgnored private(set) var undeleted: Set<PushServerKey> = []
   /// Nicknames remembered for servers being removed, for a warning recorded after the entry is gone.
   @ObservationIgnored var removalNickname: [PushServerKey: String] = [:]
+  /// Callers of `waitUntilStarted()` waiting for `markStarted()`.
+  @ObservationIgnored private var startWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+  /// The report of the redeem job in progress, or `nil`.
+  @ObservationIgnored private var redeemReport: RedeemReportBuilder?
   @ObservationIgnored var hooks = Hooks()
 
   /// The removed notice's id.
@@ -232,6 +236,8 @@ final class PushController {
 
 /// A lane job. Removal is not a case: it runs outside the lane so it never waits behind a PUT.
 enum PushOperation: Sendable {
+  /// From the pairing flow after confirmation and permission.
+  case redeem(PairingRedeemJob)
   case refresh(RefreshReason)
   /// Applied synchronously, never queued; requests a refresh.
   case setPreferences(NotificationPreferences)
@@ -243,6 +249,7 @@ enum PushOperation: Sendable {
 
   var logName: String {
     switch self {
+    case .redeem: "redeem"
     case .refresh(let r): "refresh.\(r.rawValue)"
     case .setPreferences: "setPreferences"
     case .revoked: "revoked"
@@ -254,6 +261,7 @@ enum PushOperation: Sendable {
 
 /// The result of a lane job.
 enum PushOperationResult: Sendable, Equatable {
+  case redeem(RedeemReport)
   case dropped(PushDropReason)
   /// Any non-redeem operation that completed.
   case completed
@@ -261,6 +269,69 @@ enum PushOperationResult: Sendable, Equatable {
 
 /// Why a job was dropped.
 enum PushDropReason: Sendable, Equatable { case tokenWithdrawn, pushServerChanged, serverRemoved }
+
+/// What one redeem job did.
+struct RedeemReport: Sendable, Equatable {
+  /// The single redemption attempt.
+  let outcome: RedeemOutcome
+  /// The first registration's outcome; non-`nil` only when `outcome == .redeemed`.
+  let registration: RegistrationOutcome?
+  /// Move or re-pair: the old server was released before the redeem.
+  let oldReleased: Bool
+  /// Move or re-pair: the old server's nickname when its unregister failed (warning already recorded and posted).
+  let oldServerMaySend: String?
+}
+
+/// Accumulates a `RedeemReport` while the redeem job's events are dispatched.
+struct RedeemReportBuilder {
+  var outcome: RedeemOutcome = .serverError
+  var registration: RegistrationOutcome?
+  var oldReleased = false
+  var oldServerMaySend: String?
+  var report: RedeemReport {
+    RedeemReport(outcome: outcome, registration: registration, oldReleased: oldReleased,
+                 oldServerMaySend: oldServerMaySend)
+  }
+}
+
+/// What the `.redeem` effect needs from its job. Passed down the dispatch as a value and never stored.
+struct RedeemInput: Sendable {
+  let request: PairingRedeemRequest
+  let mode: PairingMode
+}
+
+// MARK: - PairingLane
+
+extension PushController: PairingLane {
+  var pushServer: ServerID? { server?.id }
+
+  /// Returns once `markStarted()` has run; at once afterwards; early if the calling task is cancelled.
+  func waitUntilStarted() async {
+    guard !isStarted else { return }
+    let id = UUID()
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+        if isStarted || Task.isCancelled { cont.resume() } else { startWaiters[id] = cont }
+      }
+    } onCancel: {
+      Task { @MainActor in self.startWaiters.removeValue(forKey: id)?.resume() }
+    }
+  }
+
+  /// Enqueues `op` and returns its result when the job finishes. FIFO with every other call made on the main actor.
+  func enqueue(_ op: PushOperation) async -> PushOperationResult {
+    if case .setPreferences(let p) = op { applyPreferences(p); return .completed }
+    return await lane.run { [unowned self] in await self.run(op) }
+  }
+
+  /// Called by start-up once the pairing is located and the epoch log seeded. Resumes every `waitUntilStarted`.
+  func markStarted() {
+    isStarted = true
+    let waiters = startWaiters
+    startWaiters = [:]
+    for (_, c) in waiters { c.resume() }
+  }
+}
 
 extension PushController {
   /// Fire-and-forget enqueue. Preference and token changes apply synchronously and only request a refresh.
@@ -296,6 +367,8 @@ extension PushController {
     }
     var ticket = Ticket(generation: machine.generation)
     switch op {
+    case .redeem(let job):
+      return await runRedeem(job, ticket: &ticket, op: op.logName)
     case .refresh(let reason):
       if reason == .tokenChanged, let record, apnsTokenHex == record.confirmedApnsTokenHex,
          !record.lastRefreshFailed, record.confirmedPreferences == record.preferences {
@@ -347,18 +420,19 @@ extension PushController {
   /// `assumingPhase` reduces only the first event as if the machine were in that phase (same server and generation).
   @discardableResult
   func dispatch(_ first: PushEvent, ticket: inout Ticket, op: String,
-                assumingPhase: PushState.Phase? = nil) async -> Bool {
+                assumingPhase: PushState.Phase? = nil, redeem: RedeemInput? = nil) async -> Bool {
     var queue: [PushEvent] = [first]
     var base = assumingPhase.map { PushState(server: machine.server, generation: machine.generation, phase: $0) }
     while !queue.isEmpty {
       let event = queue.removeFirst()
       guard isCurrent(ticket) else { PushLog.drop(op); return false }
+      noteForReport(event)
       let (next, effects) = RegistrationMachine.reduce(base ?? machine, event)
       base = nil
       machine = next
       ticket.generation = next.generation
       for effect in effects {
-        let result = await execute(effect, phase: next.phase, ticket: ticket, op: op)
+        let result = await execute(effect, phase: next.phase, ticket: ticket, op: op, redeem: redeem)
         guard isCurrent(ticket) else { PushLog.drop(op); return false }
         if let result { queue.append(result) }
       }
@@ -366,6 +440,18 @@ extension PushController {
       hooks.changed()
     }
     return true
+  }
+
+  /// While a redeem job runs, records `.oldReleased`, `.redeemFinished(o)` and the first `.registrationFinished(o)`.
+  private func noteForReport(_ event: PushEvent) {
+    guard redeemReport != nil else { return }
+    switch event {
+    case .oldReleased: redeemReport?.oldReleased = true
+    case .redeemFinished(let outcome): redeemReport?.outcome = outcome
+    case .registrationFinished(let outcome):
+      if redeemReport?.registration == nil { redeemReport?.registration = outcome }
+    default: break
+    }
   }
 
   /// Keeps `server` and `record` in step with `machine.server`. Synchronous.
@@ -414,7 +500,8 @@ extension PushController {
 
 extension PushController {
   /// Returns the result event for `unregister`, `redeem` and `register`; otherwise `nil`.
-  func execute(_ effect: PushEffect, phase: PushState.Phase, ticket: Ticket, op: String) async -> PushEvent? {
+  func execute(_ effect: PushEffect, phase: PushState.Phase, ticket: Ticket, op: String,
+               redeem: RedeemInput? = nil) async -> PushEvent? {
     switch effect {
     case .unregister(let key):
       let cause: String = switch phase {
@@ -442,9 +529,12 @@ extension PushController {
     case .cleanUp:
       await hooks.cleanUp()
       return nil
-    case .redeem:
-      assertionFailure("redeem is not wired yet")
-      return nil
+    case .redeem(let target):
+      guard let redeem else {
+        assertionFailure("redeem effect outside a redeem job")
+        return nil
+      }
+      return await executeRedeem(target, redeem, ticket: ticket)
     case .register(let reason):
       return await executeRegister(reason, ticket: ticket)
     case .recordWarning(let old):
@@ -689,6 +779,7 @@ extension PushController {
     let nickname = store.server(ServerID(old))?.nickname ?? removalNickname[old] ?? ""
     let warning = PushWarning(id: UUID(), kind: .oldServerMaySend(nickname: nickname), at: platform.wallClock())
     pushDefaultsStore.update { $0.pendingWarnings.append(warning) }
+    redeemReport?.oldServerMaySend = nickname
     notices.post(NotificationNotices.oldServerMaySend(warning))
   }
 
@@ -698,5 +789,129 @@ extension PushController {
     let notice = RemovedNotice(nickname: nickname, at: platform.wallClock())
     pushDefaultsStore.update { $0.pendingRemovedNotice = notice }
     if hooks.isForeground() { hooks.postRemovedNotice() }
+  }
+}
+
+// MARK: - Redeem
+
+extension PushController {
+  /// The redeem job: server and mode checks, then the token is taken, then the whole sequence is dispatched.
+  /// The token `String` lives only in locals and the request value; the report and request are cleared on every path.
+  private func runRedeem(_ job: PairingRedeemJob, ticket: inout Ticket, op: String) async -> PushOperationResult {
+    guard store.server(job.server) != nil, !store.pendingRemovals.contains(job.server) else {
+      return .dropped(.serverRemoved)
+    }
+    let current = pushServer
+    let modeMatches = switch job.mode {
+    case .fresh: current == nil
+    case .repair: current == job.server
+    case .move(let from): current == ServerID(from)
+    }
+    guard modeMatches else { return .dropped(.pushServerChanged) }
+    guard let token = job.token.take() else { return .dropped(.tokenWithdrawn) }
+
+    let request: PairingRedeemRequest
+    do {
+      request = try PairingRedeemRequest(validatingToken: token, displayName: job.displayName)
+    } catch {
+      assertionFailure("the pairing flow validated the token and display name")
+      return .redeem(RedeemReportBuilder().report)
+    }
+
+    hooks.permissionObserved(job.permission)
+    switch job.permission.authorization {
+    case .authorized, .provisional, .ephemeral: platform.registrar.register()
+    case .notDetermined, .denied: break
+    }
+
+    redeemReport = RedeemReportBuilder()
+    defer { redeemReport = nil }
+    let input = RedeemInput(request: request, mode: job.mode)
+    guard await dispatch(.redeemRequested(server: PushServerKey(job.server), mode: job.mode), ticket: &ticket,
+                         op: op, redeem: input) else {
+      return .dropped(.serverRemoved)
+    }
+    return .redeem((redeemReport ?? RedeemReportBuilder()).report)
+  }
+
+  /// The `.redeem(target)` effect: one attempt, then the new pairing is stored before the machine moves on.
+  func executeRedeem(_ target: PushServerKey, _ input: RedeemInput, ticket: Ticket) async -> PushEvent? {
+    let id = ServerID(target)
+    let mode = Self.modeLogName(input.mode)
+    guard let saved = store.server(id) else {
+      logPairOutcome(id, mode: mode, outcome: .serverError)
+      return .redeemFinished(.serverError)
+    }
+
+    let redemption: PairingRedemption
+    do {
+      redemption = try await store.makeClient(for: saved.baseURL).redeemPairing(input.request)
+    } catch {
+      let outcome = RefusalMapping.redeemOutcome(error)
+      logPairOutcome(id, mode: mode, outcome: outcome)
+      return .redeemFinished(outcome)
+    }
+
+    // Fenced by a removal while the request was out: give the new credential back, store nothing.
+    guard isCurrent(ticket) else {
+      await deleteNewDevice(redemption.credential, baseURL: saved.baseURL, id: id)
+      return nil
+    }
+    guard store.server(id) != nil, !store.pendingRemovals.contains(id) else {
+      await deleteNewDevice(redemption.credential, baseURL: saved.baseURL, id: id)
+      logPairOutcome(id, mode: mode, outcome: .serverError)
+      return .redeemFinished(.serverError)
+    }
+
+    let record = PairingRecord.fresh(deviceID: redemption.deviceID, displayName: input.request.displayName,
+                                     environment: platform.environment)
+    do {
+      try pairingStore.saveNewPairing(credential: redemption.credential, record: record, for: id)
+    } catch {
+      PushLog.storeFault("pairing.write", error)
+      await deleteNewDevice(redemption.credential, baseURL: saved.baseURL, id: id)
+      logPairOutcome(id, mode: mode, outcome: .storageFailed)
+      return .redeemFinished(.storageFailed)
+    }
+
+    syncServerMirror()
+    pushDefaultsStore.update { $0.pendingRemovedNotice = nil }
+    notices.dismiss(id: Self.removedNoticeID)
+    logPairOutcome(id, mode: mode, outcome: .redeemed)
+    return .redeemFinished(.redeemed)
+  }
+
+  /// Best-effort DELETE with a credential that was never stored. Logged, never surfaced.
+  private func deleteNewDevice(_ credential: DeviceCredential, baseURL: URL, id: ServerID) async {
+    do {
+      try await store.makeClient(for: baseURL).deleteDevice(credential: credential)
+      logUnregister(id, cause: "repair", outcome: "ok")
+    } catch {
+      logUnregister(id, cause: "repair", outcome: RefusalMapping.registrationOutcome(error).logName)
+    }
+  }
+
+  /// `push.pair.outcome server mode outcome`: info for `redeemed`, error otherwise.
+  private func logPairOutcome(_ id: ServerID, mode: String, outcome: RedeemOutcome) {
+    let name = outcome.logName
+    if outcome == .redeemed {
+      PushLog.logger.info("""
+        push.pair.outcome server=\(id.raw.uuidString, privacy: .public) mode=\(mode, privacy: .public) \
+        outcome=\(name, privacy: .public)
+        """)
+    } else {
+      PushLog.logger.error("""
+        push.pair.outcome server=\(id.raw.uuidString, privacy: .public) mode=\(mode, privacy: .public) \
+        outcome=\(name, privacy: .public)
+        """)
+    }
+  }
+
+  static func modeLogName(_ mode: PairingMode) -> String {
+    switch mode {
+    case .fresh: "fresh"
+    case .repair: "repair"
+    case .move: "move"
+    }
   }
 }
