@@ -105,7 +105,7 @@ struct DebugNotificationsWiringTests {
                                                         trigger: nil))
     #expect(liveCenter.calls.categoryIDs == [["C"]])
     #expect(liveCenter.calls.removeAllDelivered == 1)
-    #expect(liveCenter.calls.badgeCounts == [4])
+    #expect(liveCenter.calls.badgeValues == [4])
     #expect(liveCenter.calls.addedIdentifiers == ["i"])
     #expect(liveCenter.calls.authorizationRequests == 0)
     expectUnchangedNonStubSeams(platform)

@@ -88,7 +88,7 @@ struct StubPlatformTests {
     try await outer.add(UNNotificationRequest(identifier: "r1", content: UNMutableNotificationContent(), trigger: nil))
     #expect(inner.calls.categoryIDs == [["C"]])
     #expect(inner.calls.removeAllDelivered == 1)
-    #expect(inner.calls.badgeCounts == [3])
+    #expect(inner.calls.badgeValues == [3])
     #expect(inner.calls.addedIdentifiers == ["r1"])
     #expect(outer.calls == StubNotificationCenterClient.Calls())
     // Permission stays the outer stub's.
@@ -106,7 +106,7 @@ struct StubPlatformTests {
     try await center.add(UNNotificationRequest(identifier: "x", content: UNMutableNotificationContent(), trigger: nil))
     #expect(center.calls.categoryIDs == [["A", "B"]])
     #expect(center.calls.removeAllDelivered == 1)
-    #expect(center.calls.badgeCounts == [0, 2])
+    #expect(center.calls.badgeValues == [0, 2])
     #expect(center.calls.addedIdentifiers == ["x"])
   }
 

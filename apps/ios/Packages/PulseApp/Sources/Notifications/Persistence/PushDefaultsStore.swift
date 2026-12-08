@@ -80,3 +80,11 @@ final class PushDefaultsStore {
     }
   }
 }
+
+extension PushDefaultsStore: BadgeOrderingStore {
+  var lastAppliedBadgeReadAt: Date? { value.lastAppliedBadgeReadAt }
+
+  func recordAppliedBadgeRead(at date: Date) {
+    update { $0.lastAppliedBadgeReadAt = date }
+  }
+}

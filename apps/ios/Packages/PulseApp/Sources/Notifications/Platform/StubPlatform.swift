@@ -13,7 +13,7 @@ public final class StubNotificationCenterClient: NotificationCenterClient {
     public var authorizationRequests = 0
     public var categoryIDs: [Set<String>] = []
     public var removeAllDelivered = 0
-    public var badgeCounts: [Int] = []
+    public var badgeValues: [Int] = []
     public var addedIdentifiers: [String] = []
     public init() {}
   }
@@ -75,7 +75,7 @@ public final class StubNotificationCenterClient: NotificationCenterClient {
 
   public func setBadgeCount(_ count: Int) async throws {
     if let forwarding { return try await forwarding.setBadgeCount(count) }
-    state.withLock { $0.calls.badgeCounts.append(count) }
+    state.withLock { $0.calls.badgeValues.append(count) }
   }
 
   public func add(_ request: UNNotificationRequest) async throws {
