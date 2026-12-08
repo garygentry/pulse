@@ -253,7 +253,7 @@ enum MockRouter {
       switch condition {
       case .incompatible(.serverTooOld): body = fixtures.serverTooOldSession
       case .incompatible(.clientTooOld): body = fixtures.clientTooOldSession
-      default: body = fixtures.typical[.session]?.data ?? Data()
+      default: body = push.capability ? fixtures.push.pushCapableSession : fixtures.typical[.session]?.data ?? Data()
       }
       return .response(HTTPResponse(
         status: 200,

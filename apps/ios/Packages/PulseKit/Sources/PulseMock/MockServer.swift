@@ -260,6 +260,7 @@ public struct MockTick: Sendable, Hashable {
 }
 
 /// One request as the mock saw it. Header names are lower-cased; the first value of a repeated header is kept.
+/// Secrets are redacted when the record is made, so no raw credential, pairing token or APNs token is ever stored.
 public struct MockRequestRecord: Sendable, Hashable {
   /// The HTTP method as received (for example `GET`).
   public let method: String
@@ -267,12 +268,89 @@ public struct MockRequestRecord: Sendable, Hashable {
   public let target: String
   /// The matched operation, or `nil` for an unrouted path.
   public let operation: ContractOperation?
-  /// Request headers keyed by lower-cased name, first value of a repeated header only.
+  /// Request headers keyed by lower-cased name, first value of a repeated header only. `authorization`,
+  /// `proxy-authorization` and `cookie` are replaced by `"<redacted>"` before the record is made.
   public let headers: [String: String]
-  /// The status sent (`200` for an SSE stream).
+  /// The status sent (`200` for an SSE stream); `0` when the request was held with no response (`timeout`).
   public let status: Int
   /// Monotonic receive time (lets tests measure reconnect gaps).
   public let receivedAt: ContinuousClock.Instant
+  /// What the `Authorization` header looked like, without its value.
+  public let authorization: MockAuthorizationSummary
+  /// The request body with secret members redacted, or `nil` when the request had no body. `token` becomes
+  /// `"<redacted>"`; `apnsToken` becomes `"…"` followed by its last 6 characters. A body that is not a JSON object is
+  /// recorded as `"<non-json N bytes>"`, never verbatim.
+  public let redactedBody: Data?
+}
+
+/// Non-secret facts about the `Authorization` header, enough to assert "exactly once, bearer, the issued credential".
+public struct MockAuthorizationSummary: Sendable, Hashable, CustomStringConvertible {
+  /// How many `Authorization` fields the request carried.
+  public let count: Int
+  /// The scheme word of the first field (for example `"Bearer"`), or `nil`.
+  public let scheme: String?
+  /// The first field's credential is 43 base64url characters.
+  public let wellFormed: Bool
+  /// The first field's credential equals the credential the `redeemed` fixture issues, compared at record time.
+  public let matchesIssuedCredential: Bool
+
+  /// `"count=1 scheme=Bearer wellFormed=true matchesIssued=true"`; never the value.
+  public var description: String {
+    "count=\(count) scheme=\(scheme ?? "none") wellFormed=\(wellFormed) matchesIssued=\(matchesIssuedCredential)"
+  }
+
+  /// Summarises the `Authorization` field values of one request. Only booleans and the scheme word survive.
+  init(values: [String], issuedCredential: String?) {
+    count = values.count
+    guard let first = values.first else {
+      scheme = nil
+      wellFormed = false
+      matchesIssuedCredential = false
+      return
+    }
+    let parts = first.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
+    let word = parts.first.map(String.init) ?? ""
+    scheme = word.isEmpty ? nil : word
+    let credential = parts.count == 2 ? parts[1] : Substring()
+    wellFormed = PushRouter.isCredential(credential)
+    matchesIssuedCredential = issuedCredential.map { credential == Substring($0) } ?? false
+  }
+}
+
+/// Redaction applied when a request is recorded.
+enum MockRedaction {
+  /// The replacement for a secret value.
+  static let placeholder = "<redacted>"
+  /// Header names whose values are never stored.
+  static let secretHeaders: Set<String> = ["authorization", "proxy-authorization", "cookie"]
+  /// How many trailing characters of an APNs token are kept (the server's `tokenSuffix` convention).
+  static let apnsSuffixLength = 6
+
+  /// Lower-cased first values with the secret headers replaced.
+  static func headers(_ headers: HTTPHeaders) -> [String: String] {
+    var result = headers.lowercasedFirstValues
+    for name in secretHeaders where result[name] != nil { result[name] = placeholder }
+    return result
+  }
+
+  /// The body with `token` and `apnsToken` redacted, `nil` when empty, or a size marker for a non-object body.
+  static func body(_ body: Data) -> Data? {
+    guard !body.isEmpty else { return nil }
+    guard var object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
+      return Data("<non-json \(body.count) bytes>".utf8)
+    }
+    if object["token"] != nil { object["token"] = placeholder }
+    if let apns = object["apnsToken"] {
+      if let text = apns as? String {
+        object["apnsToken"] = "\u{2026}" + String(text.suffix(apnsSuffixLength))
+      } else {
+        object["apnsToken"] = placeholder
+      }
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
+    else { return Data("<non-json \(body.count) bytes>".utf8) }
+    return data
+  }
 }
 
 /// Errors from starting or driving a `MockServer`. `description` is the test-failure message.
@@ -323,6 +401,13 @@ public protocol MockControlling: Sendable {
   func select(scenario: String, for operation: MockOperation) async throws(MockServerError)
   /// Serves `body` (200, JSON) for `operation` and bumps its identity and ETag; `nil` clears the override.
   func overrideBody(_ body: Data?, for operation: MockOperation) async throws(MockServerError)
+  /// Turns the push capability on or off: the session's `contract.capabilities` and the 405 on every push route.
+  /// Takes effect for the next request. Emits no tick.
+  /// - Throws: `.stopped` after `stop()`.
+  func setPushCapability(_ enabled: Bool) async throws(MockServerError)
+  /// Turns the revoke switch on or off: `PUT` and `DELETE /api/push/device` answer 401 while on.
+  /// - Throws: `.stopped` after `stop()`.
+  func setDeviceRevoked(_ revoked: Bool) async throws(MockServerError)
 }
 
 extension MockServer: MockControlling {
@@ -356,6 +441,26 @@ extension MockServer: MockControlling {
     state.withLock { $0.overrides[operation] = body }
     if let view = operation.view { emitTick(changing: [view]) }
   }
+
+  /// Turns the push capability on or off. One locked write; emits no tick (the session is not a view).
+  /// - Throws: `.stopped` after `stop()`.
+  public func setPushCapability(_ enabled: Bool) async throws(MockServerError) {
+    if state.withLock({ $0.stopped }) { throw .stopped }
+    state.withLock { $0.push.capability = enabled }
+  }
+
+  /// Turns the revoke switch on or off. One locked write; emits no tick. A later 201 redeem turns it off again.
+  /// - Throws: `.stopped` after `stop()`.
+  public func setDeviceRevoked(_ revoked: Bool) async throws(MockServerError) {
+    if state.withLock({ $0.stopped }) { throw .stopped }
+    state.withLock { $0.push.revoked = revoked }
+  }
+
+  /// The current push capability switch (printed by the `pulse-mock` `status` command).
+  var pushCapability: Bool { state.withLock { $0.push.capability } }
+
+  /// The current revoke switch (printed by the `pulse-mock` `status` command).
+  var deviceRevoked: Bool { state.withLock { $0.push.revoked } }
 
   /// Steps 1–4 of `select`: validate, load the fixture outside the lock, store it under the lock. Emits no tick.
   func storeSelection(scenario: String, for operation: MockOperation) throws(MockServerError) {
@@ -795,7 +900,10 @@ extension MockServer {
     }
     let entry = MockRequestRecord(
       method: request.method, target: request.target, operation: operation,
-      headers: request.headers.lowercasedFirstValues, status: status, receivedAt: .now)
+      headers: MockRedaction.headers(request.headers), status: status, receivedAt: .now,
+      authorization: MockAuthorizationSummary(
+        values: request.headers.values("authorization"), issuedCredential: fixtures.push.issuedCredential),
+      redactedBody: MockRedaction.body(request.body))
     let limit = max(1, configuration.requestLogLimit)
     state.withLock { s in
       s.requests.append(entry)

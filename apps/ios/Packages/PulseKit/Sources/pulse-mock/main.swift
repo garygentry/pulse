@@ -75,7 +75,8 @@ func run() async -> Never {
   let signalSources = installSignalHandlers(stopping: mock)
   print("""
     pulse-mock listening on \(mock.baseURL.absoluteString)  \
-    (condition \(options.condition.name), contract via \(mock.catalog.source.rawValue))
+    (condition \(options.condition.name)\(options.pushCapability ? ", push capability on" : ""), \
+    contract via \(mock.catalog.source.rawValue))
     Run the app with: -PulseDebugMockServer \(mock.baseURL.absoluteString)
     """)
 

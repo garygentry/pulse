@@ -18,6 +18,10 @@ public struct MockCLIOptions: Sendable, Equatable {
   public var control: Bool = false
   /// `--scenario <operation>=<scenario>`, repeatable; a later flag for the same operation wins. Default empty.
   public var scenarios: [MockOperation: String] = [:]
+  /// `--push-capability` serves the push capability from the start.
+  public var pushCapability: Bool = false
+  /// `--revoked` starts with the device revoke switch on.
+  public var deviceRevoked: Bool = false
 
   /// The defaults listed on each property.
   public init() {}
@@ -66,6 +70,10 @@ public struct MockCLIOptions: Sendable, Equatable {
         options.interactive = false
       case "--control":
         options.control = true
+      case "--push-capability":
+        options.pushCapability = true
+      case "--revoked":
+        options.deviceRevoked = true
       case "--scenario":
         let raw = try value(for: flag)
         guard let equals = raw.firstIndex(of: "=") else { throw .invalidScenario(raw) }
@@ -84,13 +92,16 @@ public struct MockCLIOptions: Sendable, Equatable {
 
   /// The `MockServer.Configuration` these options describe.
   public var configuration: MockServer.Configuration {
-    MockServer.Configuration(heartbeatInterval: heartbeat, controlRoutes: control, scenarios: scenarios)
+    MockServer.Configuration(
+      heartbeatInterval: heartbeat, controlRoutes: control, scenarios: scenarios, pushCapability: pushCapability,
+      deviceRevoked: deviceRevoked)
   }
 
   /// The `--help` text, listing every flag and every `MockCondition.name`.
   public static let usage: String = """
     Usage: pulse-mock [--port N] [--condition NAME] [--contract-dir PATH] [--heartbeat SECONDS]
-                      [--scenario OP=NAME ...] [--no-interactive] [--control] [--help]
+                      [--scenario OP=NAME ...] [--push-capability] [--revoked] [--no-interactive] [--control]
+                      [--help]
 
     Serves the contract fixtures as a Pulse server on 127.0.0.1 for simulator sessions.
 
@@ -99,7 +110,10 @@ public struct MockCLIOptions: Sendable, Equatable {
       --condition NAME      Initial condition (default normal).
       --contract-dir PATH   The contract/ directory (default: PULSE_CONTRACT_DIR, else found from the source tree).
       --heartbeat SECONDS   Seconds between SSE keep-alive comments, 1-60 (default 5).
-      --scenario OP=NAME    Serve fixture NAME for OP (repeatable; OP is overview, alerts, …, history-target[:<queryId>]).
+      --scenario OP=NAME    Serve fixture NAME for OP (repeatable; OP is overview, alerts, …, history-target[:<queryId>],
+                            pairing-redeem, device-register, device-remove).
+      --push-capability     Advertise the push capability and serve the push routes (default off: they answer 405).
+      --revoked             Start with the device revoke switch on (PUT and DELETE /api/push/device answer 401).
       --no-interactive      Do not read commands from standard input.
       --control             Enable the /__mock/* remote-control routes.
       --help, -h            Show this help.
@@ -115,8 +129,10 @@ public struct MockCLIOptions: Sendable, Equatable {
   public static let interactiveHelp: String = """
       <condition name>        Switch to that condition (for example notReady).
       tick [view,view,...]    Publish a tick; with views, change only those identities (e.g. tick overview,alerts).
-      status                  Show the condition, open streams, current tick id and request count.
-      requests                List every request received (status method target).
+      status                  Show the condition, open streams, current tick id, request count and push switches.
+      requests                List every request received (status method target authorization); never bodies.
+      push on|off             Turn the push capability on or off.
+      revoke on|off           Turn the device revoke switch on or off.
       help                    Show this list.
       quit                    Stop the server and exit.
     """

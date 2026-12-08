@@ -10,6 +10,10 @@ public enum MockCLICommand: Sendable, Equatable {
   case status
   /// `requests`.
   case requests
+  /// `push on` / `push off`: the push capability switch.
+  case push(Bool)
+  /// `revoke on` / `revoke off`: the device revoke switch.
+  case revoke(Bool)
   /// `help`.
   case help
   /// `quit`.
@@ -34,12 +38,25 @@ public enum MockCLICommand: Sendable, Equatable {
       self = views.count == names.count ? .tick(Set(views)) : .unknown(trimmed)
     case "status" where words.count == 1: self = .status
     case "requests" where words.count == 1: self = .requests
+    case "push" where words.count == 2:
+      self = Self.onOff(words[1]).map(Self.push) ?? .unknown(trimmed)
+    case "revoke" where words.count == 2:
+      self = Self.onOff(words[1]).map(Self.revoke) ?? .unknown(trimmed)
     case "help" where words.count == 1: self = .help
     case "quit" where words.count == 1: self = .quit
     case let name? where words.count == 1:
       self = MockCondition(name: name).map(Self.condition) ?? .unknown(trimmed)
     default:
       self = .unknown(trimmed)
+    }
+  }
+
+  /// `on` → `true`, `off` → `false`, anything else `nil`.
+  private static func onOff(_ word: String) -> Bool? {
+    switch word {
+    case "on": true
+    case "off": false
+    default: nil
     }
   }
 
@@ -62,9 +79,27 @@ public enum MockCLICommand: Sendable, Equatable {
         open streams \(mock.openStreamCount)
         current tick \(mock.currentTick.id)
         requests \(mock.requests.count)
+        push capability \(mock.pushCapability ? "on" : "off")
+        revoked \(mock.deviceRevoked ? "on" : "off")
         """
     case .requests:
-      return mock.requests.map { "\($0.status) \($0.method) \($0.target)" }.joined(separator: "\n")
+      // Never the body: the authorization summary carries no secret.
+      return mock.requests.map { "\($0.status) \($0.method) \($0.target) \($0.authorization)" }
+        .joined(separator: "\n")
+    case .push(let enabled):
+      do throws(MockServerError) {
+        try await mock.setPushCapability(enabled)
+        return "push capability \(enabled ? "on" : "off")"
+      } catch {
+        return error.description
+      }
+    case .revoke(let revoked):
+      do throws(MockServerError) {
+        try await mock.setDeviceRevoked(revoked)
+        return "revoke \(revoked ? "on" : "off")"
+      } catch {
+        return error.description
+      }
     case .help:
       return MockCLIOptions.interactiveHelp
     case .quit:

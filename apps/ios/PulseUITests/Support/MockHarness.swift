@@ -51,6 +51,34 @@ final class MockHarness {
     return nil
   }
 
+  /// Waits (no fixed sleep) until `mock` has recorded a request for the push `operation` with `status`, or with any
+  /// status when `status` is `nil`. Records are redacted by the mock, so they carry no credential or token.
+  /// - Returns: the first matching record, or `nil` when `timeout` passes first.
+  /// - Throws: `MockServerError` from `recordedRequests()` (for example `.stopped`).
+  func waitForPush(_ operation: ContractOperation, status: Int? = nil, on mock: (any MockControlling)? = nil,
+                   timeout: TimeInterval) async throws -> MockRequestRecord? {
+    let target = mock ?? primary
+    let deadline = ContinuousClock.now + .seconds(timeout)
+    while ContinuousClock.now < deadline {
+      let match = try await target.recordedRequests().first { record in
+        record.operation == operation && (status.map { record.status == $0 } ?? true)
+      }
+      if let match { return match }
+      await Task.yield()
+    }
+    return nil
+  }
+
+  /// Forwards `setPushCapability(_:)` to `mock`, or to every started mock when `mock` is `nil`, in start order.
+  func setPushCapability(_ enabled: Bool, on mock: (any MockControlling)? = nil) async throws {
+    for target in mock.map({ [$0] }) ?? mocks { try await target.setPushCapability(enabled) }
+  }
+
+  /// Forwards `setDeviceRevoked(_:)` the same way.
+  func setDeviceRevoked(_ revoked: Bool, on mock: (any MockControlling)? = nil) async throws {
+    for target in mock.map({ [$0] }) ?? mocks { try await target.setDeviceRevoked(revoked) }
+  }
+
   /// Forwards `select(scenario:for:)` to `mock`, or to every started mock when `mock` is `nil`, in start order.
   /// Stops at the first throw and rethrows it (`MockServerError`).
   func select(scenario: String, for operation: MockOperation,

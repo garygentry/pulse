@@ -1,5 +1,6 @@
 import Foundation
 import PulseKit
+import PulseTestSupport
 import Testing
 @testable import PulseMock
 
@@ -506,5 +507,188 @@ struct PushRouteTests {
       .compactMap { message.range(of: $0)?.lowerBound }
     #expect(order.count == 4)
     #expect(order == order.sorted())
+  }
+
+  // MARK: - Runtime switches
+
+  @Test("setPushCapability swaps only the session's contract member, and off restores the typical bytes")
+  func capabilityToggle() async throws {
+    let server = try await Self.start(.init())
+    let typical = try Self.fixture(.session, .response, "typical")
+    #expect(try await S.get(server, "/api/session").body == typical)
+
+    try await server.setPushCapability(true)
+    let merged = try Self.object(try await S.get(server, "/api/session").body)
+    let typicalObject = try Self.object(typical)
+    let capable = try Self.object(try Self.fixture(.session, .response, "push-capability"))
+    let capableContract = try #require(capable["contract"] as? NSDictionary)
+    #expect((merged["contract"] as? NSDictionary) == capableContract)
+    #expect(Set(merged.keys) == Set(typicalObject.keys))
+    for (key, value) in typicalObject where key != "contract" {
+      #expect((merged[key] as? NSObject) == (value as? NSObject), "\(key)")
+    }
+    #expect(try await Self.call(server, .pairingRedeem).status == 201)
+
+    try await server.setPushCapability(false)
+    #expect(try await S.get(server, "/api/session").body == typical)
+    #expect(try await Self.call(server, .pairingRedeem).status == 405)
+
+    await server.stop()
+    await #expect(throws: MockServerError.stopped) { try await server.setPushCapability(true) }
+  }
+
+  @Test("setDeviceRevoked answers 401 on PUT and DELETE; redeem still 201 and turns it off")
+  func revokeSwitch() async throws {
+    let server = try await Self.start()
+    try await server.setDeviceRevoked(true)
+    for operation in [MockOperation.deviceRegister, .deviceRemove] {
+      let response = try await Self.call(server, operation)
+      #expect(response.status == 401)
+      #expect(response.body == (try Self.fixture(.deviceRegister, .error, "unauthorized")))
+    }
+    #expect(try await Self.call(server, .pairingRedeem).status == 201)
+    #expect(try await Self.call(server, .deviceRegister).status == 200)
+    try await server.setDeviceRevoked(true)
+    try await server.setDeviceRevoked(false)
+    #expect(try await Self.call(server, .deviceRemove).status == 204)
+
+    await server.stop()
+    await #expect(throws: MockServerError.stopped) { try await server.setDeviceRevoked(true) }
+  }
+
+  // MARK: - Redaction
+
+  @Test("Recorded requests carry no credential, pairing token or full APNs token")
+  func redaction() async throws {
+    let server = try await Self.start()
+    let issued = try #require(try Self.object(try Self.fixture(.pairingRedeem, .response, "redeemed"))["credential"]
+      as? String)
+    let apnsToken = String(repeating: "0", count: 64)
+    #expect(try await Self.call(server, .pairingRedeem).status == 201)
+    let put = try await Self.call(
+      server, "PUT", "/api/push/device",
+      headers: ["Authorization: Bearer \(issued)", "Cookie: session=\(issued)", "Content-Type: application/json"],
+      body: Self.putBody)
+    #expect(put.status == 200)
+
+    let records = server.requests
+    #expect(records.count == 2)
+    for record in records {
+      let texts = Array(record.headers.values) + [record.redactedBody.map { String(decoding: $0, as: UTF8.self) } ?? ""]
+        + [record.authorization.description, String(describing: record)]
+      for text in texts {
+        #expect(!text.contains(issued))
+        #expect(!text.contains(Self.pairToken))
+        #expect(!text.contains(apnsToken))
+      }
+    }
+
+    let redeem = try #require(records.first { $0.operation == .pairingRedeem })
+    #expect(redeem.authorization.count == 0)
+    #expect(redeem.authorization.scheme == nil)
+    let redeemBody = try Self.object(try #require(redeem.redactedBody))
+    #expect(redeemBody["token"] as? String == "<redacted>")
+    #expect(redeemBody["displayName"] as? String == "iPhone")
+
+    let register = try #require(records.first { $0.operation == .deviceRegister })
+    #expect(register.headers["authorization"] == "<redacted>")
+    #expect(register.headers["cookie"] == "<redacted>")
+    #expect(register.headers["content-type"] == "application/json")
+    #expect(register.authorization.count == 1)
+    #expect(register.authorization.scheme == "Bearer")
+    #expect(register.authorization.wellFormed)
+    #expect(register.authorization.matchesIssuedCredential)
+    #expect(register.authorization.description == "count=1 scheme=Bearer wellFormed=true matchesIssued=true")
+    let registerBody = try Self.object(try #require(register.redactedBody))
+    #expect(registerBody["apnsToken"] as? String == "\u{2026}000000")
+    #expect(registerBody["environment"] as? String == "sandbox")
+
+    // A placeholder credential that is not the issued one, a non-JSON body and an empty body.
+    _ = try await Self.call(server, "PUT", "/api/push/device",
+                            headers: [Self.bearer, "Content-Type: text/plain"], body: "hello")
+    _ = try await Self.call(server, .deviceRemove)
+    let plain = try #require(server.requests.dropFirst(2).first)
+    #expect(plain.redactedBody == Data("<non-json 5 bytes>".utf8))
+    #expect(!plain.authorization.matchesIssuedCredential)
+    #expect(plain.authorization.wellFormed)
+    let remove = try #require(server.requests.last)
+    #expect(remove.redactedBody == nil)
+    await server.stop()
+  }
+
+  /// Lines of `text` that log or describe and interpolate a request body or a header value.
+  static func leakingLines(_ text: String) -> [Int] {
+    let markers = ["logger", "Logger", "log(", ".debug(", ".info(", ".notice(", ".error(", ".fault(", "print(",
+                   "description"]
+    let leak = /\\\([^)]*(request\.body|headers\[)/
+    var result: [Int] = []
+    for (index, raw) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+      let line = raw.range(of: "//").map { raw[..<$0.lowerBound] } ?? raw
+      guard markers.contains(where: { line.contains($0) }), line.contains(leak) else { continue }
+      result.append(index + 1)
+    }
+    return result
+  }
+
+  @Test("PushRoutes.swift and MockServer.swift never interpolate a body or header value into a log or description",
+        .tags(.sourceScan))
+  func redactionSourceScan() throws {
+    for file in ["PushRoutes.swift", "MockServer.swift"] {
+      let text = try SourceTree.read("Packages/PulseKit/Sources/PulseMock/\(file)")
+      #expect(!text.isEmpty)
+      #expect(Self.leakingLines(text) == [], "\(file)")
+    }
+    // The scanner can fail.
+    #expect(Self.leakingLines(#"logger.debug("\(request.body)")"#) == [1])
+    #expect(Self.leakingLines(#"  public var description: String { "\(request.headers["authorization"])" }"#) == [1])
+    #expect(Self.leakingLines(#"// logger.debug("\(request.body)")"#) == [])
+    #expect(Self.leakingLines(#"let body = request.body"#) == [])
+  }
+
+  // MARK: - CLI
+
+  @Test("pulse-mock parses the push flags, scenarios and interactive switch commands")
+  func cliParsing() async throws {
+    let options = try MockCLIOptions.parse(
+      ["--push-capability", "--revoked", "--scenario", "device-remove=timeout"])
+    #expect(options.pushCapability)
+    #expect(options.deviceRevoked)
+    #expect(options.scenarios == [.deviceRemove: "timeout"])
+    #expect(options.configuration.pushCapability)
+    #expect(options.configuration.deviceRevoked)
+    #expect(options.configuration.scenarios == [.deviceRemove: "timeout"])
+    let defaults = try MockCLIOptions.parse([])
+    #expect(!defaults.configuration.pushCapability)
+    #expect(!defaults.configuration.deviceRevoked)
+    #expect(throws: MockCLIError.unknownOperation("device-remove:x")) {
+      try MockCLIOptions.parse(["--scenario", "device-remove:x=timeout"])
+    }
+    for flag in ["--push-capability", "--revoked"] { #expect(MockCLIOptions.usage.contains(flag)) }
+    for command in ["push on|off", "revoke on|off"] { #expect(MockCLIOptions.interactiveHelp.contains(command)) }
+
+    #expect(MockCLICommand(line: "push on") == .push(true))
+    #expect(MockCLICommand(line: "push off") == .push(false))
+    #expect(MockCLICommand(line: "revoke on") == .revoke(true))
+    #expect(MockCLICommand(line: "revoke off") == .revoke(false))
+    #expect(MockCLICommand(line: "push maybe") == .unknown("push maybe"))
+    #expect(MockCLICommand(line: "revoke") == .unknown("revoke"))
+    #expect(MockCLICommand(line: "push on now") == .unknown("push on now"))
+
+    let server = try await Self.start(options.configuration)
+    var status = await MockCLICommand(line: "status").run(on: server)
+    #expect(status.contains("push capability on"))
+    #expect(status.contains("revoked on"))
+    #expect(await MockCLICommand(line: "push off").run(on: server) == "push capability off")
+    #expect(await MockCLICommand(line: "revoke off").run(on: server) == "revoke off")
+    status = await MockCLICommand(line: "status").run(on: server)
+    #expect(status.contains("push capability off"))
+    #expect(status.contains("revoked off"))
+    _ = await MockCLICommand(line: "push on").run(on: server)
+    _ = try await Self.call(server, .deviceRegister)
+    let requests = await MockCLICommand(line: "requests").run(on: server)
+    #expect(requests == "200 PUT /api/push/device count=1 scheme=Bearer wellFormed=true matchesIssued=false")
+    #expect(!requests.contains(Self.credential))
+    await server.stop()
+    #expect(await MockCLICommand(line: "push on").run(on: server) == MockServerError.stopped.description)
   }
 }
