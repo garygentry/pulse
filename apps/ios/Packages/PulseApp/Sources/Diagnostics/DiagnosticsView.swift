@@ -9,21 +9,30 @@ import PulseKit
 /// is incompatible.
 public struct DiagnosticsView: View {
   @Environment(ConnectionStore.self) private var store
+  /// Already ordered. Internal so tests can read it.
+  let contributions: [DiagnosticsContribution]
 
   /// Reads `ConnectionStore` from the environment and uses `AppVersionInfo.main`.
-  public init() {}
+  ///
+  /// - Parameter contributions: groups shown after the built-in sections, in `DiagnosticsContribution.ordered(_:)`
+  ///   order. Defaults to none.
+  public init(contributions: [DiagnosticsContribution] = []) {
+    self.contributions = DiagnosticsContribution.ordered(contributions)
+  }
 
   public var body: some View {
-    DiagnosticsList(model: DiagnosticsModel(store: store, version: .main))
+    DiagnosticsList(model: DiagnosticsModel(store: store, version: .main), contributions: contributions)
   }
 }
 
 /// The list itself; owns the model for the screen's lifetime.
 private struct DiagnosticsList: View {
   @State private var model: DiagnosticsModel
+  let contributions: [DiagnosticsContribution]
 
-  init(model: @autoclosure () -> DiagnosticsModel) {
+  init(model: @autoclosure () -> DiagnosticsModel, contributions: [DiagnosticsContribution]) {
     _model = State(wrappedValue: model())
+    self.contributions = contributions
   }
 
   var body: some View {
@@ -157,6 +166,11 @@ private struct DiagnosticsList: View {
         Text(DiagnosticsStrings.readFailuresHeader)
           .foregroundStyle(Tone.supportingText)
           .accessibilityIdentifier("diagnostics.readFailures")
+      }
+
+      // Feature groups, always after the built-in sections.
+      ForEach(contributions) { contribution in
+        contribution.content()
       }
     }
   }

@@ -121,19 +121,32 @@ enum SettingsFailure: Identifiable, Hashable {
 }
 
 /// The Servers group. One `ServerRow` per saved server, then an "Add server" row that runs `\.addServerAction`
-/// (hidden when it is `nil`).
+/// (hidden when it is `nil`). A server whose `rowAccessory` result is non-nil shows that view below its row.
 struct ServersSection: View {
   let model: SettingsModel
+  /// An extra view under a server's row. A `nil` closure or a `nil` result shows nothing.
+  let rowAccessory: (@MainActor @Sendable (ServerID) -> AnyView?)?
   @Environment(\.addServerAction) private var addServerAction
 
-  init(model: SettingsModel) {
+  init(model: SettingsModel, rowAccessory: (@MainActor @Sendable (ServerID) -> AnyView?)? = nil) {
     self.model = model
+    self.rowAccessory = rowAccessory
   }
 
   var body: some View {
     Section {
       ForEach(model.servers, id: \.id) { server in
-        row(server)
+        if let accessory = rowAccessory?(server.id) {
+          // A sibling of the row's Button, outside its label: it keeps its own accessibility element and identifier,
+          // and tapping it never selects the server.
+          VStack(alignment: .leading, spacing: 6) {
+            row(server)
+            accessory
+              .accessibilityIdentifier("settings.server.accessory.\(server.id)")
+          }
+        } else {
+          row(server)
+        }
       }
       if let addServerAction {
         Button {

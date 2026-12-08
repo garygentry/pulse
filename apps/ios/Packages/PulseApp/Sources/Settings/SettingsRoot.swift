@@ -3,17 +3,35 @@ import AppShell
 import ConnectionStore
 import Diagnostics
 
-/// The Settings section root, registered by the app target for `AppSection.settings`: a list of three groups
-/// (Servers, Troubleshooting, About). Reads `ConnectionStore` from the environment. The section host supplies the
-/// navigation stack, title and chrome.
+/// The Settings section root, registered by the app target for `AppSection.settings`. It shows Servers, then feature
+/// contributions, then Troubleshooting and About. It reads `ConnectionStore` from the environment; the section host
+/// supplies the navigation stack, title and chrome.
 public struct SettingsRoot: View {
   @Environment(ConnectionStore.self) private var store
+  /// Already ordered. Internal, not private, so tests can read them.
+  let contributions: [SettingsContribution]
+  let diagnostics: [DiagnosticsContribution]
+  let rowAccessory: (@MainActor @Sendable (ServerID) -> AnyView?)?
 
   /// Creates the Settings root.
-  public init() {}
+  ///
+  /// - Parameters:
+  ///   - contributions: sections shown between the servers section and the Diagnostics link, in
+  ///     `SettingsContribution.ordered(_:)` order. Defaults to none.
+  ///   - diagnostics: groups passed to the Diagnostics screen this root pushes. Defaults to none.
+  ///   - rowAccessory: an extra view shown under a saved server's row, or `nil` for none. It is called once per row on
+  ///     each list evaluation, so it must be cheap and safe to observe. Defaults to `nil`.
+  public init(contributions: [SettingsContribution] = [],
+              diagnostics: [DiagnosticsContribution] = [],
+              rowAccessory: (@MainActor @Sendable (ServerID) -> AnyView?)? = nil) {
+    self.contributions = SettingsContribution.ordered(contributions)
+    self.diagnostics = diagnostics
+    self.rowAccessory = rowAccessory
+  }
 
   public var body: some View {
-    SettingsList(model: SettingsModel(store: store))
+    SettingsList(model: SettingsModel(store: store), contributions: contributions, diagnostics: diagnostics,
+                 rowAccessory: rowAccessory)
   }
 }
 
@@ -27,15 +45,27 @@ public enum SettingsDestination: String, Hashable, Codable, Sendable {
 /// The list itself; owns the model for the screen's lifetime.
 private struct SettingsList: View {
   @State private var model: SettingsModel
+  let contributions: [SettingsContribution]
+  let diagnostics: [DiagnosticsContribution]
+  let rowAccessory: (@MainActor @Sendable (ServerID) -> AnyView?)?
 
-  init(model: @autoclosure () -> SettingsModel) {
+  init(model: @autoclosure () -> SettingsModel,
+       contributions: [SettingsContribution],
+       diagnostics: [DiagnosticsContribution],
+       rowAccessory: (@MainActor @Sendable (ServerID) -> AnyView?)?) {
     _model = State(wrappedValue: model())
+    self.contributions = contributions
+    self.diagnostics = diagnostics
+    self.rowAccessory = rowAccessory
   }
 
   var body: some View {
     @Bindable var model = model
     List {
-      ServersSection(model: model)
+      ServersSection(model: model, rowAccessory: rowAccessory)
+      ForEach(contributions) { contribution in
+        contribution.content()
+      }
       Section {
         NavigationLink(value: SettingsDestination.diagnostics) {
           Label { Text(SettingsStrings.diagnosticsRow) } icon: { Image(systemName: "stethoscope") }
@@ -51,7 +81,7 @@ private struct SettingsList: View {
     .accessibilityIdentifier("settings.root")
     .navigationDestination(for: SettingsDestination.self) { destination in
       switch destination {
-      case .diagnostics: DiagnosticsView()
+      case .diagnostics: DiagnosticsView(contributions: diagnostics)
       }
     }
     .onChange(of: model.servers.map(\.id)) { model.serversChanged() }
