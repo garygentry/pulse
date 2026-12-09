@@ -17,6 +17,9 @@ final class NotificationsUISmokeTests: XCTestCase {
   @MainActor
   func testSpringboardShapes() async throws {
     let harness = try await MockHarness.start(self, configuration: .init(pushCapability: true))
+    // The app corrects the icon badge from the push server's alerts when they are current (typical: 2 firing), which
+    // can land before the icon is read; stale alerts leave the badge to the payload.
+    try await harness.select(scenario: "all-optional", for: .alerts)
     let app = try await MonitoringUI.launchLive(harness) { config in
       config.seedPushStatus = "on"
       config.stubAPNsToken = NotificationsUI.placeholderAPNsToken

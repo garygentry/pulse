@@ -159,16 +159,17 @@ enum NotificationsUI {
 
   // MARK: Notification Center
 
-  /// Notification Center cells for a Pulse notification whose label contains `title`. On iOS 27 a cell is a button
-  /// with identifier `ListCell` and label "PULSE, now, <title>, <body>".
+  /// Notification Center cells for a Pulse notification whose label contains `title`. On iOS 27 a cell has identifier
+  /// `ListCell` and label "PULSE, now, <title>, <body>": a button for a single notification, a scroll view labelled
+  /// "PULSE, Grouped, now, …" once Notification Center groups the app's notifications. Match any element type.
   static func notificationCells(titled title: String) -> XCUIElementQuery {
-    springboard.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH[c] %@ AND label CONTAINS %@",
+    springboard.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH[c] %@ AND label CONTAINS %@",
                                              "ListCell", "\(appIconName),", title))
   }
 
   /// Every Notification Center cell of a Pulse notification.
   static var pulseCells: XCUIElementQuery {
-    springboard.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH[c] %@",
+    springboard.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH[c] %@",
                                              "ListCell", "\(appIconName),"))
   }
 
