@@ -130,7 +130,8 @@ extension NotificationsSettingsSection {
       .accessibilityIdentifier("notifications.turnOff.progress")
     } else {
       Button(role: .destructive) { confirmingTurnOff = true } label: {
-        Text(NotificationsStrings.turnOffButton)
+        // The danger tone's foreground: the system destructive red is below AA (4.5:1) on the grouped row.
+        Text(NotificationsStrings.turnOffButton).foregroundStyle(Tone.danger.foreground)
       }
       .accessibilityIdentifier("notifications.turnOff")
       .confirmationDialog(

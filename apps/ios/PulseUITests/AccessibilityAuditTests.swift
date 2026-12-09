@@ -10,6 +10,11 @@ import PulseMock
 /// light and in dark. Manual entry, the confirm sheet, the server switcher and a connection banner are audited at AX5.
 /// The shell dark tests walk the tab roots, Settings and Diagnostics in one launch per size.
 ///
+/// The Settings side of notifications is audited too: Settings › Notifications in each status (on, off, needs
+/// permission, and the six seeded problem and transitional statuses in one loop), with an old-server warning, the
+/// removed notice over the Overview, and the Notifications group in Diagnostics. `NotificationsScreens` launches and
+/// navigates to each, and clears the push state when the test ends.
+///
 /// The text size is pinned by launch argument, so the audit's Dynamic Type probe (which changes the system size) is
 /// skipped. At the default size its clipping check is skipped too: it predicts clipping at larger sizes, and the AX5
 /// audit checks the largest size directly, clipping included.
@@ -282,6 +287,85 @@ final class AccessibilityAuditTests: XCTestCase {
   @MainActor func testDiagnosticsReadFailuresInDarkAtAX5() async throws {
     try await audit(.diagnosticsReadFailures, at: .ax5, dark: true)
   }
+  // MARK: Notifications (Settings side)
+
+  // Settings › Notifications in each state, the old-server warning, the removed notice and the Diagnostics group,
+  // each case one launch against push-capable mocks (see `NotificationsScreens`).
+
+  @MainActor func testNotificationsOnAtDefaultSize() async throws {
+    try await audit(.notificationsOn, at: .standard)
+  }
+  @MainActor func testNotificationsOnAtAX5() async throws {
+    try await audit(.notificationsOn, at: .ax5)
+  }
+  @MainActor func testNotificationsOnInDarkAtDefaultSize() async throws {
+    try await audit(.notificationsOn, at: .standard, dark: true)
+  }
+  @MainActor func testNotificationsOnInDarkAtAX5() async throws {
+    try await audit(.notificationsOn, at: .ax5, dark: true)
+  }
+
+  @MainActor func testNotificationsOffAtDefaultSize() async throws {
+    try await audit(.notificationsOff, at: .standard)
+  }
+  @MainActor func testNotificationsOffAtAX5() async throws {
+    try await audit(.notificationsOff, at: .ax5)
+  }
+
+  @MainActor func testNotificationsNeedsPermissionAtDefaultSize() async throws {
+    try await audit(.notificationsNeedsPermission, at: .standard)
+  }
+  @MainActor func testNotificationsNeedsPermissionAtAX5() async throws {
+    try await audit(.notificationsNeedsPermission, at: .ax5)
+  }
+  @MainActor func testNotificationsNeedsPermissionInDarkAtDefaultSize() async throws {
+    try await audit(.notificationsNeedsPermission, at: .standard, dark: true)
+  }
+  @MainActor func testNotificationsNeedsPermissionInDarkAtAX5() async throws {
+    try await audit(.notificationsNeedsPermission, at: .ax5, dark: true)
+  }
+
+  /// The six seeded problem and transitional statuses, each at the default size and at AX5, light only (tone
+  /// contrast in dark is pinned by the tone tests). Twelve launches in one method.
+  @MainActor
+  func testNotificationStatusesAudit() async throws {
+    executionTimeAllowance = 900
+    let screens: [Screen] = [.notificationsPendingSync, .notificationsRefreshOverdue, .notificationsUnavailable,
+                             .notificationsRegistrationFailed, .notificationsSettingUp, .notificationsRemoved]
+    for screen in screens {
+      for size in [LaunchConfiguration.ContentSize.standard, .ax5] {
+        try await audit(screen, at: size)
+      }
+    }
+  }
+
+  @MainActor func testNotificationsWarningAtAX5() async throws {
+    try await audit(.notificationsWarning, at: .ax5)
+  }
+  @MainActor func testNotificationsWarningInDarkAtAX5() async throws {
+    try await audit(.notificationsWarning, at: .ax5, dark: true)
+  }
+
+  @MainActor func testRemovedNoticeAtDefaultSize() async throws {
+    try await audit(.removedNotice, at: .standard)
+  }
+  @MainActor func testRemovedNoticeAtAX5() async throws {
+    try await audit(.removedNotice, at: .ax5)
+  }
+  @MainActor func testRemovedNoticeInDarkAtDefaultSize() async throws {
+    try await audit(.removedNotice, at: .standard, dark: true)
+  }
+  @MainActor func testRemovedNoticeInDarkAtAX5() async throws {
+    try await audit(.removedNotice, at: .ax5, dark: true)
+  }
+
+  @MainActor func testNotificationsDiagnosticsAtDefaultSize() async throws {
+    try await audit(.notificationsDiagnostics, at: .standard)
+  }
+  @MainActor func testNotificationsDiagnosticsAtAX5() async throws {
+    try await audit(.notificationsDiagnostics, at: .ax5)
+  }
+
   // MARK: Steps
 
   enum Screen: CaseIterable {
@@ -289,6 +373,9 @@ final class AccessibilityAuditTests: XCTestCase {
     case overview, alertsFiring, alertsCatalog, alertsSilences, facetSheet, alertDetailActive, alertDetailNoLongerActive
     case estateInventory, estateCoverage, estateFindings, timeline, timelinePaused
     case targetDetailHost, targetDetailService, targetDetailNotInEstate, chartFailure, diagnosticsReadFailures
+    case notificationsOn, notificationsOff, notificationsNeedsPermission, notificationsSettingUp
+    case notificationsPendingSync, notificationsRefreshOverdue, notificationsUnavailable, notificationsRemoved
+    case notificationsRegistrationFailed, notificationsWarning, removedNotice, notificationsDiagnostics
 
     var name: String {
       switch self {
@@ -316,6 +403,37 @@ final class AccessibilityAuditTests: XCTestCase {
       case .targetDetailNotInEstate: "target detail not in estate"
       case .chartFailure: "chart failure"
       case .diagnosticsReadFailures: "diagnostics read failures"
+      case .notificationsOn: "notifications on"
+      case .notificationsOff: "notifications off"
+      case .notificationsNeedsPermission: "notifications needs permission"
+      case .notificationsSettingUp: "notifications setting up"
+      case .notificationsPendingSync: "notifications pending sync"
+      case .notificationsRefreshOverdue: "notifications refresh overdue"
+      case .notificationsUnavailable: "notifications unavailable"
+      case .notificationsRemoved: "notifications removed"
+      case .notificationsRegistrationFailed: "notifications registration failed"
+      case .notificationsWarning: "notifications warning"
+      case .removedNotice: "removed notice"
+      case .notificationsDiagnostics: "notifications diagnostics"
+      }
+    }
+
+    /// The notification state a notification screen launches into (`NotificationsScreens`), or `nil`.
+    var notificationsState: NotificationsScreens.State? {
+      switch self {
+      case .notificationsOn: .on
+      case .notificationsOff: .off
+      case .notificationsNeedsPermission: .needsPermission
+      case .notificationsSettingUp: .settingUp
+      case .notificationsPendingSync: .preferencesPendingSync
+      case .notificationsRefreshOverdue: .refreshOverdue
+      case .notificationsUnavailable: .unavailableOnServer
+      case .notificationsRemoved: .removedByServer
+      case .notificationsRegistrationFailed: .registrationFailed
+      case .notificationsWarning: .warning
+      case .removedNotice: .removedNotice
+      case .notificationsDiagnostics: .diagnostics
+      default: nil
       }
     }
 
@@ -334,6 +452,11 @@ final class AccessibilityAuditTests: XCTestCase {
       switch self {
       case .onboarding, .manualEntry, .confirmSheet, .switcher, .banner, .facetSheet: []
       case .diagnostics: .textClipped
+      // Scrolled to the Notifications section: the tall AX5 rows show both kinds under the tab bar.
+      case .notificationsOn, .notificationsOff, .notificationsNeedsPermission, .notificationsSettingUp,
+           .notificationsPendingSync, .notificationsRefreshOverdue, .notificationsUnavailable, .notificationsRemoved,
+           .notificationsRegistrationFailed, .notificationsWarning, .notificationsDiagnostics:
+        AuditAllowlist.underTabBar
       case .diagnosticsReadFailures: AuditAllowlist.underTabBar
       // Details and the Estate tabs: their tall AX5 rows show both kinds under the tab bar.
       case .alertDetailActive, .alertDetailNoLongerActive, .targetDetailHost, .targetDetailService,
@@ -347,7 +470,7 @@ final class AccessibilityAuditTests: XCTestCase {
     var isMonitoring: Bool {
       switch self {
       case .onboarding, .manualEntry, .confirmSheet, .switcher, .banner, .settings, .diagnostics: false
-      default: true
+      default: notificationsState == nil
       }
     }
 
@@ -374,7 +497,8 @@ final class AccessibilityAuditTests: XCTestCase {
     useAppearance(dark ? .dark : .light)
     let app = try await open(screen, at: contentSize)
     try audit(app, name: dark ? "dark \(screen.name)" : screen.name, contentSize: contentSize,
-              sheetText: screen.sheetText, elementlessUnderTabBar: screen.elementlessUnderTabBar)
+              sheetText: screen.sheetText, elementlessUnderTabBar: screen.elementlessUnderTabBar,
+              contentScrolledUnderChrome: screen.notificationsState != nil)
   }
 
   /// Launches live in dark at `contentSize` and audits every shell screen in turn.
@@ -408,6 +532,10 @@ final class AccessibilityAuditTests: XCTestCase {
       XCTAssertTrue(app.element(Identifiers.onboardingRoot).waitForExistence(timeout: 10), "onboarding is not shown")
       try await show(screen, in: app)
       return app
+    }
+
+    if let state = screen.notificationsState {
+      return try await NotificationsScreens.open(state, in: self, contentSize: contentSize).0
     }
 
     let harness = try await MockHarness.start(self)
@@ -484,6 +612,11 @@ final class AccessibilityAuditTests: XCTestCase {
     case .targetDetailNotInEstate: try MonitoringScreens.targetNotInEstate(app)
     case .chartFailure: try MonitoringScreens.chartFailure(app)
     case .diagnosticsReadFailures: try MonitoringScreens.diagnosticsReadFailures(app)
+    case .notificationsOn, .notificationsOff, .notificationsNeedsPermission, .notificationsSettingUp,
+         .notificationsPendingSync, .notificationsRefreshOverdue, .notificationsUnavailable, .notificationsRemoved,
+         .notificationsRegistrationFailed, .notificationsWarning, .removedNotice, .notificationsDiagnostics:
+      // `NotificationsScreens.open` launches into the state and navigates; nothing more to show.
+      break
     }
     if screen.isMonitoring { Self.expectNoColourWords(app, screen: screen.name) }
   }
@@ -506,7 +639,8 @@ final class AccessibilityAuditTests: XCTestCase {
   @MainActor
   private func audit(_ app: XCUIApplication, name: String, contentSize: LaunchConfiguration.ContentSize,
                      sheetText: AuditAllowlist.SheetText? = nil,
-                     elementlessUnderTabBar: XCUIAccessibilityAuditType = [], file: StaticString = #filePath,
+                     elementlessUnderTabBar: XCUIAccessibilityAuditType = [],
+                     contentScrolledUnderChrome: Bool = false, file: StaticString = #filePath,
                      line: UInt = #line) throws {
     var types = XCUIAccessibilityAuditType.all.subtracting(.dynamicType)
     if contentSize == .standard { types.subtract(.textClipped) }
@@ -520,11 +654,28 @@ final class AccessibilityAuditTests: XCTestCase {
         || app.otherElements.matching(NSPredicate(format: "label != ''")).allElementsBoundByIndex
           .contains(where: partlyUnder)
     } ?? false
+    // The top of the screen that covers scrolled content: the navigation bar and, on a screen scrolled down to a
+    // section (Settings › Notifications), the shell chrome above the list. The chrome is counted only there, so every
+    // other screen still audits the chrome's own server name and badge.
+    let navigationBar = app.navigationBars.firstMatch
+    let navigationBarFrame = navigationBar.exists ? navigationBar.frame : nil
+    // The audit scrolls the list as it goes, so the chrome may be fully expanded when an issue is found even if it is
+    // collapsed now: the expanded chrome's bottom edge, measured on the Overview, bounds what it can cover.
+    let chromeBottom = contentScrolledUnderChrome ? NotificationsScreens.chromeHeight : nil
+    // A notice banner overlays the top of every screen while it shows.
+    let banner = app.descendants(matching: .any)[Identifiers.noticeBanner].firstMatch
+    let bannerFrame = banner.exists ? banner.frame : nil
+    let topCoverBottom = [navigationBarFrame?.maxY, chromeBottom, bannerFrame?.maxY].compactMap { $0 }.max()
+    // The covers' own items (the bar's title and buttons, the banner's text and Dismiss), which are still audited.
+    let topBarItemFrames = [navigationBar, banner].filter(\.exists)
+      .flatMap { [$0] + $0.descendants(matching: .any).allElementsBoundByIndex }.map(\.frame)
     let holders = sheetText.map { $0.holderFrames(in: app) } ?? []
     var found: [String] = []
     var ignoredElementless: [String] = []
     try app.performAccessibilityAudit(for: types) { issue in
       if AuditAllowlist.ignores(issue, tabBarFrame: tabBarFrame,
+                                topBarItemFrames: topBarItemFrames,
+                                topCoverBottom: topCoverBottom,
                                 elementlessUnderTabBar: contentUnderTabBar ? elementlessUnderTabBar : [],
                                 sheetText: sheetText, sheetTextHolders: holders) {
         if issue.element == nil {
@@ -555,7 +706,9 @@ final class AccessibilityAuditTests: XCTestCase {
       shot.lifetime = .keepAlways
       add(shot)
     }
-    XCTAssertTrue(found.isEmpty, "\(name): \(found.count) audit issue(s):\n" + found.joined(separator: "\n"),
+    let bars = "navigation bar \(navigationBarFrame.map { "\($0)" } ?? "none"), top cover ends at "
+      + "\(topCoverBottom.map { "\($0)" } ?? "none"), tab bar \(tabBarFrame.map { "\($0)" } ?? "none")"
+    XCTAssertTrue(found.isEmpty, "\(name): \(found.count) audit issue(s) (\(bars)):\n" + found.joined(separator: "\n"),
                   file: file, line: line)
   }
 }
@@ -622,9 +775,18 @@ enum AuditAllowlist {
   /// Clipping is not accepted there: the band dims content but does not cut it off.
   static let scrollEdgeBand: CGFloat = 24
 
+  /// The same holds at the top for a screen scrolled to content further down (Settings › Notifications at AX5): rows
+  /// scrolled behind the navigation bar, behind the shell chrome above the list, or behind a notice banner are
+  /// covered, faded and cut off at the cover's edge, and the audit reports their text as low contrast or clipped, as
+  /// it does under the tab bar. Either is accepted on an element that starts above `topCoverBottom` and is not one
+  /// of `topBarItemFrames` (the navigation bar's and the banner's own elements, which are still audited, unless they
+  /// run off the top of the screen, where nothing can be sampled). The caller counts the chrome only on a screen it
+  /// scrolls down to a section; content wholly below the cover is never exempt.
+  ///
   /// - Parameter elementlessUnderTabBar: the element-less issue types accepted for this screen, or empty when no
   ///   text lies under the tab bar.
-  static func ignores(_ issue: XCUIAccessibilityAuditIssue, tabBarFrame: CGRect?,
+  static func ignores(_ issue: XCUIAccessibilityAuditIssue, tabBarFrame: CGRect?, topBarItemFrames: [CGRect] = [],
+                      topCoverBottom: CGFloat? = nil,
                       elementlessUnderTabBar: XCUIAccessibilityAuditType = [], sheetText: SheetText? = nil,
                       sheetTextHolders: [CGRect] = []) -> Bool {
     if entries.contains(where: { $0.type == issue.auditType && issue.element?.identifier == $0.identifier }) {
@@ -632,6 +794,10 @@ enum AuditAllowlist {
     }
     if let sheetText, issue.auditType == .textClipped, let element = issue.element, element.exists,
        element.elementType == .staticText, sheetText.covers(element, holderFrames: sheetTextHolders) {
+      return true
+    }
+    if underTabBar.contains(issue.auditType), let topCoverBottom, let element = issue.element, element.exists,
+       element.frame.minY < topCoverBottom, element.frame.minY < 0 || !topBarItemFrames.contains(element.frame) {
       return true
     }
     guard underTabBar.contains(issue.auditType), let tabBarFrame else { return false }

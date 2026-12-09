@@ -8,6 +8,12 @@ struct PushServerMarker: View {
   var body: some View {
     StatusLabel(StatusPresentation(tone: .info, label: NotificationsStrings.markerLabel, symbol: "bell",
                                    variant: .dot))
+      // At least the minimum target height: the marker sits in the server's tappable row, so the accessibility audit
+      // checks its hit area like the row's own. The status label is its own element, so the marker wraps it in one
+      // that takes the taller frame.
+      .frame(minHeight: 44, alignment: .leading)
+      .contentShape(Rectangle())
+      .accessibilityElement(children: .combine)
       .accessibilityLabel(Text(NotificationsStrings.markerA11y))
   }
 
