@@ -516,7 +516,7 @@ final class ScreenshotTests: XCTestCase {
   }
 
   /// The launch configuration at the run's text size.
-  private func configuration() -> LaunchConfiguration {
+  func configuration() -> LaunchConfiguration {
     var config = LaunchConfiguration()
     switch ProcessInfo.processInfo.environment["PULSE_SCREENSHOT_SIZE"] {
     case "ax5": config.contentSize = .ax5
@@ -527,7 +527,7 @@ final class ScreenshotTests: XCTestCase {
 
   /// Attaches a screenshot of `app` named `name`, kept even when the test passes.
   @MainActor
-  private func capture(_ app: XCUIApplication, _ name: String) {
+  func capture(_ app: XCUIApplication, _ name: String) {
     // In landscape the app's own screenshot comes out sideways and half blank on the simulator, so the screen is
     // captured instead; its buffer is portrait, so it is turned upright.
     let shot = XCUIDevice.shared.orientation.isLandscape

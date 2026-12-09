@@ -37,11 +37,13 @@ enum NotificationsScreens {
     case removedNotice
     /// Paired; Settings › Diagnostics scrolled to the Notifications group.
     case diagnostics
+    /// Paired, with only Time Sensitive off in iOS (`timeSensitiveOff`): On, with the Time Sensitive note.
+    case timeSensitiveNote
 
     /// The status key (`NotificationStatus.identifierKey`) the Settings section shows, for the status states.
     var statusKey: String? {
       switch self {
-      case .on, .warning: "on"
+      case .on, .warning, .timeSensitiveNote: "on"
       case .off: "off"
       case .needsPermission, .settingUp, .preferencesPendingSync, .refreshOverdue, .unavailableOnServer,
            .removedByServer, .registrationFailed: rawValue
@@ -98,10 +100,14 @@ enum NotificationsScreens {
     let app = try await MonitoringUI.launchLive(harness, configure: { config in
       config.contentSize = contentSize
       config.stubAPNsToken = NotificationsUI.placeholderAPNsToken
-      config.stubNotificationPermission = state == .needsPermission ? "alertsOff" : "granted"
+      switch state {
+      case .needsPermission: config.stubNotificationPermission = "alertsOff"
+      case .timeSensitiveNote: config.stubNotificationPermission = "timeSensitiveOff"
+      default: config.stubNotificationPermission = "granted"
+      }
       switch state {
       case .off: config.seedPushStatus = "off"
-      case .needsPermission, .warning, .diagnostics, .on: config.seedPushStatus = "on"
+      case .needsPermission, .warning, .diagnostics, .on, .timeSensitiveNote: config.seedPushStatus = "on"
       case .removedNotice: config.seedPushStatus = "refreshOverdue"
       default: config.seedPushStatus = state.rawValue
       }
@@ -293,7 +299,7 @@ enum NotificationsScreens {
   /// as translucent glass over the screen behind: the audit then reads the blurred text behind the sheet as
   /// element-less text and samples the glass, not the text's backdrop, for contrast. Dragging the grabber up to the
   /// large detent gives the sheet its opaque background, the same one it has at accessibility sizes.
-  private static func expandToLargeDetent(_ app: XCUIApplication, sheet: XCUIElement,
+  static func expandToLargeDetent(_ app: XCUIApplication, sheet: XCUIElement,
                                           file: StaticString, line: UInt) {
     XCTAssertTrue(sheet.waitForExistence(timeout: 5), "no sheet container", file: file, line: line)
     let window = app.windows.firstMatch
@@ -359,7 +365,7 @@ enum NotificationsScreens {
   /// screens. Restores every mock to normal, then relaunches seeded `off` against `harness`'s mock (the seed needs a
   /// server), which empties them.
   /// Registered once per test case; teardown blocks run last-registered first, so it runs before the harness stops.
-  private static func clearPushState(after testCase: XCTestCase, using harness: MockHarness) {
+  static func clearPushState(after testCase: XCTestCase, using harness: MockHarness) {
     guard clearingTestCase != ObjectIdentifier(testCase) else { return }
     clearingTestCase = ObjectIdentifier(testCase)
     testCase.addTeardownBlock { @MainActor in
