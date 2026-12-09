@@ -326,14 +326,18 @@ final class AccessibilityAuditTests: XCTestCase {
   }
 
   /// The six seeded problem and transitional statuses, each at the default size and at AX5, light only (tone
-  /// contrast in dark is pinned by the tone tests). Twelve launches in one method.
+  /// contrast in dark is pinned by the tone tests). Eleven launches in one method: setting up is audited at the
+  /// default size only. It lasts only while the first registration is in flight, and that ends at the client's
+  /// 10 s write timeout (the mock holds the request past it), which an AX5 launch does not beat to Settings; after it
+  /// the status is registration failed, audited below in its own right.
   @MainActor
   func testNotificationStatusesAudit() async throws {
     executionTimeAllowance = 900
     let screens: [Screen] = [.notificationsPendingSync, .notificationsRefreshOverdue, .notificationsUnavailable,
                              .notificationsRegistrationFailed, .notificationsSettingUp, .notificationsRemoved]
     for screen in screens {
-      for size in [LaunchConfiguration.ContentSize.standard, .ax5] {
+      let sizes: [LaunchConfiguration.ContentSize] = screen == .notificationsSettingUp ? [.standard] : [.standard, .ax5]
+      for size in sizes {
         try await audit(screen, at: size)
       }
     }
@@ -780,7 +784,9 @@ enum AuditAllowlist {
   /// covered, faded and cut off at the cover's edge, and the audit reports their text as low contrast or clipped, as
   /// it does under the tab bar. Either is accepted on an element that starts above `topCoverBottom` and is not one
   /// of `topBarItemFrames` (the navigation bar's and the banner's own elements, which are still audited, unless they
-  /// run off the top of the screen, where nothing can be sampled). The caller counts the chrome only on a screen it
+  /// run off the top of the screen or past the cover's bottom edge, where nothing of theirs can be sampled: at
+  /// accessibility sizes a long banner message scrolls inside the banner, so the hierarchy reports its full frame
+  /// running past the banner, and the audit samples the screen below the banner for the hidden part). The caller counts the chrome only on a screen it
   /// scrolls down to a section; content wholly below the cover is never exempt.
   ///
   /// - Parameter elementlessUnderTabBar: the element-less issue types accepted for this screen, or empty when no
@@ -797,7 +803,8 @@ enum AuditAllowlist {
       return true
     }
     if underTabBar.contains(issue.auditType), let topCoverBottom, let element = issue.element, element.exists,
-       element.frame.minY < topCoverBottom, element.frame.minY < 0 || !topBarItemFrames.contains(element.frame) {
+       element.frame.minY < topCoverBottom,
+       element.frame.minY < 0 || element.frame.maxY > topCoverBottom || !topBarItemFrames.contains(element.frame) {
       return true
     }
     guard underTabBar.contains(issue.auditType), let tabBarFrame else { return false }

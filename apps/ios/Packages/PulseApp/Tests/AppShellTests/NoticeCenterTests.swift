@@ -132,4 +132,12 @@ struct NoticeCenterTests {
     #expect(NoticeBanner.symbol(for: .pending) == LucideIcon.clock.sfSymbol)
     #expect(NoticeBanner.symbol(for: .neutral) == LucideIcon.circleAlert.sfSymbol)
   }
+
+  @Test("Banner text is bounded only at accessibility sizes, to a quarter of the window")
+  func bannerTextCap() {
+    #expect(NoticeBanner.textHeightCap(windowHeight: 874, isAccessibilitySize: true) == 218)
+    #expect(NoticeBanner.textHeightCap(windowHeight: 874, isAccessibilitySize: false) == nil)
+    #expect(NoticeBanner.textHeightCap(windowHeight: nil, isAccessibilitySize: true) == nil)
+    #expect(NoticeBanner.textHeightCap(windowHeight: 0, isAccessibilitySize: true) == nil)
+  }
 }
