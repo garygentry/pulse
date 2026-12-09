@@ -49,6 +49,8 @@ enum Identifiers {
   static func chromeBanner(tone: String) -> String { "chrome.banner.\(tone)" }
   /// AppShell, `ConnectionBanner.swift`: the banner's Retry.
   static let chromeRetry = "chrome.retry"
+  /// AppShell, `SwitchBanner.swift`: the transient "Switched to <nickname>" capsule after a link changed server.
+  static let switchBanner = "switch.banner"
   /// AppShell, `StateView.swift`: a section's state view, `stateView.<Tone rawValue>`.
   static func stateView(tone: String) -> String { "stateView.\(tone)" }
   /// AppShell, `StateView.swift`: the state view's Retry.

@@ -1,0 +1,258 @@
+import XCTest
+import PulseKit
+import PulseMock
+
+/// Where a notification tap lands (T-1..T-4, T-7): a running app, a cold launch, a push server that is not the active
+/// one, an unreachable push server with the later hand-off, and the resolved, summary and test notifications.
+///
+/// Every case starts a push-capable mock and launches seeded on with the stub APNs token and granted permission.
+/// Notifications are posted by the Debug injector, which uses the real system authorization, so Springboard's prompt
+/// is answered after launch. Every alert tap ends in `assertLanded` with the injected fixture's title; reaching the
+/// Alerts tab is never a pass. The mock's `typical` alerts name the targeted alert `HostDown`, so each case renames
+/// it to the fixture's title on the push server: the detail then shows the tapped alert, from that server.
+final class NotificationTapUITests: XCTestCase {
+  override func setUp() async throws {
+    continueAfterFailure = false
+    // This class terminates and relaunches the app.
+    executionTimeAllowance = 240
+    // Notification Center persists across tests and launches.
+    await MainActor.run { NotificationsUI.clearDelivered(XCUIApplication()) }
+  }
+
+  // MARK: T-1
+
+  /// A tap on the banner of a running app opens the live alert detail.
+  @MainActor
+  func testTapRunningAlert() async throws {
+    let (_, app) = try await launchSeeded()
+    let text = try fixtureText("firing-critical")
+    try app.sectionTab("settings").tap()
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: text.title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for firing-critical")
+    banner.tap()
+
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 15)
+  }
+
+  // MARK: T-2
+
+  /// A tap on a Notification Center cell after the app was terminated launches it and lands on the alert detail, or
+  /// on the payload-only "Server unreachable" sheet when the 1.5 s tap readiness hold expired first. Never the
+  /// Alerts tab, Overview or "No longer connected".
+  @MainActor
+  func testTapColdLaunch() async throws {
+    let text = try fixtureText("firing-critical")
+    let (_, app) = try await launchSeeded { config in
+      config.stickyArguments = true
+      config.injectNotifications = ["firing-critical"]
+    }
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    // The launch injection posts after start; its banner proves it was delivered (it may already be gone).
+    _ = NotificationsUI.banner(titled: text.title).waitForExistence(timeout: 10)
+
+    let relaunched = NotificationsUI.coldLaunchByTapping(app, title: text.title)
+
+    let detail = TapDestination.alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title)
+    let sheet = TapDestination.payloadOnly(label: .unreachable)
+    let detailElement = detail.element(in: relaunched)
+    let sheetElement = sheet.element(in: relaunched)
+    let either = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+      detailElement.exists || sheetElement.exists
+    }, object: nil)
+    let found = await XCTWaiter().fulfillment(of: [either], timeout: 20)
+    XCTAssertEqual(found, .completed, "the cold tap reached neither alert detail nor the payload-only sheet")
+    XCTAssertFalse(relaunched.element(TapDestination.PayloadOnlyLabelID.noLongerConnected.rawValue).exists,
+                   "the cold tap was labelled no longer connected")
+    if detailElement.exists {
+      assertLanded(on: detail, in: relaunched, timeout: 5)
+    } else {
+      assertLanded(on: sheet, in: relaunched, timeout: 5)
+    }
+  }
+
+  // MARK: T-3
+
+  /// With push on server B and server A active, a tap switches to B (the switch banner shows) and opens the alert
+  /// detail on B (A's alert keeps the mock name, so the fixture title proves the server).
+  @MainActor
+  func testTapNonActiveServer() async throws {
+    let text = try fixtureText("firing-critical")
+    // The seed pairs the first saved server (mocks[0], B); the last one (mocks[1], A) is active.
+    let (_, app) = try await launchSeeded(count: 2) { _ in } prepare: { harness in
+      try await self.renameTargetedAlert(harness, on: harness.mocks[0], to: text.title)
+    }
+    try app.sectionTab("settings").tap()
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: text.title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for firing-critical")
+    banner.tap()
+
+    XCTAssertTrue(app.element(Identifiers.switchBanner).waitForExistence(timeout: 10),
+                  "no server-switch banner after tapping a notification for the inactive push server")
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 30)
+  }
+
+  // MARK: T-4
+
+  /// With the push server unreachable, a tap shows the payload-only sheet labelled "Server unreachable", with the
+  /// hand-off note and the payload's own title and body. When the server is back, the sheet hands off to the live
+  /// alert detail.
+  @MainActor
+  func testTapUnreachableThenHandoff() async throws {
+    let text = try fixtureText("firing-critical")
+    let (harness, app) = try await launchSeeded()
+    let chrome = app.element(Identifiers.chromeServer)
+
+    try await harness.primary.apply(.unreachable)
+    try await expectAttribute(chrome, NSPredicate(format: "NOT (label ENDSWITH %@)", ". \(StateText.live)."),
+                              timeout: 40, description: "leave the live state")
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: text.title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for firing-critical")
+    banner.tap()
+
+    assertLanded(on: .payloadOnly(label: .unreachable), in: app, timeout: 15)
+    XCTAssertTrue(app.element(Identifiers.payloadOnlyHandoff).waitForExistence(timeout: 5), "no hand-off note")
+    let title = app.element(Identifiers.payloadOnlyTitle)
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    XCTAssertEqual(title.label, text.title, "the payload-only title is not the fixture's aps.alert.title")
+    let body = app.element(Identifiers.payloadOnlyBody)
+    XCTAssertTrue(body.waitForExistence(timeout: 5))
+    XCTAssertEqual(body.label, text.body, "the payload-only body is not the fixture's aps.alert.body")
+
+    try await harness.primary.apply(.normal)
+    // The automatic reconnect backs off for up to a minute; a return to the foreground reconnects at once.
+    let detail = app.element(Identifiers.alertDetailRoot)
+    for _ in 0..<3 where !detail.exists {
+      XCUIDevice.shared.press(.home)
+      app.activate()
+      XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+      _ = detail.waitForExistence(timeout: 25)
+    }
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 10)
+    XCTAssertFalse(app.element(Identifiers.payloadOnlySheet).exists, "the payload-only sheet stayed after hand-off")
+  }
+
+  // MARK: T-7
+
+  /// A resolved notification (passive, so delivered to Notification Center without a banner) opens the alert detail.
+  @MainActor
+  func testTapResolved() async throws {
+    let (_, app) = try await launchSeeded()
+    let text = try fixtureText("resolved")
+    try app.sectionTab("settings").tap()
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "resolved")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    NotificationsUI.openNotificationCenter()
+    let cell = NotificationsUI.notificationCells(titled: text.title)
+      .matching(NSPredicate(format: "label CONTAINS %@", text.body)).firstMatch
+    XCTAssertTrue(cell.waitForExistence(timeout: 10), "the resolved notification was not delivered")
+    XCTAssertTrue(NotificationsUI.tapCell(cell, opening: app),
+                  "tapping the resolved notification did not open the app")
+
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 15)
+  }
+
+  /// A summary notification is not an alert tap: it opens the Alerts list root, never an alert detail.
+  @MainActor
+  func testTapSummary() async throws {
+    let (_, app) = try await launchSeeded()
+    let text = try fixtureText("summary-mixed")
+    try app.sectionTab("settings").tap()
+    XCTAssertTrue(app.element(Identifiers.alertsRoot).waitForNonExistence(timeout: 5))
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "summary-mixed")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: text.title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for summary-mixed")
+    banner.tap()
+
+    XCTAssertTrue(app.element(Identifiers.alertsRoot).waitForExistence(timeout: 15),
+                  "the summary notification did not open the Alerts list")
+    XCTAssertFalse(app.element(Identifiers.alertDetailRoot).exists, "the summary notification opened alert detail")
+  }
+
+  /// The test notification opens the Overview root.
+  @MainActor
+  func testTapTest() async throws {
+    let (_, app) = try await launchSeeded()
+    let text = try fixtureText("test")
+    try app.sectionTab("settings").tap()
+    XCTAssertTrue(app.element(Identifiers.overviewRoot).waitForNonExistence(timeout: 5))
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "test")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: text.title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for the test notification")
+    banner.tap()
+
+    XCTAssertTrue(app.element(Identifiers.overviewRoot).waitForExistence(timeout: 15),
+                  "the test notification did not open Overview")
+    XCTAssertFalse(app.element(Identifiers.alertDetailRoot).exists, "the test notification opened alert detail")
+  }
+
+  // MARK: Helpers
+
+  /// Starts `count` push-capable mocks, renames the targeted alert on the first (the seeded push server) unless
+  /// `prepare` is given, and launches seeded on with the stub token and granted permission. The last mock is active.
+  @MainActor
+  private func launchSeeded(count: Int = 1, file: StaticString = #filePath, line: UInt = #line,
+                            _ configure: (inout LaunchConfiguration) -> Void = { _ in },
+                            prepare: ((MockHarness) async throws -> Void)? = nil)
+    async throws -> (MockHarness, XCUIApplication) {
+    let harness = try await MockHarness.start(self, count: count, configuration: .init(pushCapability: true))
+    if let prepare {
+      try await prepare(harness)
+    } else {
+      try await renameTargetedAlert(harness, on: harness.mocks[0], to: NotificationsUI.firingCriticalTitle)
+    }
+    let app = try await MonitoringUI.launchLive(harness, configure: { config in
+      config.seedPushStatus = "on"
+      config.stubAPNsToken = NotificationsUI.placeholderAPNsToken
+      config.stubNotificationPermission = "granted"
+      configure(&config)
+    }, file: file, line: line)
+    return (harness, app)
+  }
+
+  /// Serves `typical` alerts on `mock` with the alert the push payloads target renamed to `title`.
+  @MainActor
+  private func renameTargetedAlert(_ harness: MockHarness, on mock: any MockControlling, to title: String)
+    async throws {
+    let body = try MonitoringUI.edited(.alerts) { body in
+      MonitoringUI.editEach(&body, "alerts") { _, alert in
+        guard alert["fingerprint"] as? String == NotificationsUI.firingCriticalFingerprint else { return }
+        alert["name"] = title
+        var labels = alert["labels"] as? [String: Any] ?? [:]
+        labels["alertname"] = title
+        alert["labels"] = labels
+      }
+    }
+    try await harness.overrideBody(body, for: .alerts, on: mock)
+  }
+
+  /// The `aps.alert` title and body of the push-payload fixture `scenario`.
+  private func fixtureText(_ scenario: String, file: StaticString = #filePath, line: UInt = #line)
+    throws -> (title: String, body: String) {
+    let catalog = try FixtureCatalog.locate()
+    let entry = try catalog.entry(operation: "push-payload", kind: .payload, scenario: scenario)
+    let object = try JSONSerialization.jsonObject(with: catalog.data(for: entry)) as? [String: Any]
+    let aps = try XCTUnwrap(object?["aps"] as? [String: Any], "\(scenario) has no aps", file: file, line: line)
+    let alert = try XCTUnwrap(aps["alert"] as? [String: Any], "\(scenario) has no aps.alert", file: file, line: line)
+    let title = try XCTUnwrap(alert["title"] as? String, "\(scenario) has no aps.alert.title", file: file, line: line)
+    let body = try XCTUnwrap(alert["body"] as? String, "\(scenario) has no aps.alert.body", file: file, line: line)
+    return (title, body)
+  }
+}

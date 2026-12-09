@@ -101,10 +101,36 @@ enum NotificationsUI {
     let cell = notificationCenterCell(titled: title)
     XCTAssertTrue(cell.waitForExistence(timeout: 10), "no Notification Center cell for \(title)",
                   file: file, line: line)
-    cell.tap()
-    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "tapping the notification did not launch the app",
+    XCTAssertTrue(tapCell(cell, opening: app, timeout: 20), "tapping the notification did not launch the app",
                   file: file, line: line)
     return app
+  }
+
+  /// Opens the notification behind a Notification Center `cell` and waits for `app` to come to the foreground;
+  /// returns whether it did. Scrolls the cell on screen, drags its platter (`ShortLook.Platter.Content.Seamless`)
+  /// 120 pt right and taps the revealed "Open" swipe action. On the iOS 27 simulator a plain tap on a Notification
+  /// Center cell is logged by SpringBoard as the default action but never reaches the app (no launch, no response),
+  /// while "Open" does, warm or cold. A fast `swipeRight()` often reveals nothing, hence the slow drag; tried twice.
+  @discardableResult
+  static func tapCell(_ cell: XCUIElement, opening app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+    for _ in 0..<2 {
+      openNotificationCenter()
+      reveal(cell)
+      let platter = cell.descendants(matching: .button)["ShortLook.Platter.Content.Seamless"]
+      let target = platter.exists ? platter : cell
+      let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: target)
+      _ = XCTWaiter().wait(for: [hittable], timeout: 3)
+      guard target.exists else { break }
+      let start = target.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+      start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 120, dy: 0)),
+                  withVelocity: 300, thenHoldForDuration: 0.1)
+      let open = springboard.buttons.matching(identifier: "swipe-action-button-identifier")
+        .matching(NSPredicate(format: "label == 'Open'")).firstMatch
+      guard open.waitForExistence(timeout: 3) else { continue }
+      open.tap()
+      if app.wait(for: .runningForeground, timeout: timeout / 2) { return true }
+    }
+    return app.state == .runningForeground
   }
 
   /// Removes every delivered Pulse notification from Notification Center, then returns to `app` if it was foreground
