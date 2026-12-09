@@ -131,7 +131,8 @@ extension NotificationsCoordinator {
       if loaded == nil { PushLog.storeFault("locate.timeout", nil) }
     }
 
-    // 2. Locate.
+    // 2. Locate, over the persisted defaults as they are now (a Debug seed writes them after install).
+    pushDefaultsStore.reload()
     let result = controller.pairingStore.locate(in: store.servers)
     locateUnreadable = Set(result.unreadable)
     var located = result.located

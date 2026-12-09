@@ -55,15 +55,23 @@ final class PushDefaultsStore {
   /// Reads at once. Corrupt JSON gives `.empty` and logs `defaults.decode`.
   init(defaults: @escaping @Sendable () -> UserDefaults) {
     self.defaults = defaults
-    if let data = defaults().data(forKey: PushDefaults.key) {
-      do {
-        value = try PushRecordCoding.decoder().decode(PushDefaults.self, from: data)
-      } catch {
-        PushLog.storeFault("defaults.decode", nil)
-        value = .empty
-      }
-    } else {
-      value = .empty
+    value = Self.read(defaults())
+  }
+
+  /// Re-reads the persisted value, replacing the in-memory one. Every update writes through, so this only picks up
+  /// writes made through another store over the same defaults (for example a Debug seed before start-up).
+  func reload() {
+    let next = Self.read(defaults())
+    if next != value { value = next }
+  }
+
+  private static func read(_ defaults: UserDefaults) -> PushDefaults {
+    guard let data = defaults.data(forKey: PushDefaults.key) else { return .empty }
+    do {
+      return try PushRecordCoding.decoder().decode(PushDefaults.self, from: data)
+    } catch {
+      PushLog.storeFault("defaults.decode", nil)
+      return .empty
     }
   }
 
