@@ -59,12 +59,24 @@ struct NotificationDiagnosticsSnapshot: Equatable, Sendable {
   }
 }
 
-/// The Diagnostics › Notifications section (the diagnostics contribution's content).
+/// The Diagnostics › Notifications section (the diagnostics contribution's content). Follows the Settings section's
+/// visibility rule, so Diagnostics shows no trace of the feature when no saved server advertises `push` and push is
+/// off with nothing to report.
 struct NotificationDiagnosticsSection: View {
   let coordinator: NotificationsCoordinator
   @Environment(ConnectionStore.self) private var store
 
   var body: some View {
+    if NotificationsSettingsSection.isVisible(
+      hasPairing: coordinator.pairingRecord != nil,
+      removedNoticePending: coordinator.defaults.pendingRemovedNotice != nil,
+      hasWarnings: !coordinator.defaults.pendingWarnings.isEmpty,
+      anyServerAdvertisesPush: NotificationsSettingsSection.anyServerAdvertisesPush(store.servers)) {
+      section
+    }
+  }
+
+  @ViewBuilder private var section: some View {
     let s = NotificationDiagnosticsSnapshot.make(
       pushServerName: coordinator.pushServerID.flatMap { id in store.servers.first { $0.id == id }?.nickname },
       record: coordinator.pairingRecord, status: coordinator.status,

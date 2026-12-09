@@ -2,6 +2,7 @@ import SwiftUI
 import AppShell
 import Onboarding
 import Monitoring
+import Notifications
 
 /// The app entry point. One `WindowGroup`; multiple scenes are disabled in Info.plist, so there is exactly one
 /// `AppEnvironment`, one `Router` and one navigation state per process.
@@ -20,7 +21,9 @@ struct PulseApp: App {
       .sheet(isPresented: $env.isAddFlowPresented) {
         AddServerFlow { _ in env.isAddFlowPresented = false }
       }
-      .onChange(of: env.isAddFlowPresented || env.onboarding.isPresentingConfirmation, initial: true) { _, modal in
+      .modifier(NotificationsPresentations(notifications: env.notifications))
+      .onChange(of: env.isAddFlowPresented || env.onboarding.isPresentingConfirmation
+                  || env.notifications.isPresentingModal, initial: true) { _, modal in
         env.router.isAppModalPresented = modal
       }
       .onOpenURL { url in env.router.open(url, origin: .external) }
@@ -30,6 +33,8 @@ struct PulseApp: App {
       .environment(env.store)
       .environment(env.router)
       .environment(env.monitoring)
+      .environment(env.notifications)
+      .environment(env.notices)
       .environment(\.sectionRegistry, env.sections)
       .environment(\.addServerAction, AddServerAction { [env] in env.presentAddFlow() })
     }

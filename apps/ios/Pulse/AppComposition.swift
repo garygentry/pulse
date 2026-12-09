@@ -6,6 +6,8 @@ import AppShell
 import Onboarding
 import Settings
 import Monitoring
+import Notifications
+import NotificationsCore
 #if DEBUG
 import DebugSupport
 #endif
@@ -28,6 +30,11 @@ final class AppEnvironment {
   let onboarding: OnboardingCoordinator
   /// Monitoring's coordinator: the one session for the active server. Injected with `.environment`.
   let monitoring: MonitoringCoordinator
+  /// App-wide notices shown above every screen. Injected with `.environment`.
+  let notices: NoticeCenter
+  /// Notifications' coordinator: push registration, pairing, delivery, taps and the badge. Injected with
+  /// `.environment`.
+  let notifications: NotificationsCoordinator
 
   /// Drives the add-server sheet opened from the server switcher or Settings.
   var isAddFlowPresented = false
@@ -38,13 +45,16 @@ final class AppEnvironment {
   #endif
 
   private init(store: ConnectionStore, routes: RouteRegistry, sections: SectionRegistry,
-               router: Router, onboarding: OnboardingCoordinator, monitoring: MonitoringCoordinator) {
+               router: Router, onboarding: OnboardingCoordinator, monitoring: MonitoringCoordinator,
+               notices: NoticeCenter, notifications: NotificationsCoordinator) {
     self.store = store
     self.routes = routes
     self.sections = sections
     self.router = router
     self.onboarding = onboarding
     self.monitoring = monitoring
+    self.notices = notices
+    self.notifications = notifications
   }
 
   /// Builds and wires the graph. Never performs I/O; `start()` does.
@@ -91,12 +101,32 @@ final class AppEnvironment {
     #else
     let monitoring = MonitoringModule.install(store: store, sections: sections, routes: routes, router: router)
     #endif
-    sections.register(.settings) { SettingsRoot() }
+
+    // 3b. Notifications. Its modal check reads the environment through a weak reference, filled once `env` exists;
+    //     nothing reads it before `make` returns.
+    let notices = NoticeCenter()
+    let envRef = AppEnvironmentRef()
+    // Debug platform hook: a later change swaps `.live` for the platform built from the debug launch arguments.
+    let notifications = NotificationsModule.install(
+      store: store, onboarding: onboarding, router: router, monitoring: monitoring, notices: notices,
+      otherModalPresented: { [envRef, onboarding] in
+        (envRef.value?.isAddFlowPresented ?? false) || onboarding.isPresentingConfirmation
+      },
+      platform: .live)
+    // The app delegate may already hold an APNs token, a tap or a background task; hand them over now.
+    NotificationsEntryPoint.shared.fill(notifications)
+
+    sections.register(.settings, indicator: { [notifications] in notifications.settingsIndicator }) {
+      SettingsRoot(contributions: [notifications.settingsContribution],
+                   diagnostics: [notifications.diagnosticsContribution],
+                   rowAccessory: { [notifications] id in notifications.pushServerMarker(for: id) })
+    }
     // Later features register their routes and claim connect-link parameters here.
 
     // 4. Router hooks. AppShell cannot import Onboarding, so both hooks are closures.
-    router.connectLinkHandler = { [onboarding] link, origin in
-      onboarding.presentConnectLink(link, origin: origin)
+    // A connect link first takes down an open pairing sheet, then opens onboarding's confirmation.
+    router.connectLinkHandler = { [onboarding, notifications] link, origin in
+      notifications.yieldPairing { onboarding.presentConnectLink(link, origin: origin) }
     }
     router.linkRejectionMessage = { rejection in
       let message = RejectionMessages.message(for: rejection, context: .external)
@@ -104,7 +134,13 @@ final class AppEnvironment {
     }
 
     let env = AppEnvironment(store: store, routes: routes, sections: sections, router: router,
-                             onboarding: onboarding, monitoring: monitoring)
+                             onboarding: onboarding, monitoring: monitoring, notices: notices,
+                             notifications: notifications)
+    envRef.value = env
+    // Notification sheets wait while another app modal is up.
+    notifications.setPresentationGate { [unowned env] in
+      !(env.isAddFlowPresented || env.onboarding.isPresentingConfirmation)
+    }
     #if DEBUG
     env.debug = debug
     // Every section must be registered; a missing one renders a placeholder in Release.
@@ -113,8 +149,8 @@ final class AppEnvironment {
     return env
   }
 
-  /// Loads saved servers. In Debug, runs the debug launch sequence around that load: optional reset, then the load,
-  /// then the mock servers named on the command line, then the state override.
+  /// Loads saved servers, then starts Notifications. In Debug, runs the debug launch sequence around that load:
+  /// optional reset, then the load, then the mock servers named on the command line, then the state override.
   func start() async {
     #if DEBUG
     await DebugBootstrap(arguments: debug).run(
@@ -129,20 +165,27 @@ final class AppEnvironment {
           Logger.pulse(.store).error("debug.mock.add.failed reason=\(String(describing: result), privacy: .public)")
         }
       })
+    // Debug hook: a later change applies the seeded push status here, before Notifications starts.
     #else
     await store.start()
     #endif
+    await notifications.start()
+    #if DEBUG
+    // Debug hook: a later change injects notifications and runs a background refresh here, after start-up.
+    #endif
   }
 
-  /// Forwards scene phase changes to the store, then to Monitoring.
+  /// Forwards scene phase changes to the store, then to Monitoring, then to Notifications.
   func scenePhaseChanged(to phase: ScenePhase) {
     switch phase {
     case .active:
       store.sceneDidBecomeActive()
       monitoring.sceneBecameActive()
+      notifications.sceneBecameActive()
     case .background:
       store.sceneDidEnterBackground()
       monitoring.sceneEnteredBackground()
+      notifications.sceneEnteredBackground()
     default: break
     }
   }
@@ -151,4 +194,11 @@ final class AppEnvironment {
   func presentAddFlow() {
     isAddFlowPresented = true
   }
+}
+
+/// A weak reference to the environment, so closures built before `AppEnvironment` exists can read it later
+/// without a retain cycle.
+@MainActor
+private final class AppEnvironmentRef {
+  weak var value: AppEnvironment?
 }
