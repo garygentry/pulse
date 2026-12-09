@@ -116,6 +116,25 @@ public final class LinkParameterBroker {
     return values.count
   }
 
+  #if DEBUG
+  // MARK: Debug entry point
+
+  /// Debug only: delivers `value` for the `pair` claim with `server`, exactly as a confirmed connect link would, or
+  /// parks it for `Timing.claimHold` when nothing has claimed `pair` yet. The Debug pair link uses it to reach the
+  /// pairing flow for an already-saved server without changing link validation.
+  public func debugHandOffPair(_ value: String, to server: ServerID) {
+    let parameter = SecretParameter(value)
+    if let handler = handlers[Self.pairParameterName] {
+      handler(server, parameter)
+    } else {
+      park(Self.pairParameterName, server: server, value: parameter)
+    }
+  }
+
+  /// The parameter name the Debug entry point delivers.
+  static let pairParameterName = "pair"
+  #endif
+
   // MARK: Test observation
 
   /// Number of live holds.

@@ -34,7 +34,9 @@ struct PermissionGuidance: View {
         }
       }
       .padding()
+      // On the content, not the ScrollView: the sheet's own identifier would replace a ScrollView's.
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("pairing.permission")
     }
-    .accessibilityIdentifier("pairing.permission")
   }
 }

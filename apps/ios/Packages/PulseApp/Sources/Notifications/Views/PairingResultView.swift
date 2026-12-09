@@ -57,8 +57,10 @@ struct PairingResultView: View {
           .accessibilityIdentifier("pairing.result.done")
       }
       .padding()
+      // On the content, not the ScrollView: the sheet's own identifier would replace a ScrollView's.
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("pairing.result.\(PairingResultPresentation.key(result.kind))")
     }
-    .accessibilityIdentifier("pairing.result.\(PairingResultPresentation.key(result.kind))")
   }
 
   private var title: LocalizedStringResource {

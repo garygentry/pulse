@@ -138,7 +138,7 @@ struct PairingSheet: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    Group {
+    ZStack {
       switch step {
       case .confirm(let confirmation):
         switch confirmation.kind {
@@ -161,6 +161,8 @@ struct PairingSheet: View {
     }
     .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     .interactiveDismissDisabled(step.isWorking)
+    // A containing element, so the sheet's identifier does not replace each step's root identifier.
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("pairing.sheet")
   }
 }
@@ -215,9 +217,11 @@ struct PairingConfirmationLayout: View {
         }
       }
       .padding()
+      // On the content, not the ScrollView: the sheet's own identifier would replace a ScrollView's.
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier(identifier)
     }
     .onChange(of: name) { showsProblem = true }
-    .accessibilityIdentifier(identifier)
   }
 
   private func submit() {

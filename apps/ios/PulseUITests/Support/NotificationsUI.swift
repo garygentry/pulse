@@ -30,15 +30,30 @@ enum NotificationsUI {
 
   // MARK: Links
 
-  /// A connect link for `mock` with the placeholder pair token, shaped like `connect-link/with-pair-token`, for
-  /// `-PulseStubScanner`.
-  nonisolated static func pairLink(for mock: any MockControlling) -> String {
-    let base = mock.baseURL.absoluteString
-    let trimmed = base.hasSuffix("/") ? String(base.dropLast()) : base
-    var allowed = CharacterSet.alphanumerics
-    allowed.insert(charactersIn: "-._~")
-    let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: allowed) ?? trimmed
-    return "pulse://connect?v=1&url=\(encoded)&pair=\(placeholderPairToken)"
+  /// The Debug pair link for the saved server at `index` (saved order equals the launch's mock order) with the
+  /// placeholder pair token: `pulse://debug/pair?server=<index>&pair=<token>`. A connect link cannot name the
+  /// loopback, plain-HTTP mock (link validation is the same in Debug and Release), so the Debug app hands this token
+  /// straight to the pairing flow. Deliver it with `deliverPairLink(_:_:)`.
+  nonisolated static func pairLink(serverIndex index: Int) -> String {
+    "pulse://debug/pair?server=\(index)&pair=\(placeholderPairToken)"
+  }
+
+  /// The Debug pair link for `mock`, one of `harness.mocks` (the launch saves the mocks in that order).
+  static func pairLink(for mock: any MockControlling, in harness: MockHarness,
+                       file: StaticString = #filePath, line: UInt = #line) -> String {
+    let index = harness.mocks.firstIndex { $0.baseURL == mock.baseURL }
+    XCTAssertNotNil(index, "the mock is not one of the harness's mocks", file: file, line: line)
+    return pairLink(serverIndex: index ?? 0)
+  }
+
+  /// Delivers a pair link (or any `pulse://` link) to the running app through the system and waits for the app to
+  /// be foreground again. Never `XCUIApplication.open`, which relaunches the app.
+  static func deliverPairLink(_ app: XCUIApplication, _ link: String,
+                              file: StaticString = #filePath, line: UInt = #line) throws {
+    let url = try XCTUnwrap(URL(string: link), file: file, line: line)
+    XCUIDevice.shared.system.open(url)
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10),
+                  "the app is not in the foreground after the link", file: file, line: line)
   }
 
   /// Delivers `pulse://debug/notify?scenario=<scenario>` to the running app through the system (the same mechanism

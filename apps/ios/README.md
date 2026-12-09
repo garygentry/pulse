@@ -173,6 +173,11 @@ They are read only in Debug builds; the Release build does not compile the parse
 `pulse://debug/notify?scenario=<fixture>` (Debug only) posts that push-payload fixture into the running app, the same
 way as `-PulseDebugInjectNotification`. A Release build treats it as an unknown link.
 
+`pulse://debug/pair?server=<index>&pair=<token>` (Debug only) hands a pairing token for the saved server at `<index>`
+(in saved order) to the pairing flow, as if a connect link with `pair=` had been confirmed for it. It exists because a
+connect link cannot name a loopback, plain-HTTP mock: link validation is the same in Debug and Release. A Release build
+treats it as an unknown link.
+
 ## Deep links
 
 Pulse opens `pulse://open/<path>?<params>` links. Add `server=<server-id>` to name a saved server. A link for another

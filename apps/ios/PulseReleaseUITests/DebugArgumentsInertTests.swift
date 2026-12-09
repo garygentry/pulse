@@ -119,6 +119,29 @@ final class DebugArgumentsInertTests: XCTestCase {
     XCTAssertTrue(requests.isEmpty, "the Release app contacted the loopback mock: \(requests.map(\.target))")
   }
 
+  /// In Release `pulse://debug/pair` is an ordinary (unknown) link: it reaches no pairing flow, opens no pairing
+  /// sheet, asks for no permission and sends nothing to the server.
+  @MainActor
+  func testDebugPairLinkIsAnOrdinaryLinkInRelease() async throws {
+    let mock = try await MockServer.start(configuration: .init(pushCapability: true))
+    addTeardownBlock { await mock.stop() }
+    let app = XCUIApplication()
+    forwardContractDirectory(to: app)
+    app.launch()
+    XCTAssertTrue(app.descendants(matching: .any)[ID.onboardingRoot].waitForExistence(timeout: 10))
+
+    let token = String(repeating: "A", count: 22)
+    XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "pulse://debug/pair?server=0&pair=\(token)")))
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the app is not in the foreground after the link")
+    XCTAssertFalse(app.descendants(matching: .any)["pairing.sheet"].waitForExistence(timeout: 5),
+                   "the debug pair link opened the pairing sheet in Release")
+    XCTAssertEqual(springboard.alerts.count, 0, "Springboard showed an alert: the Release app asked for permission")
+    XCTAssertEqual(app.state, .runningForeground, "the app did not survive the link")
+    XCTAssertTrue(app.descendants(matching: .any)[ID.onboardingRoot].exists, "onboarding is gone")
+    let requests = try await mock.recordedRequests()
+    XCTAssertTrue(requests.isEmpty, "the Release app contacted the loopback mock: \(requests.map(\.target))")
+  }
+
   @MainActor
   private func forwardContractDirectory(to app: XCUIApplication) {
     if let directory = ProcessInfo.processInfo.environment[Self.contractDirectoryKey], !directory.isEmpty {

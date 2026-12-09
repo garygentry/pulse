@@ -33,6 +33,10 @@ struct PulseApp: App {
       }
       .onOpenURL { url in
         #if DEBUG
+        if DebugPairLink.isPairLink(url) {
+          env.handleDebugPairLink(url)
+          return   // a debug link never reaches the router in Debug
+        }
         if DebugNotifyLink.isDebugLink(url) {
           if let scenario = DebugNotifyLink.scenario(in: url) {
             Task { await env.debugInjector.inject(scenario: scenario) }

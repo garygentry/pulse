@@ -214,6 +214,25 @@ final class AppEnvironment {
     }
   }
 
+  #if DEBUG
+  /// Handles `pulse://debug/pair?server=<index>&pair=<token>`: hands the token for the saved server at `index` to
+  /// the broker's `pair` claimant (the pairing flow). A malformed link or an index with no saved server is logged
+  /// and ignored. Never logs the token.
+  func handleDebugPairLink(_ url: URL) {
+    let logger = Logger.pulse(.notifications)
+    guard let request = DebugPairLink.request(in: url) else {
+      logger.notice("debug.pair.ignored reason=malformedLink")
+      return
+    }
+    guard store.servers.indices.contains(request.serverIndex) else {
+      logger.notice("debug.pair.ignored reason=noServer index=\(request.serverIndex, privacy: .public)")
+      return
+    }
+    onboarding.broker.debugHandOffPair(request.token, to: store.servers[request.serverIndex].id)
+    logger.info("debug.pair.handedOff index=\(request.serverIndex, privacy: .public)")
+  }
+  #endif
+
   /// Presents the add-server flow. Used as the `AddServerAction`.
   func presentAddFlow() {
     isAddFlowPresented = true
