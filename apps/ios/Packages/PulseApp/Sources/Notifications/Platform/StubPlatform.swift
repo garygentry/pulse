@@ -1,4 +1,5 @@
 #if DEBUG
+import ConnectionStore
 import Foundation
 import NotificationsCore
 import PulseKit
@@ -226,6 +227,91 @@ extension NotificationsPlatform {
                                                      forwarding: live.center)
     }
     return platform
+  }
+}
+
+/// The status keys `-PulseDebugSeedPushStatus` accepts: exactly the `NotificationStatus.identifierKey` values.
+/// `apply` enforces membership by returning `false`; the app target logs an unknown key.
+public enum NotificationsDebugSeed {
+  public static let knownKeys: Set<String> = [
+    "removedByServer", "needsPermission", "unavailableOnServer", "registrationFailed", "refreshOverdue",
+    "preferencesPendingSync", "settingUp", "on", "off",
+  ]
+
+  /// Placeholder credential (43 base64url characters).
+  static let seedCredentialText = String(repeating: "A", count: 43)
+  /// Placeholder device id.
+  static let seedDeviceIDText = "dev_AAAAAAAAAAA"
+  /// The hex of `StubPlatform.placeholderToken`, recorded as the confirmed token so the stub token is not "new".
+  static let seedTokenHex = String(repeating: "0", count: 64)
+  /// How far back `refreshOverdue` puts the last success (beyond the overdue threshold).
+  static let overdueAge: TimeInterval = 15 * 24 * 60 * 60
+
+  /// Writes the records for one status key for the FIRST saved server, only through `PairingStore` and
+  /// `PushDefaultsStore`, before `start()` runs. Returns `false` for an unknown key and writes nothing; returns
+  /// `true` and writes nothing when no server is saved. The push record is reset to empty first, so the seeded
+  /// state does not depend on what an earlier run left behind.
+  @MainActor
+  public static func apply(key: String, store: ConnectionStore, platform: NotificationsPlatform,
+                           now: Date) async -> Bool {
+    guard knownKeys.contains(key) else { return false }
+    guard let server = store.servers.first else { return true }
+    let pairingStore = PairingStore(attachments: store.attachments)
+    let defaultsStore = PushDefaultsStore(defaults: platform.defaults)
+    defaultsStore.update { $0 = .empty }
+    switch key {
+    case "off":
+      pairingStore.deleteAll(for: server.id)
+    case "removedByServer":
+      pairingStore.deleteAll(for: server.id)
+      defaultsStore.update { $0.pendingRemovedNotice = RemovedNotice(nickname: server.nickname, at: now) }
+    default:
+      guard let credential = DeviceCredential(validating: seedCredentialText),
+            let record = record(for: key, environment: platform.environment, now: now) else { return true }
+      do {
+        try pairingStore.saveNewPairing(credential: credential, record: record, for: server.id)
+      } catch {
+        PushLog.storeFault("seed.write", error)
+      }
+    }
+    return true
+  }
+
+  /// The pairing record for a key that seeds a pairing: the `on` baseline, then the key's deltas.
+  static func record(for key: String, environment: PushEnvironment, now: Date) -> PairingRecord? {
+    guard let deviceID = DeviceID(validating: seedDeviceIDText) else { return nil }
+    var record = PairingRecord.fresh(deviceID: deviceID, displayName: DisplayName.fallback, environment: environment)
+    switch key {
+    case "settingUp":
+      return record
+    case "registrationFailed":
+      record.lastRefreshFailed = true
+      record.lastRefreshAttemptAt = now
+      record.lastError = RegistrationErrorSummary(code: .apnsUnavailable, at: now)
+      return record
+    default:
+      break
+    }
+    record.confirmedPreferences = record.preferences
+    record.confirmedApnsTokenHex = seedTokenHex
+    record.registeredAt = now
+    record.lastRefreshAt = now
+    record.lastRefreshAttemptAt = now
+    switch key {
+    case "preferencesPendingSync":
+      record.preferences.info = false
+      record.confirmedPreferences?.info = true
+    case "refreshOverdue":
+      let then = now.addingTimeInterval(-overdueAge)
+      record.registeredAt = then
+      record.lastRefreshAt = then
+      record.lastRefreshAttemptAt = then
+    case "unavailableOnServer":
+      record.capabilitySuspended = true
+    default:
+      break   // `on`, `needsPermission` (the denied permission is the companion)
+    }
+    return record
   }
 }
 #endif

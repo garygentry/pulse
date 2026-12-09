@@ -28,12 +28,14 @@ final class CoordinatorHarness {
   /// Starts the mock and store, runs `seed` (attachments, defaults), applies `configure` to the platform and then
   /// installs the module.
   static func start(scenarios: [MockOperation: String] = [:],
+                    capability: Bool = true,
                     registrar: (any RemoteRegistrar)? = nil,
                     clock: any Clock<Duration> = ContinuousClock(),
-                    seed: (PushMockHarness) throws -> Void = { _ in },
+                    seed: (PushMockHarness) async throws -> Void = { _ in },
                     configure: (inout NotificationsPlatform) -> Void = { _ in }) async throws -> CoordinatorHarness {
-    let base = try await PushMockHarness.start(scenarios: scenarios, registrar: registrar, clock: clock)
-    try seed(base)
+    let base = try await PushMockHarness.start(scenarios: scenarios, capability: capability, registrar: registrar,
+                                              clock: clock)
+    try await seed(base)
     var platform = base.platform
     configure(&platform)
     return CoordinatorHarness(base: base, platform: platform)
