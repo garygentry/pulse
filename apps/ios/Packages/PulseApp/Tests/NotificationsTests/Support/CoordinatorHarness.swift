@@ -31,10 +31,12 @@ final class CoordinatorHarness {
                     capability: Bool = true,
                     registrar: (any RemoteRegistrar)? = nil,
                     clock: any Clock<Duration> = ContinuousClock(),
+                    nickname: String = "pulse-a",
+                    extraServers: [String] = [],
                     seed: (PushMockHarness) async throws -> Void = { _ in },
                     configure: (inout NotificationsPlatform) -> Void = { _ in }) async throws -> CoordinatorHarness {
     let base = try await PushMockHarness.start(scenarios: scenarios, capability: capability, registrar: registrar,
-                                              clock: clock)
+                                              clock: clock, nickname: nickname, extraServers: extraServers)
     try await seed(base)
     var platform = base.platform
     configure(&platform)
