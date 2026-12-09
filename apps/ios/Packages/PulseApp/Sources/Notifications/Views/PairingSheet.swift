@@ -1,3 +1,4 @@
+import AppShell
 import NotificationsCore
 import PulseKit
 import SwiftUI
@@ -89,4 +90,168 @@ protocol PairingSheetActions: AnyObject {
   func decline()
   /// Close the guidance or result step.
   func finish()
+}
+
+/// Switches on the pairing step. Presented by the feature's sheet host; it owns no I/O and calls only the actions.
+struct PairingSheet: View {
+  let step: PairingSheetStep
+  let actions: any PairingSheetActions
+  let liveStatus: NotificationStatus
+  let settingsURL: URL
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  var body: some View {
+    Group {
+      switch step {
+      case .confirm(let confirmation):
+        switch confirmation.kind {
+        case .enable(let server):
+          EnablePushSheet(server: server, suggestedDisplayName: confirmation.suggestedDisplayName, actions: actions)
+        case .move(let from, let to):
+          MoveConfirmation(from: from, to: to, suggestedDisplayName: confirmation.suggestedDisplayName,
+                           actions: actions)
+        case .repair(let server):
+          RepairConfirmation(server: server, suggestedDisplayName: confirmation.suggestedDisplayName,
+                             actions: actions)
+        }
+      case .working(let serverName):
+        PairingWorkingView(serverName: serverName)
+      case .permissionGuidance:
+        PermissionGuidance(settingsURL: settingsURL, actions: actions)
+      case .result(let result):
+        PairingResultView(result: result, liveStatus: liveStatus, actions: actions)
+      }
+    }
+    .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+    .interactiveDismissDisabled(step.isWorking)
+    .accessibilityIdentifier("pairing.sheet")
+  }
+}
+
+/// The shared confirm layout. Confirm is never disabled: a tap with an invalid name shows the problem inline, focuses
+/// the field and announces the problem, and nothing is sent.
+struct PairingConfirmationLayout: View {
+  let title: LocalizedStringResource
+  let message: LocalizedStringResource
+  let confirmLabel: LocalizedStringResource
+  /// `pairing.enable`, `pairing.move` or `pairing.repair`.
+  let identifier: String
+  let actions: any PairingSheetActions
+  @State private var name: String
+  @State private var showsProblem = false
+  @FocusState private var fieldFocused: Bool
+
+  init(title: LocalizedStringResource, message: LocalizedStringResource, confirmLabel: LocalizedStringResource,
+       identifier: String, suggestedDisplayName: String, actions: any PairingSheetActions) {
+    self.title = title
+    self.message = message
+    self.confirmLabel = confirmLabel
+    self.identifier = identifier
+    self.actions = actions
+    _name = State(initialValue: suggestedDisplayName)
+  }
+
+  private var problem: DisplayNameProblem? { DisplayName.validate(name) }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        Text(title)
+          .font(.title2.weight(.semibold))
+          .accessibilityAddTraits(.isHeader)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityIdentifier("pairing.title")
+        Text(message)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityIdentifier("pairing.message")
+        DisplayNameField(name: $name, focused: $fieldFocused,
+                         problem: showsProblem ? problem : nil, onSubmit: submit)
+        AdaptiveStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 12) {
+          Button { submit() } label: { Text(confirmLabel).frame(maxWidth: .infinity) }
+            .prominentActionStyle()
+            .accessibilityIdentifier("pairing.confirm")
+          Button(role: .cancel) { actions.decline() } label: {
+            Text(NotificationsStrings.pairingDecline).frame(maxWidth: .infinity)
+          }
+          .buttonStyle(.bordered)
+          .accessibilityIdentifier("pairing.decline")
+        }
+      }
+      .padding()
+    }
+    .onChange(of: name) { showsProblem = true }
+    .accessibilityIdentifier(identifier)
+  }
+
+  private func submit() {
+    guard let problem = Self.submit(name: name, actions: actions) else { return }
+    showsProblem = true
+    fieldFocused = true
+    AccessibilityNotification.Announcement(
+      String(localized: NotificationsStrings.displayNameProblem(problem))).post()
+  }
+
+  /// The Confirm decision: a valid name is confirmed as typed; an invalid one sends nothing (neither confirm nor
+  /// decline) and returns its problem for the view to show.
+  static func submit(name: String, actions: any PairingSheetActions) -> DisplayNameProblem? {
+    if let problem = DisplayName.validate(name) { return problem }
+    actions.confirm(displayName: name)
+    return nil
+  }
+}
+
+/// The display-name field: a visible label, the field, the inline problem, and a footer with the rule.
+struct DisplayNameField: View {
+  @Binding var name: String
+  var focused: FocusState<Bool>.Binding
+  /// Shown only after the operator edits or submits (the sanitised default is always valid).
+  let problem: DisplayNameProblem?
+  let onSubmit: @MainActor () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(NotificationsStrings.displayNameLabel)
+        .font(.subheadline.weight(.semibold))
+        .accessibilityHidden(true)
+      TextField(text: $name, prompt: Text(verbatim: "iPhone")) {
+        Text(NotificationsStrings.displayNameLabel)
+      }
+      .textFieldStyle(.roundedBorder)
+      .focused(focused)
+      .textInputAutocapitalization(.words)
+      .autocorrectionDisabled()
+      .submitLabel(.done)
+      .onSubmit { onSubmit() }
+      .accessibilityIdentifier("pairing.displayName.field")
+      if let problem {
+        StatusLabel(StatusPresentation(tone: .warn, label: NotificationsStrings.displayNameProblem(problem),
+                                       symbol: "exclamationmark.triangle", variant: .dot))
+          .accessibilityIdentifier("pairing.displayName.problem")
+      }
+      Text(NotificationsStrings.displayNameFooter)
+        .font(.footnote)
+        .foregroundStyle(Tone.supportingText)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("pairing.displayName.footer")
+    }
+  }
+}
+
+/// Permission prompt and redemption in progress.
+struct PairingWorkingView: View {
+  let serverName: String
+
+  var body: some View {
+    VStack(spacing: 12) {
+      ProgressView().accessibilityHidden(true)
+      Text(NotificationsStrings.pairingWorking(server: serverName))
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding()
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.updatesFrequently)
+    .accessibilityIdentifier("pairing.working")
+  }
 }
