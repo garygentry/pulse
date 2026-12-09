@@ -92,6 +92,43 @@ protocol PairingSheetActions: AnyObject {
   func finish()
 }
 
+/// Attached once by the composition root as `.modifier(NotificationsPresentations(notifications:))`. Presents
+/// `coordinator.presentedSheet`. Public because the call site is in the app target.
+public struct NotificationsPresentations: ViewModifier {
+  let coordinator: NotificationsCoordinator
+
+  public init(notifications: NotificationsCoordinator) { self.coordinator = notifications }
+
+  public func body(content: Content) -> some View {
+    content.sheet(
+      item: Binding(
+        get: { coordinator.presentedSheet },
+        set: { if $0 == nil { coordinator.sheetDismissed() } }),
+      // Runs continuations waiting behind a pairing sheet as soon as it is gone, instead of after the fallback.
+      onDismiss: { coordinator.pairingSheetDidDismiss() }
+    ) { _ in
+      NotificationsSheetContent(coordinator: coordinator)
+    }
+  }
+}
+
+/// Reads the coordinator live, so a step change re-renders the open sheet.
+private struct NotificationsSheetContent: View {
+  let coordinator: NotificationsCoordinator
+
+  var body: some View {
+    switch coordinator.presentedSheet {
+    case .pairing(let step)?:
+      PairingSheet(step: step, actions: coordinator.pairingActions, liveStatus: coordinator.status,
+                   settingsURL: coordinator.notificationSettingsURL)
+    case .payload(let content)?:
+      PayloadOnlySheet(content: content, onDone: { coordinator.sheetDismissed() })
+    case nil:
+      EmptyView()
+    }
+  }
+}
+
 /// Switches on the pairing step. Presented by the feature's sheet host; it owns no I/O and calls only the actions.
 struct PairingSheet: View {
   let step: PairingSheetStep
