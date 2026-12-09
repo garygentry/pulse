@@ -2,8 +2,9 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Where a notification tap lands (T-1..T-4, T-7): a running app, a cold launch, a push server that is not the active
-/// one, an unreachable push server with the later hand-off, and the resolved, summary and test notifications.
+/// Where a notification tap lands (T-1..T-5, T-7, T-8): a running app, a cold launch, a push server that is not the
+/// active one, an unreachable push server with the later hand-off, a server that is no longer saved, an invalid
+/// fingerprint, and the resolved, summary and test notifications.
 ///
 /// Every case starts a push-capable mock and launches seeded on with the stub APNs token and granted permission.
 /// Notifications are posted by the Debug injector, which uses the real system authorization, so Springboard's prompt
@@ -143,6 +144,70 @@ final class NotificationTapUITests: XCTestCase {
     XCTAssertFalse(app.element(Identifiers.payloadOnlySheet).exists, "the payload-only sheet stayed after hand-off")
   }
 
+  // MARK: T-5
+
+  /// A notification for a server that is no longer saved opens the payload-only sheet labelled "No longer
+  /// connected". The push server (mocks[0]) is removed in Settings while another server (mocks[1]) stays active.
+  /// Removal withdraws delivered notifications, so the alert is injected again after the removal; it is then
+  /// delivered after the removed server's push epoch ended and is never attributed to a saved server.
+  @MainActor
+  func testTapNoLongerSaved() async throws {
+    let text = try fixtureText("firing-critical")
+    let (harness, app) = try await launchSeeded(count: 2)
+    try app.sectionTab("settings").tap()
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: text.title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for firing-critical")
+    XCTAssertTrue(banner.waitForNonExistence(timeout: 20), "the banner did not go away")
+    app.activate()
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+
+    removeServer(harness.mocks[0], in: app)
+
+    if NotificationsUI.notificationCount(titled: text.title) == 0 {
+      // Clean-up on removal withdrew it: deliver it again, now outside any saved server's push epoch.
+      app.activate()
+      XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+      try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+      XCTAssertTrue(NotificationsUI.banner(titled: text.title).waitForExistence(timeout: 10),
+                    "no banner for the alert injected after the removal")
+      XCTAssertTrue(NotificationsUI.banner(titled: text.title).waitForNonExistence(timeout: 20),
+                    "the banner did not go away")
+    }
+
+    let cell = NotificationsUI.notificationCenterCell(titled: text.title)
+    XCTAssertTrue(cell.waitForExistence(timeout: 10), "no Notification Center cell for \(text.title)")
+    XCTAssertTrue(NotificationsUI.tapCell(cell, opening: app), "tapping the notification did not open the app")
+
+    assertLanded(on: .payloadOnly(label: .noLongerConnected), in: app, timeout: 15)
+    XCTAssertFalse(app.element(Identifiers.alertDetailRoot).exists, "a removed server's alert opened alert detail")
+  }
+
+  // MARK: T-8
+
+  /// A notification whose fingerprint fails the pattern opens the Overview root; alert detail never appears.
+  @MainActor
+  func testTapInvalidFingerprint() async throws {
+    let (_, app) = try await launchSeeded()
+    let text = try fixtureText("firing-critical")
+    // Start away from Overview, so landing there is the tap's doing.
+    try app.sectionTab("settings").tap()
+    XCTAssertTrue(app.element(Identifiers.overviewRoot).waitForNonExistence(timeout: 5))
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "debug-invalid-fingerprint")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: text.title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "the invalid-fingerprint notification was not presented")
+    banner.tap()
+
+    XCTAssertTrue(app.element(Identifiers.overviewRoot).waitForExistence(timeout: 15),
+                  "the invalid-fingerprint notification did not open Overview")
+    XCTAssertFalse(app.element(Identifiers.alertDetailRoot).waitForExistence(timeout: 3),
+                   "the invalid-fingerprint notification opened alert detail")
+  }
+
   // MARK: T-7
 
   /// A resolved notification (passive, so delivered to Notification Center without a banner) opens the alert detail.
@@ -225,6 +290,25 @@ final class NotificationTapUITests: XCTestCase {
       configure(&config)
     }, file: file, line: line)
     return (harness, app)
+  }
+
+  /// Removes the saved server for `mock` through its Settings row's Remove swipe action and the confirmation, and
+  /// waits for its row to go away. The app must show Settings.
+  @MainActor
+  private func removeServer(_ mock: any MockControlling, in app: XCUIApplication,
+                            file: StaticString = #filePath, line: UInt = #line) {
+    let row = app.serverRows(port: mock.baseURL.mockPort).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 10), "no Settings row for the server", file: file, line: line)
+    row.swipeLeft()
+    let remove = app.buttons.matching(NSPredicate(
+      format: "identifier BEGINSWITH %@ OR label == %@", "settings.server.remove.", "Remove")).firstMatch
+    XCTAssertTrue(remove.waitForExistence(timeout: 5), "the row has no Remove swipe action", file: file, line: line)
+    remove.tap()
+    let confirm = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                   Identifiers.settingsRemoveConfirm, "Remove server")).firstMatch
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5), "no removal confirmation", file: file, line: line)
+    confirm.tap()
+    XCTAssertTrue(row.waitForNonExistence(timeout: 15), "the server row is still listed", file: file, line: line)
   }
 
   /// Serves `typical` alerts on `mock` with the alert the push payloads target renamed to `title`.
