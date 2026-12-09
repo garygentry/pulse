@@ -79,10 +79,12 @@ struct TurnOffTests {
     let h = try await PushMockHarness.start()
     try await h.seedAndLocate()
     let id = h.serverID
-    let before = h.mock.requests.count
+    // Only push-device routes count: the store's own session handshake may land at any time.
+    func deviceRequests() -> Int { h.requests(.deviceRegister).count + h.requests(.deviceRemove).count }
+    let before = deviceRequests()
     await h.controller.finishVanished(h.key)
 
-    #expect(h.mock.requests.count == before)
+    #expect(deviceRequests() == before)
     #expect(h.published == [.serverRemoved(id)])
     #expect(h.defaults.value.pendingWarnings.isEmpty)
     #expect(try h.pairingStore.credential(for: id) == nil)

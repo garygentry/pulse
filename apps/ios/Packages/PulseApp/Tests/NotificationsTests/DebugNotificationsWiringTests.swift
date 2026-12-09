@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import NotificationsCore
+import PulseKit
 import PulseTestSupport
 import Testing
 import UserNotifications
@@ -118,6 +119,35 @@ struct DebugNotificationsWiringTests {
       apnsToken: StubPlatform.placeholderToken, permission: .grantedForStub, grantsWhenAsked: true,
       startDelay: .milliseconds(30000), live: live)
     expectUnchangedNonStubSeams(platform)
+  }
+
+  @Test("A start delay holds readiness and the tap buffer until the clock passes it")
+  func startDelayHoldsReadiness() async throws {
+    let testClock = TestClock()
+    let h = try await CoordinatorHarness.start(
+      clock: testClock, seed: { try PairingFixtures.seedPairing(store: $0.store, server: $0.serverID) },
+      configure: { $0.debugStartDelay = .milliseconds(2000) })
+    defer { Task { await h.stop() } }
+    let buffer = PendingResponseBuffer(clock: ContinuousClock(), hold: Timing.tapReadinessHold)
+    h.coordinator.adopt(buffer)
+    var ready = false
+    let waiter = Task { @MainActor in
+      await h.controller.waitUntilStarted()
+      ready = true
+    }
+    let run = Task { @MainActor in await h.coordinator.start() }
+    #expect(await testClock.waitForSleepers(1))
+    await testClock.advance(by: .milliseconds(1999))
+    for _ in 0..<200 { await Task.yield() }
+    #expect(!ready)
+    #expect(!buffer.isReady)
+    #expect(!h.coordinator.isStarted)
+    await testClock.advance(by: .milliseconds(1))
+    await run.value
+    await waiter.value
+    #expect(ready)
+    #expect(buffer.isReady)
+    #expect(h.controller.server?.id == h.serverID)
   }
 }
 #endif

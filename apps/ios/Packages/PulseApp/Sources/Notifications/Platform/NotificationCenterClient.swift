@@ -10,8 +10,10 @@ public protocol NotificationCenterClient: Sendable {
   func setCategories(_ categories: Set<UNNotificationCategory>)
   func removeAllDelivered()
   func setBadgeCount(_ count: Int) async throws
-  /// Debug injection only.
+  #if DEBUG
+  /// Debug injection only; absent from Release builds.
   func add(_ request: UNNotificationRequest) async throws
+  #endif
 }
 
 /// Forwards to `UNUserNotificationCenter.current()`.
@@ -24,7 +26,9 @@ struct LiveNotificationCenterClient: NotificationCenterClient {
   func setCategories(_ categories: Set<UNNotificationCategory>) { center.setNotificationCategories(categories) }
   func removeAllDelivered() { center.removeAllDeliveredNotifications() }
   func setBadgeCount(_ count: Int) async throws { try await center.setBadgeCount(count) }
+  #if DEBUG
   func add(_ request: UNNotificationRequest) async throws { try await center.add(request) }
+  #endif
 }
 
 extension PermissionSnapshot {

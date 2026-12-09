@@ -383,3 +383,55 @@ final class TapRouter {
     }
   }
 }
+
+// MARK: - Coordinator delivery members
+
+extension NotificationsCoordinator {
+  /// Re-sets the four categories with the contributor's actions.
+  public func register(categoryContributor: any NotificationCategoryContributor) {
+    categories.register(categoryContributor)
+  }
+
+  /// Payload content is published only while `gate` returns `true`. Installed once by the composition root.
+  public func setPresentationGate(_ gate: @escaping @MainActor () -> Bool) { tapRouter.setPresentationGate(gate) }
+
+  /// `true` while payload-only content exists.
+  var isPresentingPayloadSheet: Bool { tapRouter.payload != nil }
+
+  /// Called by the entry point once: tap responses held at launch are released into the tap router.
+  func adopt(_ buffer: PendingResponseBuffer) {
+    responseBuffer = buffer
+    buffer.attach { [weak self] captured, release in self?.handleReleased(captured, release) }
+  }
+
+  /// The last step of `start()`: categories, the badge, then the held tap and late attribution.
+  func deliveryDidStart() async {
+    categories.apply()
+    await badge.start()
+    responseBuffer?.markReady()
+    tapRouter.attributeLate { [unowned self] date in self.currentAttribution(for: date) }
+  }
+
+  /// Push ended for a server: remove every delivered notification, end the tap handoff, clear the badge. Never fails.
+  func performCleanUp() async {
+    platform.center.removeAllDelivered()
+    tapRouter.pushEnded()
+    await badge.clear()
+  }
+
+  func handleReleased(_ captured: CapturedResponse, _ release: PendingResponseBuffer.Release) {
+    if case .dismiss = captured.action { return }
+    let attribution: PushAttribution? = switch release {
+    case .ready: currentAttribution(for: captured.notification.deliveredAt)
+    case .holdExpired: nil
+    }
+    tapRouter.handle(captured.notification, attribution: attribution)
+  }
+
+  /// Which server a notification delivered at `deliveredAt` belongs to, by the epoch log.
+  func currentAttribution(for deliveredAt: Date) -> PushAttribution {
+    PushEpochLog.attribute(deliveredAt: deliveredAt, epochs: pushEpochs,
+                           current: identity.identity.map { PushServerKey(raw: $0.server.raw) },
+                           saved: Set(store.servers.map { PushServerKey(raw: $0.id.raw) }))
+  }
+}
