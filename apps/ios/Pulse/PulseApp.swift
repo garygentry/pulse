@@ -7,6 +7,7 @@ import Monitoring
 /// `AppEnvironment`, one `Router` and one navigation state per process.
 @main
 struct PulseApp: App {
+  @UIApplicationDelegateAdaptor(PulseAppDelegate.self) private var appDelegate
   @State private var env = AppEnvironment.make()
   @Environment(\.scenePhase) private var scenePhase
 

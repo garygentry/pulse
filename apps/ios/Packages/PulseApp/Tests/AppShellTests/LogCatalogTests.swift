@@ -83,6 +83,7 @@ struct LogCatalogTests {
     .init("push.badge.correct", "notifications"),
     .init("push.apns.token", "notifications"),
     .init("push.apns.failed", "notifications"),
+    .init("push.entry.refill", "notifications"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same

@@ -8,3 +8,6 @@ PULSE_BUNDLE_ID = com.example.pulse
 PULSE_DEVELOPMENT_TEAM = ABCDE12345
 // PULSE_APP_GROUP: reserved for ios-glance (widgets). Unused by ios-foundation; leave commented.
 // PULSE_APP_GROUP = group.com.example.pulse
+// PULSE_CODE_SIGN_ENTITLEMENTS: set to Config/Pulse.entitlements to sign with push (aps-environment) and Time
+// Sensitive Notifications. Your team needs the Push Notifications capability. Leave unset otherwise.
+// PULSE_CODE_SIGN_ENTITLEMENTS = Config/Pulse.entitlements

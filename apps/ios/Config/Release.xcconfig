@@ -4,6 +4,10 @@ INFOPLIST_FILE = Pulse/Info.plist
 SWIFT_ACTIVE_COMPILATION_CONDITIONS =
 SWIFT_OPTIMIZATION_LEVEL = -O
 
+// Push: the entitlement's aps-environment and the PulsePushEnvironment Info.plist value sent at registration.
+PULSE_APS_ENVIRONMENT = production
+PULSE_PUSH_ENVIRONMENT = production
+
 // Unsigned simulator builds (CODE_SIGNING_ALLOWED=NO) carry no entitlements, and the simulator Keychain refuses an
 // app without an application identifier (errSecMissingEntitlement). Embed the simulated entitlements section that
 // a signed simulator build would get. Signed builds (local development) let Xcode do it instead; device builds

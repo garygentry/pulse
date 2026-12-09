@@ -23,4 +23,9 @@ CURRENT_PROJECT_VERSION = 1
 LOCALIZATION_PREFERS_STRING_CATALOGS = YES
 SWIFT_EMIT_LOC_STRINGS = YES
 
+// Push entitlements are opt-in: Local.xcconfig sets PULSE_CODE_SIGN_ENTITLEMENTS = Config/Pulse.entitlements when the
+// team has the Push Notifications capability. Unsigned simulator and CI builds carry no entitlements file.
+PULSE_CODE_SIGN_ENTITLEMENTS =
+CODE_SIGN_ENTITLEMENTS = $(PULSE_CODE_SIGN_ENTITLEMENTS)
+
 #include? "Local.xcconfig"
