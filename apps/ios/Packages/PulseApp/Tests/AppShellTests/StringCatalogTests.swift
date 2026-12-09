@@ -23,6 +23,7 @@ struct DisplayLiteralTests {
     Module(name: "Settings", exempt: "SettingsStrings.swift", minimumFiles: 1),
     Module(name: "Diagnostics", exempt: "DiagnosticsModel.swift", minimumFiles: 1),
     Module(name: "Monitoring", exempt: "Strings/MonitoringStrings.swift", minimumFiles: 20),
+    Module(name: "Notifications", exempt: "Strings/NotificationsStrings.swift", minimumFiles: 15),
   ]
 
   static let rules: [(name: String, pattern: String)] = [
