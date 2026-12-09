@@ -372,4 +372,115 @@ enum Identifiers {
   static let diagnosticsReadFailuresNone = "diagnostics.readFailures.none"
   static func diagnosticsReadFailure(_ sourceKey: String) -> String { "diagnostics.readFailure.\(sourceKey)" }
   static let diagnosticsReadFailurePrefix = "diagnostics.readFailure."
+
+  // MARK: Notifications (Settings section)
+
+  /// Notifications, `Views/NotificationsSettingsSection.swift`: the section header.
+  static let notificationsHeader = "notifications.header"
+  /// Notifications, `Views/NotificationsSettingsSection.swift`: the status group (label and detail lines).
+  static let notificationsStatus = "notifications.status"
+  /// Notifications, `Views/NotificationStatusLabel.swift`: the status label, `notifications.status.<identifierKey>`
+  /// (removedByServer, needsPermission, unavailableOnServer, registrationFailed, refreshOverdue,
+  /// preferencesPendingSync, settingUp, on, off).
+  static func notificationsStatus(_ key: String) -> String { "notifications.status.\(key)" }
+  /// Notifications, `Views/NotificationsSettingsSection.swift`: the push server row, Open iOS Settings, the Time
+  /// Sensitive note and the removed status's Dismiss.
+  static let notificationsServer = "notifications.server"
+  static let notificationsOpenSettings = "notifications.openSettings"
+  static let notificationsTimeSensitiveNote = "notifications.timeSensitiveNote"
+  static let notificationsRemovedDismiss = "notifications.removed.dismiss"
+  /// Notifications, `Views/NotificationsSettingsSection.swift`: Turn off, its dialog's Confirm and Cancel, and the
+  /// progress row shown while it runs.
+  static let notificationsTurnOff = "notifications.turnOff"
+  static let notificationsTurnOffConfirm = "notifications.turnOff.confirm"
+  static let notificationsTurnOffCancel = "notifications.turnOff.cancel"
+  static let notificationsTurnOffProgress = "notifications.turnOff.progress"
+  /// Notifications, `Views/PreferencesRows.swift`: the header, a severity toggle (`notifications.pref.<critical|
+  /// warning|info>`), the pending row and the unknown-severity note.
+  static let notificationsPrefsHeader = "notifications.prefs.header"
+  static func notificationsPref(_ severity: String) -> String { "notifications.pref.\(severity)" }
+  static let notificationsPrefPending = "notifications.pref.pending"
+  static let notificationsPrefUnknownNote = "notifications.pref.unknownNote"
+  /// Notifications, `Views/NotificationsSettingsSection.swift`: the warnings header, a warning row
+  /// (`notifications.warning.<uuid>`) and its Dismiss (`….dismiss`).
+  static let notificationsWarningsHeader = "notifications.warnings.header"
+  static let notificationsWarningPrefix = "notifications.warning."
+  static func notificationsWarning(_ uuid: String) -> String { "notifications.warning.\(uuid)" }
+  static func notificationsWarningDismiss(_ uuid: String) -> String { "notifications.warning.\(uuid).dismiss" }
+  /// Settings, `ServersSection.swift`: the push server marker's container, `settings.server.accessory.<ServerID>`.
+  static let settingsServerAccessoryPrefix = "settings.server.accessory."
+
+  // MARK: Notifications (pairing sheet)
+
+  /// Notifications, `Views/PairingSheet.swift`: the sheet root.
+  static let pairingSheet = "pairing.sheet"
+  /// Notifications, `Views/EnablePushSheet.swift`, `MoveConfirmation.swift`, `RepairConfirmation.swift`: the
+  /// confirmation roots.
+  static let pairingEnable = "pairing.enable"
+  static let pairingMove = "pairing.move"
+  static let pairingRepair = "pairing.repair"
+  /// Notifications, `Views/PairingSheet.swift`: the confirmation's title, message, Confirm and Not Now.
+  static let pairingTitle = "pairing.title"
+  static let pairingMessage = "pairing.message"
+  static let pairingConfirm = "pairing.confirm"
+  static let pairingDecline = "pairing.decline"
+  /// Notifications, `Views/PairingSheet.swift`: the display-name field, its problem line and its footer.
+  static let pairingDisplayNameField = "pairing.displayName.field"
+  static let pairingDisplayNameProblem = "pairing.displayName.problem"
+  static let pairingDisplayNameFooter = "pairing.displayName.footer"
+  /// Notifications, `Views/PairingSheet.swift`: the working step.
+  static let pairingWorking = "pairing.working"
+  /// Notifications, `Views/PermissionGuidance.swift`: the guidance root and its parts.
+  static let pairingPermission = "pairing.permission"
+  static let pairingPermissionTitle = "pairing.permission.title"
+  static let pairingPermissionCause = "pairing.permission.cause"
+  static let pairingPermissionNext = "pairing.permission.next"
+  static let pairingPermissionOpenSettings = "pairing.permission.openSettings"
+  static let pairingPermissionDone = "pairing.permission.done"
+  /// Notifications, `Views/PairingResultView.swift`: the result root, `pairing.result.<key>` (redeemed,
+  /// redeemedNotRegistered, tokenRefused, capReached, rateLimited, pushUnavailable, notSetUp, unreachable, timedOut,
+  /// serverError, storageFailed, serverRemoved, notReady).
+  static func pairingResult(_ key: String) -> String { "pairing.result.\(key)" }
+  /// Notifications, `Views/PairingResultView.swift`: the result's parts.
+  static let pairingResultTitle = "pairing.result.title"
+  static let pairingResultCause = "pairing.result.cause"
+  static let pairingResultNext = "pairing.result.next"
+  static let pairingResultOrphan = "pairing.result.orphan"
+  static let pairingResultReleased = "pairing.result.released"
+  static let pairingResultOldServer = "pairing.result.oldServer"
+  static let pairingResultDone = "pairing.result.done"
+
+  // MARK: Notifications (payload-only sheet)
+
+  /// Notifications, `Views/PayloadOnlySheet.swift`: the sheet, its content and Done.
+  static let payloadOnlySheet = "payloadOnly.sheet"
+  static let payloadOnlyView = "payloadOnly.view"
+  static let payloadOnlyDone = "payloadOnly.done"
+  /// Notifications, `Views/PayloadOnlySheet.swift`: the two labels.
+  static let payloadOnlyLabelUnreachable = "payloadOnly.label.unreachable"
+  static let payloadOnlyLabelNoLongerConnected = "payloadOnly.label.noLongerConnected"
+  /// Notifications, `Views/PayloadOnlySheet.swift`: the payload's parts.
+  static let payloadOnlyTitle = "payloadOnly.title"
+  static let payloadOnlyBody = "payloadOnly.body"
+  static let payloadOnlySeverity = "payloadOnly.severity"
+  static let payloadOnlyStatus = "payloadOnly.status"
+  static let payloadOnlyServer = "payloadOnly.server"
+  static let payloadOnlyReceived = "payloadOnly.received"
+  static let payloadOnlyHandoff = "payloadOnly.handoff"
+
+  // MARK: Notices
+
+  /// AppShell, `Components/NoticeBanner.swift`: the banner root, its title and message
+  /// (`notice.banner.<Tone rawValue>`) and Dismiss.
+  static let noticeBanner = "notice.banner"
+  static func noticeBanner(tone: String) -> String { "notice.banner.\(tone)" }
+  static let noticeDismiss = "notice.dismiss"
+
+  // MARK: Notifications (diagnostics)
+
+  /// Notifications, `Views/NotificationDiagnosticsSection.swift`: the group header and a row,
+  /// `diagnostics.notifications.<server|deviceID|state|environment|lastRefresh|lastError|pending|permission|
+  /// lastBackground>`.
+  static let diagnosticsNotifications = "diagnostics.notifications"
+  static func diagnosticsNotifications(_ row: String) -> String { "diagnostics.notifications.\(row)" }
 }

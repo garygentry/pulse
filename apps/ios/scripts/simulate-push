@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# apps/ios/scripts/simulate-push — deliver a push-payload fixture to the booted simulator as a remote notification.
+# Manual helper only: not part of verify, not run in CI (REQ-VER-05).
+set -euo pipefail
+
+PULSE_SCRIPT_NAME=simulate-push
+# shellcheck source=lib.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+
+usage() {
+  cat <<'EOF'
+usage: apps/ios/scripts/simulate-push <fixture>
+  <fixture>  a push-payload scenario name (for example firing-critical, resolved, test),
+             or a path to a JSON payload file
+  Sends the payload to the booted simulator with `xcrun simctl push booted <bundle-id> <file>`.
+  The Debug app must be installed on the booted simulator.
+environment:
+  PULSE_BUNDLE_ID   bundle id to target (default: the Pulse scheme's Debug PRODUCT_BUNDLE_IDENTIFIER)
+exit codes: 0 sent, 1 simctl failed, 2 usage, missing fixture, no booted simulator or no Xcode
+EOF
+}
+
+case "${1:-}" in
+  -h | --help) usage; exit 0 ;;
+  '') usage >&2; exit 2 ;;
+esac
+[ "$#" -eq 1 ] || { usage >&2; exit 2; }
+
+pulse_require_macos
+pulse_require_xcode
+
+arg="$1"
+if [ -f "$arg" ]; then
+  payload="$arg"
+else
+  case "$arg" in
+    *[!a-z0-9-]*) pulse_die 2 "'$arg' is neither a file nor a push-payload scenario name" ;;
+  esac
+  payload="$PULSE_REPO_ROOT/contract/fixtures/push-payload/$arg.json"
+  [ -f "$payload" ] || pulse_die 2 "no push-payload fixture '$arg' (looked for contract/fixtures/push-payload/$arg.json)"
+fi
+
+size="$(wc -c <"$payload" | tr -d ' ')"
+[ "$size" -le 4096 ] || pulse_die 2 "payload is $size bytes; APNs accepts at most 4096"
+
+bundle_id="${PULSE_BUNDLE_ID:-}"
+if [ -z "$bundle_id" ]; then
+  bundle_id="$(cd "$PULSE_IOS_ROOT" && xcodebuild -showBuildSettings -project Pulse.xcodeproj -scheme Pulse \
+      -configuration Debug 2>/dev/null | awk '$1 == "PRODUCT_BUNDLE_IDENTIFIER" { print $3; exit }')"
+fi
+[ -n "$bundle_id" ] || pulse_die 2 "could not read PRODUCT_BUNDLE_IDENTIFIER; set PULSE_BUNDLE_ID"
+
+if ! xcrun simctl list devices booted | grep -q '(Booted)'; then
+  pulse_die 2 "no booted simulator; boot one and install the Debug app first"
+fi
+
+pulse_info "sending $(basename "$payload") to $bundle_id"
+if ! xcrun simctl push booted "$bundle_id" "$payload"; then
+  pulse_die 1 "xcrun simctl push failed"
+fi

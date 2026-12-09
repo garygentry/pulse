@@ -7,11 +7,11 @@ The code is split into two local Swift packages and one Xcode project:
 
 | Path | What it holds |
 |---|---|
-| `Packages/PulseKit` | `PulseKit` (wire models, client, live event stream, connect-link parsing), `PulseMock` (an in-process loopback mock server), the `pulse-mock` executable, and `PulseTestSupport` (test clock, stub URL protocol) |
-| `Packages/PulseApp` | `ConnectionStore`, `AppShell` (root, router, status presentation), `Onboarding`, `Settings`, `Diagnostics`, `DebugSupport` |
+| `Packages/PulseKit` | `PulseKit` (wire models, client, live event stream, connect-link parsing), `NotificationsCore` (pure notification logic), `PulseMock` (an in-process loopback mock server), the `pulse-mock` executable, and `PulseTestSupport` (test clock, stub URL protocol) |
+| `Packages/PulseApp` | `ConnectionStore`, `AppShell` (root, router, status presentation), `Onboarding`, `Settings`, `Diagnostics`, `Notifications`, `DebugSupport` |
 | `Pulse.xcodeproj` | The app target `Pulse`, the UI-test targets `PulseUITests` and `PulseReleaseUITests`, the shared scheme `Pulse` and the test plans `Verify`, `ReleaseGuards` and `Screenshots` |
 | `Config/` | The xcconfig files. `Local.xcconfig` (yours, gitignored) holds your signing values |
-| `scripts/` | `verify` (the gate), `screenshots` (review set) and the shared `lib.sh` |
+| `scripts/` | `verify` (the gate), `screenshots` (review set), `simulate-push` (manual push helper) and the shared `lib.sh` |
 
 Commands below run from the repository root unless they `cd apps/ios` first.
 
@@ -93,6 +93,11 @@ Then edit `Config/Local.xcconfig`:
 | `PULSE_BUNDLE_ID` | A reverse-DNS bundle identifier you control, unique to your Apple team (placeholder `com.example.pulse`) |
 | `PULSE_DEVELOPMENT_TEAM` | Your 10-character Apple Developer Team ID, from Xcode > Settings > Accounts (placeholder `ABCDE12345`). Needed only for device builds and archives |
 | `PULSE_APP_GROUP` | Reserved for a later widgets feature. Leave it commented out |
+| `PULSE_CODE_SIGN_ENTITLEMENTS` | `Config/Pulse.entitlements` to sign with push (`aps-environment`) and Time Sensitive Notifications. Your team needs the Push Notifications capability. Leave unset for simulator work: every test stubs push |
+
+Debug builds register in the APNs `sandbox` environment, Release in `production` (`PULSE_PUSH_ENVIRONMENT`). A
+Release build installed from Xcode with a development profile still reports `production`; see
+`docs/runbooks/ios-testflight.md`.
 
 `Config/Local.xcconfig` is gitignored and never committed. **Never set signing in Xcode's target editor**: that writes
 the team and bundle id into `project.pbxproj` as literals, and `verify` stage 1 rejects them. The full TestFlight flow
@@ -157,6 +162,16 @@ They are read only in Debug builds; the Release build does not compile the parse
 | `-PulseStubCameraPermission` | `notDetermined`, `authorized`, `denied`, `restricted`, `unavailable` | The camera permission the stub scanner reports (default `authorized`) |
 | `-PulseResetState` | none | Removes every saved server before the first load |
 | `-PulseDebugTimelinePausedOffset` | seconds | Seeds each new monitoring session's Timeline as paused this far in the past, so the out-of-history state can be reached without waiting |
+| `-PulseStubAPNsToken` | lowercase hex, 64–200 characters (tests use 64 zeros) | The app receives this as its APNs device token instead of asking Apple. Without it an unsigned build gets no token |
+| `-PulseStubNotificationPermission` | `notDetermined`, `granted`, `denied`, `alertsOff`, `timeSensitiveOff` | The notification permission the app reads; asking grants unless `denied`. Delivery, badge and Notification Center stay real |
+| `-PulseDebugInjectNotification` | a `push-payload` fixture scenario, e.g. `firing-critical` | After start, posts that fixture as a local notification (collapse id as identifier). Repeatable, in order. Needs `PULSE_CONTRACT_DIR` in the app's environment |
+| `-PulseDebugBGRefreshNow` | none | Runs the background registration refresh once after start |
+| `-PulseDebugStickyArguments` | none | Keeps this launch's debug arguments (except reset, inject and BG refresh) for the next launch that has none, such as a launch from tapping a notification |
+| `-PulseDebugSeedPushStatus` | a notification status key, 1–32 letters, e.g. `refreshOverdue` | Writes the push records for that status for the first saved server before notifications start, so Settings > Notifications shows it without a live flow. An unknown key writes nothing |
+| `-PulseDebugDelayNotificationsStart` | milliseconds, 1–60000 | Delays the end of notification start-up by that long, before the app reports ready, so tests can tap a notification or open a pair link before the app is ready |
+
+`pulse://debug/notify?scenario=<fixture>` (Debug only) posts that push-payload fixture into the running app, the same
+way as `-PulseDebugInjectNotification`. A Release build treats it as an unknown link.
 
 ## Deep links
 
@@ -186,6 +201,53 @@ link replaces that tab's filters, so a link with no filters clears them.
 A list link for another server keeps its tab, filters, range and selection for 10 seconds while you confirm the
 switch. If you confirm later than that, Pulse opens the section without them. If you decline and then switch to that
 server yourself within 10 seconds, the link's filters still apply.
+
+## Notifications
+
+Pulse can receive alert notifications from one saved server, the push server. Pair it by scanning a connect link
+that carries a `pair` token, created from **Connect a phone** in the web UI or with `pulse push pair`. Settings >
+Notifications shows the status, and the server-side setup is in `docs/runbooks/push.md`.
+
+### Mock
+
+`pulse-mock --push-capability` advertises the push capability and serves the push routes (without it they answer
+405). `--scenario OP=NAME` selects a refusal for `pairing-redeem`, `device-register` or `device-remove`, using the
+fixture names under `contract/fixtures/push-pairing/` and `contract/fixtures/push-device/` (for example
+`--scenario pairing-redeem=rate-limited` or `--scenario device-register=unauthorized`). `--revoked` starts with the
+device revoked. At the prompt, `push on|off` and `revoke on|off` flip the capability and the revoke switch.
+
+### Simulating a push
+
+```sh
+apps/ios/scripts/simulate-push firing-critical
+```
+
+This sends the `contract/fixtures/push-payload/<scenario>.json` fixture to the booted simulator through its
+remote-notification path (`xcrun simctl push`), using `PULSE_BUNDLE_ID` from the build settings. It is manual only;
+`verify` never calls it. If nothing arrives on an unsigned build, build with the `PULSE_CODE_SIGN_ENTITLEMENTS`
+opt-in above. UI tests use `-PulseDebugInjectNotification` and the debug notify link instead, because a test cannot
+run `simctl`.
+
+### Manual round trip on a real device
+
+Optional and never run in CI:
+
+- [ ] `Config/Local.xcconfig` sets `PULSE_DEVELOPMENT_TEAM`, `PULSE_BUNDLE_ID` and
+      `PULSE_CODE_SIGN_ENTITLEMENTS = Config/Pulse.entitlements`; the team has the Push Notifications capability.
+- [ ] The Pulse server has push configured for the same bundle id and the APNs **sandbox** environment (a Debug build
+      registers as sandbox).
+- [ ] Build and run the Debug app on the iPhone; save the server.
+- [ ] Create a pairing link in the web UI (or with `pulse push pair`) and scan it. Allow notifications. Settings >
+      Notifications shows "On for {server}", and the server's device list shows the device with its token suffix.
+- [ ] Run `pulse push test`. A test notification arrives; tapping it opens the Overview.
+- [ ] Fire a test alert in Alertmanager. A firing notification arrives with the expected interruption level
+      (critical → Time Sensitive) and the app badge equals the number of firing alerts.
+- [ ] Resolve the alert. The resolved notification replaces the firing one in Notification Center and the badge
+      decreases (or clears).
+- [ ] Lock the phone, fire again, and tap the notification from the Lock Screen with the app terminated. The alert
+      detail opens (or the payload-only sheet labelled "Server unreachable" when off the private network).
+- [ ] Settings > Notifications > Turn off notifications. The device disappears from the server's device list and the
+      badge clears.
 
 ## Screenshots
 
