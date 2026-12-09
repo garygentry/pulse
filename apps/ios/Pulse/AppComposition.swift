@@ -10,6 +10,7 @@ import Notifications
 import NotificationsCore
 #if DEBUG
 import DebugSupport
+@preconcurrency import UserNotifications
 #endif
 
 /// The app's object graph. Built once per process (single scene) and owned by `PulseApp`.
@@ -42,6 +43,12 @@ final class AppEnvironment {
   #if DEBUG
   /// The parsed debug launch arguments; read once by `start()`.
   @ObservationIgnored private var debug = DebugLaunchArguments.parse([])
+  /// Posts push-payload fixtures as local notifications, for the launch injection and the debug notify link.
+  @ObservationIgnored private(set) var debugInjector = DebugNotificationInjector(add: { request in
+    try await UNUserNotificationCenter.current().add(request)
+  })
+  /// The resolved launch arguments without argv[0], handed to the bootstrap so it can save them as sticky.
+  @ObservationIgnored private var debugRawArguments: [String] = []
   #endif
 
   private init(store: ConnectionStore, routes: RouteRegistry, sections: SectionRegistry,
@@ -62,7 +69,9 @@ final class AppEnvironment {
     // 1. Transport and store. Debug builds may admit the loopback mock named on the command line;
     //    Release is always .httpsOnly.
     #if DEBUG
-    let debug = DebugLaunchArguments.parse(arguments)
+    // Parsed once from the sticky-resolved arguments; the platform, `env.debug` and `start()` all read this value.
+    let resolvedArguments = DebugStickyArguments.resolve(arguments)
+    let debug = DebugLaunchArguments.parse(resolvedArguments)
     let transport = debug.transportPolicy
     #else
     let transport = TransportPolicy.httpsOnly
@@ -106,13 +115,17 @@ final class AppEnvironment {
     //     nothing reads it before `make` returns.
     let notices = NoticeCenter()
     let envRef = AppEnvironmentRef()
-    // Debug platform hook: a later change swaps `.live` for the platform built from the debug launch arguments.
+    #if DEBUG
+    let platform = DebugNotificationsWiring.platform(for: debug, live: .live)
+    #else
+    let platform = NotificationsPlatform.live
+    #endif
     let notifications = NotificationsModule.install(
       store: store, onboarding: onboarding, router: router, monitoring: monitoring, notices: notices,
       otherModalPresented: { [envRef, onboarding] in
         (envRef.value?.isAddFlowPresented ?? false) || onboarding.isPresentingConfirmation
       },
-      platform: .live)
+      platform: platform)
     // The app delegate may already hold an APNs token, a tap or a background task; hand them over now.
     NotificationsEntryPoint.shared.fill(notifications)
 
@@ -143,6 +156,7 @@ final class AppEnvironment {
     }
     #if DEBUG
     env.debug = debug
+    env.debugRawArguments = Array(resolvedArguments.dropFirst())
     // Every section must be registered; a missing one renders a placeholder in Release.
     assert(AppSection.allCases.allSatisfy(sections.isRegistered), "every AppSection must be registered")
     #endif
@@ -153,7 +167,7 @@ final class AppEnvironment {
   /// optional reset, then the load, then the mock servers named on the command line, then the state override.
   func start() async {
     #if DEBUG
-    await DebugBootstrap(arguments: debug).run(
+    await DebugBootstrap(arguments: debug, rawArguments: debugRawArguments).run(
       store: store,
       start: { [store] in await store.start() },
       addMock: { [onboarding] url in
@@ -165,13 +179,23 @@ final class AppEnvironment {
           Logger.pulse(.store).error("debug.mock.add.failed reason=\(String(describing: result), privacy: .public)")
         }
       })
-    // Debug hook: a later change applies the seeded push status here, before Notifications starts.
+    // A seeded push status is written before Notifications starts, so start() locates it.
+    if let key = debug.seedPushStatus,
+       !(await NotificationsDebugSeed.apply(key: key, store: store, platform: notifications.platform, now: Date())) {
+      Logger.pulse(.notifications).notice("debug.seed.ignored reason=unknownStatusKey key=\(key, privacy: .public)")
+    }
     #else
     await store.start()
     #endif
     await notifications.start()
     #if DEBUG
-    // Debug hook: a later change injects notifications and runs a background refresh here, after start-up.
+    // After start-up, so the delegate and categories are in place, as for a real push to a running app.
+    if !debug.injectNotificationScenarios.isEmpty {
+      await debugInjector.injectAtLaunch(debug.injectNotificationScenarios)
+    }
+    if debug.backgroundRefreshNow {
+      await notifications.handleBackgroundRefresh(DebugBackgroundRefreshTask())
+    }
     #endif
   }
 

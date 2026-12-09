@@ -3,6 +3,11 @@ import AppShell
 import Onboarding
 import Monitoring
 import Notifications
+#if DEBUG
+import OSLog
+import PulseKit
+import DebugSupport
+#endif
 
 /// The app entry point. One `WindowGroup`; multiple scenes are disabled in Info.plist, so there is exactly one
 /// `AppEnvironment`, one `Router` and one navigation state per process.
@@ -26,7 +31,19 @@ struct PulseApp: App {
                   || env.notifications.isPresentingModal, initial: true) { _, modal in
         env.router.isAppModalPresented = modal
       }
-      .onOpenURL { url in env.router.open(url, origin: .external) }
+      .onOpenURL { url in
+        #if DEBUG
+        if DebugNotifyLink.isDebugLink(url) {
+          if let scenario = DebugNotifyLink.scenario(in: url) {
+            Task { await env.debugInjector.inject(scenario: scenario) }
+          } else {
+            Logger.pulse(.notifications).notice("debug.notify.ignored reason=malformedLink")
+          }
+          return   // a debug link never reaches the router in Debug
+        }
+        #endif
+        env.router.open(url, origin: .external)
+      }
       .task { await env.start() }
       // Environment last (outermost), so every sheet attached above inherits it.
       .environment(env.onboarding)
