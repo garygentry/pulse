@@ -2,9 +2,9 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Where a notification tap lands (T-1..T-5, T-7, T-8): a running app, a cold launch, a push server that is not the
-/// active one, an unreachable push server with the later hand-off, a server that is no longer saved, an invalid
-/// fingerprint, and the resolved, summary and test notifications.
+/// Where a notification tap lands (T-1..T-9): a running app, a cold launch, a push server that is not the active one,
+/// an unreachable push server with the later hand-off, a server that is no longer saved, push moved to another
+/// server, an invalid fingerprint, the resolved, summary and test notifications, and a tap held behind a pairing sheet.
 ///
 /// Every case starts a push-capable mock and launches seeded on with the stub APNs token and granted permission.
 /// Notifications are posted by the Debug injector, which uses the real system authorization, so Springboard's prompt
@@ -185,6 +185,70 @@ final class NotificationTapUITests: XCTestCase {
     XCTAssertFalse(app.element(Identifiers.alertDetailRoot).exists, "a removed server's alert opened alert detail")
   }
 
+  // MARK: T-6
+
+  /// A notification from an earlier push epoch is not attributed to the current push server: after push moves from
+  /// A (mocks[0]) to B (mocks[1]), tapping it opens the payload-only sheet labelled "No longer connected".
+  ///
+  /// Every release of a push server withdraws its delivered notifications (clean-up on move), and enabling push
+  /// without a release does not, so the only earlier-epoch notification that can still be in Notification Center
+  /// when B is the push server is one delivered while push was off between the two. The case therefore moves away
+  /// from A with a pair link for B whose redeem B refuses (A is released, push ends off), injects again if the
+  /// clean-up withdrew A's notification, and then enables push on B with a second pair link.
+  @MainActor
+  func testTapMovedAway() async throws {
+    let text = try fixtureText("firing-critical")
+    let (harness, app) = try await launchSeeded(count: 2)
+    let (a, b) = (harness.mocks[0], harness.mocks[1])
+    try app.sectionTab("settings").tap()
+
+    // Delivered while A is the push server.
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    try waitForBannerToPass(text.title, in: app)
+
+    // Move away from A with a pair link for B; B refuses the redeem, so A is released and push ends off.
+    try await harness.select(scenario: "pairing-refused", for: .pairingRedeem, on: b)
+    harness.clearRecordedRequests()
+    try NotificationsUI.deliverPairLink(app, NotificationsUI.pairLink(for: b, in: harness))
+    XCTAssertTrue(app.element(Identifiers.pairingMove).waitForExistence(timeout: 15), "no move confirmation")
+    tapPairingButton(Identifiers.pairingConfirm, in: app)
+    XCTAssertTrue(app.element(Identifiers.pairingResult("tokenRefused")).waitForExistence(timeout: 20),
+                  "the move did not end on B's refusal")
+    tapPairingButton(Identifiers.pairingResultDone, in: app)
+    XCTAssertTrue(app.element(Identifiers.pairingSheet).waitForNonExistence(timeout: 10))
+    let released = try await harness.waitForPush(.deviceRemove, on: a, timeout: 5)
+    XCTAssertNotNil(released, "A recorded no DELETE: push did not move away from A")
+
+    if NotificationsUI.notificationCount(titled: text.title) == 0 {
+      // The move withdrew A's notification: deliver it again, now after A's epoch ended and before B's begins.
+      app.activate()
+      XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+      try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+      try waitForBannerToPass(text.title, in: app)
+    }
+
+    // Push moves on to B: a second pair link for B, now redeemed.
+    try await harness.select(scenario: "redeemed", for: .pairingRedeem, on: b)
+    try NotificationsUI.deliverPairLink(app, NotificationsUI.pairLink(for: b, in: harness))
+    XCTAssertTrue(app.element(Identifiers.pairingEnable).waitForExistence(timeout: 15), "no enable confirmation")
+    tapPairingButton(Identifiers.pairingConfirm, in: app)
+    XCTAssertTrue(app.element(Identifiers.pairingResult("redeemed")).waitForExistence(timeout: 20),
+                  "push did not move to B")
+    tapPairingButton(Identifiers.pairingResultDone, in: app)
+    XCTAssertTrue(app.element(Identifiers.pairingSheet).waitForNonExistence(timeout: 10))
+    let registered = try await harness.waitForPush(.deviceRegister, status: 200, on: b, timeout: 10)
+    XCTAssertNotNil(registered, "B recorded no PUT: push is not on for B")
+
+    let cell = NotificationsUI.notificationCenterCell(titled: text.title)
+    XCTAssertTrue(cell.waitForExistence(timeout: 10), "no Notification Center cell for \(text.title)")
+    XCTAssertTrue(NotificationsUI.tapCell(cell, opening: app), "tapping the notification did not open the app")
+
+    assertLanded(on: .payloadOnly(label: .noLongerConnected), in: app, timeout: 15)
+    XCTAssertFalse(app.element(Identifiers.alertDetailRoot).exists,
+                   "an earlier epoch's notification opened alert detail on the current push server")
+  }
+
   // MARK: T-8
 
   /// A notification whose fingerprint fails the pattern opens the Overview root; alert detail never appears.
@@ -206,6 +270,39 @@ final class NotificationTapUITests: XCTestCase {
                   "the invalid-fingerprint notification did not open Overview")
     XCTAssertFalse(app.element(Identifiers.alertDetailRoot).waitForExistence(timeout: 3),
                    "the invalid-fingerprint notification opened alert detail")
+  }
+
+  // MARK: T-9
+
+  /// A tap while a pairing sheet is up is held: no alert detail opens under the sheet. When the sheet closes (Not
+  /// Now), the held route is delivered and the live alert detail opens. Push is on, so the pair link for the same
+  /// server shows the re-pair confirmation; declining it leaves push on.
+  @MainActor
+  func testTapDuringPairingSheet() async throws {
+    let text = try fixtureText("firing-critical")
+    let (harness, app) = try await launchSeeded()
+    try app.sectionTab("settings").tap()
+
+    try NotificationsUI.deliverPairLink(app, NotificationsUI.pairLink(for: harness.primary, in: harness))
+    let confirmation = app.element(Identifiers.pairingRepair)
+    XCTAssertTrue(confirmation.waitForExistence(timeout: 15), "no pairing confirmation")
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: text.title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for firing-critical")
+    banner.tap()
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+
+    XCTAssertFalse(app.element(Identifiers.alertDetailRoot).waitForExistence(timeout: 3),
+                   "the tap opened alert detail while the pairing sheet was up")
+    XCTAssertTrue(confirmation.exists, "the tap closed the pairing sheet")
+
+    tapPairingButton(Identifiers.pairingDecline, in: app)
+    XCTAssertTrue(app.element(Identifiers.pairingSheet).waitForNonExistence(timeout: 10),
+                  "the pairing sheet did not close")
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 15)
   }
 
   // MARK: T-7
@@ -290,6 +387,26 @@ final class NotificationTapUITests: XCTestCase {
       configure(&config)
     }, file: file, line: line)
     return (harness, app)
+  }
+
+  /// Waits for the banner titled `title` to show and go away, then brings the app back to the foreground.
+  @MainActor
+  private func waitForBannerToPass(_ title: String, in app: XCUIApplication,
+                                   file: StaticString = #filePath, line: UInt = #line) throws {
+    let banner = NotificationsUI.banner(titled: title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for \(title)", file: file, line: line)
+    XCTAssertTrue(banner.waitForNonExistence(timeout: 20), "the banner did not go away", file: file, line: line)
+    app.activate()
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), file: file, line: line)
+  }
+
+  /// Taps the pairing-sheet button `identifier`.
+  @MainActor
+  private func tapPairingButton(_ identifier: String, in app: XCUIApplication,
+                                file: StaticString = #filePath, line: UInt = #line) {
+    let button = app.buttons[identifier]
+    XCTAssertTrue(button.waitForExistence(timeout: 5), "no \(identifier) button", file: file, line: line)
+    button.tap()
   }
 
   /// Removes the saved server for `mock` through its Settings row's Remove swipe action and the confirmation, and
