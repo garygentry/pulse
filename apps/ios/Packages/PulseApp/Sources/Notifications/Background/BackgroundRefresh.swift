@@ -49,6 +49,8 @@ extension BackgroundRefresh {
 final class BackgroundRun {
   private let task: any BackgroundRefreshTask
   private var done = false
+  /// The task has been completed.
+  var isDone: Bool { done }
 
   init(_ task: any BackgroundRefreshTask) { self.task = task }
 

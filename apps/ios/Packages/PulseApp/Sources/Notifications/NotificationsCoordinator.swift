@@ -61,6 +61,10 @@ public final class NotificationsCoordinator: APNsTokenSink {
   @ObservationIgnored var removedNoticePosted = false
   /// The status last published as `.statusChanged`.
   @ObservationIgnored private var lastPublishedStatus: NotificationStatus?
+  /// The previous capability sample per saved server, to tell a new handshake from a repeat.
+  @ObservationIgnored var lastCapabilitySample: [ServerID: CapabilitySample] = [:]
+  /// The handshake that last requested a capability return, so one handshake gives at most one PUT.
+  @ObservationIgnored var capabilityReturnHandshake: Date?
 
   var pushEpochs: [PushEpoch] { pushDefaultsStore.value.epochs }
   var apnsTokenSuffix: String { PushLog.tokenSuffix(controller.apnsTokenHex) }
@@ -205,7 +209,7 @@ extension NotificationsCoordinator {
 
   /// One lane job: for each server, a best-effort DELETE with its credential when readable, then delete its
   /// attachments. Logged by the unregister log; never surfaced.
-  private func deleteLeftovers(_ servers: [ServerID]) async {
+  func deleteLeftovers(_ servers: [ServerID]) async {
     for id in servers {
       let credential = try? controller.pairingStore.credential(for: id)
       if let credential, let saved = store.server(id) {
@@ -265,6 +269,7 @@ extension NotificationsCoordinator {
       permission = snapshot
       refreshIdentity()
     }
+    if !locateUnreadable.isEmpty { relocate() }
     controller.retryUndeleted()
     if let reason = activationRefreshReason() {
       controller.requestRefresh(reason, origin: .activation)
@@ -291,10 +296,67 @@ extension NotificationsCoordinator {
     badge.sceneEnteredBackground()
   }
 
-  /// A background refresh launch. Starts up, then completes the task.
+  /// A background refresh launch: one registration refresh when paired and not suspended. The task completes exactly
+  /// once, on success, skip or expiry. A run's outcome is never a status; it shows only as the last run time.
   public func handleBackgroundRefresh(_ task: any BackgroundRefreshTask) async {
+    let run = BackgroundRun(task)
+    task.setExpirationHandler { [weak self] in Task { @MainActor in self?.backgroundExpired(run) } }
+    await store.start()
     await start()
-    task.setTaskCompleted(success: true)
+    guard !run.isDone else { return }
+    guard let record = controller.record, !record.capabilitySuspended else {
+      PushLog.logger.info("push.bg.run outcome=\("skipped", privacy: .public)")
+      background.submitNext(lastRefreshAt: controller.record?.lastRefreshAt)
+      run.complete(success: true)
+      return
+    }
+    let startedAt = platform.wallClock()
+    controller.requestRefresh(.background, origin: .activation)
+    await controller.lane.drain()
+    guard !run.isDone else { return }
+    let ok = (controller.record?.lastRefreshAt).map { $0 >= startedAt } ?? false
+    pushDefaultsStore.update { [platform] in $0.lastBackgroundRunAt = platform.wallClock() }
+    background.submitNext(lastRefreshAt: controller.record?.lastRefreshAt)
+    let outcome = ok ? "refreshed" : "failed"
+    PushLog.logger.info("push.bg.run outcome=\(outcome, privacy: .public)")
+    run.complete(success: ok)
+  }
+
+  /// The system is ending the background run: cancel the running job and complete the task unsuccessfully.
+  func backgroundExpired(_ run: BackgroundRun) {
+    guard !run.isDone else { return }
+    controller.lane.cancelCurrent()
+    pushDefaultsStore.update { [platform] in $0.lastBackgroundRunAt = platform.wallClock() }
+    background.submitNext(lastRefreshAt: controller.record?.lastRefreshAt)
+    PushLog.logger.info("push.bg.run outcome=\("expired", privacy: .public)")
+    run.complete(success: false)
+  }
+
+  /// Locates again after a Keychain read failed at start-up, adopting a pairing that is now readable.
+  func relocate() {
+    let result = controller.pairingStore.locate(in: store.servers)
+    locateUnreadable = Set(result.unreadable)
+    var cleanUp = result.orphans
+    defer {
+      if !cleanUp.isEmpty { controller.lane.enqueue { [weak self] in await self?.deleteLeftovers(cleanUp) } }
+    }
+    guard controller.server == nil, let located = result.located else { return }
+    let key = PushServerKey(located.server.id)
+    let wasEmpty = pushDefaultsStore.value.epochs.isEmpty
+    pushDefaultsStore.update { $0.epochs = PushEpochLog.seeded($0.epochs, current: key) }
+    if !wasEmpty, pushDefaultsStore.value.epochs.last?.server != key {
+      PushLog.storeFault("reconcile.leftover", nil)
+      cleanUp.append(located.server.id)
+      return
+    }
+    let suspended = located.record.capabilitySuspended
+    controller.lane.enqueue { [weak self] in
+      guard let self else { return }
+      var ticket = Ticket(generation: controller.machine.generation)
+      await controller.dispatch(.located(key, suspended: suspended), ticket: &ticket, op: "relocate")
+      platform.registrar.register()
+      refreshIdentity()
+    }
   }
 }
 
@@ -366,6 +428,26 @@ extension NotificationsCoordinator {
   func notePermission(_ snapshot: PermissionSnapshot) {
     permission = snapshot
     refreshIdentity()
+  }
+}
+
+// MARK: - Actions
+
+extension NotificationsCoordinator {
+  /// Turns push off after the view confirmed. Returns once the job is queued; `isTurningOff` stays true until it ends.
+  func turnOff() {
+    guard controller.record != nil, !controller.turnOffPending else { return }
+    controller.markTurnOffPending(true)
+    controller.lane.enqueue { [controller] in
+      _ = await controller.runTurnOff()
+      controller.markTurnOffPending(false)
+    }
+  }
+
+  /// Saves the preferences locally at once and requests one refresh. Ignored while suspended or unchanged.
+  func setPreferences(_ preferences: NotificationPreferences) {
+    guard let record = controller.record, !record.capabilitySuspended, record.preferences != preferences else { return }
+    controller.perform(.setPreferences(preferences))
   }
 }
 
@@ -451,8 +533,11 @@ extension NotificationsCoordinator {
   }
 
   /// Evidence only from session-outcome handshakes.
-  func sampleCapabilities() -> [CapabilitySample] {
-    store.servers.map { s in
+  func sampleCapabilities() -> [CapabilitySample] { Self.capabilitySamples(of: store.servers) }
+
+  /// One sample per server, from its latest handshake.
+  static func capabilitySamples(of servers: [SavedServer]) -> [CapabilitySample] {
+    servers.map { s in
       let h = s.lastHandshake
       let evidence: Bool? = switch h?.outcome {
       case .known(.compatible)?, .known(.serverTooOld)?, .known(.clientTooOld)?:
@@ -463,10 +548,35 @@ extension NotificationsCoordinator {
     }
   }
 
-  /// Records the evidence per server.
+  /// Records the evidence per server, then acts for the push server: a lost capability suspends push, a newer
+  /// handshake that shows it again resumes it (at most one PUT per handshake), and a push server that vanished from
+  /// the list without a removal ends push locally.
   func applyCapabilitySample(_ sample: [CapabilitySample]) {
     var next: [ServerID: Bool] = [:]
     for s in sample { next[s.id] = s.hasPush ?? pushCapability[s.id] ?? false }
     if next != pushCapability { pushCapability = next }
+    let previous = lastCapabilitySample
+    lastCapabilitySample = Dictionary(sample.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+    guard let key = controller.machine.server else { return }
+    let id = ServerID(key)
+    guard let current = sample.first(where: { $0.id == id }) else {
+      if !store.pendingRemovals.contains(id) {
+        controller.lane.enqueue { [controller] in await controller.finishVanished(key) }
+      }
+      return
+    }
+    let suspended = controller.record?.capabilitySuspended ?? false
+    switch current.hasPush {
+    case false?:
+      if !suspended { controller.perform(.capabilityChanged(id, hasPush: false)) }
+    case true?:
+      guard suspended, let at = current.handshakeAt, at != capabilityReturnHandshake else { return }
+      guard let before = previous[id]?.handshakeAt, at > before else { return }
+      capabilityReturnHandshake = at
+      controller.perform(.capabilityChanged(id, hasPush: true))
+    case nil:
+      break
+    }
   }
 }

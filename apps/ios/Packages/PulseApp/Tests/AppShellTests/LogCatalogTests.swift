@@ -68,6 +68,7 @@ struct LogCatalogTests {
     .init("push.store.fault", "notifications"),
     .init("push.locate.duplicate", "notifications"),
     .init("push.bg.submit", "notifications"),
+    .init("push.bg.run", "notifications"),
     .init("push.register.outcome", "notifications"),
     .init("push.revoked", "notifications"),
     .init("push.capability", "notifications"),
