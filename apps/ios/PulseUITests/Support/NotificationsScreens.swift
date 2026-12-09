@@ -6,7 +6,9 @@ import PulseMock
 /// Launches and navigation for the Settings-side notification states, shared by the accessibility audits and the
 /// screenshots. Each state is one launch against push-capable mocks (unless the state needs the capability off),
 /// seeded through `-PulseDebugSeedPushStatus` with the placeholder APNs token and granted permission unless stated.
-/// Every wait is an element expectation, never a fixed sleep.
+/// The notification sheets (`Sheet`: pairing confirmations, guidance and results, and the payload-only sheet) are
+/// opened the same way, through the Debug pair link or a tapped notification. Every wait is an element expectation,
+/// never a fixed sleep.
 @MainActor
 enum NotificationsScreens {
   /// A Settings-side notification state.
@@ -128,6 +130,225 @@ enum NotificationsScreens {
     return (app, harness)
   }
 
+  // MARK: Sheets
+
+  /// A pairing sheet step or a payload-only sheet, reached through the Debug pair link or a tapped notification.
+  enum Sheet: String, CaseIterable {
+    /// Push off; a pair link for the server: the enable confirmation.
+    case enable
+    /// Push on for `mocks[0]`; a pair link for `mocks[1]`: the move confirmation.
+    case move
+    /// Push on; a pair link for the push server: the re-pair confirmation.
+    case repair
+    /// Permission denied (stub); a pair link, then Confirm: the permission guidance.
+    case permissionGuidance
+    /// The redeem held past the client's write timeout (`timeout`): the timed-out result.
+    case resultTimedOut
+    /// The pair link for `mocks[0]` arrives during a short start delay, and the server is removed in Settings
+    /// before start-up finishes: the flow finds the server gone and shows the server-removed result.
+    case resultServerRemoved
+    /// The pair link arrives during a 30 s start delay, so start-up does not finish within the readiness bound.
+    case resultNotReady
+    /// The redeem succeeds and the first registration fails with a server error.
+    case resultNotRegistered
+    /// A move from `mocks[0]` (unreachable) to `mocks[1]`: the redeemed result with the old-server warning.
+    case resultOldServerWarning
+    /// Push on, the push server unreachable, a firing alert tapped: payload-only "Server unreachable".
+    case payloadOnlyUnreachable
+    /// Push turned off, then a firing alert tapped: payload-only "No longer connected".
+    case payloadOnlyNoLongerConnected
+
+    /// The sheet's root identifier, asserted before the screen is used.
+    var rootIdentifier: String {
+      switch self {
+      case .enable: Identifiers.pairingEnable
+      case .move: Identifiers.pairingMove
+      case .repair: Identifiers.pairingRepair
+      case .permissionGuidance: Identifiers.pairingPermission
+      case .resultTimedOut: Identifiers.pairingResult("timedOut")
+      case .resultServerRemoved: Identifiers.pairingResult("serverRemoved")
+      case .resultNotReady: Identifiers.pairingResult("notReady")
+      case .resultNotRegistered: Identifiers.pairingResult("redeemedNotRegistered")
+      case .resultOldServerWarning: Identifiers.pairingResult("redeemed")
+      case .payloadOnlyUnreachable: Identifiers.payloadOnlyLabelUnreachable
+      case .payloadOnlyNoLongerConnected: Identifiers.payloadOnlyLabelNoLongerConnected
+      }
+    }
+
+    fileprivate var mockCount: Int {
+      switch self {
+      case .move, .resultServerRemoved, .resultOldServerWarning: 2
+      default: 1
+      }
+    }
+
+    fileprivate var seed: String {
+      switch self {
+      case .move, .repair, .resultOldServerWarning, .payloadOnlyUnreachable, .payloadOnlyNoLongerConnected: "on"
+      default: "off"
+      }
+    }
+
+    /// The Debug start delay: long enough to remove a server before start-up finishes, or (not ready) past the
+    /// pairing flow's 10 s readiness bound.
+    fileprivate var startDelayMs: Int? {
+      switch self {
+      case .resultServerRemoved: serverRemovedStartDelayMs
+      case .resultNotReady: 30000
+      default: nil
+      }
+    }
+  }
+
+  /// The start delay for the server-removed result. The pair link and the removal must both land before start-up
+  /// finishes, and start-up must finish within the 10 s readiness bound after the link.
+  nonisolated static let serverRemovedStartDelayMs = 13000
+
+  /// Launches for `sheet` at `contentSize` and brings the sheet to the front. Returns the app and the harness.
+  static func open(_ sheet: Sheet, in testCase: XCTestCase, contentSize: LaunchConfiguration.ContentSize,
+                   file: StaticString = #filePath, line: UInt = #line) async throws -> (XCUIApplication, MockHarness) {
+    let harness = try await MockHarness.start(testCase, count: sheet.mockCount,
+                                              configuration: .init(pushCapability: true))
+    clearPushState(after: testCase, using: harness)
+    switch sheet {
+    case .resultTimedOut: try await harness.select(scenario: "timeout", for: .pairingRedeem)
+    case .resultNotRegistered: try await harness.select(scenario: "server-error", for: .deviceRegister)
+    default: break
+    }
+    let app = try await MonitoringUI.launchLive(harness, configure: { config in
+      config.contentSize = contentSize
+      config.stubAPNsToken = NotificationsUI.placeholderAPNsToken
+      config.stubNotificationPermission = sheet == .permissionGuidance ? "denied" : "granted"
+      config.seedPushStatus = sheet.seed
+      config.delayNotificationsStartMs = sheet.startDelayMs
+    }, file: file, line: line)
+    let root = app.element(sheet.rootIdentifier)
+
+    switch sheet {
+    case .enable, .repair, .resultNotReady:
+      try NotificationsUI.deliverPairLink(app, NotificationsUI.pairLink(for: harness.primary, in: harness),
+                                          file: file, line: line)
+    case .move:
+      try NotificationsUI.deliverPairLink(app, NotificationsUI.pairLink(for: harness.mocks[1], in: harness),
+                                          file: file, line: line)
+    case .permissionGuidance, .resultTimedOut, .resultNotRegistered:
+      try NotificationsUI.deliverPairLink(app, NotificationsUI.pairLink(for: harness.primary, in: harness),
+                                          file: file, line: line)
+      tapSheetButton(app, Identifiers.pairingConfirm, after: Identifiers.pairingEnable, file: file, line: line)
+    case .resultServerRemoved:
+      // The flow waits for start-up before it shows anything, so Settings is still reachable: remove the server the
+      // link named (not the active one) before the delay ends. Settings is opened and the row brought on screen
+      // first, so only the removal itself runs between the link and start-up.
+      let target = harness.mocks[0]
+      try app.sectionTab("settings", file: file, line: line).tap()
+      let row = MonitoringUI.reveal(app, app.serverRows(port: target.baseURL.mockPort).firstMatch,
+                                    named: "server row", file: file, line: line)
+      try NotificationsUI.deliverPairLink(app, NotificationsUI.pairLink(for: target, in: harness),
+                                          file: file, line: line)
+      removeServer(row, in: app, file: file, line: line)
+      XCTAssertFalse(app.element(Identifiers.pairingEnable).exists,
+                     "start-up finished before the removal: raise serverRemovedStartDelayMs", file: file, line: line)
+    case .resultOldServerWarning:
+      try await harness.mocks[0].apply(.unreachable)
+      try NotificationsUI.deliverPairLink(app, NotificationsUI.pairLink(for: harness.mocks[1], in: harness),
+                                          file: file, line: line)
+      tapSheetButton(app, Identifiers.pairingConfirm, after: Identifiers.pairingMove, file: file, line: line)
+    case .payloadOnlyUnreachable:
+      try await harness.primary.apply(.unreachable)
+      try await expectAttribute(app.element(Identifiers.chromeServer),
+                                NSPredicate(format: "NOT (label ENDSWITH %@)", ". \(StateText.live)."),
+                                timeout: 40, description: "leave the live state", file: file, line: line)
+      try tapFiringAlert(app, file: file, line: line)
+    case .payloadOnlyNoLongerConnected:
+      try settingsNotifications(app, file: file, line: line)
+      MonitoringUI.reveal(app, Identifiers.notificationsTurnOff, file: file, line: line).tap()
+      let confirm = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                     Identifiers.notificationsTurnOffConfirm, "Turn Off")).firstMatch
+      XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the turn-off dialog has no Turn Off",
+                    file: file, line: line)
+      confirm.tap()
+      let turnedOff = try await harness.waitForPush(.deviceRemove, timeout: 10)
+      XCTAssertNotNil(turnedOff, "turning off sent no DELETE", file: file, line: line)
+      // At AX5 Turn Off sits far below the status row, which the list unloads once scrolled away: scroll back up.
+      for _ in 0..<10 where !status(app, "off").exists { app.swipeDown() }
+      expectStatus(app, "off", file: file, line: line)
+      try tapFiringAlert(app, file: file, line: line)
+    }
+
+    // The timed-out result waits for the client's 10 s write timeout; the not-ready one for the 10 s readiness bound.
+    XCTAssertTrue(root.waitForExistence(timeout: 30),
+                  "\(sheet.rootIdentifier) is not shown; on screen: \(sheetIdentifiers(app))", file: file, line: line)
+    if sheet == .resultOldServerWarning {
+      XCTAssertTrue(app.element(Identifiers.pairingResultOldServer).waitForExistence(timeout: 5),
+                    "the result has no old-server warning", file: file, line: line)
+    }
+    if contentSize != .ax5 {
+      let container = sheet.rootIdentifier.hasPrefix("payloadOnly") ? "payloadOnly.sheet" : "pairing.sheet"
+      expandToLargeDetent(app, sheet: app.element(container), file: file, line: line)
+    }
+    return (app, harness)
+  }
+
+  /// Below accessibility sizes the pairing and payload-only sheets open at the medium detent, which the system draws
+  /// as translucent glass over the screen behind: the audit then reads the blurred text behind the sheet as
+  /// element-less text and samples the glass, not the text's backdrop, for contrast. Dragging the grabber up to the
+  /// large detent gives the sheet its opaque background, the same one it has at accessibility sizes.
+  private static func expandToLargeDetent(_ app: XCUIApplication, sheet: XCUIElement,
+                                          file: StaticString, line: UInt) {
+    XCTAssertTrue(sheet.waitForExistence(timeout: 5), "no sheet container", file: file, line: line)
+    let window = app.windows.firstMatch
+    let top = sheet.frame.minY
+    guard top > window.frame.height / 3 else { return }
+    let start = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.frame.midX, dy: top + 6))
+    let end = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.frame.midX, dy: 60))
+    start.press(forDuration: 0.1, thenDragTo: end)
+    let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in sheet.frame.minY < window.frame.height / 3 },
+                                              object: nil)
+    XCTAssertEqual(XCTWaiter().wait(for: [expanded], timeout: 5), .completed,
+                   "the sheet did not reach the large detent", file: file, line: line)
+  }
+
+  /// Waits for `screen` (a pairing step), then taps the sheet button `identifier`.
+  private static func tapSheetButton(_ app: XCUIApplication, _ identifier: String, after screen: String,
+                                     file: StaticString, line: UInt) {
+    XCTAssertTrue(app.element(screen).waitForExistence(timeout: 15), "\(screen) is not shown", file: file, line: line)
+    let button = app.buttons[identifier]
+    XCTAssertTrue(button.waitForExistence(timeout: 5), "no \(identifier) button", file: file, line: line)
+    button.tap()
+  }
+
+  /// Posts firing-critical through the Debug injector (answering Springboard's prompt if it asks) and taps its
+  /// banner.
+  private static func tapFiringAlert(_ app: XCUIApplication, file: StaticString, line: UInt) throws {
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical", file: file, line: line)
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: NotificationsUI.firingCriticalTitle)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for firing-critical", file: file, line: line)
+    banner.tap()
+  }
+
+  /// Removes the saved server of `row`, its Settings row on screen, through the Remove swipe action and the
+  /// confirmation.
+  private static func removeServer(_ row: XCUIElement, in app: XCUIApplication, file: StaticString, line: UInt) {
+    row.swipeLeft()
+    let remove = app.buttons.matching(NSPredicate(
+      format: "identifier BEGINSWITH %@ OR label == %@", "settings.server.remove.", "Remove")).firstMatch
+    XCTAssertTrue(remove.waitForExistence(timeout: 5), "the row has no Remove swipe action", file: file, line: line)
+    remove.tap()
+    let confirm = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                   Identifiers.settingsRemoveConfirm, "Remove server")).firstMatch
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5), "no removal confirmation", file: file, line: line)
+    confirm.tap()
+    XCTAssertTrue(row.waitForNonExistence(timeout: 15), "the server row is still listed", file: file, line: line)
+  }
+
+  /// The pairing and payload-only identifiers on screen, for failure messages.
+  private static func sheetIdentifiers(_ app: XCUIApplication) -> [String] {
+    app.descendants(matching: .any).matching(NSPredicate(
+      format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@", "pairing.", "payloadOnly."))
+      .allElementsBoundByIndex.map(\.identifier)
+  }
+
   // MARK: Clean-up
 
   /// The test case whose push state is already cleared at its end.
@@ -135,12 +356,15 @@ enum NotificationsScreens {
 
   /// Clears the push state when `testCase` ends, pass or fail: the debug state reset leaves push records and pending
   /// notices in place, so a removed notice or old-server warning would otherwise show over every later test's
-  /// screens. Relaunches seeded `off` against `harness`'s mock (the seed needs a server), which empties them.
+  /// screens. Restores every mock to normal, then relaunches seeded `off` against `harness`'s mock (the seed needs a
+  /// server), which empties them.
   /// Registered once per test case; teardown blocks run last-registered first, so it runs before the harness stops.
   private static func clearPushState(after testCase: XCTestCase, using harness: MockHarness) {
     guard clearingTestCase != ObjectIdentifier(testCase) else { return }
     clearingTestCase = ObjectIdentifier(testCase)
     testCase.addTeardownBlock { @MainActor in
+      // A case that left a mock unreachable would otherwise fail the relaunch's wait for live.
+      for mock in harness.mocks { try await mock.apply(.normal) }
       let app = try await MonitoringUI.launchLive(harness, configure: { $0.seedPushStatus = "off" })
       app.terminate()
     }

@@ -12,7 +12,9 @@ import PulseMock
 ///
 /// The Settings side of notifications is audited too: Settings › Notifications in each status (on, off, needs
 /// permission, and the six seeded problem and transitional statuses in one loop), with an old-server warning, the
-/// removed notice over the Overview, and the Notifications group in Diagnostics. `NotificationsScreens` launches and
+/// removed notice over the Overview, and the Notifications group in Diagnostics. So are the notification sheets: the
+/// enable, move and re-pair confirmations, the permission guidance, the timed-out, server-removed, not-ready,
+/// not-registered and old-server-warning results, and both payload-only labels. `NotificationsScreens` launches and
 /// navigates to each, and clears the push state when the test ends.
 ///
 /// The text size is pinned by launch argument, so the audit's Dynamic Type probe (which changes the system size) is
@@ -370,6 +372,113 @@ final class AccessibilityAuditTests: XCTestCase {
     try await audit(.notificationsDiagnostics, at: .ax5)
   }
 
+  // MARK: Notifications (sheets)
+
+  // The pairing confirmations, the permission guidance, the pairing results and the payload-only sheets, each case
+  // one launch (see `NotificationsScreens.open(_:in:contentSize:)` for how each is reached).
+
+
+  @MainActor func testEnableSheetAtDefaultSize() async throws {
+    try await audit(.enableSheet, at: .standard)
+  }
+  @MainActor func testEnableSheetAtAX5() async throws {
+    try await audit(.enableSheet, at: .ax5)
+  }
+  @MainActor func testEnableSheetInDarkAtDefaultSize() async throws {
+    try await audit(.enableSheet, at: .standard, dark: true)
+  }
+  @MainActor func testEnableSheetInDarkAtAX5() async throws {
+    try await audit(.enableSheet, at: .ax5, dark: true)
+  }
+
+  @MainActor func testMoveSheetAtDefaultSize() async throws {
+    try await audit(.moveSheet, at: .standard)
+  }
+  @MainActor func testMoveSheetAtAX5() async throws {
+    try await audit(.moveSheet, at: .ax5)
+  }
+  @MainActor func testMoveSheetInDarkAtDefaultSize() async throws {
+    try await audit(.moveSheet, at: .standard, dark: true)
+  }
+  @MainActor func testMoveSheetInDarkAtAX5() async throws {
+    try await audit(.moveSheet, at: .ax5, dark: true)
+  }
+
+  @MainActor func testRepairSheetAtDefaultSize() async throws {
+    try await audit(.repairSheet, at: .standard)
+  }
+  @MainActor func testRepairSheetAtAX5() async throws {
+    try await audit(.repairSheet, at: .ax5)
+  }
+  @MainActor func testRepairSheetInDarkAtDefaultSize() async throws {
+    try await audit(.repairSheet, at: .standard, dark: true)
+  }
+  @MainActor func testRepairSheetInDarkAtAX5() async throws {
+    try await audit(.repairSheet, at: .ax5, dark: true)
+  }
+
+  @MainActor func testPermissionGuidanceAtAX5() async throws {
+    try await audit(.permissionGuidance, at: .ax5)
+  }
+  @MainActor func testPermissionGuidanceInDarkAtAX5() async throws {
+    try await audit(.permissionGuidance, at: .ax5, dark: true)
+  }
+
+  @MainActor func testPairingResultTimedOutAtAX5() async throws {
+    try await audit(.pairingResultTimedOut, at: .ax5)
+  }
+  @MainActor func testPairingResultTimedOutInDarkAtAX5() async throws {
+    try await audit(.pairingResultTimedOut, at: .ax5, dark: true)
+  }
+
+  @MainActor func testPairingResultServerRemovedAtAX5() async throws {
+    try await audit(.pairingResultServerRemoved, at: .ax5)
+  }
+
+  @MainActor func testPairingResultNotReadyAtAX5() async throws {
+    try await audit(.pairingResultNotReady, at: .ax5)
+  }
+
+  @MainActor func testPairingResultNotRegisteredAtAX5() async throws {
+    try await audit(.pairingResultNotRegistered, at: .ax5)
+  }
+  @MainActor func testPairingResultNotRegisteredInDarkAtAX5() async throws {
+    try await audit(.pairingResultNotRegistered, at: .ax5, dark: true)
+  }
+
+  @MainActor func testPairingResultOldServerWarningAtAX5() async throws {
+    try await audit(.pairingResultOldServerWarning, at: .ax5)
+  }
+  @MainActor func testPairingResultOldServerWarningInDarkAtAX5() async throws {
+    try await audit(.pairingResultOldServerWarning, at: .ax5, dark: true)
+  }
+
+  @MainActor func testPayloadOnlyUnreachableAtDefaultSize() async throws {
+    try await audit(.payloadOnlyUnreachable, at: .standard)
+  }
+  @MainActor func testPayloadOnlyUnreachableAtAX5() async throws {
+    try await audit(.payloadOnlyUnreachable, at: .ax5)
+  }
+  @MainActor func testPayloadOnlyUnreachableInDarkAtDefaultSize() async throws {
+    try await audit(.payloadOnlyUnreachable, at: .standard, dark: true)
+  }
+  @MainActor func testPayloadOnlyUnreachableInDarkAtAX5() async throws {
+    try await audit(.payloadOnlyUnreachable, at: .ax5, dark: true)
+  }
+
+  @MainActor func testPayloadOnlyNoLongerConnectedAtDefaultSize() async throws {
+    try await audit(.payloadOnlyNoLongerConnected, at: .standard)
+  }
+  @MainActor func testPayloadOnlyNoLongerConnectedAtAX5() async throws {
+    try await audit(.payloadOnlyNoLongerConnected, at: .ax5)
+  }
+  @MainActor func testPayloadOnlyNoLongerConnectedInDarkAtDefaultSize() async throws {
+    try await audit(.payloadOnlyNoLongerConnected, at: .standard, dark: true)
+  }
+  @MainActor func testPayloadOnlyNoLongerConnectedInDarkAtAX5() async throws {
+    try await audit(.payloadOnlyNoLongerConnected, at: .ax5, dark: true)
+  }
+
   // MARK: Steps
 
   enum Screen: CaseIterable {
@@ -380,6 +489,9 @@ final class AccessibilityAuditTests: XCTestCase {
     case notificationsOn, notificationsOff, notificationsNeedsPermission, notificationsSettingUp
     case notificationsPendingSync, notificationsRefreshOverdue, notificationsUnavailable, notificationsRemoved
     case notificationsRegistrationFailed, notificationsWarning, removedNotice, notificationsDiagnostics
+    case enableSheet, moveSheet, repairSheet, permissionGuidance, pairingResultTimedOut, pairingResultServerRemoved
+    case pairingResultNotReady, pairingResultNotRegistered, pairingResultOldServerWarning
+    case payloadOnlyUnreachable, payloadOnlyNoLongerConnected
 
     var name: String {
       switch self {
@@ -419,6 +531,17 @@ final class AccessibilityAuditTests: XCTestCase {
       case .notificationsWarning: "notifications warning"
       case .removedNotice: "removed notice"
       case .notificationsDiagnostics: "notifications diagnostics"
+      case .enableSheet: "enable sheet"
+      case .moveSheet: "move sheet"
+      case .repairSheet: "repair sheet"
+      case .permissionGuidance: "permission guidance"
+      case .pairingResultTimedOut: "pairing result timed out"
+      case .pairingResultServerRemoved: "pairing result server removed"
+      case .pairingResultNotReady: "pairing result not ready"
+      case .pairingResultNotRegistered: "pairing result not registered"
+      case .pairingResultOldServerWarning: "pairing result old server warning"
+      case .payloadOnlyUnreachable: "payload only unreachable"
+      case .payloadOnlyNoLongerConnected: "payload only no longer connected"
       }
     }
 
@@ -441,11 +564,34 @@ final class AccessibilityAuditTests: XCTestCase {
       }
     }
 
+    /// The pairing or payload-only sheet a notification sheet screen launches into (`NotificationsScreens`), or
+    /// `nil`.
+    var notificationsSheet: NotificationsScreens.Sheet? {
+      switch self {
+      case .enableSheet: .enable
+      case .moveSheet: .move
+      case .repairSheet: .repair
+      case .permissionGuidance: .permissionGuidance
+      case .pairingResultTimedOut: .resultTimedOut
+      case .pairingResultServerRemoved: .resultServerRemoved
+      case .pairingResultNotReady: .resultNotReady
+      case .pairingResultNotRegistered: .resultNotRegistered
+      case .pairingResultOldServerWarning: .resultOldServerWarning
+      case .payloadOnlyUnreachable: .payloadOnlyUnreachable
+      case .payloadOnlyNoLongerConnected: .payloadOnlyNoLongerConnected
+      default: nil
+      }
+    }
+
     /// For screens presented as a sheet, the sheet text known to show the iOS sheet-audit artifact.
     var sheetText: AuditAllowlist.SheetText? {
       switch self {
       case .confirmSheet: .confirmSheet
       case .switcher: .switcher
+      case .pairingResultTimedOut, .pairingResultServerRemoved, .pairingResultNotReady, .pairingResultNotRegistered,
+           .pairingResultOldServerWarning: .pairingResult
+      case .permissionGuidance: .permissionGuidance
+      case .payloadOnlyUnreachable, .payloadOnlyNoLongerConnected: .payloadOnly
       default: nil
       }
     }
@@ -455,6 +601,10 @@ final class AccessibilityAuditTests: XCTestCase {
     var elementlessUnderTabBar: XCUIAccessibilityAuditType {
       switch self {
       case .onboarding, .manualEntry, .confirmSheet, .switcher, .banner, .facetSheet: []
+      // Notification sheets cover the tab bar; nothing of theirs is under it.
+      case .enableSheet, .moveSheet, .repairSheet, .permissionGuidance, .pairingResultTimedOut,
+           .pairingResultServerRemoved, .pairingResultNotReady, .pairingResultNotRegistered,
+           .pairingResultOldServerWarning, .payloadOnlyUnreachable, .payloadOnlyNoLongerConnected: []
       case .diagnostics: .textClipped
       // Scrolled to the Notifications section: the tall AX5 rows show both kinds under the tab bar.
       case .notificationsOn, .notificationsOff, .notificationsNeedsPermission, .notificationsSettingUp,
@@ -474,7 +624,7 @@ final class AccessibilityAuditTests: XCTestCase {
     var isMonitoring: Bool {
       switch self {
       case .onboarding, .manualEntry, .confirmSheet, .switcher, .banner, .settings, .diagnostics: false
-      default: notificationsState == nil
+      default: notificationsState == nil && notificationsSheet == nil
       }
     }
 
@@ -540,6 +690,12 @@ final class AccessibilityAuditTests: XCTestCase {
 
     if let state = screen.notificationsState {
       return try await NotificationsScreens.open(state, in: self, contentSize: contentSize).0
+    }
+    if let sheet = screen.notificationsSheet {
+      let app = try await NotificationsScreens.open(sheet, in: self, contentSize: contentSize).0
+      XCTAssertTrue(app.element(sheet.rootIdentifier).waitForExistence(timeout: 5),
+                    "\(sheet.rootIdentifier) is not shown")
+      return app
     }
 
     let harness = try await MockHarness.start(self)
@@ -618,8 +774,11 @@ final class AccessibilityAuditTests: XCTestCase {
     case .diagnosticsReadFailures: try MonitoringScreens.diagnosticsReadFailures(app)
     case .notificationsOn, .notificationsOff, .notificationsNeedsPermission, .notificationsSettingUp,
          .notificationsPendingSync, .notificationsRefreshOverdue, .notificationsUnavailable, .notificationsRemoved,
-         .notificationsRegistrationFailed, .notificationsWarning, .removedNotice, .notificationsDiagnostics:
-      // `NotificationsScreens.open` launches into the state and navigates; nothing more to show.
+         .notificationsRegistrationFailed, .notificationsWarning, .removedNotice, .notificationsDiagnostics,
+         .enableSheet, .moveSheet, .repairSheet, .permissionGuidance, .pairingResultTimedOut,
+         .pairingResultServerRemoved, .pairingResultNotReady, .pairingResultNotRegistered,
+         .pairingResultOldServerWarning, .payloadOnlyUnreachable, .payloadOnlyNoLongerConnected:
+      // `NotificationsScreens.open` launches into the state or sheet and navigates; nothing more to show.
       break
     }
     if screen.isMonitoring { Self.expectNoColourWords(app, screen: screen.name) }
@@ -725,6 +884,9 @@ enum AuditAllowlist {
     ("switcher.done", .contrast,
      "System toolbar button drawn by the system on translucent glass in the primary label colour; the audit samples "
      + "the glass, not the backdrop the text is read against."),
+    ("payloadOnly.done", .contrast,
+     "Notifications payload-only sheet: the system toolbar Done button, drawn like `switcher.done` on translucent "
+     + "glass in the primary label colour; the audit samples the glass, not the backdrop the text is read against."),
     ("manualEntry.field", .textClipped,
      "A single-line text field: input longer than the field scrolls inside it by design, and the whole value is the "
      + "element's accessibility value."),
@@ -748,6 +910,18 @@ enum AuditAllowlist {
       labels: ["Open this Pulse server?",
                "A link asked Pulse to connect to this server. Check the address before you continue."])
     static let switcher = SheetText(holders: ["server.row.*", "switcher.add"], labels: [])
+    /// Notifications `Views/PairingResultView.swift`, each text wrapping with no line limit in the scrolling pairing
+    /// sheet and reported clipped at AX5 though drawn in full with room below it: the result's cause and the live
+    /// notification status (status labels), and the "What to do" heading and step of the next-step group.
+    static let pairingResult = SheetText(
+      holders: ["pairing.result.cause", "pairing.result.next", "notifications.status.*"], labels: [])
+    /// Notifications `Views/PermissionGuidance.swift`: the cause, a status label whose text wraps with no line limit
+    /// in the scrolling pairing sheet (reported clipped at AX5 though drawn in full with room below it).
+    static let permissionGuidance = SheetText(holders: ["pairing.permission.cause"], labels: [])
+    /// Notifications `Views/PayloadOnlySheet.swift`: the attribution status label and the server-written title,
+    /// both wrapping with no line limit in the scrolling sheet (reported clipped at AX5 though drawn in full, the
+    /// long words hyphenated onto the next line).
+    static let payloadOnly = SheetText(holders: ["payloadOnly.label.*", "payloadOnly.title"], labels: [])
 
     /// The frames of the holder elements currently in `app`.
     @MainActor
