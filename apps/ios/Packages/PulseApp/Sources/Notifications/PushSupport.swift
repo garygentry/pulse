@@ -12,6 +12,14 @@ extension PushServerKey {
 extension ServerID {
   /// Total: the saved server's id carries the same UUID as the push key.
   init(_ key: PushServerKey) { self.init(raw: key.raw) }
+
+  /// The server's id as it appears in log lines (a UUID, never a secret).
+  var logID: String { raw.uuidString }
+}
+
+extension PushServerKey {
+  /// The server's id as it appears in log lines (a UUID, never a secret).
+  var logID: String { raw.uuidString }
 }
 
 extension Duration {

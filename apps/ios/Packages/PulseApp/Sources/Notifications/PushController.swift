@@ -392,7 +392,7 @@ extension PushController {
       guard machine.server == key else { return .completed }
       switch machine.phase {
       case .registered, .suspended:
-        PushLog.logger.error("push.revoked server=\(id.raw.uuidString, privacy: .public)")
+        PushLog.logger.error("push.revoked server=\(id.logID, privacy: .public)")
         // The machine accepts a refusal from a registration or from suspension. A refusal seen while idle runs the
         // same sequence, so the event is reduced as if suspended.
         guard await dispatch(.registrationFinished(.revoked), ticket: &ticket, op: op.logName,
@@ -405,7 +405,7 @@ extension PushController {
       let key = PushServerKey(id)
       guard machine.server == key else { return .completed }
       PushLog.logger.info(
-        "push.capability server=\(id.raw.uuidString, privacy: .public) hasPush=\(hasPush, privacy: .public)")
+        "push.capability server=\(id.logID, privacy: .public) hasPush=\(hasPush, privacy: .public)")
       guard await dispatch(.capabilityChanged(key, hasPush: hasPush), ticket: &ticket, op: op.logName) else {
         return .dropped(.serverRemoved)
       }
@@ -565,7 +565,7 @@ extension PushController {
       mutateRecord("setSuspended") { $0.capabilitySuspended = flag }
       if let key = machine.server {
         PushLog.logger.info(
-          "push.capability server=\(key.raw.uuidString, privacy: .public) hasPush=\(!flag, privacy: .public)")
+          "push.capability server=\(key.logID, privacy: .public) hasPush=\(!flag, privacy: .public)")
       }
       return nil
     }
@@ -614,12 +614,12 @@ extension PushController {
   func logUnregister(_ server: ServerID, cause: String, outcome: String) {
     if outcome == "ok" || outcome == "noCredential" {
       PushLog.logger.info("""
-        push.unregister.outcome server=\(server.raw.uuidString, privacy: .public) \
+        push.unregister.outcome server=\(server.logID, privacy: .public) \
         cause=\(cause, privacy: .public) outcome=\(outcome, privacy: .public)
         """)
     } else {
       PushLog.logger.error("""
-        push.unregister.outcome server=\(server.raw.uuidString, privacy: .public) \
+        push.unregister.outcome server=\(server.logID, privacy: .public) \
         cause=\(cause, privacy: .public) outcome=\(outcome, privacy: .public)
         """)
     }
@@ -718,7 +718,7 @@ extension PushController {
       let outcome = RefusalMapping.registrationOutcome(error)
       switch outcome {
       case .revoked:
-        PushLog.logger.error("push.revoked server=\(id.raw.uuidString, privacy: .public)")
+        PushLog.logger.error("push.revoked server=\(id.logID, privacy: .public)")
       case .transient(let code):
         let at = now()
         mutateRecord("register.failed") { r in
@@ -755,13 +755,13 @@ extension PushController {
     let suffix = PushLog.tokenSuffix(hex)
     if outcome == "ok" {
       PushLog.logger.info("""
-        push.register.outcome server=\(id.raw.uuidString, privacy: .public) \
+        push.register.outcome server=\(id.logID, privacy: .public) \
         reason=\(reason.rawValue, privacy: .public) outcome=\(outcome, privacy: .public) \
         tokenSuffix=\(suffix, privacy: .public)
         """)
     } else {
       PushLog.logger.error("""
-        push.register.outcome server=\(id.raw.uuidString, privacy: .public) \
+        push.register.outcome server=\(id.logID, privacy: .public) \
         reason=\(reason.rawValue, privacy: .public) outcome=\(outcome, privacy: .public) \
         tokenSuffix=\(suffix, privacy: .public)
         """)
@@ -904,12 +904,12 @@ extension PushController {
     let name = outcome.logName
     if outcome == .redeemed {
       PushLog.logger.info("""
-        push.pair.outcome server=\(id.raw.uuidString, privacy: .public) mode=\(mode, privacy: .public) \
+        push.pair.outcome server=\(id.logID, privacy: .public) mode=\(mode, privacy: .public) \
         outcome=\(name, privacy: .public)
         """)
     } else {
       PushLog.logger.error("""
-        push.pair.outcome server=\(id.raw.uuidString, privacy: .public) mode=\(mode, privacy: .public) \
+        push.pair.outcome server=\(id.logID, privacy: .public) mode=\(mode, privacy: .public) \
         outcome=\(name, privacy: .public)
         """)
     }
