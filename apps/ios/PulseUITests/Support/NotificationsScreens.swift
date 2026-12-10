@@ -428,6 +428,31 @@ enum NotificationsScreens {
                              file: file, line: line)
   }
 
+  /// Scrolls the frontmost list down from where it is and asserts `items` come into view in the given order: each
+  /// is first seen (hittable) no earlier than the one before it, and whenever several are on screen together their
+  /// frames are in that order too. Lists unload rows that scroll away, so the order is checked step by step.
+  static func assertScrollOrder(_ app: XCUIApplication, _ items: [(name: String, element: XCUIElement)],
+                                swipes: Int = 12, file: StaticString = #filePath, line: UInt = #line) {
+    var firstSeen = [Int?](repeating: nil, count: items.count)
+    for step in 0...swipes {
+      let visible = items.indices.filter { items[$0].element.exists && items[$0].element.isHittable }
+      for index in visible where firstSeen[index] == nil { firstSeen[index] = step }
+      for (above, below) in zip(visible, visible.dropFirst()) {
+        XCTAssertLessThan(items[above].element.frame.midY, items[below].element.frame.midY,
+                          "\(items[above].name) is not above \(items[below].name)", file: file, line: line)
+      }
+      if firstSeen.allSatisfy({ $0 != nil }) || step == swipes { break }
+      app.swipeUp()
+    }
+    for (index, seen) in firstSeen.enumerated() {
+      XCTAssertNotNil(seen, "\(items[index].name) never came into view", file: file, line: line)
+    }
+    let steps = firstSeen.compactMap { $0 }
+    let seenAt = zip(items, firstSeen).map { item, step in "\(item.name)@\(step.map { String($0) } ?? "-")" }
+    XCTAssertEqual(steps, steps.sorted(), "out of scroll order: \(seenAt.joined(separator: ", "))",
+                   file: file, line: line)
+  }
+
   /// Sends the app Home, waits until it leaves the foreground, and activates it again.
   static func backgroundAndActivate(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     XCUIDevice.shared.press(.home)
