@@ -85,6 +85,12 @@ private struct AlertIdentitySection: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("alertDetail.name")
+        .onAppear {
+          #if DEBUG
+          // Debug-only tap timing: Notifications measures from a notification tap to this name appearing.
+          NotificationCenter.default.post(name: Notification.Name("pulse.debug.alertDetailShown"), object: nil)
+          #endif
+        }
       StatusLabel(StatusTables.alertSeverity(alert.severity))
         .accessibilityIdentifier("alertDetail.severity")
       AdaptiveStack(verticalAlignment: .center, spacing: 8) {

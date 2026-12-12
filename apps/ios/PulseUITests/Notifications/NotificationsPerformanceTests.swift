@@ -2,10 +2,17 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Timing budgets for notifications against the mock (P-1..P-5, P-2b). Each case runs once and measures with
-/// `ContinuousClock` around element expectations; there are no `measure {}` baselines. Waits use fixed, generous
-/// timeouts so a miss fails as a budget breach rather than a hang. XCUITest's own query latency is inside every
-/// measurement, so a budget is an upper bound on the app's share. A breach is investigated, never widened.
+/// Timing budgets for notifications against the mock (P-1..P-5, P-2b). Each case runs once and every budget is an
+/// `XCTAssertLessThan` on a `ContinuousClock` duration; there are no `measure {}` baselines. Waits use fixed, generous
+/// timeouts so a miss fails as a budget breach rather than a hang. A breach is investigated, never widened.
+///
+/// Clock anchors. The running tap (P-1) is timed from the moment `tap()` returns (XCUITest's tap synthesis and
+/// Springboard idle wait are not the app's) until the destination element appears. The cold taps (P-2, P-2b) are
+/// timed app-side, from the delegate's `didReceive` to the destination appearing: the Debug app measures that span
+/// with its own `ContinuousClock` and writes it to a file in the simulator's shared directory, because Springboard's
+/// launch of the terminated app is not the app's share. The test waits for that file without querying the app: an
+/// accessibility query snapshots the tree on the app's main thread, and during launch that delays the very hold
+/// expiry being timed. Only then does it check that the tap landed on the right destination.
 ///
 /// Every case starts a push-capable mock and, except the enable case, launches seeded on with the stub APNs token and
 /// granted permission. Posted notifications use the real system authorization, so Springboard's prompt is answered.
@@ -18,6 +25,9 @@ final class NotificationsPerformanceTests: XCTestCase {
   private static let enableBudget: Duration = .seconds(10)
   /// At most this many PUTs and alerts reads per activation.
   private static let requestsPerActivation = 1
+  /// Destination kinds the Debug app records: alert detail, and the payload-only sheet by its label identifier.
+  private static let alertDetailKind = "alertDetail"
+  private static let unreachableSheetKind = Identifiers.payloadOnlyLabelUnreachable
 
   override func setUp() async throws {
     continueAfterFailure = false
@@ -44,14 +54,13 @@ final class NotificationsPerformanceTests: XCTestCase {
     let point = screenPoint(of: banner)
 
     let clock = ContinuousClock()
-    let start = clock.now
     point.tap()
-    let tapReturned = clock.now - start
+    let start = clock.now   // the clock starts when tap() returns
     let shown = appears(landed, within: .seconds(5))
     let elapsed = clock.now - start
     XCTAssertTrue(shown, "the running tap did not reach alert detail")
     assertLanded(on: destination, in: app, timeout: 5)
-    print("perf P-1 running tap: \(elapsed) (tap() returned after \(tapReturned))")
+    print("perf P-1 running tap (from tap() return): \(elapsed)")
     XCTAssertLessThan(elapsed, Self.runningTapBudget, "REQ-PERF-01 running tap took \(elapsed)")
   }
 
@@ -68,23 +77,15 @@ final class NotificationsPerformanceTests: XCTestCase {
     NotificationsUI.allowIfPrompted()
     _ = NotificationsUI.banner(titled: NotificationsUI.firingCriticalTitle).waitForExistence(timeout: 10)
 
-    let detail = TapDestination.alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint,
-                                            title: NotificationsUI.firingCriticalTitle)
-    let sheet = TapDestination.payloadOnly(label: .unreachable)
-    let start = try coldTap(app, title: NotificationsUI.firingCriticalTitle)
-
-    let detailElement = landedElement(detail, in: app)
-    let sheetElement = landedElement(sheet, in: app)
-    let deadline = ContinuousClock.now + .seconds(10)
-    var found = false
-    repeat {
-      found = detailElement.exists || sheetElement.exists
-    } while !found && ContinuousClock.now < deadline
-    let elapsed = ContinuousClock.now - start
-    print("perf P-2 cold tap: \(elapsed) (\(detailElement.exists ? "alert detail" : "payload-only"))")
-    XCTAssertTrue(found, "the cold tap reached neither alert detail nor the payload-only sheet")
-    XCTAssertLessThan(elapsed, Self.coldTapBudget, "REQ-PERF-01 cold tap took \(elapsed)")
-    assertLanded(on: detailElement.exists ? detail : sheet, in: app, timeout: 5)
+    let timing = try TapTimingFile()
+    try coldTap(app, title: NotificationsUI.firingCriticalTitle)
+    // The app times the first destination it showed: the payload-only sheet may come first and then hand off to
+    // alert detail once the server is live (either is a valid landing), so the tap ends on alert detail.
+    let (kind, span) = try timing.span(expecting: [Self.alertDetailKind, Self.unreachableSheetKind])
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint,
+                                  title: NotificationsUI.firingCriticalTitle), in: app, timeout: 20)
+    print("perf P-2 cold tap (app-side didReceive to \(kind)): \(span)")
+    XCTAssertLessThan(span, Self.coldTapBudget, "REQ-PERF-01 cold tap took \(span) app-side")
   }
 
   // MARK: P-2b
@@ -101,14 +102,13 @@ final class NotificationsPerformanceTests: XCTestCase {
     NotificationsUI.allowIfPrompted()
     _ = NotificationsUI.banner(titled: NotificationsUI.firingCriticalTitle).waitForExistence(timeout: 10)
 
-    let start = try coldTap(app, title: NotificationsUI.firingCriticalTitle)
-    let sheet = TapDestination.payloadOnly(label: .unreachable).element(in: app)
-    let shown = appears(sheet, within: .seconds(10))
-    let elapsed = ContinuousClock.now - start
-    print("perf P-2b cold tap, hold expired: \(elapsed)")
-    XCTAssertTrue(shown, "the hold-expired cold tap did not reach the payload-only sheet")
-    XCTAssertLessThan(elapsed, Self.coldTapBudget, "REQ-PERF-01 hold-expired cold tap took \(elapsed)")
+    let timing = try TapTimingFile()
+    try coldTap(app, title: NotificationsUI.firingCriticalTitle)
+    // The hold expires during the start-up delay, so the tap must land payload-only, never on alert detail.
+    let (_, span) = try timing.span(expecting: [Self.unreachableSheetKind])
     assertLanded(on: .payloadOnly(label: .unreachable), in: app, timeout: 5)
+    print("perf P-2b cold tap, hold expired (app-side didReceive to payload-only): \(span)")
+    XCTAssertLessThan(span, Self.coldTapBudget, "REQ-PERF-01 hold-expired cold tap took \(span) app-side")
   }
 
   // MARK: P-3
@@ -257,11 +257,10 @@ final class NotificationsPerformanceTests: XCTestCase {
   }
 
   /// Terminates the app, opens Notification Center and taps the cell titled `title` through its Open swipe action
-  /// (a plain cell tap never reaches the app on this simulator). Returns the instant just before the tap that
-  /// launches the app.
+  /// (a plain cell tap never reaches the app on this simulator).
   @MainActor
   private func coldTap(_ app: XCUIApplication, title: String,
-                       file: StaticString = #filePath, line: UInt = #line) throws -> ContinuousClock.Instant {
+                       file: StaticString = #filePath, line: UInt = #line) throws {
     app.terminate()
     XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "the app did not terminate", file: file, line: line)
     let cell = NotificationsUI.notificationCenterCell(titled: title)
@@ -281,9 +280,8 @@ final class NotificationsPerformanceTests: XCTestCase {
       let open = NotificationsUI.springboard.buttons.matching(identifier: "swipe-action-button-identifier")
         .matching(NSPredicate(format: "label == 'Open'")).firstMatch
       guard open.waitForExistence(timeout: 3) else { continue }
-      let start = ContinuousClock.now
       open.tap()
-      return start
+      return
     }
     XCTFail("the Open action never appeared on the \(title) cell", file: file, line: line)
     throw ColdTapFailed()
@@ -303,6 +301,64 @@ final class NotificationsPerformanceTests: XCTestCase {
     case .payloadOnly:
       destination.element(in: app)
     }
+  }
+
+  /// The Debug app's tap timing file, `<kind> <milliseconds>[ <mark>=<milliseconds>…]`, written once per launch when
+  /// the first destination after `didReceive` appears. Creating one deletes any earlier file, so create it before the
+  /// tap. `span` waits on directory change events, never on the app, so the timed launch runs unobserved.
+  private struct TapTimingFile {
+    let directory: URL
+    let url: URL
+
+    init(file: StaticString = #filePath, line: UInt = #line) throws {
+      let shared = try XCTUnwrap(ProcessInfo.processInfo.environment["SIMULATOR_SHARED_RESOURCES_DIRECTORY"],
+                                 "the tap timing file needs a simulator", file: file, line: line)
+      directory = URL(fileURLWithPath: shared).appendingPathComponent("tmp", isDirectory: true)
+      url = directory.appendingPathComponent("PulseDebugTapTiming.txt")
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      try? FileManager.default.removeItem(at: url)
+    }
+
+    private var contents: String? {
+      guard let text = try? String(contentsOf: url, encoding: .utf8), !text.isEmpty else { return nil }
+      return text
+    }
+
+    /// Waits up to 20 s for the file, then returns its span; the recorded kind must be one of `kinds`.
+    func span(expecting kinds: Set<String>, file: StaticString = #filePath, line: UInt = #line)
+      throws -> (kind: String, span: Duration) {
+      let written = XCTestExpectation(description: "tap timing written")
+      let descriptor = open(directory.path, O_EVTONLY)
+      XCTAssertGreaterThanOrEqual(descriptor, 0, "cannot watch \(directory.path)", file: file, line: line)
+      let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write,
+                                                             queue: .global())
+      let once = OnceFlag()
+      let check = { [self] in if contents != nil, once.claim() { written.fulfill() } }
+      source.setEventHandler(handler: check)
+      source.setCancelHandler { close(descriptor) }
+      source.resume()
+      check()
+      let result = XCTWaiter().wait(for: [written], timeout: 20)
+      source.cancel()
+      XCTAssertEqual(result, .completed, "the app recorded no tap timing", file: file, line: line)
+
+      let value = contents ?? ""
+      print("perf app-side tap timing: \(value)")
+      let parts = value.split(separator: " ")
+      let ms = try XCTUnwrap(parts.count >= 2 ? Int(parts[1]) : nil, "unreadable tap timing \(value)",
+                             file: file, line: line)
+      let kind = String(parts[0])
+      XCTAssertTrue(kinds.contains(kind), "the app timed destination \(kind), expected one of \(kinds)",
+                    file: file, line: line)
+      return (kind, .milliseconds(ms))
+    }
+  }
+
+  /// Lets exactly one caller through, from any thread.
+  private final class OnceFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var claimed = false
+    func claim() -> Bool { lock.withLock { defer { claimed = true }; return !claimed } }
   }
 
   /// Polls `element.exists` back to back until it is true or `limit` passes. `waitForExistence` checks only about

@@ -52,7 +52,13 @@ public final class NotificationsEntryPoint {
     let buffer = PendingResponseBuffer(clock: clock, hold: hold)
     self.responses = buffer
     self.delegate = NotificationDelegate(sink: { captured in
-      Task { @MainActor in buffer.receive(captured) }
+      // The system calls the delegate on the main thread: hand the response over at once, so the tap readiness
+      // hold starts at the tap, not after whatever launch work is already queued on the main actor.
+      if Thread.isMainThread {
+        MainActor.assumeIsolated { buffer.receive(captured) }
+      } else {
+        Task { @MainActor in buffer.receive(captured) }
+      }
     })
     self.defaults = defaults
     self.setCenterDelegate = setCenterDelegate

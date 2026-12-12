@@ -58,6 +58,7 @@ struct PayloadOnlyView: View {
     VStack(alignment: .leading, spacing: 16) {
       StatusLabel(PayloadOnlyPresentation.label(content.label))
         .accessibilityIdentifier(PayloadOnlyPresentation.identifier(content.label))
+        .debugTapDestination(PayloadOnlyPresentation.identifier(content.label))
 
       // Server-written text: verbatim, no Markdown, no localisation lookup.
       Text(verbatim: content.snapshot.title)

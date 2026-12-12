@@ -79,6 +79,9 @@ public final class NotificationDelegate: NSObject, UNUserNotificationCenterDeleg
   /// The body of `didReceive`, testable without a `UNNotificationResponse`.
   /// Order: copy → `completion()` → interpret → log → `sink`.
   func capture(userInfo: [AnyHashable: Any], deliveredAt: Date, actionIdentifier: String, completion: () -> Void) {
+    #if DEBUG
+    DebugTapTiming.recordDidReceive()
+    #endif
     let info = userInfo
     let action = ResponseAction(identifier: actionIdentifier)
     completion()

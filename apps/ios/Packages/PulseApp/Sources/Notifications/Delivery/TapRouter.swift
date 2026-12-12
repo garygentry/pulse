@@ -225,6 +225,9 @@ final class TapRouter {
 
   /// Plans and executes one tap. `attribution == nil` means the readiness hold expired.
   func handle(_ notification: InterpretedNotification, attribution: PushAttribution?) {
+    #if DEBUG
+    DebugTapTiming.mark("handled")
+    #endif
     let context = TapContext(active: store.active?.id, state: store.state, saved: Set(store.servers.map(\.id)))
     let plan = TapPlanner.plan(notification, attribution: attribution, context: context, now: now())
     let kind = NotificationDelegate.logName(notification.kind)

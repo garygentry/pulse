@@ -34,6 +34,9 @@ public final class PendingResponseBuffer {
   }
 
   func receive(_ response: CapturedResponse) {
+    #if DEBUG
+    DebugTapTiming.mark("received")
+    #endif
     guard response.sequence > lastSequence else { return }
     lastSequence = response.sequence
     if isReady, let sink {
@@ -52,6 +55,9 @@ public final class PendingResponseBuffer {
   }
 
   private func expire() {
+    #if DEBUG
+    DebugTapTiming.mark("holdExpired")
+    #endif
     holdTask = nil
     guard let response = held, !isReady else { return }
     if let sink {
