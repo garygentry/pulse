@@ -22,6 +22,8 @@
 		0A000000000000000000008C /* MonitoringCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007C /* MonitoringCore */; };
 		0A00000000000000000000B8 /* Notifications in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000BA /* Notifications */; };
 		0A00000000000000000000B9 /* NotificationsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000BB /* NotificationsCore */; };
+		0A00000000000000000000D7 /* PulseWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000000C2 /* PulseWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		0A00000000000000000000D8 /* PulseNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000000C3 /* PulseNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -39,7 +41,36 @@
 			remoteGlobalIDString = 0A0000000000000000000040;
 			remoteInfo = Pulse;
 		};
+		0A00000000000000000000D9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A00000000000000000000C0;
+			remoteInfo = PulseWidgets;
+		};
+		0A00000000000000000000DA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A00000000000000000000C1;
+			remoteInfo = PulseNotificationService;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		0A00000000000000000000D6 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0A00000000000000000000D7 /* PulseWidgets.appex in Embed Foundation Extensions */,
+				0A00000000000000000000D8 /* PulseNotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0A0000000000000000000010 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
@@ -51,6 +82,10 @@
 		0A0000000000000000000020 /* Pulse.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pulse.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A0000000000000000000021 /* PulseUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PulseUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A0000000000000000000022 /* PulseReleaseUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PulseReleaseUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A00000000000000000000C2 /* PulseWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PulseWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A00000000000000000000D4 /* PulseWidgets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = PulseWidgets.xcconfig; sourceTree = "<group>"; };
+		0A00000000000000000000C3 /* PulseNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PulseNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A00000000000000000000D5 /* PulseNotificationService.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = PulseNotificationService.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -61,6 +96,20 @@
 				Info.plist,
 			);
 			target = 0A0000000000000000000040 /* Pulse */;
+		};
+		0A00000000000000000000C6 /* Exceptions for "PulseWidgets" folder in "PulseWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 0A00000000000000000000C0 /* PulseWidgets */;
+		};
+		0A00000000000000000000C7 /* Exceptions for "PulseNotificationService" folder in "PulseNotificationService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 0A00000000000000000000C1 /* PulseNotificationService */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -81,6 +130,22 @@
 		0A0000000000000000000032 /* PulseReleaseUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = PulseReleaseUITests;
+			sourceTree = "<group>";
+		};
+		0A00000000000000000000C4 /* PulseWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0A00000000000000000000C6 /* Exceptions for "PulseWidgets" folder in "PulseWidgets" target */,
+			);
+			path = PulseWidgets;
+			sourceTree = "<group>";
+		};
+		0A00000000000000000000C5 /* PulseNotificationService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0A00000000000000000000C7 /* Exceptions for "PulseNotificationService" folder in "PulseNotificationService" target */,
+			);
+			path = PulseNotificationService;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -122,6 +187,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0A00000000000000000000C9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A00000000000000000000CC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -131,6 +210,8 @@
 				0A0000000000000000000030 /* Pulse */,
 				0A0000000000000000000031 /* PulseUITests */,
 				0A0000000000000000000032 /* PulseReleaseUITests */,
+				0A00000000000000000000C4 /* PulseWidgets */,
+				0A00000000000000000000C5 /* PulseNotificationService */,
 				0A0000000000000000000014 /* PulseKit */,
 				0A0000000000000000000015 /* PulseApp */,
 				0A0000000000000000000004 /* Config */,
@@ -144,6 +225,8 @@
 				0A0000000000000000000020 /* Pulse.app */,
 				0A0000000000000000000021 /* PulseUITests.xctest */,
 				0A0000000000000000000022 /* PulseReleaseUITests.xctest */,
+				0A00000000000000000000C2 /* PulseWidgets.appex */,
+				0A00000000000000000000C3 /* PulseNotificationService.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -155,6 +238,8 @@
 				0A0000000000000000000011 /* Debug.xcconfig */,
 				0A0000000000000000000012 /* Release.xcconfig */,
 				0A0000000000000000000013 /* UITests.xcconfig */,
+				0A00000000000000000000D4 /* PulseWidgets.xcconfig */,
+				0A00000000000000000000D5 /* PulseNotificationService.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -169,10 +254,14 @@
 				0A0000000000000000000050 /* Sources */,
 				0A0000000000000000000051 /* Frameworks */,
 				0A0000000000000000000052 /* Resources */,
+				0A00000000000000000000D6 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
-			dependencies = ();
+			dependencies = (
+				0A00000000000000000000DB /* PBXTargetDependency */,
+				0A00000000000000000000DC /* PBXTargetDependency */,
+			);
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000030 /* Pulse */,
 			);
@@ -244,6 +333,50 @@
 			productReference = 0A0000000000000000000022 /* PulseReleaseUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		0A00000000000000000000C0 /* PulseWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A00000000000000000000CE /* Build configuration list for PBXNativeTarget "PulseWidgets" */;
+			buildPhases = (
+				0A00000000000000000000C8 /* Sources */,
+				0A00000000000000000000C9 /* Frameworks */,
+				0A00000000000000000000CA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0A00000000000000000000C4 /* PulseWidgets */,
+			);
+			name = PulseWidgets;
+			packageProductDependencies = (
+			);
+			productName = PulseWidgets;
+			productReference = 0A00000000000000000000C2 /* PulseWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		0A00000000000000000000C1 /* PulseNotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A00000000000000000000CF /* Build configuration list for PBXNativeTarget "PulseNotificationService" */;
+			buildPhases = (
+				0A00000000000000000000CB /* Sources */,
+				0A00000000000000000000CC /* Frameworks */,
+				0A00000000000000000000CD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0A00000000000000000000C5 /* PulseNotificationService */,
+			);
+			name = PulseNotificationService;
+			packageProductDependencies = (
+			);
+			productName = PulseNotificationService;
+			productReference = 0A00000000000000000000C3 /* PulseNotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -264,6 +397,12 @@
 					0A0000000000000000000042 = {
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = 0A0000000000000000000040;
+					};
+					0A00000000000000000000C0 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					0A00000000000000000000C1 = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -288,6 +427,8 @@
 				0A0000000000000000000040 /* Pulse */,
 				0A0000000000000000000041 /* PulseUITests */,
 				0A0000000000000000000042 /* PulseReleaseUITests */,
+				0A00000000000000000000C0 /* PulseWidgets */,
+				0A00000000000000000000C1 /* PulseNotificationService */,
 			);
 		};
 /* End PBXProject section */
@@ -308,6 +449,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0A0000000000000000000058 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A00000000000000000000CA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A00000000000000000000CD /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -338,6 +493,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0A00000000000000000000C8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A00000000000000000000CB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -350,6 +519,16 @@
 			isa = PBXTargetDependency;
 			target = 0A0000000000000000000040 /* Pulse */;
 			targetProxy = 0A0000000000000000000091 /* PBXContainerItemProxy */;
+		};
+		0A00000000000000000000DB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0A00000000000000000000C0 /* PulseWidgets */;
+			targetProxy = 0A00000000000000000000D9 /* PBXContainerItemProxy */;
+		};
+		0A00000000000000000000DC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0A00000000000000000000C1 /* PulseNotificationService */;
+			targetProxy = 0A00000000000000000000DA /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -482,6 +661,70 @@
 			};
 			name = Release;
 		};
+		0A00000000000000000000D0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A00000000000000000000D4 /* PulseWidgets.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		0A00000000000000000000D1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A00000000000000000000D4 /* PulseWidgets.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		0A00000000000000000000D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A00000000000000000000D5 /* PulseNotificationService.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		0A00000000000000000000D3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A00000000000000000000D5 /* PulseNotificationService.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -517,6 +760,24 @@
 			buildConfigurations = (
 				0A00000000000000000000B6 /* Debug */,
 				0A00000000000000000000B7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A00000000000000000000CE /* Build configuration list for PBXNativeTarget "PulseWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A00000000000000000000D0 /* Debug */,
+				0A00000000000000000000D1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A00000000000000000000CF /* Build configuration list for PBXNativeTarget "PulseNotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A00000000000000000000D2 /* Debug */,
+				0A00000000000000000000D3 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

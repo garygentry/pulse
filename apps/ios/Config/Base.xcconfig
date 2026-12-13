@@ -28,4 +28,26 @@ SWIFT_EMIT_LOC_STRINGS = YES
 PULSE_CODE_SIGN_ENTITLEMENTS =
 CODE_SIGN_ENTITLEMENTS = $(PULSE_CODE_SIGN_ENTITLEMENTS)
 
+// App group shared by the app and its extensions. A placeholder default keeps unsigned verify builds working without
+// Local.xcconfig. Override in Local.xcconfig with your own group.
+PULSE_APP_GROUP = group.com.example.pulse
+PULSE_WIDGETS_BUNDLE_ID = $(PULSE_BUNDLE_ID).widgets
+PULSE_NSE_BUNDLE_ID = $(PULSE_BUNDLE_ID).notification-service
+// Exposed to code through Info.plist key PulseAppGroup (all three targets).
+
+// Extension entitlements are opt-in, like PULSE_CODE_SIGN_ENTITLEMENTS: Local.xcconfig sets them to
+// Config/PulseWidgets.entitlements and Config/PulseNotificationService.entitlements when the team has the App Groups
+// capability. Unsigned simulator and CI builds carry no entitlements file.
+PULSE_WIDGETS_CODE_SIGN_ENTITLEMENTS =
+PULSE_NSE_CODE_SIGN_ENTITLEMENTS =
+
+// Unsigned simulator builds (CODE_SIGNING_ALLOWED=NO) carry no entitlements, and the simulator Keychain refuses an
+// app without an application identifier (errSecMissingEntitlement). Embed the simulated entitlements section that
+// a signed simulator build would get. Signed builds (local development) let Xcode do it instead; device builds
+// never get this section. Each extension's xcconfig names its own file in PULSE_SIMULATED_ENTITLEMENTS_FILE.
+PULSE_SIMULATED_ENTITLEMENTS_FILE = Simulator.entitlements
+PULSE_SIMULATED_ENTITLEMENTS_NO = -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker "$(SRCROOT)/Config/$(PULSE_SIMULATED_ENTITLEMENTS_FILE)"
+PULSE_SIMULATED_ENTITLEMENTS_YES =
+OTHER_LDFLAGS[sdk=iphonesimulator*] = $(inherited) $(PULSE_SIMULATED_ENTITLEMENTS_$(CODE_SIGNING_ALLOWED))
+
 #include? "Local.xcconfig"

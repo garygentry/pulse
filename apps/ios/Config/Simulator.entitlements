@@ -4,5 +4,9 @@
 <dict>
 	<key>application-identifier</key>
 	<string>ABCDE12345.com.example.pulse</string>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.example.pulse</string>
+	</array>
 </dict>
 </plist>

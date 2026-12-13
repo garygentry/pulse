@@ -51,10 +51,15 @@ describe("Pulse.entitlements", () => {
     expect(text).not.toContain("critical-alerts");
   });
 
-  test("exactly the two keys", () => {
+  test("the app group comes from the build setting", () => {
+    expect(arrayStrings(plistValue(text, "com.apple.security.application-groups"))).toEqual(["$(PULSE_APP_GROUP)"]);
+  });
+
+  test("exactly the three keys", () => {
     expect([...text.matchAll(/<key>([^<]*)<\/key>/g)].map((m) => m[1])).toEqual([
       "aps-environment",
       "com.apple.developer.usernotifications.time-sensitive",
+      "com.apple.security.application-groups",
     ]);
   });
 });

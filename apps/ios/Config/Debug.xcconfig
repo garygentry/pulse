@@ -9,15 +9,9 @@ ENABLE_TESTABILITY = YES
 PULSE_APS_ENVIRONMENT = development
 PULSE_PUSH_ENVIRONMENT = sandbox
 
-// Unsigned simulator builds (CODE_SIGNING_ALLOWED=NO) carry no entitlements, and the simulator Keychain refuses an
-// app without an application identifier (errSecMissingEntitlement). Embed the simulated entitlements section that
-// a signed simulator build would get. Signed builds (local development) let Xcode do it instead; device builds
-// never get this section.
-PULSE_SIMULATED_ENTITLEMENTS_NO = -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker "$(SRCROOT)/Config/Simulator.entitlements"
-PULSE_SIMULATED_ENTITLEMENTS_YES =
-OTHER_LDFLAGS[sdk=iphonesimulator*] = $(inherited) $(PULSE_SIMULATED_ENTITLEMENTS_$(CODE_SIGNING_ALLOWED))
-// The section must sit in the main executable, and the debug-dylib stub is linked without OTHER_LDFLAGS, so unsigned
-// simulator builds link the app as one executable. Signed builds keep the debug dylib (previews).
+// The simulated entitlements section (Base.xcconfig) must sit in the main executable, and the debug-dylib stub is
+// linked without OTHER_LDFLAGS, so unsigned simulator builds link the app as one executable. Signed builds keep the
+// debug dylib (previews).
 PULSE_DEBUG_DYLIB_NO = NO
 PULSE_DEBUG_DYLIB_YES = YES
 ENABLE_DEBUG_DYLIB[sdk=iphonesimulator*] = $(PULSE_DEBUG_DYLIB_$(CODE_SIGNING_ALLOWED))

@@ -119,6 +119,8 @@ struct LogCatalogTests {
     "Packages/PulseApp/Sources/Settings",
     "Packages/PulseApp/Sources/Monitoring",
     "Packages/PulseApp/Sources/Notifications",
+    "PulseWidgets",
+    "PulseNotificationService",
   ]
 
   static let categories: Set<String> = [

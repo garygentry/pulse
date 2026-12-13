@@ -1,4 +1,6 @@
 // UITests.xcconfig — base configuration of PulseUITests and PulseReleaseUITests (both configurations).
 #include "Base.xcconfig"
+// UI test bundles keep their own link flags: no simulated entitlements section.
+PULSE_SIMULATED_ENTITLEMENTS_NO =
 GENERATE_INFOPLIST_FILE = YES
 PRODUCT_BUNDLE_IDENTIFIER = $(PULSE_BUNDLE_ID).uitests

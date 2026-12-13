@@ -92,8 +92,10 @@ Then edit `Config/Local.xcconfig`:
 |---|---|
 | `PULSE_BUNDLE_ID` | A reverse-DNS bundle identifier you control, unique to your Apple team (placeholder `com.example.pulse`) |
 | `PULSE_DEVELOPMENT_TEAM` | Your 10-character Apple Developer Team ID, from Xcode > Settings > Accounts (placeholder `ABCDE12345`). Needed only for device builds and archives |
-| `PULSE_APP_GROUP` | Reserved for a later widgets feature. Leave it commented out |
-| `PULSE_CODE_SIGN_ENTITLEMENTS` | `Config/Pulse.entitlements` to sign with push (`aps-environment`) and Time Sensitive Notifications. Your team needs the Push Notifications capability. Leave unset for simulator work: every test stubs push |
+| `PULSE_APP_GROUP` | An App Group identifier registered to your team (placeholder `group.com.example.pulse`), shared by the app and its widget and notification service extensions. The default works for simulator work; set your own for device builds |
+| `PULSE_CODE_SIGN_ENTITLEMENTS` | `Config/Pulse.entitlements` to sign with push (`aps-environment`) and Time Sensitive Notifications. Your team needs the Push Notifications capability, and also the App Groups capability, because `Pulse.entitlements` declares the app group. Leave unset for simulator work: every test stubs push |
+| `PULSE_WIDGETS_CODE_SIGN_ENTITLEMENTS` | `Config/PulseWidgets.entitlements` to sign the widget extension with the app group. Needs the App Groups capability. Leave unset for simulator work |
+| `PULSE_NSE_CODE_SIGN_ENTITLEMENTS` | `Config/PulseNotificationService.entitlements` to sign the notification service extension with the app group. Needs the App Groups capability. Leave unset for simulator work |
 
 Debug builds register in the APNs `sandbox` environment, Release in `production` (`PULSE_PUSH_ENVIRONMENT`). A
 Release build installed from Xcode with a development profile still reports `production`; see

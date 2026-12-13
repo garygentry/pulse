@@ -313,7 +313,7 @@ check_simulated_entitlements() {
   fi
   if ! load="$(otool -l "$debug" 2>&1)" || ! printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
     pulse_die 1 "entitlements check negative control failed: the Debug simulator executable has no __entitlements section
-  (apps/ios/$debug), so the Release check above proves nothing. Check OTHER_LDFLAGS in Config/Debug.xcconfig."
+  (apps/ios/$debug), so the Release check above proves nothing. Check OTHER_LDFLAGS in Config/Base.xcconfig."
   fi
   pulse_info "simulated entitlements section: absent in device Release, present in Debug simulator"
 }

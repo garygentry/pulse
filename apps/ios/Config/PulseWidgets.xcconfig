@@ -1,0 +1,16 @@
+// PulseWidgets.xcconfig — base configuration of the PulseWidgets extension target (both configurations).
+#include "Base.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = $(PULSE_WIDGETS_BUNDLE_ID)
+INFOPLIST_FILE = PulseWidgets/Info.plist
+CODE_SIGN_ENTITLEMENTS = $(PULSE_WIDGETS_CODE_SIGN_ENTITLEMENTS)
+PULSE_SIMULATED_ENTITLEMENTS_FILE = Simulator-PulseWidgets.entitlements
+
+// What Debug.xcconfig and Release.xcconfig give the app, by configuration condition, since one file serves both.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = DEBUG
+SWIFT_OPTIMIZATION_LEVEL[config=Debug] = -Onone
+SWIFT_OPTIMIZATION_LEVEL[config=Release] = -O
+ENABLE_TESTABILITY[config=Debug] = YES
+// The simulated entitlements section must sit in the main executable (see Debug.xcconfig).
+PULSE_DEBUG_DYLIB_NO = NO
+PULSE_DEBUG_DYLIB_YES = YES
+ENABLE_DEBUG_DYLIB[config=Debug][sdk=iphonesimulator*] = $(PULSE_DEBUG_DYLIB_$(CODE_SIGNING_ALLOWED))

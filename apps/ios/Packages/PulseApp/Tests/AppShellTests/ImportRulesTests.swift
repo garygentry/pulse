@@ -64,7 +64,18 @@ struct ImportRulesTests {
     .init(module: "Notifications", sources: "Packages/PulseApp/Sources/Notifications",
           forbidden: Set<String>(["Settings", "Diagnostics", "DebugSupport", "Charts"]).union(testOnly)),
     .init(module: "Pulse (app)", sources: "Pulse", forbidden: testOnly),
+    // The app-extension targets. Their sources sit outside the packages, so `everyModuleHasARule` does not see them.
+    .init(module: "PulseWidgets", sources: "PulseWidgets",
+          forbidden: Set<String>(["ConnectionStore", "AppShell", "Monitoring", "Notifications", "NotificationsCore",
+                                  "Glance", "DebugSupport"]).union(testOnly)),
+    .init(module: "PulseNotificationService", sources: "PulseNotificationService",
+          forbidden: pulseAppExtensionForbidden.union(testOnly)),
   ]
+
+  /// Every PulseApp module, including the shared-UI and glance modules: the notification service extension imports
+  /// none of them.
+  static let pulseAppExtensionForbidden: Set<String> = pulseAppModules
+    .union(["StatusUI", "GlanceWidgetsUI", "Glance"])
 
   /// The files allowed to import UIKit in Onboarding: the "Open Settings" button and the camera preview.
   static let onboardingUIKitFiles: Set<String> = ["ScanView.swift", "AVCodeScanner.swift"]
@@ -185,6 +196,10 @@ struct ImportRulesTests {
       #expect(byModule[module]?.isSuperset(of: Self.notificationsModules) == true,
               "\(module) may import notifications")
     }
+    #expect(byModule["PulseWidgets"]?.isSuperset(of: ["ConnectionStore", "AppShell", "Monitoring", "Notifications",
+                                                      "NotificationsCore", "Glance", "DebugSupport"]) == true)
+    #expect(byModule["PulseNotificationService"]?.isSuperset(of: Self.pulseAppModules) == true,
+            "the notification service extension may import a PulseApp module")
     for rule in Self.rules where rule.module != "PulseMock" {
       #expect(rule.forbidden.isSuperset(of: Self.testOnly), "\(rule.module) may import a test-only module")
     }
