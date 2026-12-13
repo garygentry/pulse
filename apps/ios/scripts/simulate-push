@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # apps/ios/scripts/simulate-push — deliver a push-payload fixture to the booted simulator as a remote notification.
-# Manual helper only: not part of verify, not run in CI (REQ-VER-05).
+# Manual helper only: not part of verify, not run in CI.
 set -euo pipefail
 
 PULSE_SCRIPT_NAME=simulate-push

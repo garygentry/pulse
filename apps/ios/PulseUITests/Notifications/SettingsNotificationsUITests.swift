@@ -3,8 +3,8 @@ import PulseKit
 import PulseMock
 
 /// The Settings contributions: the Notifications section sits between the Servers section and the Diagnostics row
-/// when a server has push, is absent when no server advertises push (REQ-COMPAT-02), and the push server marker
-/// (`settings.server.accessory.<id>`) appears on the push server's row only (REQ-STAT-03).
+/// when a server has push, is absent when no server advertises push, and the push server marker
+/// (`settings.server.accessory.<id>`) appears on the push server's row only.
 final class SettingsNotificationsUITests: XCTestCase {
   override func setUp() async throws {
     continueAfterFailure = false

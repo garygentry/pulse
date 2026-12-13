@@ -9,7 +9,8 @@ import PulseKit
 /// Builds the notifications module for the composition root.
 public enum NotificationsModule {
   /// Builds the module, registers the removal participant, attaches the pairing claim and the APNs sink, and arms
-  /// capability observation. Performs no I/O and starts no task. Call once, after the monitoring module is installed;
+  /// capability observation. Performs no network or Keychain I/O and runs no job: it reads the push defaults once and
+  /// starts the idle push-lane worker; `start()` does the rest. Call once, after the monitoring module is installed;
   /// then call `start()` from the app's start-up.
   @MainActor
   public static func install(store: ConnectionStore, onboarding: OnboardingCoordinator, router: Router,

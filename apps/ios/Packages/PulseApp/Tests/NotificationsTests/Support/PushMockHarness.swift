@@ -200,6 +200,8 @@ final class FailableSecureStore: SecureStore {
   func failWrites(endingWith suffix: String) { failing.withLock { _ = $0.insert(suffix) } }
   /// Every later read of an account ending with `suffix` fails.
   func failReads(endingWith suffix: String) { failingReads.withLock { _ = $0.insert(suffix) } }
+  /// Reads succeed again (the Keychain became readable, as after first unlock).
+  func clearReadFailures() { failingReads.withLock { $0.removeAll() } }
   /// How many successful writes went to accounts ending with `suffix`.
   func writeCount(endingWith suffix: String) -> Int { written.withLock { $0.filter { $0.hasSuffix(suffix) }.count } }
 

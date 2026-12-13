@@ -2,7 +2,7 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// The push lifecycle after pairing (F-9..F-14): turning off, revocation found on refresh, the server capability lost
+/// The push lifecycle after pairing: turning off, revocation found on refresh, the server capability lost
 /// and regained, preferences waiting for sync, server removal and the background refresh. Every case starts a
 /// push-capable mock and launches seeded on with the stub APNs token and granted permission.
 final class PushLifecycleUITests: XCTestCase {
@@ -13,7 +13,7 @@ final class PushLifecycleUITests: XCTestCase {
     await MainActor.run { NotificationsUI.clearDelivered(XCUIApplication()) }
   }
 
-  // MARK: F-9
+  // MARK: Turn off
 
   /// Turn off in Settings › Notifications asks first; confirming unregisters (DELETE, 204), shows Off and clears the
   /// icon badge.
@@ -36,7 +36,7 @@ final class PushLifecycleUITests: XCTestCase {
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
   }
 
-  // MARK: F-10
+  // MARK: Revoked on refresh
 
   /// A refresh answered 401 ends push: the danger notice appears and the status reads removed by the server.
   /// Dismissing the notice removes it for good.
@@ -77,7 +77,7 @@ final class PushLifecycleUITests: XCTestCase {
     XCTAssertFalse(notice.waitForExistence(timeout: 3), "the dismissed notice came back after activation")
   }
 
-  // MARK: F-11
+  // MARK: Capability lost and returned
 
   /// The capability disappearing from a handshake suspends push (Unavailable, preferences hidden); its return in a
   /// newer handshake sends exactly one PUT and never re-pairs. The re-handshake trigger is scene activation: the
@@ -109,7 +109,7 @@ final class PushLifecycleUITests: XCTestCase {
     XCTAssertTrue(requests.filter { $0.operation == .pairingRedeem }.isEmpty, "the return re-paired")
   }
 
-  // MARK: F-12
+  // MARK: Pending preference change
 
   /// A preference change whose PUT never completes shows the pending row; once the server answers again, the next
   /// activation retries and the row goes away.
@@ -140,7 +140,7 @@ final class PushLifecycleUITests: XCTestCase {
     XCTAssertNotNil(ok, "no successful PUT confirmed the preferences")
   }
 
-  // MARK: F-13
+  // MARK: Remove the push server
 
   /// Removing the push server unregisters it (DELETE within 5 s of confirming), withdraws its delivered
   /// notifications and clears the icon badge.
@@ -185,7 +185,7 @@ final class PushLifecycleUITests: XCTestCase {
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
   }
 
-  // MARK: F-14
+  // MARK: Background refresh
 
   /// The background refresh handler, run once at launch, sends exactly one PUT and Diagnostics shows when it ran.
   @MainActor

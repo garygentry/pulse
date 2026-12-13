@@ -62,7 +62,7 @@ struct CoordinatorStatusTests {
     #expect(h.coordinator.status == .off)
   }
 
-  @Test("Desired preferences that differ from the confirmed set resolve to preferencesPendingSync (P-10)")
+  @Test("Desired preferences that differ from the confirmed set resolve to preferencesPendingSync")
   func preferencesPendingP10() async throws {
     let h = try await CoordinatorHarness.start(registrar: SilentRegistrar()) { base in
       try PairingFixtures.seedPairing(store: base.store, server: base.serverID, at: PushMockHarness.now)

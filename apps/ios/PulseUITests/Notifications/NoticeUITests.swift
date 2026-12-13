@@ -2,7 +2,7 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// The notice host (REQ-STAT-04): a revocation found on refresh shows the danger notice, and Dismiss removes it for
+/// The notice host: a revocation found on refresh shows the danger notice, and Dismiss removes it for
 /// good; a warn notice stays up while the operator moves between tabs.
 final class NoticeUITests: XCTestCase {
   override func setUp() async throws {

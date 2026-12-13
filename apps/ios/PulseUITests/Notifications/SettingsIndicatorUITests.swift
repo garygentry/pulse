@@ -2,7 +2,7 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// The Settings tab indicator (REQ-STAT-02): a notification problem puts the attention phrase in the `tab.settings`
+/// The Settings tab indicator: a notification problem puts the attention phrase in the `tab.settings`
 /// button's accessibility value; a healthy status leaves the value empty. The phrase is the English value of
 /// `notifications.indicator.attention` in the Notifications String Catalog.
 final class SettingsIndicatorUITests: XCTestCase {

@@ -218,10 +218,10 @@ final class PairingFlow {
     }
   }
 
-  /// Tech-spec step 3: how the incoming server relates to the located push server. Pure.
+  /// How the incoming server relates to the located push server. Pure; the rule lives in the reducer, which drops a
+  /// request whose mode disagrees with its own, so both sides must use the same function.
   static func mode(for incoming: ServerID, pushServer: ServerID?) -> PairingMode {
-    guard let current = pushServer else { return .fresh }
-    return current == incoming ? .repair : .move(from: PushServerKey(current))
+    RegistrationMachine.pairingMode(for: PushServerKey(incoming), current: pushServer.map { PushServerKey($0) })
   }
 
   // MARK: Run lifecycle

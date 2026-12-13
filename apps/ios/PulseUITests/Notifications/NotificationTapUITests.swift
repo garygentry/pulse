@@ -2,7 +2,7 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Where a notification tap lands (T-1..T-9): a running app, a cold launch, a push server that is not the active one,
+/// Where a notification tap lands: a running app, a cold launch, a push server that is not the active one,
 /// an unreachable push server with the later hand-off, a server that is no longer saved, push moved to another
 /// server, an invalid fingerprint, the resolved, summary and test notifications, and a tap held behind a pairing sheet.
 ///
@@ -20,7 +20,7 @@ final class NotificationTapUITests: XCTestCase {
     await MainActor.run { NotificationsUI.clearDelivered(XCUIApplication()) }
   }
 
-  // MARK: T-1
+  // MARK: Running app
 
   /// A tap on the banner of a running app opens the live alert detail.
   @MainActor
@@ -39,7 +39,7 @@ final class NotificationTapUITests: XCTestCase {
                  in: app, timeout: 15)
   }
 
-  // MARK: T-2
+  // MARK: Cold launch
 
   /// A tap on a Notification Center cell after the app was terminated launches it and lands on the alert detail, or
   /// on the payload-only "Server unreachable" sheet when the 1.5 s tap readiness hold expired first. Never the
@@ -75,7 +75,7 @@ final class NotificationTapUITests: XCTestCase {
     }
   }
 
-  // MARK: T-3
+  // MARK: Push server not active
 
   /// With push on server B and server A active, a tap switches to B (the switch banner shows) and opens the alert
   /// detail on B (A's alert keeps the mock name, so the fixture title proves the server).
@@ -100,7 +100,7 @@ final class NotificationTapUITests: XCTestCase {
                  in: app, timeout: 30)
   }
 
-  // MARK: T-4
+  // MARK: Unreachable push server and hand-off
 
   /// With the push server unreachable, a tap shows the payload-only sheet labelled "Server unreachable", with the
   /// hand-off note and the payload's own title and body. When the server is back, the sheet hands off to the live
@@ -144,7 +144,7 @@ final class NotificationTapUITests: XCTestCase {
     XCTAssertFalse(app.element(Identifiers.payloadOnlySheet).exists, "the payload-only sheet stayed after hand-off")
   }
 
-  // MARK: T-5
+  // MARK: Server no longer saved
 
   /// A notification for a server that is no longer saved opens the payload-only sheet labelled "No longer
   /// connected". The push server (mocks[0]) is removed in Settings while another server (mocks[1]) stays active.
@@ -185,7 +185,7 @@ final class NotificationTapUITests: XCTestCase {
     XCTAssertFalse(app.element(Identifiers.alertDetailRoot).exists, "a removed server's alert opened alert detail")
   }
 
-  // MARK: T-6
+  // MARK: Earlier push epoch
 
   /// A notification from an earlier push epoch is not attributed to the current push server: after push moves from
   /// A (mocks[0]) to B (mocks[1]), tapping it opens the payload-only sheet labelled "No longer connected".
@@ -249,7 +249,7 @@ final class NotificationTapUITests: XCTestCase {
                    "an earlier epoch's notification opened alert detail on the current push server")
   }
 
-  // MARK: T-8
+  // MARK: Invalid fingerprint
 
   /// A notification whose fingerprint fails the pattern opens the Overview root; alert detail never appears.
   @MainActor
@@ -272,7 +272,7 @@ final class NotificationTapUITests: XCTestCase {
                    "the invalid-fingerprint notification opened alert detail")
   }
 
-  // MARK: T-9
+  // MARK: Tap held behind a pairing sheet
 
   /// A tap while a pairing sheet is up is held: no alert detail opens under the sheet. When the sheet closes (Not
   /// Now), the held route is delivered and the live alert detail opens. Push is on, so the pair link for the same
@@ -305,7 +305,7 @@ final class NotificationTapUITests: XCTestCase {
                  in: app, timeout: 15)
   }
 
-  // MARK: T-7
+  // MARK: Resolved notification
 
   /// A resolved notification (passive, so delivered to Notification Center without a banner) opens the alert detail.
   @MainActor

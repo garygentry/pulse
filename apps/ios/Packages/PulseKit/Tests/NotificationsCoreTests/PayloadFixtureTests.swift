@@ -4,7 +4,7 @@ import PulseMock
 import Testing
 @testable import NotificationsCore
 
-/// One §-table row: what a contract fixture must interpret to.
+/// One expectation row: what a contract fixture must interpret to.
 struct PayloadExpectation: Sendable, CustomTestStringConvertible {
   let scenario: String
   let kind: InterpretedKind

@@ -2,7 +2,7 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// The Diagnostics contribution (REQ-OBS-01, REQ-OBS-03): with push on, the Notifications group
+/// The Diagnostics contribution: with push on, the Notifications group
 /// (`diagnostics.notifications`) comes after the built-in read-failures group.
 final class DiagnosticsUITests: XCTestCase {
   override func setUp() async throws {

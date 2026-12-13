@@ -38,7 +38,7 @@
       }
     },
     "notifications.detail.needsPermission" : {
-      "comment" : "Settings › Notifications explanation under the Needs permission status. PRD copy.",
+      "comment" : "Settings › Notifications explanation under the Needs permission status.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -146,7 +146,7 @@
       }
     },
     "notifications.detail.removed" : {
-      "comment" : "Settings › Notifications explanation under the Removed by the server status. PRD copy.",
+      "comment" : "Settings › Notifications explanation under the Removed by the server status.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -182,7 +182,7 @@
       }
     },
     "notifications.detail.unavailable" : {
-      "comment" : "Settings › Notifications explanation under the Unavailable on this server status. PRD copy.",
+      "comment" : "Settings › Notifications explanation under the Unavailable on this server status.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -578,7 +578,7 @@
       }
     },
     "notifications.pairing.move.title %1$@ %2$@" : {
-      "comment" : "Move confirmation title. The first argument is the current push server's nickname, the second the new server's. PRD copy.",
+      "comment" : "Move confirmation title. The first argument is the current push server's nickname, the second the new server's.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -614,7 +614,7 @@
       }
     },
     "notifications.pairing.repair.title %@" : {
-      "comment" : "Re-pair confirmation title. The argument is the server's nickname. PRD copy.",
+      "comment" : "Re-pair confirmation title. The argument is the server's nickname.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -662,7 +662,7 @@
       }
     },
     "notifications.payload.label.noLongerConnected" : {
-      "comment" : "Label on the notification-content sheet: the notification came from a server that no longer sends to this iPhone. PRD copy.",
+      "comment" : "Label on the notification-content sheet: the notification came from a server that no longer sends to this iPhone.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -674,7 +674,7 @@
       }
     },
     "notifications.payload.label.unreachable" : {
-      "comment" : "Label on the notification-content sheet: the content comes from the notification because its server cannot be reached. PRD copy.",
+      "comment" : "Label on the notification-content sheet: the content comes from the notification because its server cannot be reached.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1202,7 +1202,7 @@
       }
     },
     "notifications.status.needsPermission" : {
-      "comment" : "Notification status label: notifications for Pulse are turned off in iOS Settings. PRD copy.",
+      "comment" : "Notification status label: notifications for Pulse are turned off in iOS Settings.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1214,7 +1214,7 @@
       }
     },
     "notifications.status.off" : {
-      "comment" : "Notification status label: push is not enabled for any server. PRD copy.",
+      "comment" : "Notification status label: push is not enabled for any server.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1226,7 +1226,7 @@
       }
     },
     "notifications.status.on %@" : {
-      "comment" : "Notification status label: healthy. The argument is the push server's nickname. PRD copy.",
+      "comment" : "Notification status label: healthy. The argument is the push server's nickname.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1238,7 +1238,7 @@
       }
     },
     "notifications.status.onUnnamed" : {
-      "comment" : "Notification status label: healthy, when the push server's nickname is unknown. PRD copy.",
+      "comment" : "Notification status label: healthy, when the push server's nickname is unknown.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1250,7 +1250,7 @@
       }
     },
     "notifications.status.pendingSync" : {
-      "comment" : "Notification status label: changed severity preferences have not reached the server yet. PRD copy.",
+      "comment" : "Notification status label: changed severity preferences have not reached the server yet.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1262,7 +1262,7 @@
       }
     },
     "notifications.status.refreshOverdue" : {
-      "comment" : "Notification status label: the registration has not been refreshed for more than 14 days. PRD copy.",
+      "comment" : "Notification status label: the registration has not been refreshed for more than 14 days.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1274,7 +1274,7 @@
       }
     },
     "notifications.status.registrationFailed" : {
-      "comment" : "Notification status label: this iPhone could not register with the push server. PRD copy.",
+      "comment" : "Notification status label: this iPhone could not register with the push server.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1286,7 +1286,7 @@
       }
     },
     "notifications.status.removed" : {
-      "comment" : "Notification status label: the server revoked this iPhone. PRD copy.",
+      "comment" : "Notification status label: the server revoked this iPhone.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1298,7 +1298,7 @@
       }
     },
     "notifications.status.settingUp" : {
-      "comment" : "Notification status label: this iPhone is paired and its first registration is in progress. PRD copy.",
+      "comment" : "Notification status label: this iPhone is paired and its first registration is in progress.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1310,7 +1310,7 @@
       }
     },
     "notifications.status.unavailable" : {
-      "comment" : "Notification status label: the push server no longer offers notifications. PRD copy.",
+      "comment" : "Notification status label: the push server no longer offers notifications.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

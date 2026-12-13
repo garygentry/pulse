@@ -54,55 +54,55 @@ enum NotificationsStrings {
   }
 
   // MARK: Status labels and indicator
-  /// Notification status label: push is not enabled for any server. PRD copy.
+  /// Notification status label: push is not enabled for any server.
   static var statusOff: LocalizedStringResource {
     LocalizedStringResource("notifications.status.off", defaultValue: "Off", bundle: bundle,
-                            comment: "Notification status label: push is not enabled for any server. PRD copy.")
+                            comment: "Notification status label: push is not enabled for any server.")
   }
-  /// Notification status label: notifications for Pulse are turned off in iOS Settings. PRD copy.
+  /// Notification status label: notifications for Pulse are turned off in iOS Settings.
   static var statusNeedsPermission: LocalizedStringResource {
     LocalizedStringResource("notifications.status.needsPermission", defaultValue: "Needs permission (iOS Settings)", bundle: bundle,
-                            comment: "Notification status label: notifications for Pulse are turned off in iOS Settings. PRD copy.")
+                            comment: "Notification status label: notifications for Pulse are turned off in iOS Settings.")
   }
-  /// Notification status label: this iPhone is paired and its first registration is in progress. PRD copy.
+  /// Notification status label: this iPhone is paired and its first registration is in progress.
   static var statusSettingUp: LocalizedStringResource {
     LocalizedStringResource("notifications.status.settingUp", defaultValue: "Setting up", bundle: bundle,
-                            comment: "Notification status label: this iPhone is paired and its first registration is in progress. PRD copy.")
+                            comment: "Notification status label: this iPhone is paired and its first registration is in progress.")
   }
-  /// Notification status label: healthy. The argument is the push server's nickname. PRD copy.
+  /// Notification status label: healthy. The argument is the push server's nickname.
   static func statusOn(server: String) -> LocalizedStringResource {
     LocalizedStringResource("notifications.status.on %@", defaultValue: "On for \(server)", bundle: bundle,
-                            comment: "Notification status label: healthy. The argument is the push server's nickname. PRD copy.")
+                            comment: "Notification status label: healthy. The argument is the push server's nickname.")
   }
-  /// Notification status label: healthy, when the push server's nickname is unknown. PRD copy.
+  /// Notification status label: healthy, when the push server's nickname is unknown.
   static var statusOnUnnamed: LocalizedStringResource {
     LocalizedStringResource("notifications.status.onUnnamed", defaultValue: "On", bundle: bundle,
-                            comment: "Notification status label: healthy, when the push server's nickname is unknown. PRD copy.")
+                            comment: "Notification status label: healthy, when the push server's nickname is unknown.")
   }
-  /// Notification status label: changed severity preferences have not reached the server yet. PRD copy.
+  /// Notification status label: changed severity preferences have not reached the server yet.
   static var statusPendingSync: LocalizedStringResource {
     LocalizedStringResource("notifications.status.pendingSync", defaultValue: "Preferences pending sync", bundle: bundle,
-                            comment: "Notification status label: changed severity preferences have not reached the server yet. PRD copy.")
+                            comment: "Notification status label: changed severity preferences have not reached the server yet.")
   }
-  /// Notification status label: the registration has not been refreshed for more than 14 days. PRD copy.
+  /// Notification status label: the registration has not been refreshed for more than 14 days.
   static var statusRefreshOverdue: LocalizedStringResource {
     LocalizedStringResource("notifications.status.refreshOverdue", defaultValue: "Refresh overdue", bundle: bundle,
-                            comment: "Notification status label: the registration has not been refreshed for more than 14 days. PRD copy.")
+                            comment: "Notification status label: the registration has not been refreshed for more than 14 days.")
   }
-  /// Notification status label: the push server no longer offers notifications. PRD copy.
+  /// Notification status label: the push server no longer offers notifications.
   static var statusUnavailable: LocalizedStringResource {
     LocalizedStringResource("notifications.status.unavailable", defaultValue: "Unavailable on this server", bundle: bundle,
-                            comment: "Notification status label: the push server no longer offers notifications. PRD copy.")
+                            comment: "Notification status label: the push server no longer offers notifications.")
   }
-  /// Notification status label: the server revoked this iPhone. PRD copy.
+  /// Notification status label: the server revoked this iPhone.
   static var statusRemoved: LocalizedStringResource {
     LocalizedStringResource("notifications.status.removed", defaultValue: "Removed by the server", bundle: bundle,
-                            comment: "Notification status label: the server revoked this iPhone. PRD copy.")
+                            comment: "Notification status label: the server revoked this iPhone.")
   }
-  /// Notification status label: this iPhone could not register with the push server. PRD copy.
+  /// Notification status label: this iPhone could not register with the push server.
   static var statusRegistrationFailed: LocalizedStringResource {
     LocalizedStringResource("notifications.status.registrationFailed", defaultValue: "Registration failed", bundle: bundle,
-                            comment: "Notification status label: this iPhone could not register with the push server. PRD copy.")
+                            comment: "Notification status label: this iPhone could not register with the push server.")
   }
   /// VoiceOver value of the Settings tab when a notification problem needs attention.
   static var indicatorAttention: LocalizedStringResource {
@@ -126,10 +126,10 @@ enum NotificationsStrings {
     LocalizedStringResource("notifications.detail.off", defaultValue: "To turn on notifications, create a pairing link for this iPhone in the Pulse web UI or with the Pulse CLI, then scan it with this iPhone.", bundle: bundle,
                             comment: "Settings › Notifications explanation under the Off status: how to turn notifications on.")
   }
-  /// Settings › Notifications explanation under the Needs permission status. PRD copy.
+  /// Settings › Notifications explanation under the Needs permission status.
   static var detailNeedsPermission: LocalizedStringResource {
     LocalizedStringResource("notifications.detail.needsPermission", defaultValue: "Notifications are turned off in iOS Settings. This iPhone is still registered, so notifications resume as soon as you turn them back on.", bundle: bundle,
-                            comment: "Settings › Notifications explanation under the Needs permission status. PRD copy.")
+                            comment: "Settings › Notifications explanation under the Needs permission status.")
   }
   /// Settings › Notifications explanation under the Setting up status. The argument is the push server's nickname.
   static func detailSettingUp(server: String) -> LocalizedStringResource {
@@ -161,15 +161,15 @@ enum NotificationsStrings {
     LocalizedStringResource("notifications.detail.refreshOverdue.never", defaultValue: "This iPhone's registration hasn't been refreshed. If Pulse can't refresh it, the server may eventually stop sending notifications.", bundle: bundle,
                             comment: "Settings › Notifications explanation under the Refresh overdue status when no refresh ever succeeded.")
   }
-  /// Settings › Notifications explanation under the Unavailable on this server status. PRD copy.
+  /// Settings › Notifications explanation under the Unavailable on this server status.
   static var detailUnavailable: LocalizedStringResource {
     LocalizedStringResource("notifications.detail.unavailable", defaultValue: "Notifications unavailable on this server. Pulse keeps this iPhone's pairing and resumes notifications automatically when the server offers them again.", bundle: bundle,
-                            comment: "Settings › Notifications explanation under the Unavailable on this server status. PRD copy.")
+                            comment: "Settings › Notifications explanation under the Unavailable on this server status.")
   }
-  /// Settings › Notifications explanation under the Removed by the server status. PRD copy.
+  /// Settings › Notifications explanation under the Removed by the server status.
   static var detailRemoved: LocalizedStringResource {
     LocalizedStringResource("notifications.detail.removed", defaultValue: "Off: this phone was removed by the server. To turn notifications back on, create a new pairing link in the web UI or CLI and scan it.", bundle: bundle,
-                            comment: "Settings › Notifications explanation under the Removed by the server status. PRD copy.")
+                            comment: "Settings › Notifications explanation under the Removed by the server status.")
   }
   /// Settings › Notifications explanation under the Registration failed status.
   static var detailRegistrationFailed: LocalizedStringResource {
@@ -312,10 +312,10 @@ enum NotificationsStrings {
     LocalizedStringResource("notifications.pairing.enable.confirm", defaultValue: "Turn On", bundle: bundle,
                             comment: "Confirm button of the turn-on confirmation sheet.")
   }
-  /// Move confirmation title. The first argument is the current push server's nickname, the second the new server's. PRD copy.
+  /// Move confirmation title. The first argument is the current push server's nickname, the second the new server's.
   static func pairingMoveTitle(from: String, to: String) -> LocalizedStringResource {
     LocalizedStringResource("notifications.pairing.move.title %1$@ %2$@", defaultValue: "Move notifications from \(from) to \(to)?", bundle: bundle,
-                            comment: "Move confirmation title. The first argument is the current push server's nickname, the second the new server's. PRD copy.")
+                            comment: "Move confirmation title. The first argument is the current push server's nickname, the second the new server's.")
   }
   /// Move confirmation message. The first argument is the current push server's nickname, the second the new server's.
   static func pairingMoveMessage(from: String, to: String) -> LocalizedStringResource {
@@ -327,10 +327,10 @@ enum NotificationsStrings {
     LocalizedStringResource("notifications.pairing.move.confirm", defaultValue: "Move", bundle: bundle,
                             comment: "Confirm button of the move confirmation sheet.")
   }
-  /// Re-pair confirmation title. The argument is the server's nickname. PRD copy.
+  /// Re-pair confirmation title. The argument is the server's nickname.
   static func pairingRepairTitle(server: String) -> LocalizedStringResource {
     LocalizedStringResource("notifications.pairing.repair.title %@", defaultValue: "Re-pair this phone with \(server)?", bundle: bundle,
-                            comment: "Re-pair confirmation title. The argument is the server's nickname. PRD copy.")
+                            comment: "Re-pair confirmation title. The argument is the server's nickname.")
   }
   /// Re-pair confirmation message. The argument is the server's nickname.
   static func pairingRepairMessage(server: String) -> LocalizedStringResource {
@@ -534,15 +534,15 @@ enum NotificationsStrings {
     LocalizedStringResource("notifications.payload.title", defaultValue: "Notification", bundle: bundle,
                             comment: "Navigation title of the sheet that shows a tapped notification's own content.")
   }
-  /// Label on the notification-content sheet: the content comes from the notification because its server cannot be reached. PRD copy.
+  /// Label on the notification-content sheet: the content comes from the notification because its server cannot be reached.
   static var payloadLabelUnreachable: LocalizedStringResource {
     LocalizedStringResource("notifications.payload.label.unreachable", defaultValue: "From notification · Server unreachable", bundle: bundle,
-                            comment: "Label on the notification-content sheet: the content comes from the notification because its server cannot be reached. PRD copy.")
+                            comment: "Label on the notification-content sheet: the content comes from the notification because its server cannot be reached.")
   }
-  /// Label on the notification-content sheet: the notification came from a server that no longer sends to this iPhone. PRD copy.
+  /// Label on the notification-content sheet: the notification came from a server that no longer sends to this iPhone.
   static var payloadLabelNoLongerConnected: LocalizedStringResource {
     LocalizedStringResource("notifications.payload.label.noLongerConnected", defaultValue: "From notification · Server no longer connected", bundle: bundle,
-                            comment: "Label on the notification-content sheet: the notification came from a server that no longer sends to this iPhone. PRD copy.")
+                            comment: "Label on the notification-content sheet: the notification came from a server that no longer sends to this iPhone.")
   }
   /// Alert status on the notification-content sheet: the alert is firing.
   static var payloadFiring: LocalizedStringResource {

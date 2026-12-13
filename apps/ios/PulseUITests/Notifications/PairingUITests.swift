@@ -2,7 +2,7 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Pairing (F-1..F-8): enabling push from a pair link, the permission and capability refusals, re-pairing, moving
+/// Pairing: enabling push from a pair link, the permission and capability refusals, re-pairing, moving
 /// push between servers (with the old server reachable or not), the display-name check, every redeem refusal, and a
 /// second link while the sheet is up.
 ///
@@ -15,7 +15,7 @@ final class PairingUITests: XCTestCase {
     executionTimeAllowance = 120
   }
 
-  // MARK: F-1
+  // MARK: Enable from a pair link
 
   /// Enabling push names the server, asks iOS (the real prompt) when it has not been answered, redeems, registers
   /// and shows On in Settings. The mock records one unauthenticated redeem (201) and one PUT.
@@ -54,7 +54,7 @@ final class PairingUITests: XCTestCase {
     XCTAssertEqual(requests.filter { $0.operation == .deviceRegister }.count, 1, "expected exactly one PUT")
   }
 
-  // MARK: F-2
+  // MARK: Permission denied
 
   /// Permission denied shows the guidance with Open iOS Settings and never redeems.
   @MainActor
@@ -80,7 +80,7 @@ final class PairingUITests: XCTestCase {
     XCTAssertTrue(app.element(Identifiers.pairingSheet).waitForNonExistence(timeout: 10))
   }
 
-  // MARK: F-3
+  // MARK: Server without push
 
   /// A server without the push capability shows the not-set-up result before any prompt or redeem, and Settings
   /// shows no Notifications section.
@@ -107,7 +107,7 @@ final class PairingUITests: XCTestCase {
                    "Settings shows a Notifications section for a server without push")
   }
 
-  // MARK: F-4
+  // MARK: Re-pair the push server
 
   /// A link for the push server re-pairs: the old registration is deleted, then the new token is redeemed.
   @MainActor
@@ -131,7 +131,7 @@ final class PairingUITests: XCTestCase {
     finishResult(app)
   }
 
-  // MARK: F-5
+  // MARK: Move push to another server
 
   /// A link for another server moves push: the confirmation names both, the old server is unregistered, and Settings
   /// shows On for the new server.
@@ -164,7 +164,7 @@ final class PairingUITests: XCTestCase {
     XCTAssertNotNil(puts, "B recorded no PUT: push is not on for B")
   }
 
-  // MARK: F-6
+  // MARK: Move away from an unreachable server
 
   /// Moving away from an unreachable server still succeeds, warns in the result, and leaves a warn notice and a
   /// Settings warning that stay until dismissed.
@@ -203,7 +203,7 @@ final class PairingUITests: XCTestCase {
     XCTAssertTrue(notice.waitForNonExistence(timeout: 5), "dismissing the warning left its notice")
   }
 
-  // MARK: F-7
+  // MARK: Invalid display name
 
   /// An invalid display name shows the problem on Confirm and sends nothing.
   @MainActor
@@ -274,7 +274,7 @@ final class PairingUITests: XCTestCase {
     }
   }
 
-  // MARK: F-8
+  // MARK: Connect link during the enable confirmation
 
   /// A connect link arriving while the enable confirmation is up takes the pairing sheet down and is shown by
   /// onboarding's confirm sheet.

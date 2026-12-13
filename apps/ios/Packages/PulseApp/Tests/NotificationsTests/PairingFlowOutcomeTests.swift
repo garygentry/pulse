@@ -30,16 +30,23 @@ final class PairingOutcomeHarness {
   var serverB: ServerID { h.base.server(named: "pulse-b").id }
   var controller: PushController { h.controller }
 
-  /// Starts the mocks (push capability on), seeds the placeholder pairing for `pulse-a` when `pushOnA`, installs and
-  /// starts the coordinator, then builds the flow.
+  /// Starts the mocks (push capability on), seeds the placeholder pairing for `pulse-a` when `pushOnA` (with
+  /// `preferences` both chosen and confirmed, when given), installs and starts the coordinator, then builds the flow.
   static func start(redeemScenario: String? = nil, registrar: StubRemoteRegistrar? = nil, withServerB: Bool = false,
-                    pushOnA: Bool = false) async throws -> PairingOutcomeHarness {
+                    pushOnA: Bool = false,
+                    preferences: NotificationPreferences? = nil) async throws -> PairingOutcomeHarness {
     var scenarios: [MockOperation: String] = [:]
     if let redeemScenario { scenarios[.pairingRedeem] = redeemScenario }
     let h = try await CoordinatorHarness.start(
       scenarios: scenarios, registrar: registrar, extraServers: withServerB ? ["pulse-b"] : [],
       seed: { base in
-        if pushOnA { try PairingFixtures.seedPairing(store: base.store, server: base.serverID) }
+        guard pushOnA else { return }
+        var record = try PairingFixtures.seedPairing(store: base.store, server: base.serverID)
+        if let preferences {
+          record.preferences = preferences
+          record.confirmedPreferences = preferences
+          try base.pairingStore.update(record, for: base.serverID)
+        }
       })
     await h.coordinator.start()
     let harness = PairingOutcomeHarness(h: h)
@@ -227,6 +234,32 @@ struct PairingFlowOutcomeTests {
     #expect(h.requests(.deviceRemove).first?.status == 204)
     #expect(h.controller.pushServer == h.serverA)
     h.expectTokenNeverLogged()
+  }
+
+  @Test("Re-pairing the push server starts the new pairing at the default preferences")
+  func repairResetsPreferences() async throws {
+    let custom = NotificationPreferences(critical: true, warning: true, info: false)
+    let h = try await H.start(pushOnA: true, preferences: custom)
+    defer { Task { await h.stop() } }
+    #expect(h.controller.record?.preferences == custom)
+    let result = try #require(await h.runToResult(h.serverA))
+    #expect(result.end == .redeem(.redeemed, registration: .ok))
+    let record = try #require(try h.h.pairingStore.record(for: h.serverA))
+    #expect(record.preferences == .defaults)
+    #expect(record.confirmedPreferences == .defaults)
+  }
+
+  @Test("Moving push to another server starts the new pairing at the default preferences")
+  func moveResetsPreferences() async throws {
+    let custom = NotificationPreferences(critical: true, warning: false, info: false)
+    let h = try await H.start(withServerB: true, pushOnA: true, preferences: custom)
+    defer { Task { await h.stop() } }
+    let result = try #require(await h.runToResult(h.serverB))
+    #expect(result.end == .redeem(.redeemed, registration: .ok))
+    #expect(h.controller.pushServer == h.serverB)
+    let record = try #require(try h.h.pairingStore.record(for: h.serverB))
+    #expect(record.preferences == .defaults)
+    #expect(record.confirmedPreferences == .defaults)
   }
 
   @Test("A token for another server moves push there, with no warning when the old server answers")

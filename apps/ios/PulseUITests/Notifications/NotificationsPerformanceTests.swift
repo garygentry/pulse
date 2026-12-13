@@ -2,12 +2,12 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Timing budgets for notifications against the mock (P-1..P-5, P-2b). Each case runs once and every budget is an
+/// Timing budgets for notifications against the mock. Each case runs once and every budget is an
 /// `XCTAssertLessThan` on a `ContinuousClock` duration; there are no `measure {}` baselines. Waits use fixed, generous
 /// timeouts so a miss fails as a budget breach rather than a hang. A breach is investigated, never widened.
 ///
-/// Clock anchors. The running tap (P-1) is timed from the moment `tap()` returns (XCUITest's tap synthesis and
-/// Springboard idle wait are not the app's) until the destination element appears. The cold taps (P-2, P-2b) are
+/// Clock anchors. The running tap is timed from the moment `tap()` returns (XCUITest's tap synthesis and
+/// Springboard idle wait are not the app's) until the destination element appears. The cold taps are
 /// timed app-side, from the delegate's `didReceive` to the destination appearing: the Debug app measures that span
 /// with its own `ContinuousClock` and writes it to a file in the simulator's shared directory, because Springboard's
 /// launch of the terminated app is not the app's share. The test waits for that file without querying the app: an
@@ -17,7 +17,7 @@ import PulseMock
 /// Every case starts a push-capable mock and, except the enable case, launches seeded on with the stub APNs token and
 /// granted permission. Posted notifications use the real system authorization, so Springboard's prompt is answered.
 final class NotificationsPerformanceTests: XCTestCase {
-  /// Budgets, as specified: a tap on a running app, a cold tap (also with the readiness hold expired), the badge
+  /// Budgets: a tap on a running app, a cold tap (also with the readiness hold expired), the badge
   /// correction after an activation, and enabling push.
   private static let runningTapBudget: Duration = .seconds(1)
   private static let coldTapBudget: Duration = .seconds(2)
@@ -36,7 +36,7 @@ final class NotificationsPerformanceTests: XCTestCase {
     await MainActor.run { NotificationsUI.clearDelivered(XCUIApplication()) }
   }
 
-  // MARK: P-1
+  // MARK: Running tap
 
   /// From the tap on a running app's banner to the live alert detail: under 1 s.
   @MainActor
@@ -60,11 +60,11 @@ final class NotificationsPerformanceTests: XCTestCase {
     let elapsed = clock.now - start
     XCTAssertTrue(shown, "the running tap did not reach alert detail")
     assertLanded(on: destination, in: app, timeout: 5)
-    print("perf P-1 running tap (from tap() return): \(elapsed)")
-    XCTAssertLessThan(elapsed, Self.runningTapBudget, "REQ-PERF-01 running tap took \(elapsed)")
+    print("perf running tap (from tap() return): \(elapsed)")
+    XCTAssertLessThan(elapsed, Self.runningTapBudget, "running tap took \(elapsed)")
   }
 
-  // MARK: P-2
+  // MARK: Cold tap
 
   /// From the tap on a terminated app's Notification Center cell to the destination: the alert detail, or the
   /// payload-only "Server unreachable" sheet when the tap readiness hold expired first. Under 2 s.
@@ -84,13 +84,13 @@ final class NotificationsPerformanceTests: XCTestCase {
     let (kind, span) = try timing.span(expecting: [Self.alertDetailKind, Self.unreachableSheetKind])
     assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint,
                                   title: NotificationsUI.firingCriticalTitle), in: app, timeout: 20)
-    print("perf P-2 cold tap (app-side didReceive to \(kind)): \(span)")
-    XCTAssertLessThan(span, Self.coldTapBudget, "REQ-PERF-01 cold tap took \(span) app-side")
+    print("perf cold tap (app-side didReceive to \(kind)): \(span)")
+    XCTAssertLessThan(span, Self.coldTapBudget, "cold tap took \(span) app-side")
   }
 
-  // MARK: P-2b
+  // MARK: Cold tap, hold expired
 
-  /// As P-2, but notifications start-up is delayed 2 s before readiness, so the 1.5 s tap readiness hold expires
+  /// As the cold tap above, but notifications start-up is delayed 2 s before readiness, so the 1.5 s tap readiness hold expires
   /// and the tap lands on the payload-only "Server unreachable" sheet. Under 2 s from the tap.
   @MainActor
   func testTapColdHoldExpiredWithinTwoSeconds() async throws {
@@ -107,11 +107,11 @@ final class NotificationsPerformanceTests: XCTestCase {
     // The hold expires during the start-up delay, so the tap must land payload-only, never on alert detail.
     let (_, span) = try timing.span(expecting: [Self.unreachableSheetKind])
     assertLanded(on: .payloadOnly(label: .unreachable), in: app, timeout: 5)
-    print("perf P-2b cold tap, hold expired (app-side didReceive to payload-only): \(span)")
-    XCTAssertLessThan(span, Self.coldTapBudget, "REQ-PERF-01 hold-expired cold tap took \(span) app-side")
+    print("perf cold tap, hold expired (app-side didReceive to payload-only): \(span)")
+    XCTAssertLessThan(span, Self.coldTapBudget, "hold-expired cold tap took \(span) app-side")
   }
 
-  // MARK: P-3
+  // MARK: Activation to alerts read
 
   /// From `app.activate()` after a background period to the recorded alerts read: under 5 s. The icon badge then
   /// equals the number of firing alerts in the served body.
@@ -138,9 +138,9 @@ final class NotificationsPerformanceTests: XCTestCase {
     app.activate()
     let read = try await harness.waitForRequest(.alerts, timeout: 10)
     let elapsed = clock.now - start
-    print("perf P-3 activation to alerts read: \(elapsed)")
+    print("perf activation to alerts read: \(elapsed)")
     XCTAssertNotNil(read, "no alerts read after the activation")
-    XCTAssertLessThan(elapsed, Self.badgeBudget, "REQ-PERF-02 alerts read took \(elapsed)")
+    XCTAssertLessThan(elapsed, Self.badgeBudget, "alerts read took \(elapsed)")
 
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
     XCUIDevice.shared.press(.home)
@@ -154,7 +154,7 @@ final class NotificationsPerformanceTests: XCTestCase {
                    "the icon badge is \(String(describing: icon.value)), expected \(firing)")
   }
 
-  // MARK: P-4
+  // MARK: Enable
 
   /// From the tap on Confirm in the enable sheet to the redeemed result: under 10 s.
   @MainActor
@@ -175,12 +175,12 @@ final class NotificationsPerformanceTests: XCTestCase {
     confirm.tap()
     let shown = appears(redeemed, within: .seconds(20))
     let elapsed = clock.now - start
-    print("perf P-4 enable: \(elapsed)")
+    print("perf enable: \(elapsed)")
     XCTAssertTrue(shown, "no redeemed result")
-    XCTAssertLessThan(elapsed, Self.enableBudget, "REQ-PERF-03 enable took \(elapsed)")
+    XCTAssertLessThan(elapsed, Self.enableBudget, "enable took \(elapsed)")
   }
 
-  // MARK: P-5
+  // MARK: Background and activate cycles
 
   /// Three background/activate cycles send at most one PUT and at most one alerts read each. With the PUT held
   /// (`timeout` scenario), the tab bar still responds.
@@ -202,7 +202,7 @@ final class NotificationsPerformanceTests: XCTestCase {
       let records = try await harness.primary.recordedRequests()
       let puts = records.filter { $0.operation == .deviceRegister }.count
       let reads = records.filter { $0.operation == .alerts }.count
-      print("perf P-5 cycle \(cycle): \(puts) PUT, \(reads) alerts read")
+      print("perf cycle \(cycle): \(puts) PUT, \(reads) alerts read")
       XCTAssertLessThanOrEqual(puts, Self.requestsPerActivation, "cycle \(cycle): \(puts) PUTs")
       XCTAssertLessThanOrEqual(reads, Self.requestsPerActivation, "cycle \(cycle): \(reads) alerts reads")
     }

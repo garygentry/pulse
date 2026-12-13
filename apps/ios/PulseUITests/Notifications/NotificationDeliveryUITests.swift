@@ -2,7 +2,7 @@ import XCTest
 import PulseKit
 import PulseMock
 
-/// Delivery and presentation of notifications (D-1..D-6): collapse by request identifier, the payload's badge, the
+/// Delivery and presentation of notifications: collapse by request identifier, the payload's badge, the
 /// foreground banner, a burst of notifications, an unknown category and an undecodable payload.
 ///
 /// Every case starts a push-capable mock and launches seeded on with the stub APNs token and granted permission.
@@ -16,7 +16,7 @@ final class NotificationDeliveryUITests: XCTestCase {
     await MainActor.run { NotificationsUI.clearDelivered(XCUIApplication()) }
   }
 
-  // MARK: D-1
+  // MARK: Collapse by request identifier
 
   /// `firing-critical` then `resolved` for the same alert leave exactly one Notification Center cell: both carry the
   /// collapse id, which the injector uses as the request identifier, so the second replaces the first. Category and
@@ -45,7 +45,7 @@ final class NotificationDeliveryUITests: XCTestCase {
                    "firing then resolved did not collapse into one cell")
   }
 
-  // MARK: D-2
+  // MARK: Payload badge
 
   /// The icon badge follows the payload's `aps.badge` (3); a payload without a badge leaves it unchanged.
   @MainActor
@@ -72,7 +72,7 @@ final class NotificationDeliveryUITests: XCTestCase {
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
   }
 
-  // MARK: D-3
+  // MARK: Foreground banner
 
   /// A notification delivered while the app is in the foreground is shown as a banner.
   @MainActor
@@ -87,7 +87,7 @@ final class NotificationDeliveryUITests: XCTestCase {
     XCTAssertEqual(app.state, .runningForeground, "the banner took the app out of the foreground")
   }
 
-  // MARK: D-4
+  // MARK: Separate cells per notification
 
   /// Four notifications injected at launch each get their own Notification Center cell, found by the fixture's
   /// `aps.alert.title`.
@@ -117,7 +117,7 @@ final class NotificationDeliveryUITests: XCTestCase {
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
   }
 
-  // MARK: D-5
+  // MARK: Unknown category
 
   /// A payload whose category this app version does not know is still presented, and tapping it routes by its
   /// target (alert `0000000000000001`), not by its category.
@@ -137,7 +137,7 @@ final class NotificationDeliveryUITests: XCTestCase {
                  in: app, timeout: 15)
   }
 
-  // MARK: D-6
+  // MARK: Undecodable payload
 
   /// An undecodable payload (`pulse` removed, `aps.alert` kept) is still presented by iOS; tapping it opens the
   /// Overview root and never alert detail.
