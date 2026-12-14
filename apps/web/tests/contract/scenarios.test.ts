@@ -5,11 +5,29 @@
 // Generation is memoised per process; every case here shares the one `frozen: "report"` generation.
 
 import { describe, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 import { CONTRACT_LIMITS, ENUM_FALLBACKS } from "@pulse/web-data/contract";
 import { SSE_RETRY_MS } from "@pulse/web-data/wire";
 
 import { GENERATION } from "../../scripts/contract/scenarios/common.js";
+import {
+  MUTATION_PATHS,
+  mutationBody,
+  typicalAckBody,
+  typicalSilenceBody,
+} from "../../scripts/contract/scenarios/mutations-common.js";
+import {
+  createStubWriteRuntime,
+  FIXTURE_IDEMPOTENCY_KEY,
+  FIXTURE_REQUEST_ID,
+  FIXTURE_SILENCE_ID,
+  FIXTURE_TRUSTED_CIDR,
+  FIXTURE_TRUSTED_PEER,
+  type StubWriteRuntime,
+} from "../../scripts/contract/stub-context.js";
+import { currentSessionDevice } from "../../src/server/push/device-provider.js";
 import { HISTORY_STATUS } from "../../src/server/routes/history.js";
 import { fixtureIndex, generated, GENERATION_TIMEOUT } from "./generated.js";
 
@@ -285,4 +303,113 @@ describe("unknown-enum fixtures", () => {
     expect(view.identities).toEqual({ ...tick.identities, "future-value": tick.identities.alerts });
     expect(view.observation).toEqual(tick.observation);
   }, GENERATION_TIMEOUT);
+});
+
+describe("write stub runtime", () => {
+  const scratchDirs = (): string[] => readdirSync(tmpdir()).filter((name) => name.startsWith("pulse-contract-")).sort();
+
+  async function withStub<T>(options: Parameters<typeof createStubWriteRuntime>[0], fn: (stub: StubWriteRuntime) => Promise<T>): Promise<T> {
+    const stub = await createStubWriteRuntime(options);
+    try {
+      return await fn(stub);
+    } finally {
+      await stub.close();
+    }
+  }
+
+  test("a typical ack succeeds, an unknown credential is refused, and mutationBody pins the request id", async () => {
+    const before = scratchDirs();
+    const stub = await createStubWriteRuntime();
+    try {
+      const ok = (await mutationBody(
+        await stub.post(MUTATION_PATHS.ack, typicalAckBody()), 200, { outcome: "succeeded" }, "mutations-ack/typical",
+      )) as { outcome: string; requestId: string; result: { fingerprint: string; at: string } };
+      expect(ok.outcome).toBe("succeeded");
+      expect(ok.requestId).toBe(FIXTURE_REQUEST_ID);
+      expect(ok.result).toEqual({ fingerprint: typicalAckBody().fingerprint, at: "2026-01-01T00:00:00.000Z" });
+
+      const refused = (await mutationBody(
+        await stub.post(MUTATION_PATHS.ack, typicalAckBody(), { "x-pulse-device": "A".repeat(43) }),
+        401,
+        { reason: "device-unauthorized" },
+        "mutations-ack/error-device-unauthorized",
+      )) as { code: string; details: { reason: string; requestId: string } };
+      expect(refused.code).toBe("UNAUTHORIZED");
+      expect(refused.details).toEqual({ reason: "device-unauthorized", requestId: FIXTURE_REQUEST_ID });
+
+      // A mismatched expectation is a scenario error, not a silent fixture.
+      await expect(
+        mutationBody(await stub.post(MUTATION_PATHS.ack, typicalAckBody()), 401, { reason: "device-unauthorized" }, "x/y"),
+      ).rejects.toMatchObject({ code: "SCENARIO_INVALID" });
+    } finally {
+      await stub.close();
+      await stub.close(); // idempotent
+    }
+    expect(scratchDirs()).toEqual(before);
+  });
+
+  test("each knob drives its refusal or failure", async () => {
+    await withStub({ degraded: "acks" }, async (stub) => {
+      await mutationBody(await stub.post(MUTATION_PATHS.ack, typicalAckBody()), 503, { reason: "write-path-degraded" }, "k/acks");
+    });
+    await withStub({ degraded: "alertmanager" }, async (stub) => {
+      const body = typicalSilenceBody(new Date(Date.now() + 3_600_000).toISOString());
+      await mutationBody(await stub.post(MUTATION_PATHS.silence, body), 503, { reason: "write-path-degraded" }, "k/am");
+    });
+    await withStub({ auditFails: true }, async (stub) => {
+      await mutationBody(await stub.post(MUTATION_PATHS.ack, typicalAckBody()), 503, { reason: "audit-unavailable" }, "k/audit");
+    });
+    await withStub({ alertmanager: "status-500" }, async (stub) => {
+      const body = typicalSilenceBody(new Date(Date.now() + 3_600_000).toISOString());
+      await mutationBody(await stub.post(MUTATION_PATHS.silence, body), 502, { reason: "upstream-upstream-status" }, "k/500");
+    });
+    await withStub({ alertmanager: "silence-missing" }, async (stub) => {
+      await mutationBody(
+        await stub.post(MUTATION_PATHS.expireSilence, { silenceId: FIXTURE_SILENCE_ID }),
+        404,
+        { reason: "silence-gone" },
+        "k/missing",
+      );
+    });
+    await withStub({ authMode: "none" }, async (stub) => {
+      expect((await stub.post(MUTATION_PATHS.ack, typicalAckBody())).status).toBe(405);
+    });
+  });
+
+  test("alertmanager timeout on silence create answers 504", async () => {
+    await withStub({ alertmanager: "timeout" }, async (stub) => {
+      const body = typicalSilenceBody(new Date(Date.now() + 3_600_000).toISOString());
+      await mutationBody(await stub.post(MUTATION_PATHS.silence, body), 504, { reason: "upstream-timeout" }, "k/timeout");
+    });
+  }, 20_000);
+
+  test("a typical silence create answers 201", async () => {
+    await withStub({}, async (stub) => {
+      const body = typicalSilenceBody(new Date(Date.now() + 3_600_000).toISOString());
+      const out = (await mutationBody(await stub.post(MUTATION_PATHS.silence, body), 201, { outcome: "succeeded" }, "s/t")) as {
+        result: { silenceId: string };
+      };
+      expect(out.result.silenceId).toBe(FIXTURE_SILENCE_ID);
+    });
+  });
+
+  test("session reports the paired device, then the provider is reset", async () => {
+    await withStub({}, async (stub) => {
+      const res = await stub.session({ "x-pulse-device": stub.credential });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { identity: unknown; device: unknown };
+      expect(body.identity).not.toBeNull();
+      expect(body.device).toEqual({ recognised: true, id: stub.deviceId, writes: { ack: true, silence: true }, denial: null });
+      // No provider afterwards: the default reports push-inactive.
+      const after = currentSessionDevice(new Headers({ "x-pulse-device": stub.credential }), null, "proxy-header");
+      expect(after?.denial).toBe("push-inactive");
+    });
+  });
+
+  test("the stub values are public-safe", () => {
+    // RFC 5737 documentation range, and a key of exactly 32 characters.
+    expect(FIXTURE_TRUSTED_PEER.startsWith("192.0.2.")).toBe(true);
+    expect(FIXTURE_TRUSTED_CIDR).toBe("192.0.2.0/24");
+    expect(FIXTURE_IDEMPOTENCY_KEY).toBe("A".repeat(32));
+  });
 });

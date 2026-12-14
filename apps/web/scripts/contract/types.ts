@@ -24,11 +24,22 @@ export type FixtureGroup =
   // push (contract 1.1)
   | "push-pairing"
   | "push-device"
-  | "push-payload";
+  | "push-payload"
+  // phone writes and Live Activity (contract 1.2)
+  | "mutations-ack"
+  | "mutations-ack-remove"
+  | "mutations-silence"
+  | "mutations-silence-expire"
+  | "push-follow"
+  | "push-unfollow"
+  | "push-live-activity"
+  | "scope";
 
 /**
  * What a fixture file holds. `request` is a client-originated request body (it may be `expect: "reject"` with a
  * `rejection` naming the error code the server answers). `payload` is a push notification body (always accept).
+ * `parity` is a cross-implementation parity case for a rule both the server and the client implement:
+ * `{input, expected}`, with a null status (contract 1.2).
  */
 export type FixtureKind =
   | "response"
@@ -38,7 +49,8 @@ export type FixtureKind =
   | "handshake"
   | "connect-link"
   | "request"
-  | "payload";
+  | "payload"
+  | "parity";
 
 /** Which bundled web validator must accept a fixture, or null when none applies. */
 export type WebValidatorId = "overview" | "tick" | null;
@@ -67,7 +79,8 @@ export interface FixtureIndexEntry {
   readonly expectedOutcome?: CompatibilityOutcome;
   /**
    * Rejecting fixtures only. For `connect-link`: the `ConnectLinkRejection`. For `request`: the `ApiErrorCode` the
-   * server answers (always `INVALID_REQUEST` in 1.1).
+   * server answers: `INVALID_REQUEST` for every request fixture (a rejected mutation body is answered
+   * `400 INVALID_REQUEST` with `details.reason: "invalid-body"`).
    */
   readonly rejection?: ConnectLinkRejection | ApiErrorCode;
 }

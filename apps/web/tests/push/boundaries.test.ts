@@ -194,6 +194,12 @@ const EXTERNAL_ALLOWLIST: readonly AllowedEdge[] = [
   { from: `${SERVER_REL}routes/session.ts`, to: `${PUSH_REL}device-provider.ts`, names: ["currentSessionDevice"] },
   { from: SCRIPTS, to: `${PUSH_REL}handlers/` },
   { from: SCRIPTS, to: `${PUSH_REL}bootstrap.ts` },
+  // The write stub runtime answers /api/session for its paired device the way the entry point wires it.
+  {
+    from: SCRIPTS,
+    to: `${PUSH_REL}device-provider.ts`,
+    names: ["setSessionDeviceProvider", "resetSessionDeviceProvider"],
+  },
   { from: SCRIPTS, to: `${PUSH_REL}payload.ts` },
   { from: SCRIPTS, to: `${PUSH_REL}ids.ts`, typesOnly: true },
   { from: SCRIPTS, to: `${PUSH_REL}dispatch/queue.ts`, typesOnly: true },

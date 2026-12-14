@@ -2,30 +2,37 @@
 // helpers that turn a handler's `Response` into a fixture body.
 
 import { generateKeyPairSync } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { __resetCapabilityProvidersForTest, PAIR_LINK_PARAM } from "@pulse/web-data/contract";
 import { canonicalJson } from "@pulse/web-data/cycle";
-import type { AuthMode, Identity } from "@pulse/web-data/identity";
+import type { CycleState } from "@pulse/web-data/cycle";
+import { type AuthMode, type Identity, resolveIdentity } from "@pulse/web-data/identity";
+import type { FetchLike } from "@pulse/web-data/sources";
 import type { ApiErrorCode, BundleErrorKind, PairingRedeemResponse } from "@pulse/web-data/wire";
 
-import type { ServerConfig } from "../../src/server/config.js";
+import { loadProposalSecret, loadServerConfig, type ServerConfig } from "../../src/server/config.js";
+import { buildWriteRuntime, type WriteRuntime } from "../../src/server/mutations/bootstrap.js";
 import { resetWritePathProvider } from "../../src/server/mutations/session-provider.js";
-import { __resetMetricsForTest } from "../../src/server/routes/metrics.js";
+import { resetProposalStoreProvider } from "../../src/server/mutations/stores/proposal-store.js";
+import { __resetMetricsForTest, setWritePathStatusProvider } from "../../src/server/routes/metrics.js";
+import { sessionRoute } from "../../src/server/routes/session.js";
 import { buildPushRuntime, type PushBootstrapDeps, type PushRuntime } from "../../src/server/push/bootstrap.js";
 import { PUSH_LIMITS, PUSH_PATHS } from "../../src/server/push/constants.js";
 import type { Timers } from "../../src/server/push/dispatch/queue.js";
 import type { Clock, RandomSource } from "../../src/server/push/ids.js";
+import { resetSessionDeviceProvider, setSessionDeviceProvider } from "../../src/server/push/device-provider.js";
 import { loadPushSecret } from "../../src/server/push/secrets.js";
+import type { ServerRuntime } from "../../src/server/refresh.js";
 import { overviewErrorBody } from "../../src/server/routes/overview.js";
 import { errorFor } from "../../src/server/routes/respond.js";
 import { EstateBundleError } from "../../src/shared/errors.js";
 import type { RouteParams, RouteRequest, ServerContext } from "../../src/shared/registry.js";
 import { ContractToolError } from "./errors.js";
 import { FIXED_EPOCH_MS, PLACEHOLDER } from "./scenarios/common.js";
-import { DISPLAY_NAME_PLACEHOLDER } from "./scenarios/push-common.js";
+import { DISPLAY_NAME_PLACEHOLDER, FINGERPRINT } from "./scenarios/push-common.js";
 
 /** Fields a contract handler reads. Everything else is an inert placeholder that throws when touched. */
 export interface StubContextOptions {
@@ -372,3 +379,247 @@ export async function createStubPushRuntime(options: StubPushOptions = {}): Prom
   return Object.freeze({ runtime, send, issueToken, pair, close });
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------
+// Write stub runtime (phone mutations)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The stub trusted proxy's address (RFC 5737 documentation range). Every stub write request comes from it. */
+export const FIXTURE_TRUSTED_PEER = "192.0.2.10";
+/** The stub's trusted proxy CIDR; it contains {@link FIXTURE_TRUSTED_PEER}. */
+export const FIXTURE_TRUSTED_CIDR = "192.0.2.0/24";
+/** The identity header the stub's trusted proxy sets. */
+export const FIXTURE_IDENTITY_HEADER = "Remote-User";
+/** The Idempotency-Key every stub write request carries by default (32 characters). */
+export const FIXTURE_IDEMPOTENCY_KEY = "A".repeat(32);
+/** The request id fixture bodies carry in place of the server's random one, a valid version-4 UUID. */
+export const FIXTURE_REQUEST_ID = "00000000-0000-4000-8000-000000000002";
+
+/** The identity header value of the stub person (a public-safe placeholder). */
+const FIXTURE_IDENTITY_VALUE = "user-0001";
+/** The stub Alertmanager base URL; only the scripted fake fetch answers it. */
+const STUB_ALERTMANAGER_URL = "https://alertmanager.example.com";
+/** The silence id the scripted Alertmanager returns on create. */
+export const FIXTURE_SILENCE_ID = "00000000-0000-4000-8000-000000000003";
+
+/** Knobs for one write stub runtime. Every member is optional. */
+export interface StubWriteOptions {
+  /**
+   * Default "proxy-header". "none" builds no write runtime: every write answers the router's JSON 405, as the
+   * server does in that mode.
+   */
+  readonly authMode?: "proxy-header" | "none";
+  /**
+   * Default null. "acks" marks the ack store failed, so acknowledge and remove-ack refuse 503
+   * `write-path-degraded`. "alertmanager" leaves the Alertmanager write client unconfigured, so silence writes
+   * refuse the same way.
+   */
+  readonly degraded?: "acks" | "alertmanager" | null;
+  /** Default false. True makes every attempted-record append fail: 503 `audit-unavailable`. */
+  readonly auditFails?: boolean;
+  /**
+   * How the scripted Alertmanager answers. Default "ok" (create returns a silence id, expire succeeds).
+   * "timeout" never answers, so the write client's own deadline fires (504; this takes the client's full timeout).
+   * "status-500" answers 500 (502). "silence-missing" answers 404, so an expire fails 404 `silence-gone`.
+   */
+  readonly alertmanager?: "ok" | "timeout" | "status-500" | "silence-missing";
+}
+
+/** A real write runtime over a paired stub device, driven the way a phone drives it. */
+export interface StubWriteRuntime {
+  /** The paired device's credential (the X-Pulse-Device value). */
+  readonly credential: string;
+  /** The paired device's id. */
+  readonly deviceId: string;
+  /**
+   * POST `body` to `path` through the real mutation dispatcher, from {@link FIXTURE_TRUSTED_PEER}. The default
+   * headers are `x-pulse-device: <credential>`, `idempotency-key: FIXTURE_IDEMPOTENCY_KEY`,
+   * `content-type: application/json` and `remote-user: user-0001`. `headers` overrides them by lower-case name; a
+   * null value removes the header. A string body is sent as is.
+   *
+   * @throws {ContractToolError} SCENARIO_INVALID when the dispatcher does not handle the path
+   */
+  post(path: string, body: unknown, headers?: Readonly<Record<string, string | null>>): Promise<Response>;
+  /**
+   * GET /api/session through the real route, from the same trusted peer with `remote-user: user-0001`, while the
+   * session device provider reads this runtime's paired devices. The provider is reset afterwards.
+   */
+  session(headers?: HeadersInit): Promise<Response>;
+  /** Close the write and push runtimes, reset the process globals, remove every scratch directory. Idempotent. */
+  close(): Promise<void>;
+}
+
+/** The scripted Alertmanager fetch for one {@link StubWriteOptions.alertmanager} mode. */
+function stubAlertmanagerFetch(mode: NonNullable<StubWriteOptions["alertmanager"]>): FetchLike {
+  return async (_input, init) => {
+    switch (mode) {
+      case "ok":
+        return init?.method === "POST"
+          ? Response.json({ silenceID: FIXTURE_SILENCE_ID }, { status: 200 })
+          : new Response(null, { status: 200 });
+      case "status-500":
+        return new Response(null, { status: 500 });
+      case "silence-missing":
+        return new Response(null, { status: 404 });
+      case "timeout":
+        // Settles only when the client's own deadline aborts the request.
+        return await new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          if (signal == null) return;
+          const abort = (): void => reject(new DOMException("aborted", "AbortError"));
+          if (signal.aborted) abort();
+          else signal.addEventListener("abort", abort, { once: true });
+        });
+    }
+  };
+}
+
+/** The latest cycle the stub runtime publishes: one firing alert, FINGERPRINT(1), and no silences. */
+function stubWriteCycle(): CycleState {
+  const alert = {
+    fingerprint: FINGERPRINT(1),
+    state: "firing",
+    labels: {
+      alertname: "ExampleHostDown",
+      host: PLACEHOLDER.hostName(1),
+      service: "example-service",
+      severity: "critical",
+    },
+  };
+  // Only the members the write handlers read: the alert list, the silence list and Alertmanager's state.
+  return {
+    alerts: { value: { alerts: [alert], silences: [], alertmanager: { state: "current" } } },
+  } as unknown as CycleState;
+}
+
+/**
+ * A real write runtime (the server's own composition) over a scratch data dir, a scripted Alertmanager at
+ * `https://alertmanager.example.com` and a configured stub push runtime with one paired device, all public-safe.
+ * The attached stub server runtime publishes one firing alert, FINGERPRINT(1). Always `close()` it.
+ *
+ * @throws {ContractToolError} SCENARIO_INVALID when a knob cannot be applied
+ */
+export async function createStubWriteRuntime(options: StubWriteOptions = {}): Promise<StubWriteRuntime> {
+  const authMode = options.authMode ?? "proxy-header";
+  const push = await createStubPushRuntime();
+  let dataDir: string | null = null;
+  let write: WriteRuntime | null = null;
+  let closing: Promise<void> | null = null;
+  const close = (): Promise<void> => {
+    closing ??= (async () => {
+      try {
+        if (write !== null) await write.close();
+      } finally {
+        try {
+          await push.close();
+        } finally {
+          resetWritePathProvider();
+          setWritePathStatusProvider(null);
+          resetProposalStoreProvider();
+          resetSessionDeviceProvider();
+          __resetMetricsForTest();
+          if (dataDir !== null) rmSync(dataDir, { recursive: true, force: true });
+        }
+      }
+    })();
+    return closing;
+  };
+
+  try {
+    const paired = await push.pair();
+    dataDir = mkdtempSync(join(tmpdir(), "pulse-contract-write-"));
+    const env: Record<string, string> = {
+      PULSE_VM_URL: "https://vm.example.com",
+      PULSE_ALERTMANAGER_URL: STUB_ALERTMANAGER_URL,
+      PULSE_GATUS_URL: "https://gatus.example.com",
+      PULSE_VMALERT_URL: "https://vmalert.example.com",
+      PULSE_WEB_AUTH_MODE: authMode,
+      ...(authMode === "proxy-header"
+        ? { PULSE_WEB_AUTH_HEADER: FIXTURE_IDENTITY_HEADER, PULSE_WEB_TRUSTED_PROXIES: FIXTURE_TRUSTED_CIDR }
+        : {}),
+      PULSE_WEB_DATA_DIR: dataDir,
+    };
+    const loaded = loadServerConfig(env);
+    // A URL the write client refuses leaves the Alertmanager slot not-configured, as a bad URL does in production.
+    const config: ServerConfig =
+      options.degraded === "alertmanager" ? { ...loaded, alertmanagerUrl: "not-a-url" } : loaded;
+
+    if (authMode === "proxy-header") {
+      const built = await buildWriteRuntime(config, {
+        secret: loadProposalSecret(env),
+        fetchImpl: stubAlertmanagerFetch(options.alertmanager ?? "ok"),
+        deviceIndex: () => push.runtime.deviceIndex(),
+        onApplied: () => {},
+      });
+      write = built;
+      const cycle = stubWriteCycle();
+      const contextFor = (identity: Identity | null): ServerContext =>
+        Object.freeze({
+          estate: null, cycle, history: null, events: null, sources: null, config, identity, snapshot: null,
+        }) as unknown as ServerContext;
+      built.attachRuntime({ identityConfig: config.identity, getContext: contextFor } as unknown as ServerRuntime);
+
+      if (options.degraded === "acks") built.writePath.markFailed("acks", "write-failed");
+      if (options.degraded === "alertmanager" && built.writePath.snapshot().alertmanager.ok) {
+        throw new ContractToolError("SCENARIO_INVALID", "write-stub", "the Alertmanager slot did not degrade");
+      }
+      const auditPath = config.writePath.auditPath;
+      if (options.auditFails === true) {
+        if (auditPath === null) throw new ContractToolError("SCENARIO_INVALID", "write-stub", "no audit path");
+        // A directory where the audit file belongs: the first attempted-record append fails, whoever runs it.
+        rmSync(auditPath, { force: true });
+        mkdirSync(auditPath);
+      }
+    }
+
+    const requestFrom = (path: string, init: RequestInit): Request => new Request(PLACEHOLDER.baseUrl + path, init);
+
+    const post = async (
+      path: string,
+      body: unknown,
+      headers: Readonly<Record<string, string | null>> = {},
+    ): Promise<Response> => {
+      const merged = new Headers({
+        "x-pulse-device": paired.credential,
+        "idempotency-key": FIXTURE_IDEMPOTENCY_KEY,
+        "content-type": "application/json",
+        [FIXTURE_IDENTITY_HEADER.toLowerCase()]: FIXTURE_IDENTITY_VALUE,
+      });
+      for (const [name, value] of Object.entries(headers)) {
+        if (value === null) merged.delete(name);
+        else merged.set(name, value);
+      }
+      const request = requestFrom(path, {
+        method: "POST",
+        headers: merged,
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+      if (write === null) return errorFor("METHOD_NOT_ALLOWED", 405);
+      const res = await write.dispatcher({ request, pathname: path, peerIp: FIXTURE_TRUSTED_PEER });
+      if (res === null) throw new ContractToolError("SCENARIO_INVALID", `POST ${path}`, "the mutation dispatcher did not handle the request");
+      return res;
+    };
+
+    const session = async (headers?: HeadersInit): Promise<Response> => {
+      const merged = new Headers({ [FIXTURE_IDENTITY_HEADER.toLowerCase()]: FIXTURE_IDENTITY_VALUE });
+      for (const [name, value] of new Headers(headers)) merged.set(name, value);
+      const rr = stubRouteRequest("/api/session");
+      const request = requestFrom("/api/session", { method: "GET", headers: merged });
+      const identity = resolveIdentity(request, FIXTURE_TRUSTED_PEER, config.identity);
+      const ctx = Object.freeze({
+        estate: null, cycle: null, history: null, events: null, sources: null, config, identity, snapshot: null,
+      }) as unknown as ServerContext;
+      setSessionDeviceProvider({ deviceIndex: () => push.runtime.deviceIndex() });
+      try {
+        return await sessionRoute.handler({ ...rr, request, peerIp: FIXTURE_TRUSTED_PEER }, ctx);
+      } finally {
+        resetSessionDeviceProvider();
+      }
+    };
+
+    return Object.freeze({ credential: paired.credential, deviceId: paired.deviceId, post, session, close });
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
