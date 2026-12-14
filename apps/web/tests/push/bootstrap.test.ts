@@ -39,6 +39,9 @@ import { writeTestKeyFile } from "./helpers/keys.js";
 /** Ordered record of the close-relevant calls. */
 const events: string[] = [];
 
+/** Capability providers currently registered through the mocked registry, by name (absent ≠ false). */
+const registeredProviders = new Map<string, () => boolean>();
+
 /** The mocks observe only while this suite runs; otherwise each is a plain passthrough to the real factory. */
 let active = false;
 
@@ -49,6 +52,7 @@ const real = {
   createIntake: intakeModule.createIntake,
   createSweep: sweepModule.createSweep,
   createApnsClient: apnsModule.createApnsClient,
+  registerCapabilityProvider: contractModule.registerCapabilityProvider,
   unregisterCapabilityProvider: contractModule.unregisterCapabilityProvider,
   setPushMetricsProvider: routesMetricsModule.setPushMetricsProvider,
   writeFileAtomic: storeAtomic.writeFileAtomic,
@@ -198,8 +202,15 @@ mock.module("../../src/server/push/apns/client.js", () => ({
 
 mock.module("@pulse/web-data/contract", () => ({
   ...contractModule,
+  registerCapabilityProvider: (name: string, provider: () => boolean) => {
+    real.registerCapabilityProvider(name, provider);
+    if (active) registeredProviders.set(name, provider);
+  },
   unregisterCapabilityProvider: (name: string) => {
-    if (active) events.push("capability unregister");
+    if (active) {
+      events.push("capability unregister");
+      registeredProviders.delete(name);
+    }
     real.unregisterCapabilityProvider(name);
   },
 }));
@@ -227,6 +238,9 @@ const engines = {
   PULSE_GATUS_URL: "http://localhost:8080",
   PULSE_VMALERT_URL: "http://localhost:8880",
 };
+
+/** Capabilities a configured runtime advertises outside proxy-header mode (sorted). */
+const LIVE_AND_PUSH = ["live-activity", "push"];
 
 const WEBHOOK_SECRET = "w".repeat(20) + "webhook-secret-value";
 const OPERATOR_SECRET = "o".repeat(20) + "operator-secret-value";
@@ -384,6 +398,7 @@ async function build(config: ServerConfig, deps: Parameters<typeof buildPushRunt
 beforeEach(() => {
   lines = [];
   events.length = 0;
+  registeredProviders.clear();
   droppedMemory.length = 0;
   storeHook.throwNext = false;
   storeHook.failWrites = false;
@@ -580,12 +595,12 @@ describe("bootstrap: configured", () => {
 
     const rt = await build(configFor(pushEnv(dataDir)), { fs, timers });
     expect(rt.state).toBe("configured");
-    expect(currentServerCapabilities()).toEqual(["push"]);
+    expect(currentServerCapabilities()).toEqual(LIVE_AND_PUSH);
     expect(eventsNamed("push_started")).toEqual([
       expect.objectContaining({ ok: true, state: "configured", webhook: "on", admin: "on", devices: 0 }),
     ]);
     expect(atStart).toHaveLength(1);
-    expect(atStart[0]?.caps).toEqual(["push"]);
+    expect(atStart[0]?.caps).toEqual(LIVE_AND_PUSH);
     expect(atStart[0]?.metrics).toContain('pulse_web_push_state{state="configured"} 1');
     expect(timers.counts.interval).toBe(1);
     expect(eventsNamed("config_warning").filter((w) => w.envVar !== undefined)).toEqual([]);
@@ -615,7 +630,7 @@ describe("bootstrap: configured", () => {
       expect.stringContaining("remote operator commands (pulse push) are off"),
     ]);
     expect(eventsNamed("push_started")[0]).toMatchObject({ webhook: "off", admin: "off" });
-    expect(currentServerCapabilities()).toEqual(["push"]);
+    expect(currentServerCapabilities()).toEqual(LIVE_AND_PUSH);
 
     // The webhook surface is off: 503 PUSH_UNAVAILABLE, and push stays advertised.
     const res = await dispatch(rt, "POST", "/api/push/alertmanager", {
@@ -624,7 +639,7 @@ describe("bootstrap: configured", () => {
     });
     expect(res?.status).toBe(503);
     expect(((await res?.json()) as { code: string }).code).toBe("PUSH_UNAVAILABLE");
-    expect(currentServerCapabilities()).toEqual(["push"]);
+    expect(currentServerCapabilities()).toEqual(LIVE_AND_PUSH);
   });
 
   test("a registry write failure removes the capability until the next good write", async () => {
@@ -632,7 +647,7 @@ describe("bootstrap: configured", () => {
     await build(configFor(pushEnv(dataDir)), { timers: countingTimers() });
     const store = storeHook.last;
     if (store === null) throw new Error("no store");
-    expect(currentServerCapabilities()).toEqual(["push"]);
+    expect(currentServerCapabilities()).toEqual(LIVE_AND_PUSH);
 
     storeHook.failWrites = true;
     const failed = await store.mutate((d) => ({ kind: "commit", devices: [...d, device("dev_AAAAAAAAAAA", 1)], result: null }));
@@ -642,7 +657,7 @@ describe("bootstrap: configured", () => {
     storeHook.failWrites = false;
     const good = await store.mutate((d) => ({ kind: "commit", devices: [...d, device("dev_AAAAAAAAAAA", 1)], result: null }));
     expect(good.ok).toBe(true);
-    expect(currentServerCapabilities()).toEqual(["push"]);
+    expect(currentServerCapabilities()).toEqual(LIVE_AND_PUSH);
     expect(metricsText()).toContain("pulse_web_push_devices 1");
     // Only the store's own lines: one failure, one degraded, one recovered.
     expect(eventsNamed("push_registry_write_failed")).toHaveLength(1);
@@ -696,6 +711,8 @@ describe("bootstrap: close()", () => {
     "apns close",
     "flushSoft",
     "capability unregister",
+    "capability unregister",
+    "capability unregister",
     "metrics null",
   ];
 
@@ -744,7 +761,114 @@ describe("bootstrap: close()", () => {
     const rt = await build(configFor({ [PUSH_ENV.keyId]: KEY_ID }));
     events.length = 0;
     await rt.close();
-    expect(events).toEqual(["capability unregister", "metrics null"]);
+    expect(events).toEqual(["capability unregister", "capability unregister", "capability unregister", "metrics null"]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Phone-write and Live Activity capabilities, deviceIndex, follow members
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Proxy-header identity env (the only mode that can advertise phone writes). */
+const PROXY_HEADER_ENV = {
+  PULSE_WEB_AUTH_MODE: "proxy-header",
+  PULSE_WEB_AUTH_HEADER: "X-Forwarded-User",
+  PULSE_WEB_TRUSTED_PROXIES: "10.0.0.1/32",
+};
+
+/** Each provider's current answer, by capability name; an unregistered name is absent. */
+function providerAnswers(): Record<string, boolean> {
+  return Object.fromEntries([...registeredProviders].map(([name, provider]) => [name, provider()]));
+}
+
+/** Call every follow-facing member with throwaway input; none may throw. */
+function exerciseFollowMembers(rt: PushRuntime): void {
+  rt.followNudge({} as never);
+  rt.attachAckLookup(() => undefined);
+  rt.attachAckLookup(null);
+  rt.onCycle({} as never);
+}
+
+describe("bootstrap: writes and live-activity capabilities", () => {
+  test("disabled: registers nothing; deviceIndex is null; the follow members are inert", async () => {
+    const rt = await build(configFor({}));
+    expect(registeredProviders.size).toBe(0);
+    expect(currentServerCapabilities()).toEqual([]);
+    expect(rt.deviceIndex()).toBeNull();
+    expect(() => exerciseFollowMembers(rt)).not.toThrow();
+    const stub = createDisabledPushRuntime();
+    expect(stub.deviceIndex()).toBeNull();
+    expect(() => exerciseFollowMembers(stub)).not.toThrow();
+  });
+
+  test("misconfigured: all three are registered and false, and close unregisters them", async () => {
+    const rt = await build(configFor({ [PUSH_ENV.keyId]: KEY_ID, ...PROXY_HEADER_ENV }));
+    expect(rt.state).toBe("misconfigured");
+    expect(providerAnswers()).toEqual({ push: false, writes: false, "live-activity": false });
+    expect(currentServerCapabilities()).toEqual([]);
+    expect(rt.deviceIndex()).toBeNull();
+    expect(() => exerciseFollowMembers(rt)).not.toThrow();
+    await rt.close();
+    expect(registeredProviders.size).toBe(0);
+  });
+
+  test("configured in auth mode none: live-activity tracks push, writes stays false", async () => {
+    await build(configFor(pushEnv(freshDataDir())), { timers: countingTimers() });
+    expect(providerAnswers()).toEqual({ push: true, writes: false, "live-activity": true });
+    expect(currentServerCapabilities()).toEqual(LIVE_AND_PUSH);
+  });
+
+  test("configured in proxy-header mode: writes and live-activity track push availability", async () => {
+    const rt = await build(configFor({ ...pushEnv(freshDataDir()), ...PROXY_HEADER_ENV }), { timers: countingTimers() });
+    expect(rt.state).toBe("configured");
+    expect(currentServerCapabilities()).toEqual(["live-activity", "push", "writes"]);
+    const store = storeHook.last;
+    if (store === null) throw new Error("no store");
+    expect(rt.deviceIndex()).toBe(store);
+
+    // An unhealthy registry (sticky write failure) withdraws all three and the device index.
+    storeHook.failWrites = true;
+    const failed = await store.mutate((d) => ({ kind: "commit", devices: [...d, device("dev_CCCCCCCCCCC", 3)], result: null }));
+    expect(failed.ok).toBe(false);
+    expect(store.writeFailedSticky).toBe(true);
+    expect(currentServerCapabilities()).toEqual([]);
+    expect(rt.deviceIndex()).toBeNull();
+
+    // A good write restores them.
+    storeHook.failWrites = false;
+    const good = await store.mutate((d) => ({ kind: "commit", devices: [...d, device("dev_CCCCCCCCCCC", 3)], result: null }));
+    expect(good.ok).toBe(true);
+    expect(currentServerCapabilities()).toEqual(["live-activity", "push", "writes"]);
+    expect(rt.deviceIndex()).toBe(store);
+    expect(() => exerciseFollowMembers(rt)).not.toThrow();
+  });
+
+  test("close unregisters all three; a provider captured before close reads false after it", async () => {
+    const rt = await build(configFor({ ...pushEnv(freshDataDir()), ...PROXY_HEADER_ENV }), { timers: countingTimers() });
+    const writes = registeredProviders.get("writes");
+    const live = registeredProviders.get("live-activity");
+    if (writes === undefined || live === undefined) throw new Error("providers not registered");
+    expect([writes(), live()]).toEqual([true, true]);
+
+    await rt.close();
+    expect(registeredProviders.size).toBe(0);
+    expect(currentServerCapabilities()).toEqual([]);
+    expect([writes(), live()]).toEqual([false, false]);
+    expect(rt.deviceIndex()).toBeNull();
+    expect(() => exerciseFollowMembers(rt)).not.toThrow();
+  });
+
+  test("bootstrap failure: the catch unregisters all three, then the misconfigured fallback's close does too", async () => {
+    storeHook.throwNext = true;
+    const rt = await build(configFor({ ...pushEnv(freshDataDir()), ...PROXY_HEADER_ENV }), { timers: countingTimers() });
+    expect(rt.state).toBe("misconfigured");
+    expect(events.filter((e) => e === "capability unregister")).toHaveLength(3);
+    expect(providerAnswers()).toEqual({ push: false, writes: false, "live-activity": false });
+    expect(rt.deviceIndex()).toBeNull();
+
+    await rt.close();
+    expect(registeredProviders.size).toBe(0);
+    expect(currentServerCapabilities()).toEqual([]);
   });
 });
 

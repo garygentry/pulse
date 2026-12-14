@@ -3,19 +3,29 @@
 
 import { join } from "node:path";
 
-import { PUSH_CAPABILITY, registerCapabilityProvider, unregisterCapabilityProvider } from "@pulse/web-data/contract";
+import {
+  LIVE_ACTIVITY_CAPABILITY,
+  PUSH_CAPABILITY,
+  WRITES_CAPABILITY,
+  registerCapabilityProvider,
+  unregisterCapabilityProvider,
+} from "@pulse/web-data/contract";
+import type { CycleState } from "@pulse/web-data/cycle";
 import type { IdentityConfig } from "@pulse/web-data/identity";
 import type { PushState } from "@pulse/web-data/wire";
 
 import type { ExternalUrlState, ServerConfig } from "../config.js";
 import { log } from "../log.js";
+import type { AppliedMutation } from "../mutations/client-auth.js";
 import type { ServerRuntime } from "../refresh.js";
 import { APNS_ORIGINS, createApnsClient, type ApnsClient, type ApnsDeps } from "./apns/client.js";
 import { createProviderTokenSigner } from "./apns/jwt.js";
+import type { DeviceCredentialIndex } from "./auth.js";
 import { currentBadge } from "./badge.js";
 import type { PushConfigReason, PushConfigReasonKind, PushSurface } from "./config.js";
 import { PUSH_ENV, PUSH_LIMITS, PUSH_PATHS } from "./constants.js";
 import { NODE_PUSH_FS, probePushDataDir, type PushFs } from "./data-dir.js";
+import type { AckLookup } from "./follows/types.js";
 import { createDeliveryMonitor, createDeviceQueues, type DeviceQueues, type Timers } from "./dispatch/queue.js";
 import { SYSTEM_CLOCK, SYSTEM_RANDOM, SYSTEM_TIMERS, type Clock, type RandomSource } from "./ids.js";
 import { createIntake } from "./intake.js";
@@ -46,9 +56,33 @@ export interface PushRuntime {
   readonly dispatcher: PushDispatcher;
   /** Supplies the badge source; called once after createServerRuntime. */
   attachRuntime(runtime: ServerRuntime): void;
-  /** Stop sweeps, abandon queues, close http2 sessions, flush soft fields, unregister the capability. */
+  /** Stop sweeps, abandon queues, close http2 sessions, flush soft fields, unregister the capabilities. */
   close(): Promise<void>;
+  /** The device credential index while push is active (registry loaded, last write ok, not closed), else null. */
+  deviceIndex(): DeviceCredentialIndex | null;
+  /** Told about every applied mutation so followed alerts can be re-diffed. Fire-and-forget; never throws. */
+  followNudge(event: AppliedMutation): void;
+  /** Attaches the write runtime's acknowledgement lookup (proxy-header mode only); null detaches. Never throws. */
+  attachAckLookup(lookup: AckLookup | null): void;
+  /** Told about every published cycle. Fire-and-forget; never throws. */
+  onCycle(cycle: CycleState): void;
 }
+
+/** Every capability a push runtime owns; all are unregistered together on close and on a failed bootstrap. */
+const PUSH_RUNTIME_CAPABILITIES = [PUSH_CAPABILITY, WRITES_CAPABILITY, LIVE_ACTIVITY_CAPABILITY] as const;
+
+/** Unregister every push-owned capability provider, each in its own step so one failure never skips the rest. */
+async function unregisterPushCapabilities(): Promise<void> {
+  for (const name of PUSH_RUNTIME_CAPABILITIES) await step(() => unregisterCapabilityProvider(name));
+}
+
+/** The follow-facing members of a runtime without a device registry (disabled, misconfigured): inert. */
+const INERT_FOLLOW_MEMBERS = Object.freeze({
+  deviceIndex: (): DeviceCredentialIndex | null => null,
+  followNudge: (_event: AppliedMutation): void => {},
+  attachAckLookup: (_lookup: AckLookup | null): void => {},
+  onCycle: (_cycle: CycleState): void => {},
+});
 
 /** Bootstrap dependencies; every field defaults to production. */
 export interface PushBootstrapDeps {
@@ -133,6 +167,7 @@ export function createDisabledPushRuntime(): PushRuntime {
     dispatcher: async (): Promise<Response | null> => null, // router falls through: 405 non-GET, 404 GET
     attachRuntime: (_runtime: ServerRuntime): void => {},
     close: async (): Promise<void> => {},
+    ...INERT_FOLLOW_MEMBERS,
   });
 }
 
@@ -233,10 +268,12 @@ function buildMisconfigured(config: ServerConfig): PushRuntime {
     maxDevices: PUSH_LIMITS.defaultMaxDevices,
   });
   let uninstallMetrics: (() => void) | null = null;
-  try {
-    registerCapabilityProvider(PUSH_CAPABILITY, () => false);
-  } catch {
-    // An unknown capability name is a programming fault; the handshake simply shows no push.
+  for (const name of PUSH_RUNTIME_CAPABILITIES) {
+    try {
+      registerCapabilityProvider(name, () => false);
+    } catch {
+      // An unknown capability name is a programming fault; the handshake simply omits that capability.
+    }
   }
   try {
     uninstallMetrics = installPushMetrics({
@@ -249,7 +286,7 @@ function buildMisconfigured(config: ServerConfig): PushRuntime {
   }
   log({ event: "push_started", ok: false, state: "misconfigured", webhook: "off", admin: "off", devices: 0 });
   const close = onceClose(async () => {
-    await step(() => unregisterCapabilityProvider(PUSH_CAPABILITY));
+    await unregisterPushCapabilities();
     await step(() => uninstallMetrics?.());
   });
   return Object.freeze({
@@ -257,6 +294,7 @@ function buildMisconfigured(config: ServerConfig): PushRuntime {
     dispatcher,
     attachRuntime: (_runtime: ServerRuntime): void => {},
     close,
+    ...INERT_FOLLOW_MEMBERS,
   });
 }
 
@@ -282,7 +320,7 @@ export async function buildPushRuntime(config: ServerConfig, deps: PushBootstrap
   } catch {
     // The message is never logged: it might quote a value.
     await closeParts(parts);
-    await step(() => unregisterCapabilityProvider(PUSH_CAPABILITY));
+    await unregisterPushCapabilities();
     log({ event: "push_internal_error", ok: false, route: "bootstrap" });
     try {
       return buildMisconfigured(config);
@@ -393,9 +431,13 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
   const dispatcher: PushDispatcher = async (ctx) =>
     closed && ctx.pathname.startsWith(PUSH_PATHS.prefix) ? pushErrorResponse("unavailable") : inner(ctx);
 
-  // 16. Capability provider: present while the registry is loaded and its last write succeeded.
+  // 16. Capability providers. Push: present while the registry is loaded and its last write succeeded. Phone writes
+  // additionally need proxy-header identity; Live Activities follow push availability.
   const isPushAvailable = (): boolean => store.loadStatus === "ok" && !store.writeFailedSticky;
   registerCapabilityProvider(PUSH_CAPABILITY, isPushAvailable);
+  const proxyHeader = config.identity.mode === "proxy-header";
+  registerCapabilityProvider(WRITES_CAPABILITY, () => !closed && proxyHeader && isPushAvailable());
+  registerCapabilityProvider(LIVE_ACTIVITY_CAPABILITY, () => !closed && isPushAvailable());
 
   // 17. Metrics provider.
   const uninstallMetrics = installPushMetrics({ state: "configured", store, delivery: monitor });
@@ -413,7 +455,7 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
   const close = onceClose(async () => {
     closed = true; // the dispatcher guard starts refusing
     await closeParts(parts);
-    await step(() => unregisterCapabilityProvider(PUSH_CAPABILITY));
+    await unregisterPushCapabilities();
     await step(() => uninstallMetrics()); // clears only if this runtime's provider is current
   });
 
@@ -424,5 +466,16 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
       runtime = next;
     },
     close,
+    deviceIndex: (): DeviceCredentialIndex | null => {
+      try {
+        return !closed && isPushAvailable() ? store : null;
+      } catch {
+        return null;
+      }
+    },
+    // No follow runtime yet: these accept their input and do nothing.
+    followNudge: (_event: AppliedMutation): void => {},
+    attachAckLookup: (_lookup: AckLookup | null): void => {},
+    onCycle: (_cycle: CycleState): void => {},
   });
 }

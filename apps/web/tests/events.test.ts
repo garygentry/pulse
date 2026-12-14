@@ -561,6 +561,53 @@ describe("runtime publishes one tick per successful cycle (§3)", () => {
     runtime.close();
   });
 
+  test("a throwing onCyclePublished listener does not stop the SSE publish", async () => {
+    writeValidBundle();
+    const seen: CycleState[] = [];
+    const runtime = createServerRuntime(loadServerConfig(fullEnv()), {
+      fetchImpl: router(),
+      onCyclePublished: (cycle) => {
+        seen.push(cycle);
+        throw new Error("listener failure");
+      },
+    });
+    const reader = runtime.getContext(null).events.connect(null).getReader();
+    expect((await nextFrame(reader)).text).toBe(RETRY);
+
+    await runtime.runOnce();
+    const cycle = runtime.getContext(null).cycle!;
+    expect(cycle).not.toBeNull();
+    expect(seen).toEqual([cycle]);
+    const tick = await nextFrame(reader);
+    expect(tick.text).toContain(`id: ${cycle.observation.generation}:${cycle.observation.seq}`);
+    expect(tick.text).toContain("event: tick");
+
+    runtime.close();
+  });
+
+  test("a throwing SSE publish does not stop the onCyclePublished listener", async () => {
+    writeValidBundle();
+    const seen: CycleState[] = [];
+    const runtime = createServerRuntime(loadServerConfig(fullEnv()), {
+      fetchImpl: router(),
+      onCyclePublished: (cycle) => seen.push(cycle),
+    });
+    const registry = runtime.getContext(null).events;
+    let publishCalls = 0;
+    registry.publish = () => {
+      publishCalls++;
+      throw new Error("publish failure");
+    };
+
+    await runtime.runOnce();
+    const cycle = runtime.getContext(null).cycle!;
+    expect(cycle).not.toBeNull();
+    expect(publishCalls).toBe(1);
+    expect(seen).toEqual([cycle]);
+
+    runtime.close();
+  });
+
   test("a runtime with no bundle publishes no tick (none before readiness)", async () => {
     // No bundle written → the cycle never becomes ready, so the scheduler assigns no cycle and the
     // registry publishes nothing (only the retry frame reaches the connection).

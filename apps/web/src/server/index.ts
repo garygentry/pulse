@@ -8,6 +8,7 @@
 import { loadProposalSecret, loadServerConfig } from "./config.js";
 import { buildWriteRuntime, type WriteRuntime } from "./mutations/bootstrap.js";
 import { buildPushRuntime, type PushRuntime } from "./push/bootstrap.js";
+import { setSessionDeviceProvider } from "./push/device-provider.js";
 import { createFetchHandler, dispatchMutation } from "./router.js";
 import { createServerRuntime, type ServerRuntime } from "./refresh.js";
 import { log } from "./log.js";
@@ -40,14 +41,24 @@ export async function main(): Promise<void> {
   try {
     const config = loadServerConfig(); // throws ConfigError on a missing required engine/model var
     // Every auth mode, after the config parse and before the server runtime. Never rejects.
-    push = await buildPushRuntime(config);
+    const pushRuntime = await buildPushRuntime(config);
+    push = pushRuntime;
+    // The session route reports the calling device while push is active (every auth mode).
+    setSessionDeviceProvider({ deviceIndex: () => pushRuntime.deviceIndex() });
     if (config.identity.mode === "proxy-header") {
-      write = await buildWriteRuntime(config, { secret: loadProposalSecret(process.env), deviceIndex: () => null });
+      write = await buildWriteRuntime(config, {
+        secret: loadProposalSecret(process.env),
+        deviceIndex: () => pushRuntime.deviceIndex(),
+        onApplied: (event) => pushRuntime.followNudge(event),
+      });
+      const acks = write.runtimeDeps.ackStore;
+      pushRuntime.attachAckLookup(acks === undefined ? null : (fingerprint) => acks.get(fingerprint));
     }
     // builds source clients (03) + the mutable state holder; the write runtime adds ackStore/onSlowCycle
     runtime = createServerRuntime(config, {
       ...(write?.runtimeDeps ?? {}),
       appVersion: () => composeAppVersion(WEB_APP_VERSION, assets.buildId?.()),
+      onCyclePublished: (cycle) => pushRuntime.onCycle(cycle),
     });
     write?.attachRuntime(runtime);
     push.attachRuntime(runtime); // badge source

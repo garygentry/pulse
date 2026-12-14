@@ -853,7 +853,8 @@ describe("smoke:web (in-process) — push gateway compatibility (REQ-COMPAT-01, 
   test("composition mirrors main(): the push runtime is built in auth modes none and proxy-header", async () => {
     // index.ts itself: built once, before the auth-mode branch, attached after the write runtime, passed last.
     const source = readFileSync(resolve(import.meta.dir, "../src/server/index.ts"), "utf8");
-    const built = source.indexOf("push = await buildPushRuntime(config)");
+    const built = source.indexOf("const pushRuntime = await buildPushRuntime(config)");
+    expect(source).toContain("push = pushRuntime;");
     const branch = source.indexOf('if (config.identity.mode === "proxy-header")');
     expect(built).toBeGreaterThan(source.indexOf("loadServerConfig()"));
     expect(built).toBeLessThan(branch);

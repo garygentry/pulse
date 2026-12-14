@@ -100,15 +100,27 @@ const DEVICE_PROVIDER_MUTATION_EDGES: readonly string[] = [
   "mutations/client-auth.ts",
 ];
 
+/** Type-only bindings any push file may take from mutations/ (the follow runtime's seams). */
+const TYPE_ONLY_MUTATION_EDGES: Readonly<Record<string, readonly string[]>> = {
+  "mutations/stores/ack-store.ts": ["AckRecord"],
+  "mutations/client-auth.ts": ["AppliedMutation"],
+};
+
+function isAllowedTypeOnlyMutationEdge(rel: string, names: readonly string[]): boolean {
+  const allowed = TYPE_ONLY_MUTATION_EDGES[rel];
+  return allowed !== undefined && names.length > 0 && names.every((n) => allowed.includes(n));
+}
+
 /** Violations of the rules for a file inside push/** (`file` is repo-relative). */
 function pushFileViolations(file: string, source: string): string[] {
   const out: string[] = [];
   for (const edge of importsOf(source)) {
     const where = `${file} → ${edge.specifier}`;
     if (edge.specifier === "@pulse/web-data/cycle") {
-      // Registry bytes only: canonicalJson and nothing else from the cycle package.
-      if (edge.names.length === 0 || edge.names.some((n) => n !== "canonicalJson")) {
-        out.push(`${where}: only canonicalJson may come from @pulse/web-data/cycle`);
+      // Registry bytes (canonicalJson) and, type-only, the published cycle the follow differ reads.
+      const typeOnlyCycle = edge.typeOnly && edge.names.length > 0 && edge.names.every((n) => n === "CycleState");
+      if (!typeOnlyCycle && (edge.names.length === 0 || edge.names.some((n) => n !== "canonicalJson"))) {
+        out.push(`${where}: only canonicalJson (or type-only CycleState) may come from @pulse/web-data/cycle`);
       }
       continue;
     }
@@ -131,6 +143,9 @@ function pushFileViolations(file: string, source: string): string[] {
     } else if (rel.startsWith("mutations/")) {
       if (rel === "mutations/refusal.ts") {
         if (!edge.typeOnly) out.push(`${where}: mutations/refusal.ts is imported for types only (never refuse())`);
+      } else if (edge.typeOnly && isAllowedTypeOnlyMutationEdge(rel, edge.names)) {
+        // Follow runtime seams: the ack record it overlays and the applied-write event it is nudged with.
+        continue;
       } else if (file === DEVICE_PROVIDER && DEVICE_PROVIDER_MUTATION_EDGES.includes(rel)) {
         // The session device block reuses the web's capability rule, the write-path snapshot and the header name.
         continue;
@@ -161,6 +176,8 @@ const SCRIPTS = "apps/web/scripts/contract/";
 /** The full allowlist of importers of push/** outside push/** and the test trees. */
 const EXTERNAL_ALLOWLIST: readonly AllowedEdge[] = [
   { from: `${SERVER_REL}index.ts`, to: `${PUSH_REL}bootstrap.ts` },
+  // The entry point installs the session device provider in every auth mode.
+  { from: `${SERVER_REL}index.ts`, to: `${PUSH_REL}device-provider.ts`, names: ["setSessionDeviceProvider"] },
   { from: `${SERVER_REL}router.ts`, to: `${PUSH_REL}routes.ts` },
   { from: `${SERVER_REL}config.ts`, to: `${PUSH_REL}config.ts`, names: ["parsePushConfig", "PushConfigState"] },
   { from: `${SERVER_REL}routes/metrics.ts`, to: `${PUSH_REL}plan.ts`, typesOnly: true, names: ["NotificationKind"] },

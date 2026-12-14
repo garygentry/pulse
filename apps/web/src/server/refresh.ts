@@ -97,6 +97,9 @@ export interface RuntimeDeps {
   /** Slow-cycle hook (write-path re-probe + idempotency sweep), built by
    *  buildWriteRuntime; run fire-and-forget after a slow-due publication. */
   readonly onSlowCycle?: () => Promise<void> | void;
+  /** Extra listener told about every published cycle after the SSE publish (the push runtime's
+   *  follow hook). Each runs isolated: a throw in one never stops the other. */
+  readonly onCyclePublished?: (cycle: CycleState) => void;
 }
 import {
   recordRefresh,
@@ -293,7 +296,11 @@ export function createServerRuntime(config: ServerConfig, deps: RuntimeDeps = {}
     randomUUID: deps.randomUUID ?? randomUUID,
     setTimer: deps.setTimer ?? setTimeout,
     clearTimer: deps.clearTimer ?? clearTimeout,
-    onCyclePublished: (cycle) => events.publish(cycle),
+    onCyclePublished: (cycle) => {
+      safeSideEffect(() => events.publish(cycle));
+      const extra = deps.onCyclePublished;
+      if (extra !== undefined) safeSideEffect(() => extra(cycle));
+    },
     ackStore: deps.ackStore ?? null,
     onSlowCycle: deps.onSlowCycle ?? null,
   });
