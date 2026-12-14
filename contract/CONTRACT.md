@@ -1583,7 +1583,7 @@ Each index entry has these fields:
 A decoder is correct when it gives the result the index records for every fixture.
 
 <!-- generated:fixtures -->
-Index format 1, contract 1.2, 308 fixtures.
+Index format 1, contract 1.2, 317 fixtures.
 
 | Fixture | Operation | Scenario | Kind | Status | Expect | Expected result |
 |---|---|---|---|---|---|---|
@@ -1879,7 +1879,15 @@ Index format 1, contract 1.2, 308 fixtures.
 | [`fixtures/push-payload/unknown-enum-push-target-screen.json`](fixtures/push-payload/unknown-enum-push-target-screen.json) | `push-payload` | `unknown-enum-push-target-screen` | payload | — | accept | — |
 | [`fixtures/push-payload/unknown-field.json`](fixtures/push-payload/unknown-field.json) | `push-payload` | `unknown-field` | payload | — | accept | — |
 | [`fixtures/push-unfollow/unauthorized.json`](fixtures/push-unfollow/unauthorized.json) | `DELETE /api/push/device/follows/:fingerprint` | `unauthorized` | error | 401 | accept | — |
+| [`fixtures/scope/default-scope.json`](fixtures/scope/default-scope.json) | `default-silence-scope` | `default-scope` | parity | — | accept | — |
 | [`fixtures/session/all-optional.json`](fixtures/session/all-optional.json) | `GET /api/session` | `all-optional` | response | 200 | accept | — |
+| [`fixtures/session/device-denied-auth-mode-none.json`](fixtures/session/device-denied-auth-mode-none.json) | `GET /api/session` | `device-denied-auth-mode-none` | response | 200 | accept | — |
+| [`fixtures/session/device-denied-capability-false.json`](fixtures/session/device-denied-capability-false.json) | `GET /api/session` | `device-denied-capability-false` | response | 200 | accept | — |
+| [`fixtures/session/device-denied-device-unrecognised.json`](fixtures/session/device-denied-device-unrecognised.json) | `GET /api/session` | `device-denied-device-unrecognised` | response | 200 | accept | — |
+| [`fixtures/session/device-denied-no-trusted-identity.json`](fixtures/session/device-denied-no-trusted-identity.json) | `GET /api/session` | `device-denied-no-trusted-identity` | response | 200 | accept | — |
+| [`fixtures/session/device-denied-push-inactive.json`](fixtures/session/device-denied-push-inactive.json) | `GET /api/session` | `device-denied-push-inactive` | response | 200 | accept | — |
+| [`fixtures/session/device-denied-write-path-degraded.json`](fixtures/session/device-denied-write-path-degraded.json) | `GET /api/session` | `device-denied-write-path-degraded` | response | 200 | accept | — |
+| [`fixtures/session/device-writes-available.json`](fixtures/session/device-writes-available.json) | `GET /api/session` | `device-writes-available` | response | 200 | accept | — |
 | [`fixtures/session/empty.json`](fixtures/session/empty.json) | `GET /api/session` | `empty` | response | 200 | accept | — |
 | [`fixtures/session/error-invalid-request.json`](fixtures/session/error-invalid-request.json) | `GET /api/session` | `error-invalid-request` | error | 400 | accept | — |
 | [`fixtures/session/max-size.json`](fixtures/session/max-size.json) | `GET /api/session` | `max-size` | response | 200 | accept | — |
@@ -1888,6 +1896,7 @@ Index format 1, contract 1.2, 308 fixtures.
 | [`fixtures/session/unknown-capability.json`](fixtures/session/unknown-capability.json) | `GET /api/session` | `unknown-capability` | response | 200 | accept | — |
 | [`fixtures/session/unknown-enum-auth-mode.json`](fixtures/session/unknown-enum-auth-mode.json) | `GET /api/session` | `unknown-enum-auth-mode` | response | 200 | accept | — |
 | [`fixtures/session/unknown-enum-device-write-denial.json`](fixtures/session/unknown-enum-device-write-denial.json) | `GET /api/session` | `unknown-enum-device-write-denial` | response | 200 | accept | — |
+| [`fixtures/session/writes-capabilities.json`](fixtures/session/writes-capabilities.json) | `GET /api/session` | `writes-capabilities` | response | 200 | accept | — |
 | [`fixtures/timeline/all-optional.json`](fixtures/timeline/all-optional.json) | `GET /api/timeline` | `all-optional` | response | 200 | accept | — |
 | [`fixtures/timeline/bundle-error.json`](fixtures/timeline/bundle-error.json) | `GET /api/timeline` | `bundle-error` | error | 503 | accept | — |
 | [`fixtures/timeline/empty.json`](fixtures/timeline/empty.json) | `GET /api/timeline` | `empty` | response | 200 | accept | — |

@@ -1,0 +1,1 @@
+{"authMode":"proxy-header","capabilities":{"ack":false,"proposeEstateEdit":false,"silence":true},"contract":{"capabilities":["live-activity","push","writes"],"major":1,"minor":2},"device":{"denial":"capability-false","id":"dev_AAAAAAAAAAI","recognised":true,"writes":{"ack":false,"silence":true}},"identity":{"displayName":"user-0001","source":"proxy-header","subject":"user-0001"}}

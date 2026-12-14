@@ -201,6 +201,11 @@ export interface StubPushOptions {
   readonly state?: "configured" | "misconfigured";
   /** Paired-device cap. Default PUSH_LIMITS.defaultMaxDevices (20). */
   readonly maxDevices?: number;
+  /**
+   * The server's auth mode. Default "none". "proxy-header" makes a configured runtime advertise `writes` alongside
+   * `push` and `live-activity`, as the server does when a trusted proxy names the person.
+   */
+  readonly authMode?: "proxy-header" | "none";
 }
 
 /** A push runtime the fixture builders drive through its dispatcher. */
@@ -307,7 +312,7 @@ export async function createStubPushRuntime(options: StubPushOptions = {}): Prom
 
   const config = guarded<ServerConfig>("config", {
     push,
-    identity: Object.freeze({ mode: "none" }),
+    identity: Object.freeze({ mode: options.authMode ?? "none" }),
     externalUrl: Object.freeze({ state: "unset" }),
   });
   const deps: PushBootstrapDeps = {
@@ -442,9 +447,10 @@ export interface StubWriteRuntime {
   post(path: string, body: unknown, headers?: Readonly<Record<string, string | null>>): Promise<Response>;
   /**
    * GET /api/session through the real route, from the same trusted peer with `remote-user: user-0001`, while the
-   * session device provider reads this runtime's paired devices. The provider is reset afterwards.
+   * session device provider reads this runtime's paired devices. `headers` overrides by lower-case name; a null value
+   * removes the header. The provider is reset afterwards.
    */
-  session(headers?: HeadersInit): Promise<Response>;
+  session(headers?: Readonly<Record<string, string | null>>): Promise<Response>;
   /**
    * Make every later ack-store persist fail: a directory takes the place of the ack file, so the atomic rename onto it
    * fails while the write-path probe (which checks only that the path is writable) still passes. The next acknowledge
@@ -514,7 +520,7 @@ function stubWriteCycle(): CycleState {
  */
 export async function createStubWriteRuntime(options: StubWriteOptions = {}): Promise<StubWriteRuntime> {
   const authMode = options.authMode ?? "proxy-header";
-  const push = await createStubPushRuntime();
+  const push = await createStubPushRuntime({ authMode });
   let dataDir: string | null = null;
   let write: WriteRuntime | null = null;
   let closing: Promise<void> | null = null;
@@ -613,9 +619,12 @@ export async function createStubWriteRuntime(options: StubWriteOptions = {}): Pr
       return res;
     };
 
-    const session = async (headers?: HeadersInit): Promise<Response> => {
+    const session = async (headers: Readonly<Record<string, string | null>> = {}): Promise<Response> => {
       const merged = new Headers({ [FIXTURE_IDENTITY_HEADER.toLowerCase()]: FIXTURE_IDENTITY_VALUE });
-      for (const [name, value] of new Headers(headers)) merged.set(name, value);
+      for (const [name, value] of Object.entries(headers)) {
+        if (value === null) merged.delete(name);
+        else merged.set(name, value);
+      }
       const rr = stubRouteRequest("/api/session");
       const request = requestFrom("/api/session", { method: "GET", headers: merged });
       const identity = resolveIdentity(request, FIXTURE_TRUSTED_PEER, config.identity);

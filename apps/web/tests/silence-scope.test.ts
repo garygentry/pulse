@@ -2,6 +2,8 @@
 // including agreement with createSilenceBodySchema over a table of scopes.
 
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { CONTRACT_LIMITS } from "@pulse/web-data/contract";
 import type { SilenceMatcherInput } from "@pulse/web-data/wire";
 import { createSilenceBodySchema } from "../src/server/mutations/handlers/silences.js";
@@ -106,6 +108,35 @@ function schemaAccepts(matchers: readonly SilenceMatcherInput[]): boolean {
     rationale: "Example maintenance window",
   }).success;
 }
+
+describe("default-scope parity fixture", () => {
+  interface ParityCase {
+    readonly name: string;
+    readonly labels: Readonly<Record<string, string>>;
+    readonly expected: readonly SilenceMatcherInput[] | null;
+  }
+  const path = join(import.meta.dir, "../../../contract/fixtures/scope/default-scope.json");
+  const { cases } = JSON.parse(readFileSync(path, "utf8")) as { cases: readonly ParityCase[] };
+
+  test("carries the ten cases in table order", () => {
+    expect(cases.map((c) => c.name)).toEqual([
+      "host-only", "host-and-service", "host-empty-service", "empty-host-falls-back", "no-host-all-labels",
+      "all-labels-ordering", "no-alertname", "empty-alertname", "cap-at-24", "unbounded-value-kept",
+    ]);
+  });
+
+  test("each expected equals defaultSilenceScope(labels)", () => {
+    for (const c of cases) expect({ name: c.name, scope: defaultSilenceScope(c.labels) }).toEqual({ name: c.name, scope: c.expected });
+  });
+
+  test("the cases pin code-unit order, the cap and the null scopes", () => {
+    const byName = new Map(cases.map((c) => [c.name, c.expected]));
+    expect(byName.get("all-labels-ordering")?.map((m) => m.name)).toEqual(["alertname", "Zeta", "_x", "alpha"]);
+    expect(byName.get("cap-at-24")).toHaveLength(CONTRACT_LIMITS.mutation.matchersMax);
+    expect(byName.get("no-alertname")).toBeNull();
+    expect(byName.get("empty-alertname")).toBeNull();
+  });
+});
 
 describe("scopeWithinBounds", () => {
   test.each(TABLE.map(([label, scope, ok]) => [label, scope, ok] as const))("%s", (_label, scope, ok) => {

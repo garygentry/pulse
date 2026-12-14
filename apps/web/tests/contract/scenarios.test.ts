@@ -8,8 +8,8 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { CONTRACT_LIMITS, ENUM_FALLBACKS } from "@pulse/web-data/contract";
-import { MUTATION_REASONS, SSE_RETRY_MS } from "@pulse/web-data/wire";
+import { CONTRACT_LIMITS, DEVICE_ID_PATTERN, ENUM_FALLBACKS } from "@pulse/web-data/contract";
+import { DEVICE_WRITE_DENIALS, MUTATION_REASONS, SSE_RETRY_MS } from "@pulse/web-data/wire";
 
 import { GENERATION } from "../../scripts/contract/scenarios/common.js";
 import {
@@ -111,6 +111,50 @@ describe("scenario sets", () => {
       expect((await json(`${group}/error-not-ready`)).code).toBe("NOT_READY");
       expect(await json(`${group}/bundle-error`)).toMatchObject({ kind: "missing", code: "ESTATE_BUNDLE_MISSING" });
     }
+  }, GENERATION_TIMEOUT);
+});
+
+describe("session device fixtures", () => {
+  /**
+   * Session scenarios read with an X-Pulse-Device header. Unknown-enum fixtures are derived from all-optional, so they
+   * carry its device block too; every other session fixture must lack `device`.
+   */
+  const withDeviceHeader = (name: string): boolean =>
+    name === "all-optional.json" || name.startsWith("device-") || name.startsWith("unknown-enum-");
+
+  test("every DEVICE_WRITE_DENIALS member has a device-denied fixture carrying that denial", async () => {
+    expect(DEVICE_WRITE_DENIALS).toHaveLength(6);
+    for (const denial of DEVICE_WRITE_DENIALS) {
+      const { device } = await json(`session/device-denied-${denial}`);
+      expect(device.denial).toBe(denial);
+      expect(device.writes.ack && device.writes.silence).toBe(false);
+      if (device.recognised) expect(device.id).toMatch(DEVICE_ID_PATTERN);
+      else expect(device.id).toBeNull();
+    }
+    const denied = (await scenariosOf("session")).filter((name) => name.startsWith("device-denied-"));
+    expect(denied).toEqual(DEVICE_WRITE_DENIALS.map((denial) => `device-denied-${denial}.json`).sort());
+  }, GENERATION_TIMEOUT);
+
+  test("device-writes-available is a recognised device with both writes and no denial", async () => {
+    const { device } = await json("session/device-writes-available");
+    expect(device).toMatchObject({ recognised: true, writes: { ack: true, silence: true }, denial: null });
+    expect(device.id).toMatch(DEVICE_ID_PATTERN);
+  }, GENERATION_TIMEOUT);
+
+  test("session fixtures read without the header have no device member", async () => {
+    const prefix = `${FIXTURES}session/`;
+    const names = (await generated())
+      .filter((file) => file.path.startsWith(prefix))
+      .map((file) => file.path.slice(prefix.length));
+    const headerless = names.filter((name) => !withDeviceHeader(name) && name !== "error-invalid-request.json");
+    expect(headerless).toContain("typical.json");
+    expect(headerless).toContain("writes-capabilities.json");
+    for (const name of headerless) expect(Object.hasOwn(await json(`session/${name.slice(0, -5)}`), "device")).toBe(false);
+  }, GENERATION_TIMEOUT);
+
+  test("writes-capabilities advertises live-activity, push and writes; push-capability still only push", async () => {
+    expect((await json("session/writes-capabilities")).contract.capabilities).toEqual(["live-activity", "push", "writes"]);
+    expect((await json("session/push-capability")).contract.capabilities).toEqual(["push"]);
   }, GENERATION_TIMEOUT);
 });
 

@@ -38,8 +38,8 @@ export type FixtureGroup =
 /**
  * What a fixture file holds. `request` is a client-originated request body (it may be `expect: "reject"` with a
  * `rejection` naming the error code the server answers). `payload` is a push notification body (always accept).
- * `parity` is a cross-implementation parity case for a rule both the server and the client implement:
- * `{input, expected}`, with a null status (contract 1.2).
+ * `parity` holds cross-implementation parity cases for a rule both the server and the client implement, each case's
+ * expected output computed by the server's own function; its status is null (contract 1.2).
  */
 export type FixtureKind =
   | "response"

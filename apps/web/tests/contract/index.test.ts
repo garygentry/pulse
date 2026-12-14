@@ -17,7 +17,13 @@ import type { ContractHandshake, LiveTick } from "@pulse/web-data/wire";
 
 import { SCENARIO_MODULES } from "../../scripts/contract/scenarios/index.js";
 import { tickCycle } from "../../scripts/contract/sse-transcript.js";
-import type { ConnectLinkFixture, FixtureIndex, FixtureIndexEntry, HandshakeFixture } from "../../scripts/contract/types.js";
+import type {
+  ConnectLinkFixture,
+  FixtureGroup,
+  FixtureIndex,
+  FixtureIndexEntry,
+  HandshakeFixture,
+} from "../../scripts/contract/types.js";
 import { buildLiveTick } from "../../src/server/events/stream.js";
 import { REPO_ROOT } from "./generated.js";
 
@@ -40,6 +46,15 @@ const FILES = walk("fixtures").sort(byCodeUnit);
 function fixtureText(entry: FixtureIndexEntry): string {
   return readFileSync(join(CONTRACT_DIR, entry.path), "utf8");
 }
+
+/** Every FixtureGroup member; the Record type makes a missing member a compile error. */
+const FIXTURE_GROUPS: Readonly<Record<FixtureGroup, true>> = {
+  session: true, overview: true, alerts: true, estate: true, timeline: true, "history-estate": true,
+  "history-target": true, "history-alerts": true, "history-checks": true, events: true, errors: true, handshake: true,
+  "connect-link": true, "push-pairing": true, "push-device": true, "push-payload": true, "mutations-ack": true,
+  "mutations-ack-remove": true, "mutations-silence": true, "mutations-silence-expire": true, "push-follow": true,
+  "push-unfollow": true, "push-live-activity": true, scope: true,
+};
 
 function entriesOf(group: string): readonly FixtureIndexEntry[] {
   const entries = INDEX.fixtures.filter((entry) => entry.group === group);
@@ -65,9 +80,22 @@ describe("index and files", () => {
     }
     const paths = INDEX.fixtures.map((entry) => entry.path);
     expect(paths).toEqual([...paths].sort(byCodeUnit));
-    // The scope group's parity fixture is not generated yet; every other module has fixtures.
-    const withFixtures = [...operations.keys()].filter((group) => group !== "scope");
-    expect(new Set<string>(INDEX.fixtures.map((entry) => entry.group))).toEqual(new Set(withFixtures));
+    expect(new Set<string>(INDEX.fixtures.map((entry) => entry.group))).toEqual(new Set(operations.keys()));
+  });
+
+  test("every group is a FixtureGroup member", () => {
+    for (const entry of INDEX.fixtures) expect(Object.hasOwn(FIXTURE_GROUPS, entry.group)).toBe(true);
+    expect(new Set<string>(SCENARIO_MODULES.map((module) => module.group))).toEqual(new Set(Object.keys(FIXTURE_GROUPS)));
+  });
+
+  test("the parity kind has a null status and is the scope group's only kind", () => {
+    const parity = INDEX.fixtures.filter((entry) => entry.kind === "parity");
+    expect(parity.map((entry) => entry.path)).toEqual(["fixtures/scope/default-scope.json"]);
+    for (const entry of parity) {
+      expect(entry).toMatchObject({ group: "scope", operation: "default-silence-scope", status: null, expect: "accept" });
+      expect(entry.webValidator).toBeNull();
+    }
+    for (const entry of entriesOf("scope")) expect(entry.kind).toBe("parity");
   });
 
   test("the index carries the contract version", () => {
