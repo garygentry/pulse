@@ -66,10 +66,19 @@ enum FixtureDecoderRegistry {
     .targetHistory: decoder(HistoryPayload.self),
     .alertHistory: decoder(IntervalHistoryPayload.self),
     .checkHistory: decoder(EndpointHistoryPayload.self),
+    .acknowledge: decoder(MutationSuccess<SetAckResult>.self),
+    .removeAcknowledgement: decoder(MutationSuccess<RemoveAckResult>.self),
+    .createSilence: decoder(MutationSuccess<CreateSilenceResult>.self),
+    .expireSilence: decoder(MutationSuccess<ExpireSilenceResult>.self),
   ]
 
-  /// Operations whose `error` fixtures decode as an error body: every modelled read, plus `GET /api/*`.
-  static let errorOperations: Set<ContractOperation> = Set(responseDecoders.keys).union([.anyAPI])
+  /// Operations whose `error` fixtures decode as an error body: every modelled read, plus `GET /api/*`. The four
+  /// mutations decode theirs as `MutationFixtureCheck.Refusal` instead.
+  static let errorOperations: Set<ContractOperation> =
+    Set(responseDecoders.keys.filter { !$0.isMutation }).union([.anyAPI])
+
+  /// The index operation key of the `parity` fixtures (not an HTTP operation).
+  static let scopeParityOperation = "default-silence-scope"
 
   /// Runs the assertion for `entry`. Throws `FixtureCheckFailure` (or a `FixtureCatalogError` for a missing file).
   static func check(_ entry: FixtureEntry, in catalog: FixtureCatalog) throws -> Disposition {
@@ -89,9 +98,13 @@ enum FixtureDecoderRegistry {
       guard let op = entry.contractOperation, let decode = responseDecoders[op] else { throw unmodelled }
       assertion = { data in
         if let value = try expectDecodes(entry, { try decode(data) }) {
+          if op.isMutation { try MutationFixtureCheck.success(entry, data) }
           try UnknownEnumProbe.verify(entry, decoded: value)
         }
       }
+
+    case .error where entry.contractOperation?.isMutation == true:
+      assertion = { data in try MutationFixtureCheck.refusal(entry, data) }
 
     case .error:
       guard let op = entry.contractOperation, errorOperations.contains(op) else { throw unmodelled }
@@ -122,8 +135,16 @@ enum FixtureDecoderRegistry {
       guard entry.contractOperation == .connectLink else { throw unmodelled }
       assertion = { data in try ConnectLinkCheck.verify(entry, data) }
 
-    case .request, .payload:
-      throw unmodelled  // only the push groups carry these kinds, and they are dispatched above
+    case .request:
+      guard let op = entry.contractOperation, op.isMutation else { throw unmodelled }
+      assertion = { data in try MutationFixtureCheck.request(entry, op, data) }
+
+    case .payload:
+      throw unmodelled  // only the push groups carry payloads, and they are dispatched above
+
+    case .parity:
+      guard entry.operation == scopeParityOperation else { throw unmodelled }
+      assertion = { data in try ScopeParityCheck.verify(entry, data) }
     }
 
     // Only a modelled entry reaches the read.

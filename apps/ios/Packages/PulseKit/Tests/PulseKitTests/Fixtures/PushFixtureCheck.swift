@@ -8,11 +8,16 @@ import PulseMock
 enum PushFixtureCheck {
   static let groupPrefix = "push-"
   /// Index operation keys that are not HTTP operations, so they have no `ContractOperation` case.
-  static let nonHTTPOperations: Set<String> = ["push-payload"]
+  static let nonHTTPOperations: Set<String> = [
+    "push-payload", "push-live-activity", FixtureDecoderRegistry.scopeParityOperation,
+  ]
 
   static let pairingGroup = "push-pairing"
   static let deviceGroup = "push-device"
   static let payloadGroup = "push-payload"
+  static let followGroup = "push-follow"
+  static let unfollowGroup = "push-unfollow"
+  static let liveActivityGroup = "push-live-activity"
 
   /// Dispatch on (group, kind). Any other pair throws `FixtureCheckFailure.unmodelledOperation`.
   static func verify(_ entry: FixtureEntry, _ data: Data) throws {
@@ -22,8 +27,12 @@ enum PushFixtureCheck {
     case (pairingGroup, .response): try pairingResponse(entry, data)
     case (deviceGroup, .request): try deviceRequest(entry, data)
     case (deviceGroup, .response): try deviceResponse(entry, data)
-    case (pairingGroup, .error), (deviceGroup, .error): try errorBody(entry, data)
+    case (followGroup, .request): try followRequest(entry, data)
+    case (followGroup, .response): try followResponse(entry, data)
+    case (pairingGroup, .error), (deviceGroup, .error), (followGroup, .error), (unfollowGroup, .error):
+      try errorBody(entry, data)
     case (payloadGroup, .payload): try payload(entry, data)
+    case (liveActivityGroup, .payload): try liveActivityPayload(entry, data)
     default:
       throw FixtureCheckFailure.unmodelledOperation(operation: entry.operation, kind: kind.rawValue)
     }
@@ -74,6 +83,32 @@ enum PushFixtureCheck {
     case .reject:
       try requireRejection(entry)
       if request != nil { throw FixtureCheckFailure.acceptedButShouldReject(entry: entry.description) }
+    }
+  }
+
+  /// `{activityToken, startedAt}`: a 64…200-character hex token (either case: the server lowercases it) and an
+  /// ISO-8601 start.
+  static func followRequest(_ entry: FixtureEntry, _ data: Data) throws {
+    let object = try jsonObject(entry, data)
+    let keysMatch = Set(object.keys) == ["activityToken", "startedAt"]
+    let token = object["activityToken"] as? String
+    let tokenValid = token.map { t in
+      (LiveActivityLimits.tokenMinChars...LiveActivityLimits.tokenMaxChars).contains(t.count) && t.allSatisfy(\.isHexDigit)
+    } ?? false
+    let startedValid = (object["startedAt"] as? String)?.date != nil
+    let valid = keysMatch && tokenValid && startedValid
+    switch entry.expect {
+    case .accept:
+      guard valid else {
+        throw FixtureCheckFailure.outcomeMismatch(entry: entry.description, expected: "a valid follow body", actual: "invalid body")
+      }
+      guard let body = try? JSONDecoder().decode(FollowBody.self, from: data) else {
+        throw FixtureCheckFailure.decodeFailed(entry: entry.description, reason: "FollowBody did not decode")
+      }
+      try roundTrip(entry, body, equals: object)
+    case .reject:
+      try requireRejection(entry)
+      if valid { throw FixtureCheckFailure.acceptedButShouldReject(entry: entry.description) }
     }
   }
 
@@ -154,7 +189,30 @@ enum PushFixtureCheck {
     case .pairingRedeem?: .pairingRedeem(body: Data("{}".utf8))
     case .deviceRegister?: .deviceRegister(body: Data("{}".utf8), credential: TestCredential.a)
     case .deviceRemove?: .deviceRemove(credential: TestCredential.a)
+    case .follow?: followEndpoint(.put, expects: .json, body: Data("{}".utf8))
+    case .unfollow?: followEndpoint(.delete, expects: .none, body: nil)
     default: nil
+    }
+  }
+
+  /// A follow-route endpoint built directly: PulseKit has no follow builders yet, and this check needs only the
+  /// classification inputs (bearer auth, the `.envelope` auth profile, the expected media type).
+  static func followEndpoint(_ method: HTTPMethod, expects: ExpectedMediaType, body: Data?) -> Endpoint {
+    Endpoint(operation: method == .put ? .follow : .unfollow, method: method,
+             path: [.literal("api"), .literal("push"), .literal("device"), .literal("follows"),
+                    .parameter("0000000000000001")],
+             query: [], conditionalView: nil, timeout: .seconds(10), expects: expects, headers: [:], body: body,
+             authorization: BearerAuthorization(TestCredential.a), authFailure: .envelope)
+  }
+
+  static func followResponse(_ entry: FixtureEntry, _ data: Data) throws {
+    guard let result = try decodeAccepted(entry, { try JSONDecoder().decode(FollowResult.self, from: data) })
+    else { return }
+    guard result.endsAt.date != nil else {
+      throw FixtureCheckFailure.fixtureFileMismatch(entry: entry.description, field: "endsAt")
+    }
+    guard result.fingerprint.wholeMatch(of: /[0-9a-f]{16}/) != nil else {
+      throw FixtureCheckFailure.fixtureFileMismatch(entry: entry.description, field: "fingerprint")
     }
   }
 
@@ -179,6 +237,54 @@ enum PushFixtureCheck {
     case "test" where payload.pulse?.collapseId != nil:
       throw FixtureCheckFailure.fixtureFileMismatch(entry: entry.description, field: "pulse.collapseId")
     default: break
+    }
+    try UnknownEnumProbe.verify(entry, decoded: payload)
+  }
+
+  // MARK: Live Activity payload
+
+  /// `aps.event`, which ActivityKit consumes. No PulseKit type models it, so the probe uses this test-side type.
+  enum AlertActivityEvent: String, CaseIterable, Sendable, Hashable { case update, end }
+
+  /// The Live Activity APNs body. `content-state` decodes with `JSONDecoder()` exactly as ActivityKit decodes it.
+  struct LiveActivityPayload: Decodable {
+    struct APS: Decodable {
+      let contentState: AlertActivityState
+      let event: OpenEnum<AlertActivityEvent>
+      let timestamp: Int
+      let staleDate: Int?
+      let dismissalDate: Int?
+      enum CodingKeys: String, CodingKey {
+        case event, timestamp
+        case contentState = "content-state", staleDate = "stale-date", dismissalDate = "dismissal-date"
+      }
+    }
+    let aps: APS
+  }
+
+  static func liveActivityPayload(_ entry: FixtureEntry, _ data: Data) throws {
+    guard let payload = try decodeAccepted(entry, { try JSONDecoder().decode(LiveActivityPayload.self, from: data) })
+    else { return }
+    guard data.count <= LiveActivityLimits.payloadBytes else {
+      throw FixtureCheckFailure.outcomeMismatch(entry: entry.description, expected: "≤ \(LiveActivityLimits.payloadBytes) bytes", actual: "\(data.count) bytes")
+    }
+    let state = payload.aps.contentState
+    guard state.startsAt.date != nil else {
+      throw FixtureCheckFailure.fixtureFileMismatch(entry: entry.description, field: "content-state.startsAt")
+    }
+    // `update-<status>` and `end-resolved` name the event and, where given, the status.
+    if entry.scenario.hasPrefix("update-") || entry.scenario.hasPrefix("end-") {
+      let event = entry.scenario.hasPrefix("update-") ? AlertActivityEvent.update : .end
+      guard payload.aps.event == .known(event) else {
+        throw FixtureCheckFailure.fixtureFileMismatch(entry: entry.description, field: "aps.event")
+      }
+      if event == .end, payload.aps.dismissalDate == nil {
+        throw FixtureCheckFailure.fixtureFileMismatch(entry: entry.description, field: "aps.dismissal-date")
+      }
+      let suffix = String(entry.scenario.drop { $0 != "-" }.dropFirst())
+      if let status = AlertActivityStatus(rawValue: suffix), state.status != .known(status) {
+        throw FixtureCheckFailure.fixtureFileMismatch(entry: entry.description, field: "content-state.status")
+      }
     }
     try UnknownEnumProbe.verify(entry, decoded: payload)
   }

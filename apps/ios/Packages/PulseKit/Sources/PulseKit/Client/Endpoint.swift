@@ -22,9 +22,44 @@ public enum ContractOperation: String, CaseIterable, Sendable {
   case deviceRegister = "PUT /api/push/device"
   /// Remove this device.
   case deviceRemove = "DELETE /api/push/device"
+  /// Acknowledge an alert (contract 1.2). Device client: `X-Pulse-Device` + `Idempotency-Key`.
+  case acknowledge = "POST /api/mutations/acks"
+  /// Remove an acknowledgement (contract 1.2).
+  case removeAcknowledgement = "POST /api/mutations/acks/remove"
+  /// Create a silence (contract 1.2).
+  case createSilence = "POST /api/mutations/silences"
+  /// Expire a silence (contract 1.2).
+  case expireSilence = "POST /api/mutations/silences/expire"
+  /// Follow an alert with a Live Activity (contract 1.2). `Authorization: Bearer`.
+  case follow = "PUT /api/push/device/follows/:fingerprint"
+  /// Stop following an alert (contract 1.2). `Authorization: Bearer`; 204.
+  case unfollow = "DELETE /api/push/device/follows/:fingerprint"
 }
 
-/// The HTTP methods PulseKit sends. Writes exist only for the three push operations.
+extension ContractOperation {
+  /// The largest request body this operation may send, in bytes. Checked by `PulseClient` before sending.
+  /// - The four mutations: `MutationLimits.bodyBytes` (`CONTRACT_LIMITS.mutation.bodyBytes`).
+  /// - Every other operation (push writes, follow; reads send no body): `PushLimits.requestBodyBytes`.
+  ///
+  /// `default` is deliberate: a new read never needs a body bound above the push bound.
+  public var requestBodyLimit: Int {
+    switch self {
+    case .acknowledge, .removeAcknowledgement, .createSilence, .expireSilence: MutationLimits.bodyBytes
+    default: PushLimits.requestBodyBytes
+    }
+  }
+
+  /// True for the four phone mutation operations.
+  public var isMutation: Bool {
+    switch self {
+    case .acknowledge, .removeAcknowledgement, .createSilence, .expireSilence: true
+    default: false
+    }
+  }
+}
+
+/// The HTTP methods PulseKit sends. Writes exist for the push operations, the four phone mutations and the two
+/// follow operations.
 enum HTTPMethod: String, Sendable {
   case get = "GET", post = "POST", put = "PUT", delete = "DELETE"
 }

@@ -66,6 +66,23 @@ public struct PushAlertInfo: Decodable, Sendable {
   public let status: OpenEnum<PushAlertStatus>
   /// The alert's severity.
   public let severity: OpenEnum<PushSeverity>
+  /// The alertname; at most 128 UTF-8 bytes on the wire. Untrusted: validate before use.
+  public let name: String?
+  /// The server's default silence scope. Untrusted: validate every matcher before use.
+  public let scope: [SilenceMatcherInput]?
+
+  private enum CodingKeys: String, CodingKey { case fingerprint, status, severity, name, scope }
+
+  /// `fingerprint`, `status` and `severity` must decode (a failure there fails the payload). `name` and `scope` are
+  /// tolerant: a wrong type or a malformed matcher gives nil, never a lost notification.
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    fingerprint = try c.decode(String.self, forKey: .fingerprint)
+    status = try c.decode(OpenEnum<PushAlertStatus>.self, forKey: .status)
+    severity = try c.decode(OpenEnum<PushSeverity>.self, forKey: .severity)
+    name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? nil
+    scope = (try? c.decodeIfPresent([SilenceMatcherInput].self, forKey: .scope)) ?? nil
+  }
 }
 
 /// The group roll-up of a summary notification.

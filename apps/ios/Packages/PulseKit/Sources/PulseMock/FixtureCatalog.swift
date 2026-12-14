@@ -206,6 +206,8 @@ public enum FixtureKind: String, CaseIterable, Sendable, Hashable {
   case response, error, event, stream, handshake
   case connectLink = "connect-link"
   case request, payload
+  /// A cross-implementation parity table (`default-silence-scope`): `{cases: [{name, labels, expected}]}`.
+  case parity
 }
 
 /// `index.json` `expect` values.

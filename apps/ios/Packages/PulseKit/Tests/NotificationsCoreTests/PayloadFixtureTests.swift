@@ -54,6 +54,13 @@ struct PayloadFixtureTests {
           destination: fp1, fallbacks: [.category]),
     .init(scenario: "unknown-enum-push-interruption-level", kind: .alert, severity: .critical, status: .firing,
           destination: fp1, fallbacks: [.interruptionLevel]),
+    // Contract 1.2: `pulse.alert.name` and `.scope` are carried but do not change the interpretation.
+    .init(scenario: "firing-scope-host", kind: .alert, severity: .critical, status: .firing,
+          destination: .alert(fingerprint: "0000000000000006"), fallbacks: []),
+    .init(scenario: "firing-scope-all-labels", kind: .alert, severity: .critical, status: .firing, destination: fp1,
+          fallbacks: []),
+    .init(scenario: "firing-scope-omitted-bounds", kind: .alert, severity: .warning, status: .firing,
+          destination: .alert(fingerprint: "0000000000000007"), fallbacks: []),
   ]
 
   @Test("Every push-payload fixture decodes within the text bounds")

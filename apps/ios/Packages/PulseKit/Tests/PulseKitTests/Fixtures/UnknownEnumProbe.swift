@@ -46,6 +46,12 @@ enum UnknownEnumProbe {
     "push-interruption-level": ObjectIdentifier(PushInterruptionLevel.self),
     "push-kind": ObjectIdentifier(PushKind.self), "push-severity": ObjectIdentifier(PushSeverity.self),
     "push-target-screen": ObjectIdentifier(PushTargetScreen.self),
+    // Contract 1.2 groups. `alert-activity-event` has no PulseKit type (ActivityKit consumes `aps.event`); the probe
+    // uses the test-side `PushFixtureCheck.AlertActivityEvent`.
+    "device-write-denial": ObjectIdentifier(DeviceWriteDenialCode.self),
+    "mutation-reason": ObjectIdentifier(MutationRefusalReason.self),
+    "alert-activity-status": ObjectIdentifier(AlertActivityStatus.self),
+    "alert-activity-event": ObjectIdentifier(PushFixtureCheck.AlertActivityEvent.self),
   ]
 
   /// For `unknown-enum-*` scenarios of decoded kinds: at least one `.unknown` of the group's type was decoded.

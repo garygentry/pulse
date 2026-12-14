@@ -25,7 +25,7 @@ struct FixtureIndexCoverageTests {
     for entry in entries { #expect(try FixtureDecoderRegistry.check(entry, in: catalog) == .verified, "\(entry)") }
   }
 
-  @Test("Every entry has a ContractOperation case or is a known non-HTTP push key")
+  @Test("Every entry has a ContractOperation case or is a known non-HTTP key")
   func everyEntryIsModelled() throws {
     let catalog = try FixtureCatalog.locate()
     for entry in try catalog.entries() {
@@ -34,8 +34,20 @@ struct FixtureIndexCoverageTests {
     }
   }
 
-  @Test("Every push fixture is verified, not deferred", arguments: ["push-pairing", "push-device", "push-payload"])
+  @Test("Every push fixture is verified, not deferred", arguments: [
+    "push-pairing", "push-device", "push-payload", "push-follow", "push-unfollow", "push-live-activity",
+  ])
   func pushIsVerified(_ group: String) throws {
+    let catalog = try FixtureCatalog.locate()
+    let entries = try catalog.entries().filter { $0.group == group }
+    #expect(!entries.isEmpty)
+    for entry in entries { #expect(try FixtureDecoderRegistry.check(entry, in: catalog) == .verified, "\(entry)") }
+  }
+
+  @Test("Every mutation and parity fixture is verified, not deferred", arguments: [
+    "mutations-ack", "mutations-ack-remove", "mutations-silence", "mutations-silence-expire", "scope",
+  ])
+  func mutationsAreVerified(_ group: String) throws {
     let catalog = try FixtureCatalog.locate()
     let entries = try catalog.entries().filter { $0.group == group }
     #expect(!entries.isEmpty)

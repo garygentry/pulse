@@ -18,4 +18,8 @@ public typealias ServerCapability = String
 public enum KnownCapability {
   /// Push notifications are available on the server.
   public static let push: ServerCapability = "push"
+  /// The server supports phone writes (contract 1.2).
+  public static let writes: ServerCapability = "writes"
+  /// The server accepts follows and pushes Live Activity updates (contract 1.2).
+  public static let liveActivity: ServerCapability = "live-activity"
 }

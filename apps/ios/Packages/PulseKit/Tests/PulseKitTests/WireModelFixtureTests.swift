@@ -44,6 +44,14 @@ struct WireModelFixtureTests {
         _ = try decoder.decode(IntervalHistoryPayload.self, from: data); return "IntervalHistoryPayload"
       case "GET /api/history/checks/:endpoint":
         _ = try decoder.decode(EndpointHistoryPayload.self, from: data); return "EndpointHistoryPayload"
+      case "POST /api/mutations/acks":
+        _ = try decoder.decode(MutationSuccess<SetAckResult>.self, from: data); return "MutationSuccess"
+      case "POST /api/mutations/acks/remove":
+        _ = try decoder.decode(MutationSuccess<RemoveAckResult>.self, from: data); return "MutationSuccess"
+      case "POST /api/mutations/silences":
+        _ = try decoder.decode(MutationSuccess<CreateSilenceResult>.self, from: data); return "MutationSuccess"
+      case "POST /api/mutations/silences/expire":
+        _ = try decoder.decode(MutationSuccess<ExpireSilenceResult>.self, from: data); return "MutationSuccess"
       default:
         throw UnmodelledOperation(operation: entry.operation)
       }
@@ -71,6 +79,7 @@ struct WireModelFixtureTests {
     let expected: Set<String> = [
       "SessionPayload", "OverviewSnapshotV2", "AlertsPayload", "EstatePayload", "TimelinePayload", "HistoryPayload",
       "IntervalHistoryPayload", "EndpointHistoryPayload", "ErrorEnvelope", "BundleErrorBody", "LiveTick",
+      "MutationSuccess",
     ]
     #expect(covered == expected)
   }
@@ -81,7 +90,8 @@ struct WireModelFixtureTests {
   func sessionTypical() throws {
     let s = try ContractFixtures.decode(SessionPayload.self, "fixtures/session/typical.json")
     #expect(s.authMode == .known(.proxyHeader))
-    #expect(s.contract == SessionContract(major: 1, minor: 1, capabilities: []))
+    #expect(s.contract == SessionContract(major: 1, minor: 2, capabilities: []))
+    #expect(s.device == nil)
     #expect(s.identity?.source == "proxy-header")
     #expect(s.capabilities.ack)
   }

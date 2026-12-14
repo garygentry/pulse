@@ -40,6 +40,9 @@ enum ContractFallbackTable {
     .of(PushInterruptionLevel.self, group: "push-interruption-level"),
     .of(PushSeverity.self, group: "push-severity"),
     .of(PushTargetScreen.self, group: "push-target-screen"),
+    .of(DeviceWriteDenialCode.self, group: "device-write-denial"),
+    .of(MutationRefusalReason.self, group: "mutation-reason"),
+    .of(AlertActivityStatus.self, group: "alert-activity-status"),
   ]
 }
 
@@ -125,7 +128,10 @@ struct ContractFallbackTableTests {
   @Test("The table lists every ContractFallback conformance in the wire models", .tags(.sourceScan))
   func tableIsComplete() throws {
     let files = ["Packages/PulseKit/Sources/PulseKit/Models/Enums.swift",
-                 "Packages/PulseKit/Sources/PulseKit/Push/PushModels.swift"]
+                 "Packages/PulseKit/Sources/PulseKit/Push/PushModels.swift",
+                 "Packages/PulseKit/Sources/PulseKit/Models/Session.swift",
+                 "Packages/PulseKit/Sources/PulseKit/Mutations/MutationRefusalReason.swift",
+                 "Packages/PulseKit/Sources/PulseKit/LiveActivity/AlertActivityState.swift"]
     var count = 0
     for file in files { count += try SourceTree.read(file).matches(of: /:\s*String,\s*ContractFallback/).count }
     #expect(count == ContractFallbackTable.rows.count)
@@ -134,6 +140,8 @@ struct ContractFallbackTableTests {
   /// Groups whose "treat as" text names a behaviour rather than a member; empty unless CONTRACT.md has one.
   static let nonMemberFallbacks: Set<String> = []
 
-  /// "Treat as" groups this client deliberately does not model. Empty: every push group has a conformance.
+  /// "Treat as" groups this client deliberately does not model. Empty: every such group has a conformance.
+  /// (`alert-activity-event` is not a "treat as" group: its unknown rule is a behaviour that ActivityKit applies, and
+  /// `UnknownEnumProbe` covers it with a test-side type.)
   static let deferredGroups: Set<String> = []
 }
