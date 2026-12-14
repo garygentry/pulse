@@ -16,6 +16,7 @@ import {
   type ApnsClient,
   type ApnsRequest,
 } from "../../src/server/push/apns/client.js";
+import { LIVE_ACTIVITY_TOPIC_SUFFIX } from "../../src/server/push/follows/constants.js";
 import { createProviderTokenSigner, type ProviderTokenSigner } from "../../src/server/push/apns/jwt.js";
 import { startFakeApns, type FakeApns } from "./helpers/fake-apns.js";
 import { createFakeClock, createFakeTimers, type FakeClock, type FakeTimers } from "./helpers/fakes.js";
@@ -159,6 +160,44 @@ describe.skipIf(tls === null)(`APNs client against the fake APNs (${SKIP_REASON}
     await r.client.send("production", TOKEN, { ...req, headers: { ...req.headers, "apns-topic": "com.example.other" } });
     expect(r.apns.requests[0]?.headers["apns-topic"]).toBe(TOPIC);
     expect(r.apns.requests[0]?.environment).toBe("production");
+  });
+
+  test("an alert request reaches APNs with the bare apns-topic and byte-identical headers", async () => {
+    const r = await rig();
+    const req = request();
+    await r.client.send("sandbox", TOKEN, req);
+    const seen = r.apns.requests[0];
+    if (seen === undefined) throw new Error("no request");
+    const apnsHeaders = Object.fromEntries(Object.entries(seen.headers).filter(([name]) => name.startsWith("apns-")));
+    expect(apnsHeaders).toEqual({
+      "apns-push-type": "alert",
+      "apns-topic": TOPIC,
+      "apns-priority": "10",
+      "apns-expiration": "1795176000",
+      "apns-collapse-id": "a-0123456789abcdef",
+    });
+  });
+
+  test("a liveactivity request gets <topic>.push-type.liveactivity, even when the caller passed another topic", async () => {
+    const r = await rig();
+    const body = new TextEncoder().encode(JSON.stringify({ aps: { timestamp: 1, event: "update" } }));
+    for (const callerTopic of [`${TOPIC}${LIVE_ACTIVITY_TOPIC_SUFFIX}`, "com.example.other", TOPIC]) {
+      await r.client.send("sandbox", TOKEN, {
+        headers: {
+          "apns-push-type": "liveactivity",
+          "apns-topic": callerTopic,
+          "apns-priority": "5",
+          "apns-expiration": "1795176000",
+        },
+        body,
+      });
+    }
+    expect(r.apns.requests).toHaveLength(3);
+    for (const seen of r.apns.requests) {
+      expect(seen.headers["apns-topic"]).toBe("com.example.pulse.push-type.liveactivity");
+      expect(seen.headers["apns-push-type"]).toBe("liveactivity");
+      expect(seen.headers["apns-priority"]).toBe("5");
+    }
   });
 
   test("returns :status and {reason}; an empty or non-JSON body gives reason null", async () => {

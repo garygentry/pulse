@@ -9,15 +9,19 @@ import type { ApnsSettings } from "../config.js";
 import { PUSH_LIMITS } from "../constants.js";
 import type { Timers } from "../dispatch/queue.js";
 import type { Clock } from "../ids.js";
+import { LIVE_ACTIVITY_TOPIC_SUFFIX } from "../follows/constants.js";
 import type { ProviderTokenSigner } from "./jwt.js";
+
+/** APNs push types this server sends: alert notifications and Live Activity updates. */
+export type ApnsPushType = "alert" | "liveactivity";
 
 /** Built request: headers + serialised body (≤ 4096 bytes). */
 export interface ApnsRequest {
   /** HTTP/2 request headers. */
   readonly headers: {
-    /** Always "alert". */
-    readonly "apns-push-type": "alert";
-    /** The configured bundle id (`APNS_TOPIC_PATTERN`). */
+    /** "alert" for notifications, "liveactivity" for Live Activity updates. */
+    readonly "apns-push-type": ApnsPushType;
+    /** The configured bundle id (`APNS_TOPIC_PATTERN`), plus the Live Activity suffix for liveactivity requests. */
     readonly "apns-topic": string;
     /** "10" for immediate delivery, "5" for power-considerate delivery. */
     readonly "apns-priority": "10" | "5";
@@ -196,8 +200,9 @@ function unrefHandle(handle: unknown): unknown {
  *
  * `send` never rejects and never throws. Every failure is an `ApnsResult` of kind `"error"`.
  *
- * @param settings - Validated APNs settings. Only `settings.topic` is read here. It is written as `apns-topic`
- *   and overrides `request.headers["apns-topic"]` (both always hold the same value).
+ * @param settings - Validated APNs settings. Only `settings.topic` is read here. The client always derives
+ *   `apns-topic` from it and overrides `request.headers["apns-topic"]`: `settings.topic` for an alert request,
+ *   `settings.topic` + `LIVE_ACTIVITY_TOPIC_SUFFIX` for a liveactivity request. A caller never chooses the topic.
  * @param signer - Provider-token signer, shared with the queues and the test send.
  * @param deps - Origins, optional CA override (fake APNs), clock and timers.
  * @param hooks - Optional test hooks.
@@ -379,7 +384,10 @@ export function createApnsClient(
           authorization: `bearer ${jwt}`,
           "content-type": "application/json",
           ...request.headers,
-          "apns-topic": settings.topic,
+          "apns-topic":
+            request.headers["apns-push-type"] === "liveactivity"
+              ? `${settings.topic}${LIVE_ACTIVITY_TOPIC_SUFFIX}`
+              : settings.topic,
         };
 
         let stream: http2.ClientHttp2Stream;
