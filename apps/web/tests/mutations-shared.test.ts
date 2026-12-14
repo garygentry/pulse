@@ -128,7 +128,7 @@ describe("refusal policy block (00 §5.3)", () => {
   test("REFUSAL_POLICY: internal does not degrade; audit-unavailable degrades audit; refusals never audited or stored", () => {
     expect(REFUSAL_POLICY.internal).toEqual({ status: 500, code: "INTERNAL_ERROR", audited: false, stored: false, degrades: null });
     expect(REFUSAL_POLICY["audit-unavailable"].degrades).toBe("audit");
-    expect(Object.keys(REFUSAL_POLICY)).toHaveLength(10);
+    expect(Object.keys(REFUSAL_POLICY)).toHaveLength(12);
     for (const p of Object.values(REFUSAL_POLICY)) {
       expect(p.audited).toBe(false);
       expect(p.stored).toBe(false);

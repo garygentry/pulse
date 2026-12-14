@@ -69,7 +69,10 @@ describe("mutation policy tables reproduce 00 §5.3 (REQ-SEAM-06)", () => {
       "idempotency-conflict": row(409, "INVALID_REQUEST"),
       "audit-unavailable": row(503, "SOURCE_UNAVAILABLE", "audit"),
       internal: row(500, "INTERNAL_ERROR"),
+      "device-unauthorized": row(401, "UNAUTHORIZED"),
+      "client-not-permitted": row(403, "INVALID_REQUEST"),
     } as unknown as typeof REFUSAL_POLICY);
+    expect(Object.keys(REFUSAL_POLICY)).toHaveLength(12);
     expect(REFUSAL_POLICY.internal.degrades).toBeNull();
     expect(REFUSAL_POLICY["audit-unavailable"].degrades).toBe("audit");
   });
@@ -90,8 +93,8 @@ describe("mutation policy tables reproduce 00 §5.3 (REQ-SEAM-06)", () => {
 });
 
 describe("refusal envelope equals the errorFor body for every RefusalReason (REQ-SEAM-06)", () => {
-  test("covers all ten refusal reasons", () => {
-    expect(REFUSAL_REASONS).toHaveLength(10);
+  test("covers all twelve refusal reasons", () => {
+    expect(REFUSAL_REASONS).toHaveLength(12);
   });
 
   for (const reason of REFUSAL_REASONS) {
@@ -106,6 +109,21 @@ describe("refusal envelope equals the errorFor body for every RefusalReason (REQ
       expect("fields" in actual.details).toBe(false);
     });
   }
+
+  test("device-unauthorized is 401 UNAUTHORIZED and client-not-permitted is 403 INVALID_REQUEST", async () => {
+    for (const [reason, status, code] of [
+      ["device-unauthorized", 401, "UNAUTHORIZED"],
+      ["client-not-permitted", 403, "INVALID_REQUEST"],
+    ] as const) {
+      const res = refusalResponse(reason, RC);
+      expect(res.status).toBe(status);
+      expect(await bodyOf(res)).toEqual({
+        code,
+        message: expect.any(String),
+        details: { reason, requestId: REQUEST_ID },
+      });
+    }
+  });
 
   test("fields is present only when given, and the body still equals errorFor (REQ-SEAM-06)", async () => {
     const res = refusalResponse("invalid-body", RC, "$,target.id");

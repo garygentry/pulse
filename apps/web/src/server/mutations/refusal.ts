@@ -17,7 +17,7 @@ export type ReasonPhase = "refusal" | "failed";
 
 /** Status/code/audit/storage policy for one reason in one phase. */
 export interface ReasonPolicy {
-  /** HTTP status. */ readonly status: 400 | 403 | 404 | 409 | 413 | 500 | 502 | 503 | 504;
+  /** HTTP status. */ readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 500 | 502 | 503 | 504;
   /** Existing envelope code. */ readonly code: ApiErrorCode;
   /** Whether an audit record is written (a `failed` finalize). Refusals: never (REQ-AUD-06). */
   readonly audited: boolean;
@@ -40,11 +40,16 @@ export const REFUSAL_POLICY: Readonly<Record<RefusalReason, ReasonPolicy>> = {
   "audit-unavailable":       { status: 503, code: "SOURCE_UNAVAILABLE", audited: false, stored: false, degrades: "audit" },
   // Step-10 audit-details encoder defect — a refusal; does NOT degrade the write path.
   "internal":                { status: 500, code: "INTERNAL_ERROR",     audited: false, stored: false, degrades: null },
+  // X-Pulse-Device present but invalid, repeated, or no device index. Same code as the push 401.
+  "device-unauthorized":     { status: 401, code: "UNAUTHORIZED",       audited: false, stored: false, degrades: null },
+  // A device client called an action outside the four phone actions.
+  "client-not-permitted":    { status: 403, code: "INVALID_REQUEST",    audited: false, stored: false, degrades: null },
 };
 /** Every reason a mutation can be refused before its handler runs (the REFUSAL_POLICY keys). */
 export type RefusalReason =
   | "untrusted-identity" | "cross-origin" | "capability-false" | "write-path-degraded" | "invalid-body"
-  | "missing-idempotency-key" | "body-too-large" | "idempotency-conflict" | "audit-unavailable" | "internal";
+  | "missing-idempotency-key" | "body-too-large" | "idempotency-conflict" | "audit-unavailable" | "internal"
+  | "device-unauthorized" | "client-not-permitted";
 
 /** Failed outcomes — dispatcher steps 11–12 (handler and audit finalize). Audited `failed`, stored for replay. */
 export type FailedReason =
@@ -70,6 +75,8 @@ export const FAILED_POLICY: Readonly<Record<Exclude<FailedReason, UpstreamReason
 export interface ResponseContext {
   /** Matched definition's action (metric and log label). */ readonly action: MutationAction;
   /** Server request id (header, body, log, audit). */ readonly requestId: string;
+  /** True when the request carried an X-Pulse-Device header. Absent means false. */
+  readonly viaDevice?: boolean;
 }
 
 /** A handler outcome after the dispatcher has applied FAILED_POLICY (step 11). */
@@ -122,7 +129,10 @@ export function refusalResponse(reason: RefusalReason, rc: ResponseContext, fiel
 /** Emit the refusal metric + `mutation_refused` log for one refused HTTP response. */
 export function emitRefusal(reason: RefusalReason, rc: ResponseContext): void {
   recordMutationRefusal(rc.action, reason);
-  log({ event: "mutation_refused", ok: false, requestId: rc.requestId, action: rc.action, reason });
+  log({
+    event: "mutation_refused", ok: false, requestId: rc.requestId, action: rc.action, reason,
+    ...(rc.viaDevice === true ? { client: "ios" } : {}),
+  });
 }
 
 /**

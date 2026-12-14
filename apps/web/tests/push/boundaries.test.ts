@@ -153,6 +153,12 @@ const EXTERNAL_ALLOWLIST: readonly AllowedEdge[] = [
   { from: `${SERVER_REL}router.ts`, to: `${PUSH_REL}routes.ts` },
   { from: `${SERVER_REL}config.ts`, to: `${PUSH_REL}config.ts`, names: ["parsePushConfig", "PushConfigState"] },
   { from: `${SERVER_REL}routes/metrics.ts`, to: `${PUSH_REL}plan.ts`, typesOnly: true, names: ["NotificationKind"] },
+  // The mutation client classifier reads the X-Pulse-Device credential through the push device authoriser.
+  {
+    from: `${SERVER_REL}mutations/client-auth.ts`,
+    to: `${PUSH_REL}auth.ts`,
+    names: ["authoriseDevice", "DeviceCredentialIndex"],
+  },
   { from: SCRIPTS, to: `${PUSH_REL}handlers/` },
   { from: SCRIPTS, to: `${PUSH_REL}bootstrap.ts` },
   { from: SCRIPTS, to: `${PUSH_REL}payload.ts` },

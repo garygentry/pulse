@@ -3,7 +3,7 @@
 // Every authoriser is pure: it never throws, never logs and never counts. Counting is done by the callers. Each
 // failure returns one frozen value, so missing, malformed, unknown and revoked credentials look identical.
 
-import { BEARER_CREDENTIAL_PATTERN } from "@pulse/web-data/contract";
+import { BEARER_CREDENTIAL_PATTERN, DEVICE_CREDENTIAL_PATTERN } from "@pulse/web-data/contract";
 import { resolveIdentity, type Identity, type IdentityConfig } from "@pulse/web-data/identity";
 
 import { checkSameOrigin } from "../mutations/guards.js";
@@ -35,22 +35,41 @@ export interface DeviceCredentialIndex {
 
 const UNAUTHORIZED: DeviceAuthResult = Object.freeze({ ok: false, refusal: "unauthorized" });
 
+/** Where the device credential is read from. */
+export type DeviceAuthScheme = "bearer" | "x-pulse-device";
+
 /**
- * Authorise a device request by its bearer credential.
+ * Authorise a device request by its credential.
  *
- * The header must match the anchored bearer pattern, which admits no comma and no second space, so a repeated or
- * comma-joined header is refused. The credential's SHA-256 is looked up in the index and the hit is confirmed with a
- * constant-time digest comparison.
+ * - "bearer" (the default; push device and follow routes): `Authorization: Bearer <credential>`.
+ * - "x-pulse-device" (phone writes and the session device block): `X-Pulse-Device: <credential>`, the raw value.
+ *
+ * Both forms use an anchored pattern that admits no comma and no space, so a repeated or comma-joined header is
+ * refused. The credential's SHA-256 is looked up in the index and the hit is confirmed with a constant-time digest
+ * comparison.
  *
  * @param headers - The request headers.
  * @param store   - The credential index.
+ * @param options - `scheme` selects where the credential is read from; defaults to "bearer".
  * @returns The device, or the single frozen unauthorized result.
  */
-export function authoriseDevice(headers: Headers, store: DeviceCredentialIndex): DeviceAuthResult {
+export function authoriseDevice(
+  headers: Headers,
+  store: DeviceCredentialIndex,
+  options: { readonly scheme?: DeviceAuthScheme } = {},
+): DeviceAuthResult {
   try {
-    const raw = headers.get("authorization");
-    if (raw === null || !BEARER_CREDENTIAL_PATTERN.test(raw)) return UNAUTHORIZED;
-    const hash = hashCredential(raw.slice(BEARER_PREFIX.length));
+    let credential: string;
+    if ((options.scheme ?? "bearer") === "x-pulse-device") {
+      const raw = headers.get("x-pulse-device");
+      if (raw === null || !DEVICE_CREDENTIAL_PATTERN.test(raw)) return UNAUTHORIZED;
+      credential = raw;
+    } else {
+      const raw = headers.get("authorization");
+      if (raw === null || !BEARER_CREDENTIAL_PATTERN.test(raw)) return UNAUTHORIZED;
+      credential = raw.slice(BEARER_PREFIX.length);
+    }
+    const hash = hashCredential(credential);
     const record = store.byCredentialHash(hash);
     if (record === undefined) return UNAUTHORIZED;
     if (!digestEquals(hash, record.credentialHash)) return UNAUTHORIZED;

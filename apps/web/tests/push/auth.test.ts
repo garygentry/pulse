@@ -194,6 +194,62 @@ describe("authoriseDevice", () => {
   });
 });
 
+describe("authoriseDevice x-pulse-device scheme", () => {
+  const known = record(CREDENTIAL);
+  const store = indexOf([known]);
+  const OPTS = { scheme: "x-pulse-device" } as const;
+
+  function deviceHeaders(...values: string[]): Headers {
+    const h = new Headers();
+    for (const v of values) h.append("x-pulse-device", v);
+    return h;
+  }
+
+  test("exactly one valid 43-char value resolves to its device", () => {
+    expect(authoriseDevice(deviceHeaders(CREDENTIAL), store, OPTS)).toEqual({ ok: true, device: known });
+  });
+
+  test("the default scheme ignores X-Pulse-Device and the device scheme ignores Authorization", () => {
+    expect(authoriseDevice(deviceHeaders(CREDENTIAL), store).ok).toBe(false);
+    expect(authoriseDevice(headersWith(`Bearer ${CREDENTIAL}`), store, OPTS).ok).toBe(false);
+    expect(authoriseDevice(headersWith(`Bearer ${CREDENTIAL}`), store, { scheme: "bearer" }).ok).toBe(true);
+  });
+
+  test("Bun joins duplicate header values with ', ', which the anchored pattern rejects", () => {
+    const h = new Headers([["x-pulse-device", CREDENTIAL], ["x-pulse-device", CREDENTIAL]]);
+    expect(h.get("x-pulse-device")).toBe(`${CREDENTIAL}, ${CREDENTIAL}`);
+  });
+
+  const CASES: ReadonlyArray<[string, Headers]> = [
+    ["missing header", new Headers()],
+    ["empty value", deviceHeaders("")],
+    ["42-char credential", deviceHeaders(CREDENTIAL.slice(0, 42))],
+    ["44-char credential", deviceHeaders(`${CREDENTIAL}x`)],
+    ["illegal character", deviceHeaders(`${CREDENTIAL.slice(0, 42)}+`)],
+    ["bearer-prefixed value", deviceHeaders(`Bearer ${CREDENTIAL}`)],
+    ["unknown credential", deviceHeaders("Q".repeat(43))],
+    ["revoked credential", deviceHeaders(OTHER_CREDENTIAL)],
+    ["comma-joined", deviceHeaders(`${CREDENTIAL}, ${CREDENTIAL}`)],
+    ["two-entry Headers", new Headers([["x-pulse-device", CREDENTIAL], ["x-pulse-device", CREDENTIAL]])],
+  ];
+
+  test.each(CASES)("%s is refused with the single unauthorized value", (_name, headers) => {
+    const result = authoriseDevice(headers, store, OPTS);
+    expect(result).toEqual({ ok: false, refusal: "unauthorized" });
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(result).toBe(authoriseDevice(new Headers(), store));
+  });
+
+  test("a throwing store is refused, never thrown", () => {
+    const broken = {
+      byCredentialHash: (): DeviceRecord => {
+        throw new Error("boom");
+      },
+    };
+    expect(authoriseDevice(deviceHeaders(CREDENTIAL), broken, OPTS)).toEqual({ ok: false, refusal: "unauthorized" });
+  });
+});
+
 describe("authoriseSecret", () => {
   const RAW = "webhook-secret-0123456789abcdefghijklmnop";
   const OTHER = "operator-secret-0123456789abcdefghijklmno";
