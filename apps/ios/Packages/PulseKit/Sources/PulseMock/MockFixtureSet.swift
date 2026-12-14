@@ -55,6 +55,14 @@ struct MockFixtureSet: Sendable {
     let pushCapableSession: Data
     /// The credential the `redeemed` fixture issues.
     let issuedCredential: String?
+    /// The `deviceId` the `redeemed` fixture issues: the session `device.id` of a recognised device.
+    let deviceID: String?
+    /// `push-follow/invalid-request`, 400.
+    let followInvalid: Body
+    /// `push-follow/alert-not-found`, 404.
+    let followNotFound: Body
+    /// `push-follow/follow-limit`, 409.
+    let followLimit: Body
 
     /// The synthesized 405 body. The contract fixes only the code and status; the message is never shown to users.
     static let methodNotAllowedBody = Data(
@@ -144,6 +152,7 @@ struct MockFixtureSet: Sendable {
     let redeemed = try body(.pairingRedeem, .response, "redeemed")
     let internalError = try body(.anyAPI, .error, "internal-error")
     let putInvalid = try body(.deviceRegister, .error, "invalid-request")
+    let redeemedObject = try object(redeemed.data, "push-pairing/redeemed")
     let push = PushFixtures(
       redeemed: redeemed,
       registered: try body(.deviceRegister, .response, "registered"),
@@ -156,7 +165,11 @@ struct MockFixtureSet: Sendable {
       internalError: Body(status: 500, data: internalError.data),
       methodNotAllowed: Body(status: 405, data: PushFixtures.methodNotAllowedBody),
       pushCapableSession: try serialise(pushSession),
-      issuedCredential: try object(redeemed.data, "push-pairing/redeemed")["credential"] as? String
+      issuedCredential: redeemedObject["credential"] as? String,
+      deviceID: redeemedObject["deviceId"] as? String,
+      followInvalid: try body(.follow, .error, "invalid-request"),
+      followNotFound: try body(.follow, .error, "alert-not-found"),
+      followLimit: try body(.follow, .error, "follow-limit")
     )
 
     return MockFixtureSet(

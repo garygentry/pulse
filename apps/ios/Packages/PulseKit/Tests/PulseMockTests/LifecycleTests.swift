@@ -186,6 +186,72 @@ struct LifecycleTests {
     await server.stop()
   }
 
+  /// One `POST /api/mutations/acks` with a device header and `key`, over a fresh connection.
+  static func ack(_ server: MockServer, key: String, fingerprint: String = "0000000000000001") async throws
+    -> RawHTTPClient.Response
+  {
+    let body = #"{"fingerprint":"\#(fingerprint)"}"#
+    let text = [
+      "POST /api/mutations/acks HTTP/1.1", "Host: 127.0.0.1", "X-Pulse-Device: \(String(repeating: "A", count: 43))",
+      "Content-Type: application/json", "Idempotency-Key: \(key)", "Content-Length: \(body.utf8.count)",
+      "Connection: close",
+    ].joined(separator: "\r\n") + "\r\n\r\n" + body
+    let client = try await RawHTTPClient.connect(port: server.port)
+    defer { client.cancel() }
+    client.send(text)
+    return try await client.readResponse()
+  }
+
+  @Test("The write setters drive the mutation routes through MockControlling; recordedWrites skips replays")
+  func writeSetters() async throws {
+    let server = try await MockServer.start(configuration: .init(heartbeatInterval: .seconds(3600), pushCapability: true))
+    let control: any MockControlling = server
+    #expect(try await Self.ack(server, key: "key-00000001").status == 404)
+    try await control.setWrites(.available)
+    let start = ContinuousClock.now
+    #expect(try await Self.ack(server, key: "key-00000001").status == 200)
+    let replayed = try await Self.ack(server, key: "key-00000001")
+    #expect(replayed.status == 200)
+    #expect(replayed.header("Idempotency-Replayed") == "true")
+    #expect(try await Self.ack(server, key: "key-00000002", fingerprint: "0000000000000002").status == 200)
+    let writes = try await control.recordedWrites()
+    #expect(writes.map(\.operation) == [.acknowledge, .acknowledge])
+    #expect(writes.map(\.target) == ["0000000000000001", "0000000000000002"])
+    #expect(writes.map(\.keyHash) == [MockWriteRecord.keyHash("key-00000001"), MockWriteRecord.keyHash("key-00000002")])
+    #expect(writes[0].keyHash.count == 16)
+    #expect(MockWriteRecord.keyHash("") == "cbf29ce484222325")
+    #expect(writes.allSatisfy { $0.receivedAt >= start })
+    #expect(writes[0].receivedAt <= writes[1].receivedAt)
+
+    try await control.setWriteDenial(.refused(.writePathDegraded))
+    #expect(try await Self.ack(server, key: "key-00000003").status == 503)
+    try await control.setWriteDenial(.proxy)
+    #expect(try await Self.ack(server, key: "key-00000003").status == 401)
+    try await control.setWriteDenial(nil)
+    try await control.setWriteLatency(.milliseconds(300))
+    let delayed = ContinuousClock.now
+    #expect(try await Self.ack(server, key: "key-00000003").status == 200)
+    #expect(ContinuousClock.now - delayed >= .milliseconds(300))
+    try await control.setWriteLatency(.zero)
+    // Refusals are not applied writes.
+    #expect(try await control.recordedWrites().count == 3)
+    #expect(try await control.followedFingerprints() == [])
+    await server.stop()
+  }
+
+  @Test("Every write setter and reader throws .stopped after stop()")
+  func writeSettersAfterStop() async throws {
+    let server = try await MockServer.start(configuration: S.quiet)
+    let control: any MockControlling = server
+    await server.stop()
+    await #expect(throws: MockServerError.stopped) { try await control.setWrites(.available) }
+    await #expect(throws: MockServerError.stopped) { try await control.setWriteDenial(.proxy) }
+    await #expect(throws: MockServerError.stopped) { try await control.setWriteDenial(nil) }
+    await #expect(throws: MockServerError.stopped) { try await control.setWriteLatency(.seconds(1)) }
+    await #expect(throws: MockServerError.stopped) { _ = try await control.recordedWrites() }
+    await #expect(throws: MockServerError.stopped) { _ = try await control.followedFingerprints() }
+  }
+
   @Test("A server released without stop() is deallocated (no retain cycle keeps its listener alive)")
   func releasedWithoutStop() async throws {
     var server: MockServer? = try await MockServer.start(configuration: S.quiet)

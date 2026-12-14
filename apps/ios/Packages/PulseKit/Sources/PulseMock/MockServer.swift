@@ -279,7 +279,7 @@ public struct MockRequestRecord: Sendable, Hashable {
   /// The matched operation, or `nil` for an unrouted path.
   public let operation: ContractOperation?
   /// Request headers keyed by lower-cased name, first value of a repeated header only. `authorization`,
-  /// `proxy-authorization` and `cookie` are replaced by `"<redacted>"` before the record is made.
+  /// `proxy-authorization`, `cookie` and `x-pulse-device` are replaced by `"<redacted>"` before the record is made.
   public let headers: [String: String]
   /// The status sent (`200` for an SSE stream); `0` when the request was held with no response (`timeout`).
   public let status: Int
@@ -287,8 +287,11 @@ public struct MockRequestRecord: Sendable, Hashable {
   public let receivedAt: ContinuousClock.Instant
   /// What the `Authorization` header looked like, without its value.
   public let authorization: MockAuthorizationSummary
+  /// What the `X-Pulse-Device` header looked like, without its value. `scheme` is always `nil` (the field is the bare
+  /// credential).
+  public let deviceHeader: MockAuthorizationSummary
   /// The request body with secret members redacted, or `nil` when the request had no body. `token` becomes
-  /// `"<redacted>"`; `apnsToken` becomes `"…"` followed by its last 6 characters. A body that is not a JSON object is
+  /// `"<redacted>"`; `apnsToken` and `activityToken` become `"…"` followed by their last 6 characters. A body that is not a JSON object is
   /// recorded as `"<non-json N bytes>"`, never verbatim.
   public let redactedBody: Data?
 }
@@ -325,6 +328,16 @@ public struct MockAuthorizationSummary: Sendable, Hashable, CustomStringConverti
     wellFormed = PushRouter.isCredential(credential)
     matchesIssuedCredential = issuedCredential.map { credential == Substring($0) } ?? false
   }
+
+  /// Summarises the `X-Pulse-Device` field values of one request: the field is the bare credential, so `scheme` is
+  /// always `nil`.
+  init(deviceValues values: [String], issuedCredential: String?) {
+    count = values.count
+    scheme = nil
+    let credential = values.first.map { Substring($0) } ?? Substring()
+    wellFormed = values.first != nil && PushRouter.isCredential(credential)
+    matchesIssuedCredential = values.first != nil && issuedCredential.map { credential == Substring($0) } ?? false
+  }
 }
 
 /// Redaction applied when a request is recorded.
@@ -332,9 +345,11 @@ enum MockRedaction {
   /// The replacement for a secret value.
   static let placeholder = "<redacted>"
   /// Header names whose values are never stored.
-  static let secretHeaders: Set<String> = ["authorization", "proxy-authorization", "cookie"]
-  /// How many trailing characters of an APNs token are kept (the server's `tokenSuffix` convention).
+  static let secretHeaders: Set<String> = ["authorization", "proxy-authorization", "cookie", "x-pulse-device"]
+  /// How many trailing characters of an APNs or activity token are kept (the server's `tokenSuffix` convention).
   static let apnsSuffixLength = 6
+  /// Body members kept only as `"…"` and their last `apnsSuffixLength` characters.
+  static let suffixedTokens = ["apnsToken", "activityToken"]
 
   /// Lower-cased first values with the secret headers replaced.
   static func headers(_ headers: HTTPHeaders) -> [String: String] {
@@ -343,18 +358,20 @@ enum MockRedaction {
     return result
   }
 
-  /// The body with `token` and `apnsToken` redacted, `nil` when empty, or a size marker for a non-object body.
+  /// The body with `token`, `apnsToken` and `activityToken` redacted, `nil` when empty, or a size marker for a
+  /// non-object body.
   static func body(_ body: Data) -> Data? {
     guard !body.isEmpty else { return nil }
     guard var object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
       return Data("<non-json \(body.count) bytes>".utf8)
     }
     if object["token"] != nil { object["token"] = placeholder }
-    if let apns = object["apnsToken"] {
-      if let text = apns as? String {
-        object["apnsToken"] = "\u{2026}" + String(text.suffix(apnsSuffixLength))
+    for name in suffixedTokens {
+      guard let value = object[name] else { continue }
+      if let text = value as? String {
+        object[name] = "\u{2026}" + String(text.suffix(apnsSuffixLength))
       } else {
-        object["apnsToken"] = placeholder
+        object[name] = placeholder
       }
     }
     guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
@@ -415,9 +432,31 @@ public protocol MockControlling: Sendable {
   /// Takes effect for the next request. Emits no tick.
   /// - Throws: `.stopped` after `stop()`.
   func setPushCapability(_ enabled: Bool) async throws(MockServerError)
-  /// Turns the revoke switch on or off: `PUT` and `DELETE /api/push/device` answer 401 while on.
+  /// Turns the revoke switch on or off: `PUT` and `DELETE /api/push/device` answer 401 while on. Turning it on
+  /// clears the followed fingerprints.
   /// - Throws: `.stopped` after `stop()`.
   func setDeviceRevoked(_ revoked: Bool) async throws(MockServerError)
+  /// Sets the write mode. Takes effect for the next request; emits no tick; clears nothing.
+  /// - Throws: `.stopped` after `stop()`.
+  func setWrites(_ mode: MockWriteMode) async throws(MockServerError)
+  /// Delays every mutation response by `latency` (`.zero` turns it off).
+  /// - Throws: `.stopped` after `stop()`.
+  func setWriteLatency(_ latency: Duration) async throws(MockServerError)
+  /// Applied (non-replayed, succeeded) writes, oldest first. No credential, key or body text.
+  /// - Throws: `.stopped` after `stop()`.
+  func recordedWrites() async throws(MockServerError) -> [MockWriteRecord]
+  /// The followed fingerprints, oldest first.
+  /// - Throws: `.stopped` after `stop()`.
+  func followedFingerprints() async throws(MockServerError) -> [String]
+}
+
+extension MockControlling {
+  /// Writes available (`nil`) or denied as `denial` describes: `setWrites(denial.map(MockWriteMode.denied) ??
+  /// .available)`.
+  /// - Throws: `.stopped` after `stop()`.
+  public func setWriteDenial(_ denial: MockWriteDenial?) async throws(MockServerError) {
+    try await setWrites(denial.map(MockWriteMode.denied) ?? .available)
+  }
 }
 
 extension MockServer: MockControlling {
@@ -459,11 +498,47 @@ extension MockServer: MockControlling {
     state.withLock { $0.push.capability = enabled }
   }
 
-  /// Turns the revoke switch on or off. One locked write; emits no tick. A later 201 redeem turns it off again.
+  /// Turns the revoke switch on or off. One locked write; emits no tick. Turning it on clears the followed
+  /// fingerprints (the server deletes a revoked device's follows). A later 201 redeem turns it off again.
   /// - Throws: `.stopped` after `stop()`.
   public func setDeviceRevoked(_ revoked: Bool) async throws(MockServerError) {
     if state.withLock({ $0.stopped }) { throw .stopped }
-    state.withLock { $0.push.revoked = revoked }
+    state.withLock { s in
+      s.push.revoked = revoked
+      if revoked { s.writes.follows.removeAll() }
+    }
+  }
+
+  /// Sets the write mode. One locked write; emits no tick; the idempotency store, follows and records are kept.
+  /// - Throws: `.stopped` after `stop()`.
+  public func setWrites(_ mode: MockWriteMode) async throws(MockServerError) {
+    if state.withLock({ $0.stopped }) { throw .stopped }
+    state.withLock { $0.writes.mode = mode }
+  }
+
+  /// Sets the delay added before every mutation response. One locked write.
+  /// - Throws: `.stopped` after `stop()`.
+  public func setWriteLatency(_ latency: Duration) async throws(MockServerError) {
+    if state.withLock({ $0.stopped }) { throw .stopped }
+    state.withLock { $0.writes.latency = latency }
+  }
+
+  /// Applied (non-replayed, 2xx) writes, oldest first. One locked read.
+  /// - Throws: `.stopped` after `stop()`.
+  public func recordedWrites() async throws(MockServerError) -> [MockWriteRecord] {
+    try state.withLock { s throws(MockServerError) in
+      if s.stopped { throw .stopped }
+      return s.writes.applied
+    }
+  }
+
+  /// The followed fingerprints, oldest first. One locked read.
+  /// - Throws: `.stopped` after `stop()`.
+  public func followedFingerprints() async throws(MockServerError) -> [String] {
+    try state.withLock { s throws(MockServerError) in
+      if s.stopped { throw .stopped }
+      return s.writes.follows
+    }
   }
 
   /// The current push capability switch (printed by the `pulse-mock` `status` command).
@@ -875,8 +950,10 @@ extension MockServer {
     if writes != before {
       state.withLock { s in
         s.writes.replay = writes.replay
-        s.writes.follows = writes.follows
+        // A revoke while this request was served has cleared the follows; only the router's change is applied.
+        if writes.follows != before.follows { s.writes.follows = writes.follows }
         s.writes.sequence = writes.sequence
+        s.writes.applied.append(contentsOf: writes.applied.dropFirst(before.applied.count))
       }
     }
     // A redeemed pairing models a fresh credential: the revoke switch turns off.
@@ -936,6 +1013,8 @@ extension MockServer {
       headers: MockRedaction.headers(request.headers), status: status, receivedAt: .now,
       authorization: MockAuthorizationSummary(
         values: request.headers.values("authorization"), issuedCredential: fixtures.push.issuedCredential),
+      deviceHeader: MockAuthorizationSummary(
+        deviceValues: request.headers.values("x-pulse-device"), issuedCredential: fixtures.push.issuedCredential),
       redactedBody: MockRedaction.body(request.body))
     let limit = max(1, configuration.requestLogLimit)
     state.withLock { s in

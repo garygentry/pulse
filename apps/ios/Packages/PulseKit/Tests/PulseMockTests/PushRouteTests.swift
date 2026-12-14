@@ -521,8 +521,10 @@ struct PushRouteTests {
     let merged = try Self.object(try await S.get(server, "/api/session").body)
     let typicalObject = try Self.object(typical)
     let capable = try Self.object(try Self.fixture(.session, .response, "push-capability"))
-    let capableContract = try #require(capable["contract"] as? NSDictionary)
-    #expect((merged["contract"] as? NSDictionary) == capableContract)
+    // The push-capable contract, plus live-activity (follows work whatever the write mode).
+    var capableContract = try #require(capable["contract"] as? [String: Any])
+    capableContract["capabilities"] = ["live-activity", "push"]
+    #expect((merged["contract"] as? NSDictionary) == NSDictionary(dictionary: capableContract))
     #expect(Set(merged.keys) == Set(typicalObject.keys))
     for (key, value) in typicalObject where key != "contract" {
       #expect((merged[key] as? NSObject) == (value as? NSObject), "\(key)")
@@ -554,6 +556,217 @@ struct PushRouteTests {
 
     await server.stop()
     await #expect(throws: MockServerError.stopped) { try await server.setDeviceRevoked(true) }
+  }
+
+  // MARK: - Follows
+
+  static let activityToken = String(repeating: "0", count: 64)
+  static let followBody = #"{"activityToken":"\#(activityToken)","startedAt":"2026-01-01T00:00:00.000Z"}"#
+  static let json = "Content-Type: application/json"
+
+  static func fingerprint(_ n: Int) -> String { String(format: "%016x", n) }
+
+  static func follow(
+    _ server: MockServer, _ fingerprint: String, body: String = followBody, headers: [String] = [bearer, json]
+  ) async throws -> RawHTTPClient.Response {
+    try await call(server, "PUT", "/api/push/device/follows/\(fingerprint)", headers: headers, body: body)
+  }
+
+  static func unfollow(_ server: MockServer, _ fingerprint: String) async throws -> RawHTTPClient.Response {
+    try await call(server, "DELETE", "/api/push/device/follows/\(fingerprint)", headers: [bearer])
+  }
+
+  @Test("PUT follow answers 200 {endsAt: startedAt + 8 h, fingerprint} and records the fingerprint")
+  func followTypical() async throws {
+    let server = try await Self.start()
+    let response = try await Self.follow(server, Self.fingerprint(1))
+    #expect(response.status == 200)
+    Self.expectPushHeaders(response)
+    // The contract's `followed` fixture is exactly this exchange.
+    #expect(try Self.object(response.body) as NSDictionary
+      == (try Self.object(Self.fixture(.follow, .response, "followed"))) as NSDictionary)
+    #expect(try await server.followedFingerprints() == [Self.fingerprint(1)])
+    // The contract accepts an upper-case token.
+    let upper = try String(decoding: Self.fixture(.follow, .request, "request-token-uppercase"), as: UTF8.self)
+    #expect(try await Self.follow(server, Self.fingerprint(2), body: upper).status == 200)
+    await server.stop()
+  }
+
+  @Test("The follow limit answers 409 follow-limit at the 4th distinct fingerprint; refollowing still answers 200")
+  func followLimit() async throws {
+    let server = try await Self.start()
+    for n in 1...LiveActivityLimits.maxFollowsPerDevice {
+      #expect(try await Self.follow(server, Self.fingerprint(n)).status == 200)
+    }
+    let fourth = try await Self.follow(server, Self.fingerprint(4))
+    #expect(fourth.status == 409)
+    #expect(fourth.body == (try Self.fixture(.follow, .error, "follow-limit")))
+    #expect(try Self.object(fourth.body)["details"] as? [String: String] == ["reason": "follow-limit"])
+    #expect(try await server.followedFingerprints() == (1...3).map(Self.fingerprint))
+    // An already-followed fingerprint is a refresh, not a new follow.
+    #expect(try await Self.follow(server, Self.fingerprint(2)).status == 200)
+    await server.stop()
+  }
+
+  @Test("A repeat PUT replaces the follow: one entry, endsAt from the new startedAt")
+  func followReplaces() async throws {
+    let server = try await Self.start()
+    #expect(try await Self.follow(server, Self.fingerprint(1)).status == 200)
+    #expect(try await Self.follow(server, Self.fingerprint(2)).status == 200)
+    let body = #"{"activityToken":"\#(String(repeating: "f", count: 200))","startedAt":"2026-01-02T03:04:05Z"}"#
+    let again = try await Self.follow(server, Self.fingerprint(1), body: body)
+    #expect(again.status == 200)
+    #expect(try Self.object(again.body) as NSDictionary
+      == ["endsAt": "2026-01-02T11:04:05.000Z", "fingerprint": Self.fingerprint(1)] as NSDictionary)
+    #expect(try await server.followedFingerprints() == [Self.fingerprint(1), Self.fingerprint(2)])
+    await server.stop()
+  }
+
+  @Test("DELETE follow always answers 204: followed, not followed, or not a fingerprint")
+  func unfollowAlways204() async throws {
+    let server = try await Self.start()
+    #expect(try await Self.follow(server, Self.fingerprint(1)).status == 200)
+    #expect(try await Self.follow(server, Self.fingerprint(2)).status == 200)
+    for target in [Self.fingerprint(1), Self.fingerprint(1), Self.fingerprint(9), "not-a-fingerprint"] {
+      let response = try await Self.unfollow(server, target)
+      #expect(response.status == 204)
+      Self.expectPushHeaders(response)
+    }
+    #expect(try await server.followedFingerprints() == [Self.fingerprint(2)])
+    await server.stop()
+  }
+
+  @Test("setDeviceRevoked(true) clears the follows and follow calls answer 401 until a redeem")
+  func revokeClearsFollows() async throws {
+    let server = try await Self.start()
+    for n in 1...3 { #expect(try await Self.follow(server, Self.fingerprint(n)).status == 200) }
+    try await server.setDeviceRevoked(true)
+    #expect(try await server.followedFingerprints() == [])
+    #expect(try await Self.follow(server, Self.fingerprint(1)).status == 401)
+    #expect(try await Self.unfollow(server, Self.fingerprint(1)).status == 401)
+    #expect(try await Self.call(server, .pairingRedeem).status == 201)
+    #expect(try await Self.follow(server, Self.fingerprint(4)).status == 200)
+    // Turning revoke off clears nothing.
+    try await server.setDeviceRevoked(false)
+    #expect(try await server.followedFingerprints() == [Self.fingerprint(4)])
+    await server.stop()
+  }
+
+  @Test("Follow checks: capability off 405, bad bearer 401, invalid body 400, bad fingerprint 404 alert-not-found")
+  func followRejections() async throws {
+    let server = try await Self.start()
+    let invalid = try Self.fixture(.follow, .error, "invalid-request")
+    let bodies = [
+      try String(decoding: Self.fixture(.follow, .request, "request-reject-started-at"), as: UTF8.self),
+      try String(decoding: Self.fixture(.follow, .request, "request-reject-token-too-long"), as: UTF8.self),
+      try String(decoding: Self.fixture(.follow, .request, "request-reject-unknown-member"), as: UTF8.self),
+      #"{"activityToken":"\#(String(repeating: "0", count: 63))","startedAt":"2026-01-01T00:00:00.000Z"}"#,
+      #"{"activityToken":"\#(String(repeating: "g", count: 64))","startedAt":"2026-01-01T00:00:00.000Z"}"#,
+      #"{"activityToken":"\#(Self.activityToken)"}"#,
+      #"{"activityToken":1,"startedAt":"2026-01-01T00:00:00.000Z"}"#,
+      "[]",
+      "not json",
+    ]
+    for body in bodies {
+      let response = try await Self.follow(server, Self.fingerprint(1), body: body)
+      #expect(response.status == 400, "\(body)")
+      #expect(response.body == invalid)
+    }
+    #expect(try await Self.follow(server, Self.fingerprint(1), headers: [Self.bearer, "Content-Type: text/plain"])
+      .status == 400)
+    let notFound = try Self.fixture(.follow, .error, "alert-not-found")
+    for target in ["000000000000000A", "00000000000001", "00000000000000001", "zzzzzzzzzzzzzzzz"] {
+      let response = try await Self.follow(server, target)
+      #expect(response.status == 404, "\(target)")
+      #expect(response.body == notFound)
+      #expect(try Self.object(response.body)["details"] as? [String: String] == ["reason": "alert-not-found"])
+    }
+    #expect(try await Self.follow(server, Self.fingerprint(1), headers: [Self.json]).status == 401)
+    #expect(try await server.followedFingerprints() == [])
+    try await server.setPushCapability(false)
+    #expect(try await Self.follow(server, Self.fingerprint(1)).status == 405)
+    #expect(try await Self.unfollow(server, Self.fingerprint(1)).status == 405)
+    await server.stop()
+  }
+
+  @Test("A follow selection or override answers instead of the modelled follow")
+  func followSelection() async throws {
+    let server = try await Self.start()
+    try await server.select(scenario: "push-unavailable", for: .follow)
+    let unavailable = try await Self.follow(server, Self.fingerprint(1))
+    #expect(unavailable.status == 503)
+    #expect(unavailable.body == (try Self.fixture(.follow, .error, "push-unavailable")))
+    try await server.select(scenario: "unauthorized", for: .unfollow)
+    #expect(try await Self.unfollow(server, Self.fingerprint(1)).status == 401)
+    #expect(try await server.followedFingerprints() == [])
+    await server.stop()
+  }
+
+  // MARK: - Redaction
+
+  @Test("MockRedaction replaces x-pulse-device and keeps only the activity token's last 6 characters")
+  func deviceHeaderRedactionUnit() throws {
+    let credential = String(repeating: "A", count: 43)
+    let request = try S.request("/api/session", headers: ["X-Pulse-Device: \(credential)", "Idempotency-Key: k-1"])
+    let headers = MockRedaction.headers(request.headers)
+    #expect(headers["x-pulse-device"] == "<redacted>")
+    #expect(headers["idempotency-key"] == "k-1")
+    let token = String(repeating: "0", count: 58) + "abcdef"
+    let body = try #require(MockRedaction.body(Data(#"{"activityToken":"\#(token)","startedAt":"x"}"#.utf8)))
+    #expect(try Self.object(body)["activityToken"] as? String == "\u{2026}abcdef")
+    #expect(try Self.object(#require(MockRedaction.body(Data(#"{"activityToken":7}"#.utf8))))["activityToken"]
+      as? String == "<redacted>")
+    let summary = MockAuthorizationSummary(deviceValues: [credential], issuedCredential: credential)
+    #expect(summary.description == "count=1 scheme=none wellFormed=true matchesIssued=true")
+    #expect(!summary.description.contains(credential))
+    let none = MockAuthorizationSummary(deviceValues: [], issuedCredential: credential)
+    #expect(none.count == 0 && !none.wellFormed && !none.matchesIssuedCredential && none.scheme == nil)
+    let bad = MockAuthorizationSummary(deviceValues: ["Bearer \(credential)", credential], issuedCredential: credential)
+    #expect(bad.count == 2 && !bad.wellFormed && !bad.matchesIssuedCredential && bad.scheme == nil)
+  }
+
+  @Test("Recorded requests redact X-Pulse-Device and activityToken; no record or description holds the credential")
+  func deviceAndActivityTokenRedaction() async throws {
+    let server = try await Self.start(.init(pushCapability: true, writes: .available))
+    let issued = try #require(try S.fixtures().push.issuedCredential)
+    let token = String(repeating: "0", count: 58) + "abcdef"
+    let follow = try await Self.follow(
+      server, Self.fingerprint(1),
+      body: #"{"activityToken":"\#(token)","startedAt":"2026-01-01T00:00:00.000Z"}"#,
+      headers: ["Authorization: Bearer \(issued)", Self.json])
+    #expect(follow.status == 200)
+    let ack = try await Self.call(
+      server, "POST", "/api/mutations/acks",
+      headers: ["X-Pulse-Device: \(issued)", Self.json, "Idempotency-Key: key-00000001"],
+      body: #"{"fingerprint":"0000000000000001"}"#)
+    #expect(ack.status == 200)
+    _ = try await S.get(server, "/api/session", headers: ["X-Pulse-Device: \(issued)"])
+
+    let records = server.requests
+    #expect(records.count == 3)
+    for record in records {
+      let texts = Array(record.headers.values) + [record.redactedBody.map { String(decoding: $0, as: UTF8.self) } ?? ""]
+        + [record.authorization.description, record.deviceHeader.description, String(describing: record),
+           String(reflecting: record)]
+      for text in texts {
+        #expect(!text.contains(issued))
+        #expect(!text.contains(token))
+      }
+    }
+    let followRecord = try #require(records.first)
+    #expect(try Self.object(#require(followRecord.redactedBody))["activityToken"] as? String == "\u{2026}abcdef")
+    #expect(followRecord.deviceHeader.count == 0)
+    #expect(followRecord.authorization.matchesIssuedCredential)
+    for record in records.dropFirst() {
+      #expect(record.headers["x-pulse-device"] == "<redacted>")
+      #expect(record.deviceHeader.count == 1)
+      #expect(record.deviceHeader.scheme == nil)
+      #expect(record.deviceHeader.wellFormed)
+      #expect(record.deviceHeader.matchesIssuedCredential)
+      #expect(record.authorization.count == 0)
+    }
+    #expect(records[1].headers["idempotency-key"] == "key-00000001")
+    await server.stop()
   }
 
   // MARK: - Redaction

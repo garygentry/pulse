@@ -37,12 +37,13 @@ enum PushScenario: String, CaseIterable, Sendable {
   static let unknownEnvironment = "unrecognised-environment"
 }
 
-/// Answers the push routes (device writes and follows). Pure, like `MockRouter.reply`: no I/O and no locks.
+/// Answers the push routes (device writes and follows). Pure, like `MockRouter.reply`: no I/O and no locks; it only
+/// updates the followed fingerprints.
 ///
 /// Order of checks, the first that applies answers: wrong method (405) → capability off (405) → `PUT`/`DELETE`
-/// with a missing, repeated or malformed bearer (401) → revoked (401) → `POST`/`PUT` with a non-JSON content type
-/// or body (400) → override → `timeout` selection (hold) → other selection → default (redeem 201, register 200
-/// echoing the request, remove 204).
+/// with a missing, repeated or malformed bearer (401) → revoked (401) → follows (`follow(_:)`) → `POST`/`PUT` with
+/// a non-JSON content type or body (400) → override → `timeout` selection (hold) → other selection → default (redeem
+/// 201, register 200 echoing the request, remove 204).
 enum PushRouter {
   /// `Retry-After` value sent with `rate-limited` (the contract marks RATE_LIMITED with Retry-After).
   static let rateLimitedRetryAfter = "60"
@@ -57,7 +58,8 @@ enum PushRouter {
     push switches: PushSwitches,
     fixtures: MockFixtureSet,
     selection: MockSelection,
-    hold: Duration
+    hold: Duration,
+    follows: inout [String]
   ) -> MockReply {
     let push = fixtures.push
     if case .failure(.pushMethodNotAllowed(let allow, _)) = route {
@@ -74,9 +76,15 @@ enum PushRouter {
       guard isWellFormedBearer(request.headers.values("authorization")) else { return json(push.unauthorized) }
       if switches.revoked { return json(push.unauthorized) }
     }
-    // Follow behaviour is not modelled yet: an authorised follow call answers 404 `API_NOT_FOUND`.
-    if case .follow = route { return json(fixtures.apiNotFound) }
-    if case .unfollow = route { return json(fixtures.apiNotFound) }
+    switch route {
+    case .follow(let fingerprint):
+      return follow(request, fingerprint: fingerprint, follows: &follows, fixtures: fixtures, selection: selection,
+                    route: route, hold: hold)
+    case .unfollow(let fingerprint):
+      return unfollow(fingerprint: fingerprint, follows: &follows, selection: selection, route: route, hold: hold)
+    default:
+      break
+    }
     if route != .deviceRemove {
       guard isJSONContentType(request.headers.values("content-type")), isJSONObject(request.body) else {
         return json(push.invalidRequest[operation] ?? push.methodNotAllowed)
@@ -112,6 +120,73 @@ enum PushRouter {
       }
     }
   }
+
+  // MARK: - Follows
+
+  /// `PUT /api/push/device/follows/:fingerprint`, after the capability, bearer and revoke checks. The first that
+  /// applies answers: a non-JSON content type, a body other than exactly `{activityToken, startedAt}`, a token that
+  /// is not 64–200 hex characters (case-insensitive) or an unparseable `startedAt` (400) → override (200) →
+  /// `timeout` selection (hold) → other selection → a fingerprint that is not 16 lowercase hex characters (404
+  /// `alert-not-found`) → a new fingerprint when `LiveActivityLimits.maxFollowsPerDevice` are followed (409
+  /// `follow-limit`) → insert, or refresh in place, and answer 200 `{endsAt: startedAt + 8 h, fingerprint}`.
+  static func follow(
+    _ request: HTTPRequest, fingerprint: String, follows: inout [String], fixtures: MockFixtureSet,
+    selection: MockSelection, route: MockRoute, hold: Duration
+  ) -> MockReply {
+    guard isJSONContentType(request.headers.values("content-type")),
+          let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
+          Set(object.keys) == ["activityToken", "startedAt"],
+          let token = object["activityToken"] as? String, LiveActivityLimits.isActivityToken(token.lowercased()),
+          let started = object["startedAt"] as? String, let startedAt = parseInstant(started)
+    else { return json(fixtures.push.followInvalid) }
+    if let reply = selected(route, selection: selection, hold: hold) { return reply }
+    guard isFingerprint(fingerprint) else { return json(fixtures.push.followNotFound) }
+    if !follows.contains(fingerprint) {
+      guard follows.count < LiveActivityLimits.maxFollowsPerDevice else { return json(fixtures.push.followLimit) }
+      follows.append(fingerprint)
+    }
+    let endsAt = startedAt.addingTimeInterval(TimeInterval(LiveActivityLimits.maxLifetime.components.seconds))
+    let body = (try? JSONSerialization.data(
+      withJSONObject: [
+        "endsAt": Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(endsAt),
+        "fingerprint": fingerprint,
+      ],
+      options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
+    return json(MockFixtureSet.Body(status: 200, data: body))
+  }
+
+  /// `DELETE /api/push/device/follows/:fingerprint`, after the capability, bearer and revoke checks: a selection
+  /// answers as for other push routes; otherwise the fingerprint is removed if followed and the answer is 204.
+  static func unfollow(
+    fingerprint: String, follows: inout [String], selection: MockSelection, route: MockRoute, hold: Duration
+  ) -> MockReply {
+    if let reply = selected(route, selection: selection, hold: hold) { return reply }
+    follows.removeAll { $0 == fingerprint }
+    return noContent()
+  }
+
+  /// The reply for an override or a selection on a follow route, or `nil` for the modelled behaviour.
+  private static func selected(_ route: MockRoute, selection: MockSelection, hold: Duration) -> MockReply? {
+    switch selection.resolve(route) {
+    case .override(let data): return json(MockFixtureSet.Body(status: 200, data: data))
+    case .selected(let selected) where selected.scenario == PushScenario.timeout.rawValue: return .hold(hold)
+    case .selected(let selected): return selected.body.status == 204 ? noContent() : json(selected.body)
+    case nil: return nil
+    }
+  }
+
+  /// 16 lowercase hex characters: an alert fingerprint.
+  static func isFingerprint(_ text: String) -> Bool {
+    text.utf8.count == 16 && text.utf8.allSatisfy { (0x30...0x39).contains($0) || (0x61...0x66).contains($0) }
+  }
+
+  /// An ISO-8601 instant, with or without fractional seconds.
+  static func parseInstant(_ text: String) -> Date? {
+    (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text))
+      ?? (try? Date.ISO8601FormatStyle().parse(text))
+  }
+
+  // MARK: - Echo
 
   /// The registered body with the request's `preferences` (an object of three booleans) and, when
   /// `echoEnvironment`, its `environment` (`sandbox` or `production`) laid over it. `environment`, when given,

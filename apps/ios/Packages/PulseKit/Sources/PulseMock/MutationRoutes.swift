@@ -49,6 +49,21 @@ public enum MockWriteDenial: Sendable, Hashable {
   case headerDropped
 }
 
+/// One applied write as the mock saw it: a non-replayed success. Holds no credential, key or body text.
+public struct MockWriteRecord: Sendable, Hashable {
+  /// The operation.
+  public let operation: MockOperation
+  /// The alert fingerprint (acknowledge, remove acknowledgement, create silence) or the silence id (expire).
+  public let target: String
+  /// FNV-1a 64 of the `Idempotency-Key`, 16 lowercase hex characters, so tests compare keys without storing them.
+  public let keyHash: String
+  /// Monotonic receive time.
+  public let receivedAt: ContinuousClock.Instant
+
+  /// FNV-1a 64 of `key`'s UTF-8 bytes, as 16 lowercase hex characters.
+  public static func keyHash(_ key: String) -> String { hex16(fnv1a64(Data(key.utf8))) }
+}
+
 /// The idempotency store key: one route and one `Idempotency-Key`.
 struct ReplayKey: Sendable, Hashable {
   let operation: MockOperation
@@ -76,6 +91,8 @@ struct WriteSwitches: Sendable, Hashable {
   var follows: [String] = []
   /// Monotonic counter for synthesized `requestId` and `silenceId`.
   var sequence = 0
+  /// Applied (non-replayed, 2xx) writes, oldest first.
+  var applied: [MockWriteRecord] = []
 }
 
 /// Answers the four mutation routes. Pure, like `MockRouter.reply`: no I/O and no locks; it only advances
@@ -95,7 +112,8 @@ struct WriteSwitches: Sendable, Hashable {
 /// 10. override → 200 with it; `timeout` selection → hold; other selection → its fixture.
 /// 11. a synthesized success.
 ///
-/// Rows 9–11 store the response for replay (a refusal never is). Every response carries
+/// Rows 10–11 store the response for replay (a refusal never is) and, when it is a 2xx, append a `MockWriteRecord` to
+/// `writes.applied`; a replay (row 9) records nothing. Every response carries
 /// `Cache-Control: private, no-store` and `x-request-id`, and is `.delayed` when `writes.latency` is positive.
 enum MutationRouter {
   static let cacheControl = "private, no-store"
@@ -158,7 +176,8 @@ enum MutationRouter {
     fixtures: MockFixtureSet,
     selection: MockSelection,
     hold: Duration,
-    now: Date = .now
+    now: Date = .now,
+    receivedAt: ContinuousClock.Instant = .now
   ) -> MockReply {
     writes.sequence += 1
     let sequence = writes.sequence
@@ -217,6 +236,11 @@ enum MutationRouter {
     // 10–11: selection, then the synthesized success. Both are stored for replay.
     func store(_ status: Int, _ body: Data) -> MockReply {
       writes.replay[replayKey] = StoredReply(bodyHash: bodyHash, status: status, body: body, requestID: requestID)
+      if (200...299).contains(status) {
+        let target = (route == .mutationSilenceExpire ? object["silenceId"] : object["fingerprint"]) as? String ?? ""
+        writes.applied.append(MockWriteRecord(
+          operation: operation, target: target, keyHash: MockWriteRecord.keyHash(key), receivedAt: receivedAt))
+      }
       return send(status, body)
     }
     switch selection.resolve(route) {

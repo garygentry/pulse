@@ -309,7 +309,8 @@ enum MockRouter {
     }
     if isPushPath {
       return PushRouter.reply(
-        to: request, route: route, push: push, fixtures: fixtures, selection: selection, hold: pushHold)
+        to: request, route: route, push: push, fixtures: fixtures, selection: selection, hold: pushHold,
+        follows: &writes.follows)
     }
 
     let matched: MockRoute
@@ -336,7 +337,7 @@ enum MockRouter {
       switch condition {
       case .incompatible(.serverTooOld): body = fixtures.serverTooOldSession
       case .incompatible(.clientTooOld): body = fixtures.clientTooOldSession
-      default: body = push.capability ? fixtures.push.pushCapableSession : fixtures.typical[.session]?.data ?? Data()
+      default: body = MockSession.body(request: request, push: push, mode: writes.mode, fixtures: fixtures)
       }
       return .response(HTTPResponse(
         status: 200,
