@@ -947,7 +947,7 @@ describe.skipIf(tls === null)(`bootstrap: configured routes${tls === null ? " (s
     const { rt, fake: apns } = await pairedRuntime();
     const provider = lastProvider;
     if (provider === null || queueHook.monitor === null) throw new Error("no provider or monitor");
-    expect(provider()).toMatchObject({ state: "configured", devices: 1, lastSuccessAtMs: null });
+    expect(provider()).toMatchObject({ state: "configured", devices: 1, follows: 0, lastSuccessAtMs: null });
 
     await sendWebhook(rt);
     const monitor = queueHook.monitor;

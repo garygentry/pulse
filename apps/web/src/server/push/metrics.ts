@@ -17,11 +17,13 @@ export interface PushMetricsSource {
   readonly store: Pick<DeviceStore, "list"> | null;
   /** The delivery monitor's last-success view. */
   readonly delivery: Pick<DeliveryMonitor, "lastSuccessAtMs">;
+  /** Follow count source; absent or null reports 0. */
+  readonly follows?: (() => number) | null;
 }
 
 /**
  * Build the snapshot thunk: `state` from the source, `devices` = every registry record (0 without a store),
- * `lastSuccessAtMs` from the delivery monitor. Allocates only the returned object.
+ * `follows` from the follow count source (0 without one), `lastSuccessAtMs` from the delivery monitor. Allocates only the returned object.
  *
  * @param source - The runtime's in-process state.
  * @returns The provider for `setPushMetricsProvider`.
@@ -30,6 +32,7 @@ export function buildPushMetricsProvider(source: PushMetricsSource): () => PushM
   return () => ({
     state: source.state,
     devices: source.store?.list().length ?? 0,
+    follows: source.follows?.() ?? 0,
     lastSuccessAtMs: source.delivery.lastSuccessAtMs(),
   });
 }

@@ -155,7 +155,7 @@ describe("createIntake", () => {
     r.intake.submit(amNotification({ alerts: [amAlert({ fingerprint: fp(1) }), amAlert({ fingerprint: fp(2) })] }));
     r.timers.runDue();
     expect(r.enqueued).toEqual([]);
-    setPushMetricsProvider(() => ({ state: "configured", devices: 1, lastSuccessAtMs: null }));
+    setPushMetricsProvider(() => ({ state: "configured", devices: 1, follows: 0, lastSuccessAtMs: null }));
     const text = renderMetrics(getRuntimeStatus(), Date.now());
     expect(text).toContain('pulse_web_push_notifications_total{kind="firing",outcome="filtered"} 2');
   });

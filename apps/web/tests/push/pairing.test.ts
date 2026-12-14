@@ -181,7 +181,7 @@ function refusalOf(result: RedeemResult): string | null {
 }
 
 function pairingCounts(): Record<string, number> {
-  setPushMetricsProvider(() => ({ state: "configured", devices: 0, lastSuccessAtMs: null }));
+  setPushMetricsProvider(() => ({ state: "configured", devices: 0, follows: 0, lastSuccessAtMs: null }));
   const out: Record<string, number> = {};
   for (const line of renderMetrics(getRuntimeStatus(), Date.now()).split("\n")) {
     const m = /^pulse_web_push_pairing_events_total\{event="([a-z_]+)"\} (\d+)$/.exec(line);

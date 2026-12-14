@@ -26,7 +26,7 @@ import type { WritePathSnapshot } from "../mutations/write-path.js";
 import type { DeviceMutationAction } from "../mutations/client-auth.js";
 import { WRITE_PATH_STORES } from "../mutations/write-path.js";
 import type { HandshakeLabels } from "@pulse/web-data/contract";
-import type { PushState } from "@pulse/web-data/wire";
+import type { AlertActivityEvent, PushState } from "@pulse/web-data/wire";
 // Type-only: erased at build time, so routes/ keeps no runtime edge into push/.
 import type { NotificationKind } from "../push/plan.js";
 import { CONTRACT_VERSION, KNOWN_CLIENTS, formatContractVersion } from "@pulse/web-data/contract";
@@ -251,6 +251,8 @@ export interface PushMetricsSnapshot {
   readonly state: PushState;
   /** Devices in the registry; null when disabled. */
   readonly devices: number | null;
+  /** Follows in follows.json; null when disabled. */
+  readonly follows: number | null;
   /** Last successful delivery, epoch milliseconds; `null` before the first one. */
   readonly lastSuccessAtMs: number | null;
 }
@@ -298,12 +300,21 @@ export const PUSH_PAIRING_EVENTS = Object.freeze([
   "removed_dead",
 ] as const satisfies readonly PushPairingEvent[]);
 
+/** `event` label values of pulse_web_push_live_activity_total, in render order. */
+export const LIVE_ACTIVITY_EVENTS = Object.freeze(["update", "end"] as const satisfies readonly AlertActivityEvent[]);
+/** `outcome` label values of pulse_web_push_live_activity_total, in render order. */
+export const LIVE_ACTIVITY_OUTCOMES = Object.freeze(["sent", "failed", "dead_token"] as const);
+/** Closed `outcome` vocabulary of pulse_web_push_live_activity_total. */
+export type LiveActivityOutcome = (typeof LIVE_ACTIVITY_OUTCOMES)[number];
+
 /** Guard sets: any value outside the closed set is dropped silently (the HANDSHAKE_CLIENTS pattern). */
 const PUSH_STATE_SET: ReadonlySet<string> = new Set(PUSH_STATES);
 const PUSH_WEBHOOK_OUTCOME_SET: ReadonlySet<string> = new Set(PUSH_WEBHOOK_OUTCOMES);
 const PUSH_NOTIFICATION_KIND_SET: ReadonlySet<string> = new Set(PUSH_NOTIFICATION_KINDS);
 const PUSH_NOTIFICATION_OUTCOME_SET: ReadonlySet<string> = new Set(PUSH_NOTIFICATION_OUTCOMES);
 const PUSH_PAIRING_EVENT_SET: ReadonlySet<string> = new Set(PUSH_PAIRING_EVENTS);
+const LIVE_ACTIVITY_EVENT_SET: ReadonlySet<string> = new Set(LIVE_ACTIVITY_EVENTS);
+const LIVE_ACTIVITY_OUTCOME_SET: ReadonlySet<string> = new Set(LIVE_ACTIVITY_OUTCOMES);
 
 /** Compile-time proof that each array lists every union member (no runtime cost). */
 type _AssertAll<U, A extends readonly U[]> = [U] extends [A[number]] ? true : never;
@@ -313,7 +324,9 @@ const _pushVocabComplete: [
   _AssertAll<NotificationKind, typeof PUSH_NOTIFICATION_KINDS>,
   _AssertAll<PushNotificationOutcome, typeof PUSH_NOTIFICATION_OUTCOMES>,
   _AssertAll<PushPairingEvent, typeof PUSH_PAIRING_EVENTS>,
-] = [true, true, true, true, true];
+  _AssertAll<AlertActivityEvent, typeof LIVE_ACTIVITY_EVENTS>,
+  _AssertAll<LiveActivityOutcome, typeof LIVE_ACTIVITY_OUTCOMES>,
+] = [true, true, true, true, true, true, true];
 void _pushVocabComplete;
 const _deviceVocabComplete: [
   _AssertAll<DeviceMutationAction, typeof DEVICE_MUTATION_ACTIONS_METRIC>,
@@ -326,6 +339,7 @@ const pushWebhookTotal = new Map<PushWebhookOutcome, number>(); // key: outcome
 const pushNotificationsTotal = new Map<string, number>(); // key: `${kind}|${outcome}`
 const pushPairingEventsTotal = new Map<PushPairingEvent, number>(); // key: event
 let pushAdminRefusalsTotal = 0;
+const pushLiveActivityTotal = new Map<string, number>(); // key: `${event}|${outcome}`
 let pushMetricsProvider: (() => PushMetricsSnapshot) | null = null;
 
 /** True for a positive safe integer (the accepted increment for the `n` argument). */
@@ -371,6 +385,16 @@ export function recordPushNotification(kind: NotificationKind, outcome: PushNoti
 export function recordPushPairingEvent(event: PushPairingEvent): void {
   if (!PUSH_PAIRING_EVENT_SET.has(event)) return;
   pushPairingEventsTotal.set(event, (pushPairingEventsTotal.get(event) ?? 0) + 1);
+}
+
+/**
+ * +1 pulse_web_push_live_activity_total{event,outcome}, once per Live Activity send attempt. Values outside
+ * the closed sets are dropped silently (never throws, never logs), so the family has at most 2 × 3 series.
+ */
+export function recordPushLiveActivity(event: AlertActivityEvent, outcome: LiveActivityOutcome): void {
+  if (!LIVE_ACTIVITY_EVENT_SET.has(event) || !LIVE_ACTIVITY_OUTCOME_SET.has(outcome)) return;
+  const key = `${event}|${outcome}`;
+  pushLiveActivityTotal.set(key, (pushLiveActivityTotal.get(key) ?? 0) + 1);
 }
 
 /** +1 pulse_web_push_admin_refusals_total, once per 401 from the operator-secret authoriser. */
@@ -485,6 +509,7 @@ export function __resetMetricsForTest(): void {
   pushNotificationsTotal.clear();
   pushPairingEventsTotal.clear();
   pushAdminRefusalsTotal = 0;
+  pushLiveActivityTotal.clear();
   pushMetricsProvider = null;
 }
 
@@ -674,11 +699,13 @@ export function renderMetrics(
 const PUSH_HELP = Object.freeze({
   state: "Push gateway state; 1 on the current state (disabled, configured, misconfigured).",
   devices: "Devices in the push registry.",
+  follows: "Live Activity follows in the follow registry.",
   webhook: "Alertmanager push webhook calls by outcome.",
   notifications: "Push notifications by kind and outcome.",
   lastSuccess: "Unix time of the last notification Apple accepted.",
   pairing: "Pairing and device registry events.",
   adminRefusals: "Operator push API calls refused for the operator secret.",
+  liveActivity: "Live Activity pushes by event and outcome.",
 } as const);
 
 /**
@@ -688,6 +715,7 @@ const PUSH_HELP = Object.freeze({
  * - Every other family is emitted only for an `ok` snapshot whose state is not `disabled`.
  * - Counter families render the FULL closed label space, zero-initialised, in array order, so rate()
  *   and increase() see a series from 0 and the output is deterministic.
+ * - pulse_web_push_follows renders like pulse_web_push_devices (0 when the count is missing or invalid).
  * - pulse_web_push_last_success_timestamp_seconds is emitted only when lastSuccessAtMs is set.
  * Every label value comes from a closed constant array, so no value is escaped.
  */
@@ -707,6 +735,11 @@ function renderPushMetrics(lines: string[]): void {
   lines.push(`# HELP pulse_web_push_devices ${PUSH_HELP.devices}`);
   lines.push(`# TYPE pulse_web_push_devices gauge`);
   lines.push(`pulse_web_push_devices ${devices}`);
+
+  const follows = typeof snap.follows === "number" && Number.isSafeInteger(snap.follows) && snap.follows >= 0 ? snap.follows : 0;
+  lines.push(`# HELP pulse_web_push_follows ${PUSH_HELP.follows}`);
+  lines.push(`# TYPE pulse_web_push_follows gauge`);
+  lines.push(`pulse_web_push_follows ${follows}`);
 
   lines.push(`# HELP pulse_web_push_webhook_total ${PUSH_HELP.webhook}`);
   lines.push(`# TYPE pulse_web_push_webhook_total counter`);
@@ -740,6 +773,17 @@ function renderPushMetrics(lines: string[]): void {
   lines.push(`# HELP pulse_web_push_admin_refusals_total ${PUSH_HELP.adminRefusals}`);
   lines.push(`# TYPE pulse_web_push_admin_refusals_total counter`);
   lines.push(`pulse_web_push_admin_refusals_total ${pushAdminRefusalsTotal}`);
+
+  // Inside the push section (absent when disabled), so the disabled exposition stays the 5 state lines.
+  lines.push(`# HELP pulse_web_push_live_activity_total ${PUSH_HELP.liveActivity}`);
+  lines.push(`# TYPE pulse_web_push_live_activity_total counter`);
+  for (const e of LIVE_ACTIVITY_EVENTS) {
+    for (const o of LIVE_ACTIVITY_OUTCOMES) {
+      lines.push(
+        `pulse_web_push_live_activity_total{event="${e}",outcome="${o}"} ${pushLiveActivityTotal.get(`${e}|${o}`) ?? 0}`,
+      );
+    }
+  }
 }
 
 /** Escape a Prometheus label value (`\`, `"`, newline). */

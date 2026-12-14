@@ -281,7 +281,7 @@ function events(name: string): Array<Record<string, unknown>> {
 }
 
 function webhookCounts(): Record<string, number> {
-  setPushMetricsProvider(() => ({ state: "configured", devices: 0, lastSuccessAtMs: null }));
+  setPushMetricsProvider(() => ({ state: "configured", devices: 0, follows: 0, lastSuccessAtMs: null }));
   const out: Record<string, number> = {};
   for (const line of renderMetrics(getRuntimeStatus(), Date.now()).split("\n")) {
     const m = /^pulse_web_push_webhook_total\{outcome="([a-z_]+)"\} (\d+)$/.exec(line);
@@ -432,7 +432,7 @@ describe("handleWebhook", () => {
 
     rig.timers.runDue();
     expect(rig.enqueued).toEqual([]);
-    setPushMetricsProvider(() => ({ state: "configured", devices: 0, lastSuccessAtMs: null }));
+    setPushMetricsProvider(() => ({ state: "configured", devices: 0, follows: 0, lastSuccessAtMs: null }));
     const text = renderMetrics(getRuntimeStatus(), Date.now());
     expect(text).not.toMatch(/^pulse_web_push_notifications_total\{[^}]*\} [1-9]/m);
   });

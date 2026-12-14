@@ -288,7 +288,7 @@ async function expectRefusal(res: Response, refusal: PushRefusal): Promise<void>
 }
 
 function metricLines(): string[] {
-  setPushMetricsProvider(() => ({ state: "configured", devices: 0, lastSuccessAtMs: null }));
+  setPushMetricsProvider(() => ({ state: "configured", devices: 0, follows: 0, lastSuccessAtMs: null }));
   return renderMetrics(getRuntimeStatus(), Date.now()).split("\n");
 }
 function counter(prefix: string): number {

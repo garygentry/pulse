@@ -230,7 +230,7 @@ function events(name: string): Array<Record<string, unknown>> {
 }
 
 function metricLines(): string[] {
-  setPushMetricsProvider(() => ({ state: "configured", devices: 0, lastSuccessAtMs: null }));
+  setPushMetricsProvider(() => ({ state: "configured", devices: 0, follows: 0, lastSuccessAtMs: null }));
   return renderMetrics(getRuntimeStatus(), Date.now())
     .split("\n")
     .filter((l) => l.startsWith("pulse_web_push_notifications_total") || l.startsWith("pulse_web_push_pairing_events_total"));

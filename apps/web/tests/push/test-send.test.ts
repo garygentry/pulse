@@ -185,7 +185,7 @@ function results(res: Awaited<ReturnType<typeof runTestSend>>): PushTestResult["
 let logSpy: Mock<typeof console.log>;
 
 function notificationCounts(): Record<string, number> {
-  setPushMetricsProvider(() => ({ state: "configured", devices: 0, lastSuccessAtMs: null }));
+  setPushMetricsProvider(() => ({ state: "configured", devices: 0, follows: 0, lastSuccessAtMs: null }));
   const out: Record<string, number> = {};
   for (const line of renderMetrics(getRuntimeStatus(), Date.now()).split("\n")) {
     const m = /^pulse_web_push_notifications_total\{kind="([a-z]+)",outcome="([a-z_]+)"\} (\d+)$/.exec(line);
@@ -195,7 +195,7 @@ function notificationCounts(): Record<string, number> {
 }
 
 function pairingCount(event: string): number {
-  setPushMetricsProvider(() => ({ state: "configured", devices: 0, lastSuccessAtMs: null }));
+  setPushMetricsProvider(() => ({ state: "configured", devices: 0, follows: 0, lastSuccessAtMs: null }));
   for (const line of renderMetrics(getRuntimeStatus(), Date.now()).split("\n")) {
     const m = /^pulse_web_push_pairing_events_total\{event="([a-z_]+)"\} (\d+)$/.exec(line);
     if (m !== null && m[1] === event) return Number(m[2]);
