@@ -1,10 +1,11 @@
 // Phone mutation client classification: the X-Pulse-Device header decides browser vs device, the credential is
 // checked against the device index, and Sec-Fetch-Site gates device requests. Every failure is the same frozen value.
-import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test, type Mock } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CycleState } from "@pulse/web-data/cycle";
+import type { FetchLike } from "@pulse/web-data/sources";
 import {
   type AppliedMutation,
   authoriseMutationClient,
@@ -13,7 +14,9 @@ import {
   hasDeviceHeader,
   isDeviceMutationAction,
 } from "../src/server/mutations/client-auth.js";
+import { MUTATION_BODY_MAX_BYTES } from "../src/server/mutations/constants.js";
 import { appliedMutationFor } from "../src/server/mutations/dispatcher.js";
+import { REFUSAL_POLICY, type RefusalReason } from "../src/server/mutations/refusal.js";
 import type { MutationAction } from "../src/server/mutations/registry.js";
 import type { DeviceCredentialIndex } from "../src/server/push/auth.js";
 import { createDeviceStore, type RegistryStore } from "../src/server/push/registry/store.js";
@@ -25,8 +28,11 @@ import { __resetMetricsForTest, renderMetrics } from "../src/server/routes/metri
 import { makeAlertsPayload } from "./alerts-fixtures.js";
 import {
   fakeAlertmanagerFetch,
+  type FakeAlertmanagerFetch,
+  TEST_HOST,
   TRUSTED_PEER_IP,
   trustedRequest,
+  UNTRUSTED_PEER_IP,
   writeRuntimeFor,
   type TrustedRequestOptions,
   type WriteRuntimeHarness,
@@ -514,6 +520,226 @@ describe("device clients through the buildWriteRuntime dispatcher", () => {
       expect(failed).toHaveLength(1);
       expect(failed[0]).toMatchObject({ ok: false, action: "ack.set", requestId: a.headers.get("x-request-id") });
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Browser golden matrix: a request without X-Pulse-Device must answer byte-for-byte the same whether push is
+// inactive (`deviceIndex: () => null`) or a device is paired. Every combination runs against both compositions.
+// ---------------------------------------------------------------------------------------------------------------
+
+describe("browser golden matrix: responses are byte-identical with and without a device index", () => {
+  const IDENTITIES = ["trusted", "untrusted"] as const;
+  const ORIGINS = ["same-origin", "cross-site", "absent", "bearer"] as const;
+  // "false": a trusted peer with no identity header, so every capability is false. The capability gate can never
+  // report it for a browser: identity is checked first (step 3), so the row expects `untrusted-identity`.
+  const CAPABILITIES = ["granted", "false", "degraded"] as const;
+  const BODIES = ["valid", "invalid", "too-large"] as const;
+  const KEYS = ["fresh", "replay", "conflict", "missing"] as const;
+  const OUTCOMES = ["succeeded", "failed"] as const;
+
+  const GONE_SILENCE_ID = "3f1c9a2e-0000-4000-8000-0000000000bb";
+  const UPSTREAM_REFUSES = "Upstream refuses this window";
+  interface Act {
+    readonly path: string;
+    readonly ok: () => unknown;
+    readonly fail: () => unknown;
+    /** A different valid body for the conflict prime. */ readonly alt: () => unknown;
+    readonly status: number;
+    readonly failed: readonly [number, string, string];
+  }
+  // Rotated across cases so each action meets every axis; ack.remove has no handler failure and is covered above.
+  const ACTS: readonly Act[] = [
+    { path: ACKS, ok: () => ({ fingerprint: FIRING }), fail: () => ({ fingerprint: "fp-not-firing-anywhere" }),
+      alt: () => ({ fingerprint: FIRING, note: "other" }), status: 200, failed: [404, "TARGET_NOT_FOUND", "alert-not-firing"] },
+    { path: SILENCES, ok: silenceBody, fail: () => ({ ...silenceBody(), rationale: UPSTREAM_REFUSES }),
+      alt: () => ({ ...silenceBody(), rationale: "Another window" }), status: 201, failed: [502, "SOURCE_UNAVAILABLE", "upstream-upstream-status"] },
+    { path: SILENCES_EXPIRE, ok: () => ({ silenceId: AM_SILENCE_ID }), fail: () => ({ silenceId: GONE_SILENCE_ID }),
+      alt: () => ({ silenceId: AM_SILENCE_ID, rationale: "other" }), status: 200, failed: [404, "TARGET_NOT_FOUND", "silence-gone"] },
+  ];
+
+  // Frozen: the refusal statuses and codes a browser may see. Also pinned against REFUSAL_POLICY below.
+  const EXPECTED_REFUSALS: Readonly<Partial<Record<RefusalReason, readonly [number, string]>>> = Object.freeze({
+    "untrusted-identity": [403, "INVALID_REQUEST"],
+    "cross-origin": [403, "INVALID_REQUEST"],
+    "write-path-degraded": [503, "SOURCE_UNAVAILABLE"],
+    "body-too-large": [413, "INVALID_REQUEST"],
+    "missing-idempotency-key": [400, "INVALID_REQUEST"],
+    "invalid-body": [400, "INVALID_REQUEST"],
+    "idempotency-conflict": [409, "INVALID_REQUEST"],
+  });
+
+  interface Case {
+    readonly identity: (typeof IDENTITIES)[number];
+    readonly origin: (typeof ORIGINS)[number];
+    readonly capability: (typeof CAPABILITIES)[number];
+    readonly body: (typeof BODIES)[number];
+    readonly key: (typeof KEYS)[number];
+    readonly outcome: (typeof OUTCOMES)[number];
+    readonly act: Act;
+  }
+  const CASES: Case[] = [];
+  for (const capability of CAPABILITIES)
+    for (const identity of IDENTITIES)
+      for (const origin of ORIGINS)
+        for (const body of BODIES)
+          for (const key of KEYS)
+            for (const outcome of OUTCOMES)
+              CASES.push({ identity, origin, capability, body, key, outcome, act: ACTS[CASES.length % ACTS.length]! });
+
+  /** Pipeline order: the first refusal that applies, else the handler's status. */
+  function expected(c: Case): { status: number; code: string | null; reason: string | null } {
+    const refusal = (r: RefusalReason): { status: number; code: string; reason: string } => {
+      const [status, code] = EXPECTED_REFUSALS[r]!;
+      return { status, code, reason: r };
+    };
+    if (c.identity === "untrusted" || c.capability === "false") return refusal("untrusted-identity");
+    if (c.origin === "cross-site" || c.origin === "bearer") return refusal("cross-origin");
+    if (c.capability === "degraded") return refusal("write-path-degraded");
+    if (c.body === "too-large") return refusal("body-too-large");
+    if (c.key === "missing") return refusal("missing-idempotency-key");
+    if (c.body === "invalid") return refusal("invalid-body");
+    if (c.key === "conflict") return refusal("idempotency-conflict");
+    if (c.outcome === "succeeded") return { status: c.act.status, code: null, reason: null };
+    const [status, code, reason] = c.act.failed;
+    return { status, code, reason };
+  }
+
+  /** Alertmanager answering by request: one create rationale and one silence id fail. */
+  function routedAlertmanager(): FakeAlertmanagerFetch {
+    const fetch: FetchLike = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const body = typeof init?.body === "string" ? init.body : "";
+      if (body.includes(UPSTREAM_REFUSES)) return new Response(null, { status: 500 });
+      if (url.includes(GONE_SILENCE_ID)) return new Response(null, { status: 404 });
+      return Response.json(url.endsWith("/api/v2/silences") ? { silenceID: AM_SILENCE_ID } : {});
+    };
+    return { fetch, calls: [] };
+  }
+
+  function request(c: Case, key: string, bodyKind: Case["body"], body: unknown, clean = false): MutationDispatchContext {
+    const opts: TrustedRequestOptions = { idempotencyKey: c.key === "missing" && !clean ? null : key };
+    if (bodyKind === "too-large") Object.assign(opts, { rawBody: JSON.stringify({ pad: "x".repeat(MUTATION_BODY_MAX_BYTES) }) });
+    if (clean) return trustedRequest(c.act.path, body, opts);
+    if (c.identity === "untrusted") Object.assign(opts, { peerIp: UNTRUSTED_PEER_IP });
+    if (c.capability === "false") Object.assign(opts, { identity: null });
+    if (c.origin === "cross-site") Object.assign(opts, { secFetchSite: "cross-site" });
+    if (c.origin === "absent") Object.assign(opts, { secFetchSite: null, headers: { origin: `http://${TEST_HOST}` } });
+    if (c.origin === "bearer") Object.assign(opts, { secFetchSite: "cross-site", headers: { authorization: `Bearer ${CREDENTIAL}` } });
+    return trustedRequest(c.act.path, body, opts);
+  }
+
+  interface Captured {
+    readonly status: number;
+    readonly headers: string;
+    readonly body: string;
+    readonly audit: string;
+    readonly logs: string;
+  }
+
+  let logSpy: Mock<typeof console.log>;
+  beforeEach(() => {
+    setSystemTime(new Date("2026-11-01T12:00:00.000Z"));
+    __resetMetricsForTest();
+    logSpy = spyOn(console, "log").mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    logSpy.mockRestore();
+    __resetMetricsForTest();
+    setSystemTime();
+  });
+
+  async function runMatrix(composition: "null" | "populated"): Promise<{ cases: Captured[][]; metrics: string; applied: AppliedMutation[] }> {
+    __resetMetricsForTest();
+    const reg = composition === "populated" ? await pairedRegistry() : null;
+    let indexCalls = 0;
+    const deviceIndex = (): DeviceCredentialIndex | null => (indexCalls++, reg?.store ?? null);
+    const applied: AppliedMutation[] = [];
+    // Request ids are random: number them in order of first appearance, so replay-shares-id survives normalising.
+    const ids = new Map<string, string>();
+    const norm = (text: string): string =>
+      text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g, (id) => {
+        if (id === AM_SILENCE_ID || id === GONE_SILENCE_ID) return id;
+        if (!ids.has(id)) ids.set(id, `<request-id-${ids.size}>`);
+        return ids.get(id)!;
+      });
+    const cases: Captured[][] = [];
+    let n = 0;
+    for (const capability of CAPABILITIES) {
+      const hh = await writeRuntimeFor({
+        am: routedAlertmanager(),
+        context: { cycle: { alerts: { value: makeAlertsPayload({ scenario: "mixed" }) } } as unknown as CycleState },
+        deviceIndex,
+        onApplied: (e) => void applied.push(e),
+      });
+      if (capability === "degraded") hh.write.writePath.markFailed("audit", "write-failed");
+      try {
+        for (const c of CASES.filter((x) => x.capability === capability)) {
+          const key = `golden-key-${String((n += 1)).padStart(6, "0")}`;
+          const body = c.outcome === "succeeded" ? c.act.ok() : c.act.fail();
+          const payload = c.body === "invalid" ? { ...(body as object), unexpected: true } : body;
+          const steps: MutationDispatchContext[] = [];
+          if (c.key === "replay") steps.push(request(c, key, c.body, payload, true));
+          if (c.key === "conflict") steps.push(request(c, key, "valid", c.act.alt(), true));
+          steps.push(request(c, key, c.body, payload));
+          const captured: Captured[] = [];
+          for (const ctx of steps) {
+            const auditBefore = (await hh.auditEvents()).length;
+            const logsBefore = logSpy.mock.calls.length;
+            const res = await hh.dispatch(ctx);
+            const text = await res.text();
+            captured.push({
+              status: res.status,
+              headers: norm(JSON.stringify([...res.headers.entries()].sort())),
+              body: norm(text),
+              audit: norm(JSON.stringify((await hh.auditEvents()).slice(auditBefore))),
+              logs: norm(logSpy.mock.calls.slice(logsBefore).map((l) => String(l[0])).filter((l) => l.includes('"event":"mutation_')).join("\n")),
+            });
+          }
+          const last = captured.at(-1)!;
+          const want = expected(c);
+          const label = JSON.stringify({ ...c, act: c.act.path, composition });
+          const parsed = JSON.parse(last.body) as { code?: string; details?: { reason?: string } };
+          expect({ label, status: last.status, code: parsed.code ?? null, reason: parsed.details?.reason ?? null }).toEqual({ label, ...want });
+          if (c.key === "replay" && want.code === null) expect(last.headers).toContain('["idempotency-replayed","true"]');
+          for (const step of captured) expect(`${step.audit}${step.logs}`).not.toMatch(/"(client|deviceId)"/);
+          cases.push(captured);
+        }
+      } finally {
+        await hh.cleanup();
+      }
+    }
+    await reg?.cleanup();
+    expect(indexCalls).toBe(0); // a browser request never consults the device index
+    const metrics = renderMetrics(getRuntimeStatus(), Date.now());
+    expect(metrics.split("\n").filter((l) => l.startsWith("pulse_web_device_") && !/ 0$/.test(l))).toEqual([]);
+    return { cases, metrics: metrics.split("\n").filter((l) => l.startsWith("pulse_web_mutation")).join("\n"), applied };
+  }
+
+  test("the frozen refusal table matches REFUSAL_POLICY", () => {
+    for (const [reason, [status, code]] of Object.entries(EXPECTED_REFUSALS)) {
+      expect(REFUSAL_POLICY[reason as RefusalReason]).toMatchObject({ status, code });
+    }
+  });
+
+  test(`all ${CASES.length} combinations answer identically with a null and a populated device index`, async () => {
+    expect(CASES).toHaveLength(2 * 4 * 3 * 3 * 4 * 2);
+    const withoutDevices = await runMatrix("null");
+    const withDevice = await runMatrix("populated");
+    expect(withDevice.cases).toHaveLength(CASES.length);
+    for (const [i, c] of CASES.entries()) {
+      expect({ case: c, captured: withDevice.cases[i] }).toEqual({ case: c, captured: withoutDevices.cases[i] });
+    }
+    expect(withDevice.metrics).toBe(withoutDevices.metrics);
+    expect(withDevice.applied).toEqual(withoutDevices.applied);
+    expect(withDevice.applied.length).toBeGreaterThan(0);
+  }, 120_000);
+
+  test("Authorization: Bearer <43 chars> with Sec-Fetch-Site: cross-site and no X-Pulse-Device is 403 cross-origin", () => {
+    const bearer = CASES.filter((c) => c.origin === "bearer" && c.identity === "trusted" && c.capability === "granted");
+    expect(bearer.length).toBeGreaterThan(0);
+    for (const c of bearer) expect(expected(c)).toEqual({ status: 403, code: "INVALID_REQUEST", reason: "cross-origin" });
+    expect(CREDENTIAL).toHaveLength(43);
   });
 });
 
