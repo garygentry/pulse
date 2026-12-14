@@ -25,6 +25,8 @@ import { currentBadge } from "./badge.js";
 import type { PushConfigReason, PushConfigReasonKind, PushSurface } from "./config.js";
 import { PUSH_ENV, PUSH_LIMITS, PUSH_PATHS } from "./constants.js";
 import { NODE_PUSH_FS, probePushDataDir, type PushFs } from "./data-dir.js";
+import { FOLLOWS_FILE_NAME, FOLLOW_MAX_PER_DEVICE } from "./follows/constants.js";
+import { createFollowStore, type FollowStore } from "./follows/store.js";
 import type { AckLookup } from "./follows/types.js";
 import { createDeliveryMonitor, createDeviceQueues, type DeviceQueues, type Timers } from "./dispatch/queue.js";
 import { SYSTEM_CLOCK, SYSTEM_RANDOM, SYSTEM_TIMERS, type Clock, type RandomSource } from "./ids.js";
@@ -133,6 +135,8 @@ export interface ConfiguredPushServices {
   readonly topic: string;
   /** The loaded registry (loadStatus "ok"). */
   readonly store: RegistryStore;
+  /** The persisted follow registry (possibly quarantined and empty). */
+  readonly follows: FollowStore;
   /** Token issue / cancel / redeem. */
   readonly pairing: PairingService;
   /** Per-device notified memory. */
@@ -370,6 +374,14 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
   }
   parts.store = store;
 
+  // 6a. Load the follow store. A bad file is quarantined and the store starts empty; push stays configured.
+  const followStore = await createFollowStore(join(probe.pushDir, FOLLOWS_FILE_NAME), {
+    clock,
+    knownDeviceIds: new Set(store.list().map((d) => d.id)),
+    maxTotal: FOLLOW_MAX_PER_DEVICE * push.maxDevices,
+    readFile: (path) => fs.readFile(path),
+  });
+
   // No await from here to the end: a concurrent request never sees a half-built runtime.
   let runtime: ServerRuntime | null = null;
   const getRuntime = (): ServerRuntime | null => runtime;
@@ -414,6 +426,7 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
     operatorSecret: push.operatorSecret,
     topic: apns.topic,
     store,
+    follows: followStore,
     pairing,
     memory,
     queues,

@@ -9,6 +9,7 @@ import {
   ERROR_MESSAGES,
   type DeviceRegistrationRequest,
   type ErrorEnvelope,
+  type FollowBody,
   type PairingRedeemRequest,
 } from "@pulse/web-data/wire";
 
@@ -18,7 +19,9 @@ import { recordPushAdminRefusal } from "../routes/metrics.js";
 import { authoriseBrowser, authoriseDevice, authoriseSecret } from "./auth.js";
 import { currentBadge } from "./badge.js";
 import type { ConfiguredPushServices, PushDispatcher, PushServices } from "./bootstrap.js";
-import { PUSH_CACHE_CONTROL, PUSH_PATHS } from "./constants.js";
+import { AM_FINGERPRINT_PATTERN, PUSH_CACHE_CONTROL, PUSH_PATHS } from "./constants.js";
+import { handleFollow, handleUnfollow, type FollowHandlerDeps } from "./follows/routes.js";
+import { followBodySchema } from "./follows/schema.js";
 import { handleAdminTest } from "./handlers/admin-test.js";
 import { handleRegisterDevice, handleRemoveSelf } from "./handlers/device.js";
 import { handleListAdminDevices, handleRevokeDevice } from "./handlers/devices.js";
@@ -68,7 +71,7 @@ export type AuthKind =
   | "browser-read"
   | "browser-write";
 
-/** Every template, which is also the metric label. `:id` matches one path segment. */
+/** Every template, which is also the metric label. `:id` and `:fingerprint` match one path segment. */
 export type PushPathTemplate = Exclude<(typeof PUSH_PATHS)[keyof typeof PUSH_PATHS], typeof PUSH_PATHS.prefix>;
 
 /** What the dispatcher reads from the body before the handler runs. */
@@ -115,6 +118,10 @@ export interface PushHandlers {
   readonly adminRevokeDevice: (id: string) => Response | Promise<Response>;
   /** POST /api/push/admin/test. */
   readonly adminTest: (body: AdminTestRequest) => Response | Promise<Response>;
+  /** PUT /api/push/device/follows/:fingerprint. */
+  readonly follow: (deviceId: string, fingerprint: string, body: FollowBody) => Response | Promise<Response>;
+  /** DELETE /api/push/device/follows/:fingerprint. */
+  readonly unfollow: (deviceId: string, fingerprint: string) => Response | Promise<Response>;
 }
 
 /** The name of a binding; each table row names one. */
@@ -148,7 +155,7 @@ const NONE: PushBodySpec = Object.freeze({ kind: "none" });
 const json = (cap: number, schema: ZodType<unknown, ZodTypeDef, unknown>): PushBodySpec =>
   Object.freeze({ kind: "json", cap, schema });
 
-/** Every push route: twelve unique (method, template) rows, frozen. */
+/** Every push route: fourteen unique (method, template) rows, frozen. */
 export const PUSH_ROUTES: readonly PushRoute[] = Object.freeze(
   (
     [
@@ -165,6 +172,8 @@ export const PUSH_ROUTES: readonly PushRoute[] = Object.freeze(
       { method: "GET", template: PUSH_PATHS.adminDevices, cls: "operator", auth: "operator-secret", body: NONE, handler: "listDevices" },
       { method: "DELETE", template: PUSH_PATHS.adminDeviceById, cls: "operator", auth: "operator-secret", body: NONE, handler: "adminRevokeDevice" },
       { method: "POST", template: PUSH_PATHS.adminTest, cls: "operator", auth: "operator-secret", body: json(LOCAL_BODY_BYTES, adminTestRequestSchema), handler: "adminTest" },
+      { method: "PUT", template: PUSH_PATHS.follows, cls: "contract", auth: "device-credential", body: json(CONTRACT_BODY_BYTES, followBodySchema), handler: "follow" },
+      { method: "DELETE", template: PUSH_PATHS.follows, cls: "contract", auth: "device-credential", body: NONE, handler: "unfollow" },
     ] satisfies PushRoute[]
   ).map((r): PushRoute => Object.freeze(r)),
 );
@@ -180,15 +189,29 @@ const ROUTES_BY_TEMPLATE: ReadonlyMap<PushPathTemplate, readonly PushRoute[]> = 
   return map;
 })();
 
-/** Literal (id-free) templates, for exact lookup. */
-const LITERAL_TEMPLATES: ReadonlySet<string> = new Set(
-  [...ROUTES_BY_TEMPLATE.keys()].filter((t) => !t.endsWith("/:id")),
-);
+/** Literal (parameter-free) templates, for exact lookup. */
+const LITERAL_TEMPLATES: ReadonlySet<string> = new Set([...ROUTES_BY_TEMPLATE.keys()].filter((t) => !t.includes("/:")));
 
-/** Templates with a trailing `:id` segment, longest base first so `/admin/devices/` wins over nothing shorter. */
-const ID_TEMPLATES: readonly { readonly base: string; readonly template: PushPathTemplate }[] = Object.freeze(
-  [PUSH_PATHS.deviceById, PUSH_PATHS.adminDeviceById].map((template) =>
-    Object.freeze({ base: template.slice(0, -":id".length), template }),
+/** One template with a trailing parameter segment and the pattern that segment must match. */
+interface ParamTemplate {
+  /** The template up to and including the last `/`. */
+  readonly base: string;
+  /** The template. */
+  readonly template: PushPathTemplate;
+  /** Validator for the parameter segment. */
+  readonly valid: RegExp;
+}
+
+/** Templates with a trailing parameter, each with its own validator. No base is a prefix of another. */
+const PARAM_TEMPLATES: readonly ParamTemplate[] = Object.freeze(
+  (
+    [
+      [PUSH_PATHS.deviceById, DEVICE_ID_PATTERN],
+      [PUSH_PATHS.adminDeviceById, DEVICE_ID_PATTERN],
+      [PUSH_PATHS.follows, AM_FINGERPRINT_PATTERN],
+    ] as const
+  ).map(([template, valid]): ParamTemplate =>
+    Object.freeze({ base: template.slice(0, template.lastIndexOf("/") + 1), template, valid }),
   ),
 );
 
@@ -200,9 +223,9 @@ const ID_TEMPLATES: readonly { readonly base: string; readonly template: PushPat
 export interface PushPathMatch {
   /** The matched template. */
   readonly template: PushPathTemplate;
-  /** The raw `:id` segment (not percent-decoded); `null` for a literal template. */
+  /** The raw parameter segment (`:id` or `:fingerprint`, not percent-decoded); `null` for a literal template. */
   readonly id: string | null;
-  /** `DEVICE_ID_PATTERN.test(id)`; `true` when `id` is null. */
+  /** The template's validator applied to `id`; `true` when `id` is null. */
   readonly idValid: boolean;
 }
 
@@ -220,18 +243,19 @@ export function isPushAnswer(res: Response): boolean {
 
 /**
  * Match `pathname` exactly against the push templates. Literal templates match by string equality (no trailing-slash
- * or case folding); an id template matches when the remainder after its base is one non-empty segment with no `/`.
+ * or case folding); a parameter template matches when the remainder after its base is one non-empty segment with no
+ * `/`.
  * Pure; never throws.
  */
 export function matchPushPath(pathname: string): PushPathMatch | null {
   if (LITERAL_TEMPLATES.has(pathname)) {
     return { template: pathname as PushPathTemplate, id: null, idValid: true };
   }
-  for (const { base, template } of ID_TEMPLATES) {
+  for (const { base, template, valid } of PARAM_TEMPLATES) {
     if (!pathname.startsWith(base)) continue;
     const id = pathname.slice(base.length);
     if (id.length === 0 || id.includes("/")) return null;
-    return { template, id, idValid: DEVICE_ID_PATTERN.test(id) };
+    return { template, id, idValid: valid.test(id) };
   }
   return null;
 }
@@ -291,6 +315,14 @@ function bindHandlers(services: ConfiguredPushServices): PushHandlers {
     badge: () => currentBadge(services.getRuntime()),
     topic: services.topic,
   };
+  // The scheduler is not wired yet: a new follow waits for the next cycle's diff.
+  const followDeps: FollowHandlerDeps = {
+    follows: services.follows,
+    registry: services.store,
+    clock: services.clock,
+    latestCycle: () => services.getRuntime()?.getContext(null).cycle ?? null,
+    schedule: () => {},
+  };
   return {
     webhook: (ctx) => handleWebhook(ctx, webhookDeps),
     redeem: (body) => handleRedeem(deps, body),
@@ -314,6 +346,8 @@ function bindHandlers(services: ConfiguredPushServices): PushHandlers {
     listDevices: () => handleListAdminDevices(deps),
     adminRevokeDevice: (id) => handleRevokeDevice(deps, id),
     adminTest: (body) => handleAdminTest(testDeps, body),
+    follow: (deviceId, fingerprint, body) => handleFollow(followDeps, deviceId, fingerprint, body),
+    unfollow: (deviceId, fingerprint) => handleUnfollow(followDeps, deviceId, fingerprint),
   };
 }
 
@@ -385,7 +419,7 @@ async function answerConfigured(
     }
   }
 
-  // 4. Id: a malformed id is 404 without a lookup.
+  // 4. Path parameter: a malformed id or fingerprint is 404 without a lookup.
   if (match.id !== null && !match.idValid) return pushErrorResponse("not-found");
   const id = match.id ?? "";
 
@@ -422,6 +456,10 @@ async function answerConfigured(
       return h.adminRevokeDevice(id);
     case "adminTest":
       return h.adminTest(body as AdminTestRequest);
+    case "follow":
+      return h.follow(deviceId, id, body as FollowBody);
+    case "unfollow":
+      return h.unfollow(deviceId, id);
   }
 }
 

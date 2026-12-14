@@ -62,13 +62,15 @@ describe("PUSH_REFUSAL_POLICY", () => {
     "no-usable-address": [409, "INVALID_REQUEST", true],
     "address-too-long": [409, "INVALID_REQUEST", true],
     "unsupported-version": [400, "INVALID_REQUEST", false],
+    "alert-not-found": [404, "API_NOT_FOUND", true],
+    "follow-limit": [409, "INVALID_REQUEST", true],
     internal: [500, "INTERNAL_ERROR", false],
   };
 
-  test("is frozen and equals the 14-row table", () => {
+  test("is frozen and equals the 16-row table", () => {
     expect(Object.isFrozen(PUSH_REFUSAL_POLICY)).toBe(true);
     expect(Object.keys(PUSH_REFUSAL_POLICY).sort()).toEqual(Object.keys(EXPECTED).sort());
-    expect(Object.keys(PUSH_REFUSAL_POLICY)).toHaveLength(14);
+    expect(Object.keys(PUSH_REFUSAL_POLICY)).toHaveLength(16);
     for (const [refusal, [status, code, exposeReason]] of Object.entries(EXPECTED)) {
       const row = PUSH_REFUSAL_POLICY[refusal as PushRefusal];
       expect(Object.isFrozen(row)).toBe(true);

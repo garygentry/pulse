@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { __resetCapabilityProvidersForTest, buildConnectLink } from "@pulse/web-data/contract";
+import type { CycleState } from "@pulse/web-data/cycle";
 import type { IdentityConfig } from "@pulse/web-data/identity";
 
 import type { StaticAssets } from "../../src/server/assets.js";
@@ -25,6 +26,7 @@ import {
 } from "../../src/server/push/bootstrap.js";
 import { PUSH_ENV, PUSH_LIMITS } from "../../src/server/push/constants.js";
 import { createDeliveryMonitor, type DeviceQueues } from "../../src/server/push/dispatch/queue.js";
+import { createFollowStore } from "../../src/server/push/follows/store.js";
 import type { Intake } from "../../src/server/push/intake.js";
 import { createNotifiedMemory } from "../../src/server/push/memory.js";
 import { createPairingService, type PairingServiceDeps } from "../../src/server/push/pairing.js";
@@ -60,6 +62,7 @@ const OPERATOR_TEXT = "o".repeat(24) + "-operator-secret-text";
 const CREDENTIAL = "C".repeat(43);
 const DEVICE_ID = "dev_AAAAAAAAAAA";
 const APNS_TOKEN = "ab".repeat(32);
+const FINGERPRINT = "0123456789abcdef";
 
 const NONE_IDENTITY: IdentityConfig = { mode: "none", headerName: "Remote-User", trustedProxies: [] };
 /** Proxy-header mode whose trusted range excludes the loopback peer the tests use. */
@@ -97,15 +100,20 @@ function record(overrides: Partial<DeviceRecord> = {}): DeviceRecord {
   };
 }
 
-/** A runtime stub: identity config, a settable model error, no cycle. */
-function fakeRuntime(identityConfig: IdentityConfig, modelError: unknown = null): ServerRuntime {
+/** A cycle stub whose alert list holds exactly these fingerprints (the follow handler reads nothing else). */
+function cycleWith(...fingerprints: string[]): CycleState {
+  return { alerts: { value: { alerts: fingerprints.map((fingerprint) => ({ fingerprint })) } } } as unknown as CycleState;
+}
+
+/** A runtime stub: identity config, a settable model error, an optional cycle. */
+function fakeRuntime(identityConfig: IdentityConfig, modelError: unknown = null, cycle: CycleState | null = null): ServerRuntime {
   const status = (): RuntimeStatus =>
     ({
       sources: {},
       model: { loaded: modelError === null, formatVersion: 1, error: modelError },
       lastSnapshotAt: null,
     }) as unknown as RuntimeStatus;
-  const ctx = Object.freeze({ estate: null, cycle: null, identity: null, snapshot: null }) as unknown as ServerContext;
+  const ctx = Object.freeze({ estate: null, cycle, identity: null, snapshot: null }) as unknown as ServerContext;
   return {
     getContext: () => ctx,
     identityConfig,
@@ -153,6 +161,8 @@ interface RigOptions {
   readonly devices?: readonly DeviceRecord[];
   readonly externalUrl?: ExternalUrlState;
   readonly limits?: PairingServiceDeps["limits"];
+  /** The latest published cycle the follow handlers see; absent → none yet. */
+  readonly cycle?: CycleState;
 }
 
 async function rig(opts: RigOptions = {}): Promise<Rig> {
@@ -163,6 +173,15 @@ async function rig(opts: RigOptions = {}): Promise<Rig> {
   const timers = createFakeTimers(clock);
   const random = createSeededRandom(11);
   const store = await createDeviceStore(path, { clock, timers, readFile: fs.storeReadFile, writeFile: fs.storeWriteFile });
+  const follows = await createFollowStore("/data/push/follows.json", {
+    clock,
+    knownDeviceIds: new Set(store.list().map((d) => d.id)),
+    maxTotal: 300,
+    readFile: fs.storeReadFile,
+    writeFile: fs.storeWriteFile,
+    rename: fs.rename,
+  });
+  const runtime = opts.cycle === undefined ? null : fakeRuntime(opts.identity ?? NONE_IDENTITY, null, opts.cycle);
   const flags = { throwIssue: false, throwSubmit: false };
   const realPairing = createPairingService({
     store,
@@ -218,6 +237,7 @@ async function rig(opts: RigOptions = {}): Promise<Rig> {
     operatorSecret: admin === "on" ? secret(OPERATOR_TEXT) : null,
     topic: "com.example.pulse",
     store,
+    follows,
     pairing,
     memory: createNotifiedMemory(),
     queues: {} as DeviceQueues,
@@ -225,7 +245,7 @@ async function rig(opts: RigOptions = {}): Promise<Rig> {
     signer,
     monitor: createDeliveryMonitor({ clock }),
     intake,
-    getRuntime: () => null,
+    getRuntime: () => runtime,
     clock,
     random,
     timers,
@@ -332,7 +352,13 @@ const ROUTE_PATHS = [
   "/api/push/admin/devices",
   "/api/push/admin/devices/dev_AAAAAAAAAAA",
   "/api/push/admin/test",
+  "/api/push/device/follows/0123456789abcdef",
 ];
+/** A concrete path for a template: a valid device id or fingerprint in place of the parameter. */
+function concrete(template: string): string {
+  return template.replace(":id", DEVICE_ID).replace(":fingerprint", FINGERPRINT);
+}
+
 const COMPAT_PATHS = [...ROUTE_PATHS, "/api/push/", "/api/push/unknown", "/api/push/devices/x/y"];
 const METHODS = ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"] as const;
 
@@ -346,8 +372,8 @@ describe("V-1 seam and compatibility", () => {
     ["proxy-header", PROXY_TRUSTED],
   ] as const) {
     test(`V-1.1 ${mode}: no push argument and the disabled runtime give the pre-feature responses`, async () => {
-      // The twelve route templates collapse to eleven distinct paths (device has PUT and DELETE).
-      expect(new Set(PUSH_ROUTES.map((r) => r.template.replace(":id", DEVICE_ID))).size).toBe(ROUTE_PATHS.length);
+      // The fourteen route rows collapse to twelve distinct paths (device and follows have PUT and DELETE).
+      expect(new Set(PUSH_ROUTES.map((r) => concrete(r.template))).size).toBe(ROUTE_PATHS.length);
       const runtime = fakeRuntime(identity);
       const mutation = mode === "none" ? dispatchMutation : realMutationDispatcher(identity);
       const disabled = createDisabledPushRuntime().dispatcher;
@@ -478,7 +504,7 @@ describe("V-2 dispatcher by state", () => {
 
     const others = PUSH_ROUTES.filter((r) => r.handler !== "webhook" && r.handler !== "status");
     for (const route of others) {
-      const pathname = route.template.replace(":id", DEVICE_ID);
+      const pathname = concrete(route.template);
       const res = await call(MISCONFIGURED, pathname, { method: route.method, headers: { ...operator, ...SAME_ORIGIN } });
       await expectRefusal(res, "unavailable");
     }
@@ -490,7 +516,7 @@ describe("V-2 dispatcher by state", () => {
     const r = await rig({ admin: "off" });
     for (const route of PUSH_ROUTES.filter((x) => x.cls === "operator")) {
       for (const headers of [{}, operator, { authorization: "Bearer wrong" }]) {
-        const res = await call(r.services, route.template.replace(":id", DEVICE_ID), { method: route.method, headers });
+        const res = await call(r.services, concrete(route.template), { method: route.method, headers });
         await expectRefusal(res, "unavailable");
       }
     }
@@ -891,6 +917,19 @@ describe("bindings and refusals", () => {
     if (res === null) throw new Error("no answer");
     await expectRefusal(res, "body-too-large");
     expect(r.submitted).toEqual([]);
+  });
+
+  test("follow: an alert missing from the latest cycle, and a fourth follow", async () => {
+    const r = await rig({ devices: [record()], cycle: cycleWith("000000000000000a", "000000000000000b", "000000000000000c", FINGERPRINT) });
+    const put = (fingerprint: string): Promise<Response> =>
+      call(r.services, `/api/push/device/follows/${fingerprint}`, {
+        method: "PUT",
+        headers: { ...deviceAuth, ...JSON_TYPE },
+        body: JSON.stringify({ activityToken: "0".repeat(64), startedAt: new Date(START).toISOString() }),
+      });
+    await expectRefusal(await put("00000000000000ff"), "alert-not-found");
+    for (const fp of ["000000000000000a", "000000000000000b", "000000000000000c"]) expect((await put(fp)).status).toBe(200);
+    await expectRefusal(await put(FINGERPRINT), "follow-limit");
   });
 
   test("every PushRefusal member is produced by at least one route case in this file", () => {

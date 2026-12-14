@@ -20,7 +20,7 @@ export const PUSH_APNS_ENV_NAMES: readonly string[] = Object.freeze([
   PUSH_ENV.topic,
 ]);
 
-/** Route paths. `:id` segments match DEVICE_ID_PATTERN. */
+/** Route paths. `:id` segments match DEVICE_ID_PATTERN; `:fingerprint` segments match AM_FINGERPRINT_PATTERN. */
 export const PUSH_PATHS = Object.freeze({
   prefix: "/api/push/",
   redeem: "/api/push/pairings/redeem",
@@ -34,6 +34,7 @@ export const PUSH_PATHS = Object.freeze({
   adminDevices: "/api/push/admin/devices",
   adminDeviceById: "/api/push/admin/devices/:id",
   adminTest: "/api/push/admin/test",
+  follows: "/api/push/device/follows/:fingerprint",
 } as const);
 
 /** Every numeric bound. Times are milliseconds unless the name says otherwise. */

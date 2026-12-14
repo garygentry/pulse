@@ -22,6 +22,8 @@ export type PushRefusal =
   | "no-usable-address"
   | "address-too-long"
   | "unsupported-version"
+  | "alert-not-found"
+  | "follow-limit"
   | "internal";
 
 /** Status and error code of one refusal kind. */
@@ -49,6 +51,8 @@ export const PUSH_REFUSAL_POLICY: Readonly<Record<PushRefusal, PushRefusalPolicy
   "no-usable-address": Object.freeze({ status: 409, code: "INVALID_REQUEST", exposeReason: true }),
   "address-too-long": Object.freeze({ status: 409, code: "INVALID_REQUEST", exposeReason: true }),
   "unsupported-version": Object.freeze({ status: 400, code: "INVALID_REQUEST", exposeReason: false }),
+  "alert-not-found": Object.freeze({ status: 404, code: "API_NOT_FOUND", exposeReason: true }),
+  "follow-limit": Object.freeze({ status: 409, code: "INVALID_REQUEST", exposeReason: true }),
   internal: Object.freeze({ status: 500, code: "INTERNAL_ERROR", exposeReason: false }),
 } satisfies Record<PushRefusal, PushRefusalPolicy>);
 
