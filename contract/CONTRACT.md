@@ -1583,7 +1583,7 @@ Each index entry has these fields:
 A decoder is correct when it gives the result the index records for every fixture.
 
 <!-- generated:fixtures -->
-Index format 1, contract 1.2, 224 fixtures.
+Index format 1, contract 1.2, 259 fixtures.
 
 | Fixture | Operation | Scenario | Kind | Status | Expect | Expected result |
 |---|---|---|---|---|---|---|
@@ -1727,10 +1727,45 @@ Index format 1, contract 1.2, 224 fixtures.
 | [`fixtures/history-target/max-size-points.json`](fixtures/history-target/max-size-points.json) | `GET /api/history/target/:drilldownId/:queryId` | `max-size-points` | response | 200 | accept | — |
 | [`fixtures/history-target/max-size-series.json`](fixtures/history-target/max-size-series.json) | `GET /api/history/target/:drilldownId/:queryId` | `max-size-series` | response | 200 | accept | — |
 | [`fixtures/history-target/typical.json`](fixtures/history-target/typical.json) | `GET /api/history/target/:drilldownId/:queryId` | `typical` | response | 200 | accept | — |
+| [`fixtures/mutations-ack-remove/failed-write-failed.json`](fixtures/mutations-ack-remove/failed-write-failed.json) | `POST /api/mutations/acks/remove` | `failed-write-failed` | error | 500 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-audit-unavailable.json`](fixtures/mutations-ack-remove/refused-audit-unavailable.json) | `POST /api/mutations/acks/remove` | `refused-audit-unavailable` | error | 503 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-body-too-large.json`](fixtures/mutations-ack-remove/refused-body-too-large.json) | `POST /api/mutations/acks/remove` | `refused-body-too-large` | error | 413 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-capability-false.json`](fixtures/mutations-ack-remove/refused-capability-false.json) | `POST /api/mutations/acks/remove` | `refused-capability-false` | error | 403 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-cross-origin-header-dropped.json`](fixtures/mutations-ack-remove/refused-cross-origin-header-dropped.json) | `POST /api/mutations/acks/remove` | `refused-cross-origin-header-dropped` | error | 403 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-cross-origin.json`](fixtures/mutations-ack-remove/refused-cross-origin.json) | `POST /api/mutations/acks/remove` | `refused-cross-origin` | error | 403 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-device-repeated.json`](fixtures/mutations-ack-remove/refused-device-repeated.json) | `POST /api/mutations/acks/remove` | `refused-device-repeated` | error | 401 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-device-unauthorized.json`](fixtures/mutations-ack-remove/refused-device-unauthorized.json) | `POST /api/mutations/acks/remove` | `refused-device-unauthorized` | error | 401 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-idempotency-conflict.json`](fixtures/mutations-ack-remove/refused-idempotency-conflict.json) | `POST /api/mutations/acks/remove` | `refused-idempotency-conflict` | error | 409 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-invalid-body-fields.json`](fixtures/mutations-ack-remove/refused-invalid-body-fields.json) | `POST /api/mutations/acks/remove` | `refused-invalid-body-fields` | error | 400 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-invalid-body.json`](fixtures/mutations-ack-remove/refused-invalid-body.json) | `POST /api/mutations/acks/remove` | `refused-invalid-body` | error | 400 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-missing-idempotency-key.json`](fixtures/mutations-ack-remove/refused-missing-idempotency-key.json) | `POST /api/mutations/acks/remove` | `refused-missing-idempotency-key` | error | 400 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-untrusted-identity.json`](fixtures/mutations-ack-remove/refused-untrusted-identity.json) | `POST /api/mutations/acks/remove` | `refused-untrusted-identity` | error | 403 | accept | — |
+| [`fixtures/mutations-ack-remove/refused-write-path-degraded.json`](fixtures/mutations-ack-remove/refused-write-path-degraded.json) | `POST /api/mutations/acks/remove` | `refused-write-path-degraded` | error | 503 | accept | — |
+| [`fixtures/mutations-ack-remove/replayed.json`](fixtures/mutations-ack-remove/replayed.json) | `POST /api/mutations/acks/remove` | `replayed` | response | 200 | accept | — |
+| [`fixtures/mutations-ack-remove/request-reject-missing-fingerprint.json`](fixtures/mutations-ack-remove/request-reject-missing-fingerprint.json) | `POST /api/mutations/acks/remove` | `request-reject-missing-fingerprint` | request | — | reject | rejection `INVALID_REQUEST` |
 | [`fixtures/mutations-ack-remove/request-typical.json`](fixtures/mutations-ack-remove/request-typical.json) | `POST /api/mutations/acks/remove` | `request-typical` | request | — | accept | — |
 | [`fixtures/mutations-ack-remove/succeeded.json`](fixtures/mutations-ack-remove/succeeded.json) | `POST /api/mutations/acks/remove` | `succeeded` | response | 200 | accept | — |
+| [`fixtures/mutations-ack/failed-alert-not-firing.json`](fixtures/mutations-ack/failed-alert-not-firing.json) | `POST /api/mutations/acks` | `failed-alert-not-firing` | error | 404 | accept | — |
+| [`fixtures/mutations-ack/failed-write-failed.json`](fixtures/mutations-ack/failed-write-failed.json) | `POST /api/mutations/acks` | `failed-write-failed` | error | 500 | accept | — |
+| [`fixtures/mutations-ack/refused-audit-unavailable.json`](fixtures/mutations-ack/refused-audit-unavailable.json) | `POST /api/mutations/acks` | `refused-audit-unavailable` | error | 503 | accept | — |
+| [`fixtures/mutations-ack/refused-body-too-large.json`](fixtures/mutations-ack/refused-body-too-large.json) | `POST /api/mutations/acks` | `refused-body-too-large` | error | 413 | accept | — |
+| [`fixtures/mutations-ack/refused-capability-false.json`](fixtures/mutations-ack/refused-capability-false.json) | `POST /api/mutations/acks` | `refused-capability-false` | error | 403 | accept | — |
+| [`fixtures/mutations-ack/refused-cross-origin-header-dropped.json`](fixtures/mutations-ack/refused-cross-origin-header-dropped.json) | `POST /api/mutations/acks` | `refused-cross-origin-header-dropped` | error | 403 | accept | — |
+| [`fixtures/mutations-ack/refused-cross-origin.json`](fixtures/mutations-ack/refused-cross-origin.json) | `POST /api/mutations/acks` | `refused-cross-origin` | error | 403 | accept | — |
+| [`fixtures/mutations-ack/refused-device-repeated.json`](fixtures/mutations-ack/refused-device-repeated.json) | `POST /api/mutations/acks` | `refused-device-repeated` | error | 401 | accept | — |
 | [`fixtures/mutations-ack/refused-device-unauthorized.json`](fixtures/mutations-ack/refused-device-unauthorized.json) | `POST /api/mutations/acks` | `refused-device-unauthorized` | error | 401 | accept | — |
+| [`fixtures/mutations-ack/refused-idempotency-conflict.json`](fixtures/mutations-ack/refused-idempotency-conflict.json) | `POST /api/mutations/acks` | `refused-idempotency-conflict` | error | 409 | accept | — |
+| [`fixtures/mutations-ack/refused-invalid-body-fields.json`](fixtures/mutations-ack/refused-invalid-body-fields.json) | `POST /api/mutations/acks` | `refused-invalid-body-fields` | error | 400 | accept | — |
+| [`fixtures/mutations-ack/refused-invalid-body.json`](fixtures/mutations-ack/refused-invalid-body.json) | `POST /api/mutations/acks` | `refused-invalid-body` | error | 400 | accept | — |
+| [`fixtures/mutations-ack/refused-missing-idempotency-key.json`](fixtures/mutations-ack/refused-missing-idempotency-key.json) | `POST /api/mutations/acks` | `refused-missing-idempotency-key` | error | 400 | accept | — |
+| [`fixtures/mutations-ack/refused-untrusted-identity.json`](fixtures/mutations-ack/refused-untrusted-identity.json) | `POST /api/mutations/acks` | `refused-untrusted-identity` | error | 403 | accept | — |
+| [`fixtures/mutations-ack/refused-write-path-degraded.json`](fixtures/mutations-ack/refused-write-path-degraded.json) | `POST /api/mutations/acks` | `refused-write-path-degraded` | error | 503 | accept | — |
+| [`fixtures/mutations-ack/replayed.json`](fixtures/mutations-ack/replayed.json) | `POST /api/mutations/acks` | `replayed` | response | 200 | accept | — |
+| [`fixtures/mutations-ack/request-reject-fingerprint-control.json`](fixtures/mutations-ack/request-reject-fingerprint-control.json) | `POST /api/mutations/acks` | `request-reject-fingerprint-control` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-ack/request-reject-note-too-long.json`](fixtures/mutations-ack/request-reject-note-too-long.json) | `POST /api/mutations/acks` | `request-reject-note-too-long` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-ack/request-reject-unknown-member.json`](fixtures/mutations-ack/request-reject-unknown-member.json) | `POST /api/mutations/acks` | `request-reject-unknown-member` | request | — | reject | rejection `INVALID_REQUEST` |
 | [`fixtures/mutations-ack/request-typical.json`](fixtures/mutations-ack/request-typical.json) | `POST /api/mutations/acks` | `request-typical` | request | — | accept | — |
+| [`fixtures/mutations-ack/request-with-note.json`](fixtures/mutations-ack/request-with-note.json) | `POST /api/mutations/acks` | `request-with-note` | request | — | accept | — |
 | [`fixtures/mutations-ack/succeeded.json`](fixtures/mutations-ack/succeeded.json) | `POST /api/mutations/acks` | `succeeded` | response | 200 | accept | — |
 | [`fixtures/mutations-ack/unknown-enum-mutation-reason.json`](fixtures/mutations-ack/unknown-enum-mutation-reason.json) | `POST /api/mutations/acks` | `unknown-enum-mutation-reason` | error | 401 | accept | — |
 | [`fixtures/mutations-silence-expire/request-typical.json`](fixtures/mutations-silence-expire/request-typical.json) | `POST /api/mutations/silences/expire` | `request-typical` | request | — | accept | — |

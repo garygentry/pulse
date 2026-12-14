@@ -1,52 +1,29 @@
 // Acknowledge and remove-acknowledgement fixtures. Every body is a real mutation dispatcher answer from a stub
 // write runtime, driven the way the phone drives it (trusted proxy identity plus the device credential).
 
-import { MUTATION_PATHS, mutationBody, typicalAckBody, typicalRemoveAckBody } from "./mutations-common.js";
+import { CONTRACT_LIMITS } from "@pulse/web-data/contract";
+
 import { ContractToolError } from "../errors.js";
-import { createStubWriteRuntime, type StubWriteOptions, type StubWriteRuntime } from "../stub-context.js";
+import type { StubWriteRuntime } from "../stub-context.js";
 import type { ScenarioFixture } from "../types.js";
 import { jsonFixture } from "./common.js";
 import type { ScenarioModule } from "./index.js";
+import { MUTATION_PATHS, mutationBody, typicalAckBody, typicalRemoveAckBody } from "./mutations-common.js";
+import {
+  refusalFixtures,
+  replayedFixture,
+  requestFixture,
+  SETUP_IDEMPOTENCY_KEY,
+  withWriteStub,
+} from "./mutations-refusals.js";
+import { FINGERPRINT } from "./push-common.js";
 
-/** A syntactically valid credential that no server issued. */
-const UNKNOWN_CREDENTIAL = "A".repeat(43);
-/** A second Idempotency-Key, for a setup write that must not collide with the fixture's own key. */
-const SETUP_IDEMPOTENCY_KEY = "B".repeat(32);
+// The silence modules share these helpers through this module.
+export { confirmRequest, withWriteStub } from "./mutations-refusals.js";
 
-/** Run `fn` against a fresh write runtime and always close it. */
-export async function withWriteStub<T>(options: StubWriteOptions, fn: (stub: StubWriteRuntime) => Promise<T>): Promise<T> {
-  const stub = await createStubWriteRuntime(options);
-  try {
-    return await fn(stub);
-  } finally {
-    await stub.close();
-  }
-}
-
-/**
- * Send a request fixture through a fresh write runtime and check the server agrees: an accepted body succeeds with
- * `successStatus`, a rejected one is refused 400 `invalid-body`.
- *
- * @throws {ContractToolError} SCENARIO_INVALID when the server disagrees
- */
-export async function confirmRequest(
-  path: string,
-  body: unknown,
-  successStatus: 200 | 201,
-  accepted: boolean,
-  subject: string,
-  setup?: (stub: StubWriteRuntime) => Promise<void>,
-): Promise<void> {
-  const status = await withWriteStub({}, async (stub) => {
-    if (setup !== undefined) await setup(stub);
-    const res = await stub.post(path, body);
-    await res.body?.cancel();
-    return res.status;
-  });
-  const expected = accepted ? successStatus : 400;
-  if (status !== expected) {
-    throw new ContractToolError("SCENARIO_INVALID", subject, `the server disagrees with the fixture (status ${status}, expected ${expected})`);
-  }
+/** A note of exactly the code-point limit, ending in a two-byte character. */
+export function maxNote(): string {
+  return `${"a".repeat(CONTRACT_LIMITS.mutation.noteMaxChars - 1)}é`;
 }
 
 /** Acknowledge FINGERPRINT(1) under a setup key, so a later remove finds an ack. */
@@ -63,23 +40,47 @@ export const mutationsAckScenarios: ScenarioModule = {
     const subject = (scenario: string): string => `${this.group}/${scenario}`;
     const fixtures: ScenarioFixture[] = [];
 
-    await confirmRequest(MUTATION_PATHS.ack, typicalAckBody(), 200, true, subject("request-typical"));
-    fixtures.push(jsonFixture(this, "request-typical", "request", null, typicalAckBody()));
+    fixtures.push(await requestFixture(this, "request-typical", typicalAckBody(), 200, null));
+    fixtures.push(await requestFixture(this, "request-with-note", { ...typicalAckBody(), note: maxNote() }, 200, null));
+    fixtures.push(
+      await requestFixture(this, "request-reject-note-too-long", { ...typicalAckBody(), note: `a${maxNote()}` }, 200, "INVALID_REQUEST"),
+    );
+    fixtures.push(
+      await requestFixture(this, "request-reject-unknown-member", { ...typicalAckBody(), expiresAt: "2026-01-01T01:00:00.000Z" }, 200, "INVALID_REQUEST"),
+    );
+    fixtures.push(
+      await requestFixture(this, "request-reject-fingerprint-control", { fingerprint: `${FINGERPRINT(1)}\u0007` }, 200, "INVALID_REQUEST"),
+    );
 
     const succeeded = await withWriteStub({}, async (stub) =>
       mutationBody(await stub.post(MUTATION_PATHS.ack, typicalAckBody()), 200, { outcome: "succeeded" }, subject("succeeded")),
     );
     fixtures.push(jsonFixture(this, "succeeded", "response", 200, succeeded));
+    fixtures.push(await replayedFixture(this, typicalAckBody, 200));
 
-    const deviceUnauthorized = await withWriteStub({}, async (stub) =>
+    fixtures.push(
+      ...(await refusalFixtures(this, "ack.set", {
+        typical: typicalAckBody,
+        badMember: { fingerprint: 42 },
+        conflicting: () => ({ ...typicalAckBody(), note: "Example note" }),
+      })),
+    );
+
+    const writeFailed = await withWriteStub({}, async (stub) => {
+      stub.failAckPersist();
+      return mutationBody(await stub.post(MUTATION_PATHS.ack, typicalAckBody()), 500, { reason: "write-failed" }, subject("failed-write-failed"));
+    });
+    fixtures.push(jsonFixture(this, "failed-write-failed", "error", 500, writeFailed));
+
+    const notFiring = await withWriteStub({}, async (stub) =>
       mutationBody(
-        await stub.post(MUTATION_PATHS.ack, typicalAckBody(), { "x-pulse-device": UNKNOWN_CREDENTIAL }),
-        401,
-        { reason: "device-unauthorized" },
-        subject("refused-device-unauthorized"),
+        await stub.post(MUTATION_PATHS.ack, { fingerprint: FINGERPRINT(99) }),
+        404,
+        { reason: "alert-not-firing" },
+        subject("failed-alert-not-firing"),
       ),
     );
-    fixtures.push(jsonFixture(this, "refused-device-unauthorized", "error", 401, deviceUnauthorized));
+    fixtures.push(jsonFixture(this, "failed-alert-not-firing", "error", 404, notFiring));
     return fixtures;
   },
 };
@@ -91,8 +92,8 @@ export const mutationsAckRemoveScenarios: ScenarioModule = {
     const subject = (scenario: string): string => `${this.group}/${scenario}`;
     const fixtures: ScenarioFixture[] = [];
 
-    await confirmRequest(MUTATION_PATHS.removeAck, typicalRemoveAckBody(), 200, true, subject("request-typical"));
-    fixtures.push(jsonFixture(this, "request-typical", "request", null, typicalRemoveAckBody()));
+    fixtures.push(await requestFixture(this, "request-typical", typicalRemoveAckBody(), 200, null, acknowledgeFirst));
+    fixtures.push(await requestFixture(this, "request-reject-missing-fingerprint", {}, 200, "INVALID_REQUEST"));
 
     const succeeded = await withWriteStub({}, async (stub) => {
       await acknowledgeFirst(stub);
@@ -104,6 +105,27 @@ export const mutationsAckRemoveScenarios: ScenarioModule = {
       );
     });
     fixtures.push(jsonFixture(this, "succeeded", "response", 200, succeeded));
+    fixtures.push(await replayedFixture(this, typicalRemoveAckBody, 200, acknowledgeFirst));
+
+    fixtures.push(
+      ...(await refusalFixtures(this, "ack.remove", {
+        typical: typicalRemoveAckBody,
+        badMember: { fingerprint: 42 },
+        conflicting: () => ({ fingerprint: FINGERPRINT(2) }),
+      })),
+    );
+
+    const writeFailed = await withWriteStub({}, async (stub) => {
+      await acknowledgeFirst(stub);
+      stub.failAckPersist();
+      return mutationBody(
+        await stub.post(MUTATION_PATHS.removeAck, typicalRemoveAckBody()),
+        500,
+        { reason: "write-failed" },
+        subject("failed-write-failed"),
+      );
+    });
+    fixtures.push(jsonFixture(this, "failed-write-failed", "error", 500, writeFailed));
     return fixtures;
   },
 };

@@ -15,9 +15,11 @@ import { GENERATION } from "../../scripts/contract/scenarios/common.js";
 import {
   MUTATION_PATHS,
   mutationBody,
+  policyFor,
   typicalAckBody,
   typicalSilenceBody,
 } from "../../scripts/contract/scenarios/mutations-common.js";
+import { replayedAnswer } from "../../scripts/contract/scenarios/mutations-refusals.js";
 import {
   createStubWriteRuntime,
   FIXTURE_IDEMPOTENCY_KEY,
@@ -414,4 +416,65 @@ describe("write stub runtime", () => {
     expect(FIXTURE_TRUSTED_CIDR).toBe("192.0.2.0/24");
     expect(FIXTURE_IDEMPOTENCY_KEY).toBe("A".repeat(32));
   });
+});
+
+describe("phone-write ack fixtures", () => {
+  const ACK_RESPONSES = [
+    "failed-write-failed", "refused-audit-unavailable", "refused-body-too-large", "refused-capability-false",
+    "refused-cross-origin", "refused-cross-origin-header-dropped", "refused-device-repeated", "refused-device-unauthorized",
+    "refused-idempotency-conflict", "refused-invalid-body", "refused-invalid-body-fields", "refused-missing-idempotency-key",
+    "refused-untrusted-identity", "refused-write-path-degraded", "replayed", "succeeded",
+  ];
+
+  test("each group carries its request fixtures and the shared response rows", async () => {
+    const names = (list: readonly string[]): string[] => list.map((name) => `${name}.json`).sort();
+    expect(await scenariosOf("mutations-ack")).toEqual(
+      names([
+        ...ACK_RESPONSES, "failed-alert-not-firing", "request-reject-fingerprint-control", "request-reject-note-too-long",
+        "request-reject-unknown-member", "request-typical", "request-with-note",
+      ]),
+    );
+    expect(await scenariosOf("mutations-ack-remove")).toEqual(
+      names([...ACK_RESPONSES, "request-reject-missing-fingerprint", "request-typical"]),
+    );
+  }, GENERATION_TIMEOUT);
+
+  test("every error fixture carries the fixed request id and its reason's policy status", async () => {
+    const index = await fixtureIndex();
+    const entries = index.fixtures.filter((entry) => entry.group === "mutations-ack" || entry.group === "mutations-ack-remove");
+    for (const entry of entries.filter((candidate) => candidate.kind === "error" && !candidate.scenario.startsWith("unknown-enum-"))) {
+      const body = await json(`${entry.group}/${entry.scenario}`);
+      expect(body.details.requestId).toBe(FIXTURE_REQUEST_ID);
+      expect(entry.status).toBe(policyFor(body.details.reason).status);
+      expect(body.code).toBe(policyFor(body.details.reason).code);
+    }
+    for (const entry of entries.filter((candidate) => candidate.kind === "request")) {
+      expect(entry.expect).toBe(entry.scenario.startsWith("request-reject-") ? "reject" : "accept");
+    }
+  }, GENERATION_TIMEOUT);
+
+  test("the note fixtures sit at and one past the code-point limit, ending in a two-byte character", async () => {
+    const note: string = (await json("mutations-ack/request-with-note")).note;
+    expect([...note].length).toBe(CONTRACT_LIMITS.mutation.noteMaxChars);
+    expect(note.endsWith("\u00e9")).toBe(true);
+    expect([...(await json("mutations-ack/request-reject-note-too-long")).note].length).toBe(CONTRACT_LIMITS.mutation.noteMaxChars + 1);
+  }, GENERATION_TIMEOUT);
+
+  test("the replayed scenario's second answer carries Idempotency-Replayed: true", async () => {
+    const answer = await replayedAnswer(MUTATION_PATHS.ack, typicalAckBody, 200, "mutations-ack/replayed");
+    expect(answer.replayedHeader).toBe("true");
+    expect(answer.body).toEqual(await json("mutations-ack/replayed"));
+  });
+
+  test("a dropped device header with a bearer credential is refused 403 cross-origin", async () => {
+    for (const group of ["mutations-ack", "mutations-ack-remove"]) {
+      const entry = (await fixtureIndex()).fixtures.find(
+        (candidate) => candidate.group === group && candidate.scenario === "refused-cross-origin-header-dropped",
+      );
+      expect(entry?.status).toBe(403);
+      const body = await json(`${group}/refused-cross-origin-header-dropped`);
+      expect(body.code).toBe("INVALID_REQUEST");
+      expect(body.details.reason).toBe("cross-origin");
+    }
+  }, GENERATION_TIMEOUT);
 });

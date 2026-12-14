@@ -445,6 +445,14 @@ export interface StubWriteRuntime {
    * session device provider reads this runtime's paired devices. The provider is reset afterwards.
    */
   session(headers?: HeadersInit): Promise<Response>;
+  /**
+   * Make every later ack-store persist fail: a directory takes the place of the ack file, so the atomic rename onto it
+   * fails while the write-path probe (which checks only that the path is writable) still passes. The next acknowledge
+   * or remove that changes the store answers 500 `write-failed`.
+   *
+   * @throws {ContractToolError} SCENARIO_INVALID when the runtime has no ack store path
+   */
+  failAckPersist(): void;
   /** Close the write and push runtimes, reset the process globals, remove every scratch directory. Idempotent. */
   close(): Promise<void>;
 }
@@ -617,7 +625,14 @@ export async function createStubWriteRuntime(options: StubWriteOptions = {}): Pr
       }
     };
 
-    return Object.freeze({ credential: paired.credential, deviceId: paired.deviceId, post, session, close });
+    const failAckPersist = (): void => {
+      const ackPath = config.writePath.ackStorePath;
+      if (write === null || ackPath === null) throw new ContractToolError("SCENARIO_INVALID", "write-stub", "no ack store path");
+      rmSync(ackPath, { force: true });
+      mkdirSync(ackPath);
+    };
+
+    return Object.freeze({ credential: paired.credential, deviceId: paired.deviceId, post, session, failAckPersist, close });
   } catch (error) {
     await close();
     throw error;
