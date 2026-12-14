@@ -81,7 +81,16 @@ public actor PulseClient {
   ///   `ContractRequirement.current`.
   public func session(announcing requirement: ContractRequirement = .current)
     async throws(PulseError) -> SessionPayload {
-    try await perform(.session(announcing: requirement), as: SessionPayload.self).value
+    try await session(announcing: requirement, credential: nil)
+  }
+
+  /// `GET /api/session` with the device credential in `X-Pulse-Device`, so the session's `device` block reports
+  /// whether this device may write. With `credential == nil` the request is exactly `session(announcing:)`'s.
+  ///
+  /// The server never refuses the read for a bad credential; it answers 200 with `device.recognised == false`.
+  public func session(announcing requirement: ContractRequirement = .current, credential: DeviceCredential?)
+    async throws(PulseError) -> SessionPayload {
+    try await perform(.session(announcing: requirement, credential: credential), as: SessionPayload.self).value
   }
 
   /// `GET /api/overview`, conditional. Returns the cached value on 304.

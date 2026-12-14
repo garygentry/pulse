@@ -9,6 +9,28 @@ struct PulseClientStubTests {
 
   // MARK: Announcement and request hygiene
 
+  @Test("A session with a credential sends exactly one X-Pulse-Device; without one the request is unchanged")
+  func sessionCredential() async throws {
+    let step = try StubClient.fixture("fixtures/session/typical.json")
+    let stub = StubClient([step, step, step])
+    _ = try await stub.client.session()
+    _ = try await stub.client.session(credential: nil)
+    _ = try await stub.client.session(credential: TestCredential.a)
+    #expect(stub.host.requests.count == 3)
+    let plain = stub.host.requests[0], none = stub.host.requests[1], device = stub.host.requests[2]
+    #expect(none == plain)
+    #expect(plain.header("X-Pulse-Device") == nil)
+    #expect(device.headers.keys.filter { $0.caseInsensitiveCompare("X-Pulse-Device") == .orderedSame }.count == 1)
+    #expect(device.header("X-Pulse-Device") == TestCredential.a.revealForAuthorization())
+    #expect(device.header("Authorization") == nil)
+    #expect(device.url == plain.url)
+    #expect(device.method == plain.method)
+    #expect(device.timeoutInterval == plain.timeoutInterval)
+    var rest = device.headers
+    rest = rest.filter { $0.key.caseInsensitiveCompare("X-Pulse-Device") != .orderedSame }
+    #expect(rest == plain.headers)
+  }
+
   @Test("The session request announces ios and the contract requirement exactly once, with an 8 s timeout")
   func sessionAnnouncement() async throws {
     let stub = StubClient([try StubClient.fixture("fixtures/session/typical.json")])

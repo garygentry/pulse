@@ -176,4 +176,96 @@ struct PulseClientLoggingTests {
       }
     }
   }
+
+  @Test("A mutation refusal and an outcome mismatch are each logged exactly once")
+  func mutationErrorsLoggedOnce() async throws {
+    let start = Date().addingTimeInterval(-1)
+    let key = IdempotencyKey(validating: String(repeating: "0", count: 32))!
+    let refusal = Data(#"{"code":"INTERNAL_ERROR","details":{"reason":"pulse-log-probe-reason"},"message":"x"}"#.utf8)
+    let mismatch = Data(#"{"outcome":"pulse-log-probe-outcome","requestId":"r","result":{"silenceId":"s-1"}}"#.utf8)
+    let stub = StubClient([.json(597, refusal), .json(200, mismatch)])
+    await #expect(throws: PulseError.self) {
+      _ = try await stub.client.acknowledge(fingerprint: "0000000000000001", note: nil, key: key,
+                                            credential: TestCredential.a, timeout: .seconds(5))
+    }
+    await #expect(throws: PulseError.decoding(DecodingDiagnostics(operation: .expireSilence, codingPath: "outcome",
+                                                                  kind: "unexpectedOutcome"))) {
+      _ = try await stub.client.expireSilence(id: "s-1", rationale: nil, key: key, credential: TestCredential.a,
+                                              timeout: .seconds(5))
+    }
+    #expect(stub.host.requests.count == 2)
+
+    let refused = try await Self.matching(since: start) {
+      $0.composedMessage.contains("error=server.597.INTERNAL_ERROR.pulse-log-probe-reason")
+    }
+    #expect(refused.count == 1)
+    #expect(refused.first?.composedMessage.hasPrefix("client.error op=POST /api/mutations/acks ") == true)
+    let outcome = try await Self.matching(since: start) {
+      $0.composedMessage.hasPrefix("decode.failure op=POST /api/mutations/silences/expire path=outcome") &&
+        $0.composedMessage.contains("kind=unexpectedOutcome")
+    }
+    // MutationClientTests provoke the same outcome entry in parallel, so "once" is checked on this stub's host.
+    #expect(!outcome.isEmpty)
+    let own = outcome.filter { $0.composedMessage.contains(stub.host.name) }
+    if !own.isEmpty { #expect(own.count == 1) }
+  }
+
+  @Test("Mutation and follow calls never log the credential, the key, an activity token or a note")
+  func mutationSecretsNeverLogged() async throws {
+    let start = Date().addingTimeInterval(-1)
+    let key = IdempotencyKey(validating: "PulseLogProbeKey_0123456789abcde")!
+    let note = "pulse-logging-probe-note"
+    let rationale = "pulse-logging-probe-rationale"
+    let token = String(repeating: "0", count: 56) + "abcdef12"
+    let credential = TestCredential.b
+    let refusal = Data(#"{"code":"INTERNAL_ERROR","details":{"reason":"pulse-log-probe-secret"},"message":"x"}"#.utf8)
+    let unauthorized = Data(#"{"code":"UNAUTHORIZED","message":"Missing or invalid credential."}"#.utf8)
+    let silence = CreateSilenceBody(fingerprint: "0000000000000001",
+                                    matchers: [SilenceMatcherInput(name: "alertname", value: "ExampleHostDown")],
+                                    endsAt: "2026-01-01T01:00:00.000Z", rationale: rationale)
+
+    let stub = StubClient([.json(596, refusal), .json(596, refusal), .json(596, refusal), .json(596, refusal),
+                           .json(401, unauthorized), .json(401, unauthorized), .json(596, refusal)])
+    await #expect(throws: PulseError.self) {
+      _ = try await stub.client.acknowledge(fingerprint: "0000000000000001", note: note, key: key,
+                                            credential: credential, timeout: .seconds(5))
+    }
+    await #expect(throws: PulseError.self) {
+      _ = try await stub.client.removeAcknowledgement(fingerprint: "0000000000000001", key: key,
+                                                      credential: credential, timeout: .seconds(5))
+    }
+    await #expect(throws: PulseError.self) {
+      _ = try await stub.client.createSilence(silence, key: key, credential: credential, timeout: .seconds(5))
+    }
+    await #expect(throws: PulseError.self) {
+      _ = try await stub.client.expireSilence(id: "s-1", rationale: rationale, key: key, credential: credential,
+                                              timeout: .seconds(5))
+    }
+    await #expect(throws: PulseError.self) {
+      _ = try await stub.client.follow(fingerprint: "0000000000000001", activityToken: token, startedAt: Date(),
+                                       credential: credential)
+    }
+    await #expect(throws: PulseError.self) {
+      try await stub.client.unfollow(fingerprint: "0000000000000001", credential: credential)
+    }
+    _ = try? await stub.client.session(credential: credential)
+    // A rejected token is never sent, and its synthesised refusal is logged without it.
+    await #expect(throws: PulseError.self) {
+      _ = try await stub.client.follow(fingerprint: "0000000000000001", activityToken: token.uppercased(),
+                                       startedAt: Date(), credential: credential)
+    }
+
+    // The last mutation-call entry makes every earlier one readable.
+    let entries = try await Self.matching(since: start) {
+      $0.composedMessage.contains("error=server.596.INTERNAL_ERROR.pulse-log-probe-secret")
+    }
+    #expect(entries.count >= 4)
+    let secrets = [credential.revealForAuthorization(), key.rawValue, token, token.uppercased(), note, rationale]
+    let all = try Self.clientEntries(since: start)
+    for entry in all {
+      for secret in secrets {
+        #expect(!entry.composedMessage.contains(secret))
+      }
+    }
+  }
 }
