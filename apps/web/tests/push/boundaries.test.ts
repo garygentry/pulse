@@ -224,7 +224,7 @@ const EXTERNAL_ALLOWLIST: readonly AllowedEdge[] = [
   { from: SCRIPTS, to: `${PUSH_REL}plan.ts`, names: ["groupCollapseId", "severityOf"] },
   { from: SCRIPTS, to: `${PUSH_REL}webhook.ts`, typesOnly: true },
   // The Live Activity payload fixtures come from the follow engine's pure state derivation and request builder.
-  { from: SCRIPTS, to: `${PUSH_REL}follows/differ.ts`, names: ["activityStateFor"] },
+  { from: SCRIPTS, to: `${PUSH_REL}follows/differ.ts`, names: ["activityStateFor", "resolvedStateFrom"] },
   { from: SCRIPTS, to: `${PUSH_REL}follows/sender.ts`, names: ["buildLiveActivityRequest"] },
 ];
 

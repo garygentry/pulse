@@ -1583,7 +1583,7 @@ Each index entry has these fields:
 A decoder is correct when it gives the result the index records for every fixture.
 
 <!-- generated:fixtures -->
-Index format 1, contract 1.2, 317 fixtures.
+Index format 1, contract 1.2, 334 fixtures.
 
 | Fixture | Operation | Scenario | Kind | Status | Expect | Expected result |
 |---|---|---|---|---|---|---|
@@ -1840,11 +1840,28 @@ Index format 1, contract 1.2, 317 fixtures.
 | [`fixtures/push-device/typical.json`](fixtures/push-device/typical.json) | `PUT /api/push/device` | `typical` | request | — | accept | — |
 | [`fixtures/push-device/unauthorized.json`](fixtures/push-device/unauthorized.json) | `PUT /api/push/device` | `unauthorized` | error | 401 | accept | — |
 | [`fixtures/push-device/unknown-enum-push-environment.json`](fixtures/push-device/unknown-enum-push-environment.json) | `PUT /api/push/device` | `unknown-enum-push-environment` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/push-follow/alert-not-found.json`](fixtures/push-follow/alert-not-found.json) | `PUT /api/push/device/follows/:fingerprint` | `alert-not-found` | error | 404 | accept | — |
+| [`fixtures/push-follow/follow-limit.json`](fixtures/push-follow/follow-limit.json) | `PUT /api/push/device/follows/:fingerprint` | `follow-limit` | error | 409 | accept | — |
 | [`fixtures/push-follow/followed.json`](fixtures/push-follow/followed.json) | `PUT /api/push/device/follows/:fingerprint` | `followed` | response | 200 | accept | — |
+| [`fixtures/push-follow/invalid-request.json`](fixtures/push-follow/invalid-request.json) | `PUT /api/push/device/follows/:fingerprint` | `invalid-request` | error | 400 | accept | — |
+| [`fixtures/push-follow/payload-too-large.json`](fixtures/push-follow/payload-too-large.json) | `PUT /api/push/device/follows/:fingerprint` | `payload-too-large` | error | 413 | accept | — |
+| [`fixtures/push-follow/push-unavailable.json`](fixtures/push-follow/push-unavailable.json) | `PUT /api/push/device/follows/:fingerprint` | `push-unavailable` | error | 503 | accept | — |
+| [`fixtures/push-follow/refollowed.json`](fixtures/push-follow/refollowed.json) | `PUT /api/push/device/follows/:fingerprint` | `refollowed` | response | 200 | accept | — |
+| [`fixtures/push-follow/request-reject-started-at.json`](fixtures/push-follow/request-reject-started-at.json) | `PUT /api/push/device/follows/:fingerprint` | `request-reject-started-at` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/push-follow/request-reject-token-too-long.json`](fixtures/push-follow/request-reject-token-too-long.json) | `PUT /api/push/device/follows/:fingerprint` | `request-reject-token-too-long` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/push-follow/request-reject-unknown-member.json`](fixtures/push-follow/request-reject-unknown-member.json) | `PUT /api/push/device/follows/:fingerprint` | `request-reject-unknown-member` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/push-follow/request-token-uppercase.json`](fixtures/push-follow/request-token-uppercase.json) | `PUT /api/push/device/follows/:fingerprint` | `request-token-uppercase` | request | — | accept | — |
 | [`fixtures/push-follow/request-typical.json`](fixtures/push-follow/request-typical.json) | `PUT /api/push/device/follows/:fingerprint` | `request-typical` | request | — | accept | — |
+| [`fixtures/push-follow/unauthorized.json`](fixtures/push-follow/unauthorized.json) | `PUT /api/push/device/follows/:fingerprint` | `unauthorized` | error | 401 | accept | — |
+| [`fixtures/push-live-activity/end-lifetime.json`](fixtures/push-live-activity/end-lifetime.json) | `push-live-activity` | `end-lifetime` | payload | — | accept | — |
+| [`fixtures/push-live-activity/end-resolved.json`](fixtures/push-live-activity/end-resolved.json) | `push-live-activity` | `end-resolved` | payload | — | accept | — |
+| [`fixtures/push-live-activity/max-size.json`](fixtures/push-live-activity/max-size.json) | `push-live-activity` | `max-size` | payload | — | accept | — |
 | [`fixtures/push-live-activity/unknown-enum-alert-activity-event.json`](fixtures/push-live-activity/unknown-enum-alert-activity-event.json) | `push-live-activity` | `unknown-enum-alert-activity-event` | payload | — | accept | — |
 | [`fixtures/push-live-activity/unknown-enum-alert-activity-status.json`](fixtures/push-live-activity/unknown-enum-alert-activity-status.json) | `push-live-activity` | `unknown-enum-alert-activity-status` | payload | — | accept | — |
+| [`fixtures/push-live-activity/unknown-field.json`](fixtures/push-live-activity/unknown-field.json) | `push-live-activity` | `unknown-field` | payload | — | accept | — |
+| [`fixtures/push-live-activity/update-acknowledged.json`](fixtures/push-live-activity/update-acknowledged.json) | `push-live-activity` | `update-acknowledged` | payload | — | accept | — |
 | [`fixtures/push-live-activity/update-firing.json`](fixtures/push-live-activity/update-firing.json) | `push-live-activity` | `update-firing` | payload | — | accept | — |
+| [`fixtures/push-live-activity/update-silenced.json`](fixtures/push-live-activity/update-silenced.json) | `push-live-activity` | `update-silenced` | payload | — | accept | — |
 | [`fixtures/push-pairing/device-cap-reached.json`](fixtures/push-pairing/device-cap-reached.json) | `POST /api/push/pairings/redeem` | `device-cap-reached` | error | 409 | accept | — |
 | [`fixtures/push-pairing/invalid-request.json`](fixtures/push-pairing/invalid-request.json) | `POST /api/push/pairings/redeem` | `invalid-request` | error | 400 | accept | — |
 | [`fixtures/push-pairing/max-length-name.json`](fixtures/push-pairing/max-length-name.json) | `POST /api/push/pairings/redeem` | `max-length-name` | request | — | accept | — |

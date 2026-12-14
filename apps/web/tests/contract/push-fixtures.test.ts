@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { CONTRACT_LIMITS, currentServerCapabilities, PUSH_CATEGORIES } from "@pulse/web-data/contract";
-import { ERROR_MESSAGES, type ApiErrorCode } from "@pulse/web-data/wire";
+import { ERROR_MESSAGES, type ApiErrorCode, type LiveActivityPayload } from "@pulse/web-data/wire";
 
 import {
   assertPushErrorBody,
@@ -12,6 +12,7 @@ import {
   assertRegistrationResponse,
 } from "../../scripts/contract/scenarios/push-common.js";
 import { deviceServerVerdict } from "../../scripts/contract/scenarios/push-device.js";
+import { assertLiveActivityPayload } from "../../scripts/contract/scenarios/push-live-activity.js";
 import { pairingServerVerdict } from "../../scripts/contract/scenarios/push-pairing.js";
 import type { FixtureIndexEntry } from "../../scripts/contract/types.js";
 import {
@@ -288,6 +289,80 @@ describe("push fixtures", () => {
         'pulse_web_push_state{state="configured"} 0',
         'pulse_web_push_state{state="misconfigured"} 0',
       ]);
+    },
+    GENERATION_TIMEOUT,
+  );
+});
+
+describe("follow and Live Activity fixtures", () => {
+  async function groupEntries(group: string): Promise<readonly FixtureIndexEntry[]> {
+    return (await fixtureIndex()).fixtures.filter((entry) => entry.group === group);
+  }
+
+  async function scenarioBody(group: string, scenario: string): Promise<Record<string, unknown>> {
+    const entry = (await groupEntries(group)).find((e) => e.scenario === scenario);
+    expect(entry).toBeDefined();
+    return (await body(entry!)) as Record<string, unknown>;
+  }
+
+  test(
+    "the follow and unfollow 401 bodies carry no details",
+    async () => {
+      for (const group of ["push-follow", "push-unfollow"]) {
+        const unauthorized = await scenarioBody(group, "unauthorized");
+        expect(unauthorized).toEqual({ code: "UNAUTHORIZED", message: ERROR_MESSAGES.UNAUTHORIZED });
+        expect(Object.hasOwn(unauthorized, "details")).toBe(false);
+      }
+    },
+    GENERATION_TIMEOUT,
+  );
+
+  test(
+    "follow-limit and alert-not-found carry exactly their details.reason",
+    async () => {
+      expect(await scenarioBody("push-follow", "follow-limit")).toEqual({
+        code: "INVALID_REQUEST",
+        message: ERROR_MESSAGES.INVALID_REQUEST,
+        details: { reason: "follow-limit" },
+      });
+      expect(await scenarioBody("push-follow", "alert-not-found")).toEqual({
+        code: "API_NOT_FOUND",
+        message: ERROR_MESSAGES.API_NOT_FOUND,
+        details: { reason: "alert-not-found" },
+      });
+      const statuses = Object.fromEntries((await groupEntries("push-follow")).map((e) => [e.scenario, e.status]));
+      expect(statuses).toMatchObject({
+        followed: 200,
+        refollowed: 200,
+        "follow-limit": 409,
+        "alert-not-found": 404,
+        unauthorized: 401,
+        "invalid-request": 400,
+        "payload-too-large": 413,
+        "push-unavailable": 503,
+      });
+    },
+    GENERATION_TIMEOUT,
+  );
+
+  test(
+    "every Live Activity payload satisfies the payload guard and max-size fits the limit",
+    async () => {
+      const all = await groupEntries("push-live-activity");
+      const scenarios = all.map((e) => e.scenario);
+      for (const name of ["update-firing", "update-acknowledged", "update-silenced", "end-resolved", "end-lifetime", "max-size", "unknown-field"]) {
+        expect(scenarios).toContain(name);
+      }
+      for (const entry of all) {
+        expect(entry.kind).toBe("payload");
+        const payload = (await body(entry)) as LiveActivityPayload;
+        expect(() => assertLiveActivityPayload(payload, entry.scenario)).not.toThrow();
+      }
+      const maxSize = all.find((e) => e.scenario === "max-size")!;
+      const text = (await generatedText(`contract/${maxSize.path}`)).trimEnd();
+      expect(bytes(text)).toBeLessThanOrEqual(CONTRACT_LIMITS.liveActivity.payloadBytes);
+      const state = ((await body(maxSize)) as LiveActivityPayload).aps["content-state"];
+      expect(bytes(state.name)).toBe(300);
     },
     GENERATION_TIMEOUT,
   );

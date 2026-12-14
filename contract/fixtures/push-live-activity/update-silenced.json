@@ -1,0 +1,1 @@
+{"aps":{"content-state":{"ackAt":null,"ackBy":null,"name":"ExampleHostDown","resolvedAt":null,"severity":"critical","silencedUntil":"2026-01-01T01:00:00.000Z","startsAt":"2025-12-31T23:50:00.000Z","status":"silenced","target":{"id":"host-001.example.net","kind":"host"}},"event":"update","stale-date":1767226500,"timestamp":1767225600}}

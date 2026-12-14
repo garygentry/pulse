@@ -1,8 +1,9 @@
 // Follow and unfollow fixtures: the Live Activity follow routes driven through a configured stub push runtime whose
 // latest cycle has FINGERPRINT(1) firing.
 
+import { CONTRACT_LIMITS } from "@pulse/web-data/contract";
 import type { CycleState } from "@pulse/web-data/cycle";
-import type { FollowBody, FollowResult } from "@pulse/web-data/wire";
+import type { ApiErrorCode, FollowBody, FollowResult } from "@pulse/web-data/wire";
 
 import type { ServerRuntime } from "../../../src/server/refresh.js";
 import { PUSH_PATHS } from "../../../src/server/push/constants.js";
@@ -79,8 +80,8 @@ export function putFollow(stub: StubPushRuntime, fingerprint: string, body: unkn
  * Pair a device and register it (a follow needs the device's APNs environment), attach the follow cycle, and return
  * the credential.
  */
-export async function pairRegistered(stub: StubPushRuntime): Promise<string> {
-  attachFollowCycle(stub);
+export async function pairRegistered(stub: StubPushRuntime, fingerprints: readonly string[] = [FINGERPRINT(1)]): Promise<string> {
+  attachFollowCycle(stub, fingerprints);
   const { credential } = await stub.pair();
   const res = await stub.send("PUT", PUSH_PATHS.device, {
     body: { apnsToken: APNS_TOKEN_PLACEHOLDER, environment: "production", preferences: { critical: true, warning: true, info: true } },
@@ -104,24 +105,104 @@ function assertFollowResult(body: unknown, subject: string): FollowResult {
   return body as FollowResult;
 }
 
+/** A syntactically valid credential that no server issued. */
+const PLACEHOLDER_CREDENTIAL = "A".repeat(43);
+
+/** Request rows: scenario, body, and the error code the server answers for a rejected body (null: accepted). */
+export const FOLLOW_REQUEST_ROWS: readonly (readonly [scenario: string, body: unknown, rejection: "INVALID_REQUEST" | null])[] = [
+  ["request-typical", TYPICAL_FOLLOW, null],
+  // The server lowercases the token before checking it, so an uppercase token is accepted, not refused.
+  ["request-token-uppercase", { ...TYPICAL_FOLLOW, activityToken: "A".repeat(64) }, null],
+  ["request-reject-token-too-long", { ...TYPICAL_FOLLOW, activityToken: "0".repeat(201) }, "INVALID_REQUEST"],
+  ["request-reject-started-at", { ...TYPICAL_FOLLOW, startedAt: "not-a-date" }, "INVALID_REQUEST"],
+  ["request-reject-unknown-member", { ...TYPICAL_FOLLOW, extra: true }, "INVALID_REQUEST"],
+];
+
 export const pushFollowScenarios: ScenarioModule = {
   group: "push-follow",
   operation: `PUT ${PUSH_PATHS.follows}`,
   async build() {
     const fixtures: ScenarioFixture[] = [];
-    const disagreement = await withStub({}, async (stub) => verdictOf(await followPaired(stub, TYPICAL_FOLLOW), 200, null));
-    if (disagreement !== null) {
-      throw new ContractToolError("SCENARIO_INVALID", `${this.group}/request-typical`, `the server disagrees with the fixture (${disagreement})`);
+    const errorBody = (res: Response, status: number, code: ApiErrorCode, scenario: string) =>
+      pushErrorBody(res, status, code, `${this.group}/${scenario}`);
+
+    for (const [scenario, body, rejection] of FOLLOW_REQUEST_ROWS) {
+      const disagreement = await withStub({}, async (stub) => verdictOf(await followPaired(stub, body), 200, rejection));
+      if (disagreement !== null) {
+        throw new ContractToolError("SCENARIO_INVALID", `${this.group}/${scenario}`, `the server disagrees with the fixture (${disagreement})`);
+      }
+      fixtures.push(jsonFixture(this, scenario, "request", null, body, rejection === null ? {} : { expect: "reject", rejection }));
     }
-    fixtures.push(jsonFixture(this, "request-typical", "request", null, TYPICAL_FOLLOW));
 
     const followed = await withStub({}, async (stub) =>
       assertFollowResult(await responseBody(await followPaired(stub, TYPICAL_FOLLOW), 200), `${this.group}/followed`),
     );
-    fixtures.push(jsonFixture(this, "followed", "response", 200, followed));
+
+    // A repeated PUT for the same fingerprint replaces the follow and answers the same result.
+    const refollowed = await withStub({}, async (stub) => {
+      const credential = await pairRegistered(stub);
+      await responseBody(await putFollow(stub, FINGERPRINT(1), TYPICAL_FOLLOW, credential), 200);
+      const again = await putFollow(stub, FINGERPRINT(1), TYPICAL_FOLLOW, credential);
+      return assertFollowResult(await responseBody(again, 200), `${this.group}/refollowed`);
+    });
+
+    // One more distinct fingerprint than a device may follow.
+    const followLimit = await withStub({}, async (stub) => {
+      const max = CONTRACT_LIMITS.liveActivity.maxFollowsPerDevice;
+      const fingerprints = Array.from({ length: max + 1 }, (_, i) => FINGERPRINT(i + 1));
+      const credential = await pairRegistered(stub, fingerprints);
+      for (const fingerprint of fingerprints.slice(0, max)) {
+        await responseBody(await putFollow(stub, fingerprint, TYPICAL_FOLLOW, credential), 200);
+      }
+      const res = await putFollow(stub, fingerprints[max]!, TYPICAL_FOLLOW, credential);
+      return assertReason(await errorBody(res, 409, "INVALID_REQUEST", "follow-limit"), "follow-limit", `${this.group}/follow-limit`);
+    });
+
+    const notFound = await withStub({}, async (stub) => {
+      const res = await putFollow(stub, FINGERPRINT(99), TYPICAL_FOLLOW, await pairRegistered(stub));
+      return assertReason(await errorBody(res, 404, "API_NOT_FOUND", "alert-not-found"), "alert-not-found", `${this.group}/alert-not-found`);
+    });
+
+    const unauthorized = await withStub({}, async (stub) => {
+      attachFollowCycle(stub);
+      return errorBody(await putFollow(stub, FINGERPRINT(1), TYPICAL_FOLLOW, null), 401, "UNAUTHORIZED", "unauthorized");
+    });
+
+    const invalidRequest = await withStub({}, async (stub) =>
+      errorBody(await followPaired(stub, "{"), 400, "INVALID_REQUEST", "invalid-request"),
+    );
+
+    const tooLarge = await withStub({}, async (stub) => {
+      const body = JSON.stringify("a".repeat(CONTRACT_LIMITS.request.bodyBytes - 1)); // bodyBytes + 1 bytes
+      return errorBody(await followPaired(stub, body), 413, "PAYLOAD_TOO_LARGE", "payload-too-large");
+    });
+
+    const unavailable = await withStub({ state: "misconfigured" }, async (stub) =>
+      errorBody(await putFollow(stub, FINGERPRINT(1), TYPICAL_FOLLOW, PLACEHOLDER_CREDENTIAL), 503, "PUSH_UNAVAILABLE", "push-unavailable"),
+    );
+
+    fixtures.push(
+      jsonFixture(this, "followed", "response", 200, followed),
+      jsonFixture(this, "refollowed", "response", 200, refollowed),
+      jsonFixture(this, "follow-limit", "error", 409, followLimit),
+      jsonFixture(this, "alert-not-found", "error", 404, notFound),
+      jsonFixture(this, "unauthorized", "error", 401, unauthorized),
+      jsonFixture(this, "invalid-request", "error", 400, invalidRequest),
+      jsonFixture(this, "payload-too-large", "error", 413, tooLarge),
+      jsonFixture(this, "push-unavailable", "error", 503, unavailable),
+    );
     return fixtures;
   },
 };
+
+/** Guard: an error body's `details` is exactly `{reason}`. */
+function assertReason(body: unknown, reason: string, subject: string): unknown {
+  const details = (body as { details?: unknown }).details;
+  if (JSON.stringify(details) !== JSON.stringify({ reason })) {
+    throw new ContractToolError("SCENARIO_INVALID", subject, `expected details {"reason":"${reason}"}`);
+  }
+  return body;
+}
 
 export const pushUnfollowScenarios: ScenarioModule = {
   group: "push-unfollow",
