@@ -17,7 +17,21 @@ import {
   type FollowStore,
   type FollowStoreDeps,
 } from "../../src/server/push/follows/store.js";
-import { createFakeClock, memoryPushFs, type MemoryPushFs } from "./helpers/fakes.js";
+import type { ApnsClient, ApnsResult } from "../../src/server/push/apns/client.js";
+import { PUSH_LIMITS } from "../../src/server/push/constants.js";
+import { createDeliveryMonitor, createDeviceQueues } from "../../src/server/push/dispatch/queue.js";
+import { bindFollowCascade } from "../../src/server/push/follows/index.js";
+import { handleRegisterDevice, handleRemoveSelf } from "../../src/server/push/handlers/device.js";
+import { handleRevokeDevice } from "../../src/server/push/handlers/devices.js";
+import type { PushHandlerDeps } from "../../src/server/push/handlers/redeem.js";
+import { createNotifiedMemory } from "../../src/server/push/memory.js";
+import type { PairingService } from "../../src/server/push/pairing.js";
+import { planDeliveries } from "../../src/server/push/plan.js";
+import type { DeviceRecord, DeviceRemovalReason } from "../../src/server/push/registry/schema.js";
+import { createDeviceStore, type RegistryStore } from "../../src/server/push/registry/store.js";
+import { createSweep } from "../../src/server/push/sweep.js";
+import { amAlert, amNotification } from "./helpers/am-fixtures.js";
+import { createFakeClock, createFakeTimers, memoryPushFs, type FakeClock, type MemoryPushFs } from "./helpers/fakes.js";
 
 const PATH = "/data/push/follows.json";
 const START = Date.parse("2026-11-01T00:00:00.000Z");
@@ -392,5 +406,156 @@ describe("follow store: token guards", () => {
 
     expect(await store.remove(key, { expectedToken: TOKEN_B })).toBe("removed");
     expect(removed).toEqual([key]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Cascade: every registry removal cause removes the device's follows (bindFollowCascade, as bootstrap wires it)
+// ---------------------------------------------------------------------------------------------------------------
+
+describe("follow store: device removal cascade", () => {
+  const REG_PATH = "/data/push/devices.json";
+  const APNS_1 = "a1".repeat(32);
+  const APNS_2 = "b2".repeat(32);
+  const SEEN = "2026-10-31T00:00:00.000Z";
+
+  function deviceRecord(id: string, n: number, apnsToken: string, overrides: Partial<DeviceRecord> = {}): DeviceRecord {
+    return {
+      id,
+      displayName: `Example iPhone ${n}`,
+      credentialHash: n.toString(16).padStart(64, "0"),
+      apnsToken,
+      environment: "sandbox",
+      preferences: { critical: true, warning: true, info: true },
+      pairedAt: "2026-10-01T00:00:00.000Z",
+      seenAt: SEEN,
+      lastDelivery: null,
+      ...overrides,
+    };
+  }
+
+  interface CascadeRig {
+    readonly clock: FakeClock;
+    readonly registry: RegistryStore;
+    readonly follows: FollowStore;
+    readonly reasons: Array<[string, DeviceRemovalReason]>;
+    readonly handlerDeps: PushHandlerDeps;
+  }
+
+  /** A registry with DEV_1 and DEV_2, two follows for DEV_1 and one for DEV_2, and the cascade bound. */
+  async function cascadeRig(dev1: Partial<DeviceRecord> = {}): Promise<CascadeRig> {
+    const fs = memoryPushFs();
+    fs.seed(REG_PATH, JSON.stringify({ formatVersion: 1, devices: [deviceRecord(DEV_1, 1, APNS_1, dev1), deviceRecord(DEV_2, 2, APNS_2)] }));
+    fs.seed(PATH, fileText([follow(DEV_1, 1), follow(DEV_2, 2), follow(DEV_1, 3)]));
+    const clock = createFakeClock(START);
+    const registry = await createDeviceStore(REG_PATH, {
+      clock,
+      timers: createFakeTimers(clock),
+      readFile: fs.storeReadFile,
+      writeFile: fs.storeWriteFile,
+    });
+    const follows = await createFollowStore(PATH, {
+      clock,
+      knownDeviceIds: new Set([DEV_1, DEV_2]),
+      maxTotal: 300,
+      readFile: fs.storeReadFile,
+      writeFile: fs.storeWriteFile,
+      rename: fs.rename,
+    });
+    const reasons: Array<[string, DeviceRemovalReason]> = [];
+    registry.onRemoved((id, reason) => reasons.push([id, reason]));
+    bindFollowCascade(registry, follows);
+    const pairing = { gc: () => undefined } as unknown as PairingService;
+    return { clock, registry, follows, reasons, handlerDeps: { pairing, store: registry, clock } };
+  }
+
+  async function until(predicate: () => boolean): Promise<void> {
+    for (let i = 0; i < 200 && !predicate(); i++) await Bun.sleep(1);
+    expect(predicate()).toBe(true);
+  }
+
+  /** DEV_1's follows are gone, DEV_2's remain, and the registry reported `reason` for `removed`. */
+  async function expectCascaded(r: CascadeRig, removed: string, reason: DeviceRemovalReason): Promise<void> {
+    const kept = removed === DEV_1 ? DEV_2 : DEV_1;
+    await until(() => r.follows.forDevice(removed).length === 0);
+    expect(r.reasons).toEqual([[removed, reason]]);
+    expect(r.registry.get(removed)).toBeUndefined();
+    expect(r.follows.list().every((f) => f.deviceId === kept)).toBe(true);
+    expect(r.follows.forDevice(kept).length).toBeGreaterThan(0);
+    expect(eventsNamed("push_internal_error")).toEqual([]);
+  }
+
+  test("revoked (DELETE /api/push/devices/:id)", async () => {
+    const r = await cascadeRig();
+    expect((await handleRevokeDevice(r.handlerDeps, DEV_1)).status).toBe(204);
+    await expectCascaded(r, DEV_1, "revoked");
+  });
+
+  test("self (DELETE /api/push/device)", async () => {
+    const r = await cascadeRig();
+    expect((await handleRemoveSelf(r.handlerDeps, DEV_1)).status).toBe(204);
+    await expectCascaded(r, DEV_1, "self");
+  });
+
+  test("expired (the sweep)", async () => {
+    const r = await cascadeRig();
+    r.clock.advance(PUSH_LIMITS.deviceExpiryMs);
+    // DEV_2 was seen just now; only DEV_1 is past the cutoff.
+    const refreshed = await r.registry.mutate((devices) => ({
+      kind: "commit",
+      devices: devices.map((d) => (d.id === DEV_2 ? { ...d, seenAt: new Date(r.clock.nowMs()).toISOString() } : d)),
+      result: null,
+    }));
+    expect(refreshed.ok).toBe(true);
+    r.clock.advance(1);
+    const sweep = createSweep({ store: r.registry, pairing: r.handlerDeps.pairing, clock: r.clock, timers: createFakeTimers(r.clock) });
+    try {
+      await sweep.runOnce();
+    } finally {
+      sweep.close();
+    }
+    await expectCascaded(r, DEV_1, "expired");
+  });
+
+  test("dead-token (a 410 through the delivery queue)", async () => {
+    const r = await cascadeRig();
+    const gone: ApnsResult = { kind: "response", status: 410, reason: "Unregistered" };
+    const apns: ApnsClient = { send: () => Promise.resolve(gone), close: () => Promise.resolve() };
+    const memory = createNotifiedMemory();
+    const queues = createDeviceQueues({
+      apns,
+      store: r.registry,
+      memory,
+      monitor: createDeliveryMonitor({ clock: r.clock }),
+      clock: r.clock,
+      timers: createFakeTimers(r.clock),
+      random: { bytes: (n) => new Uint8Array(n), unit: () => 0 },
+      topic: "com.example.pulse",
+    });
+    try {
+      const dev = r.registry.get(DEV_1);
+      if (dev === undefined) throw new Error("no device");
+      const plan = planDeliveries(amNotification({ alerts: [amAlert({ fingerprint: fp(1) })] }), [dev], memory, {
+        badge: null,
+        nowMs: r.clock.nowMs(),
+      });
+      queues.enqueue(plan.perDevice.get(DEV_1) ?? []);
+      await until(() => r.registry.get(DEV_1) === undefined);
+      await queues.idle();
+    } finally {
+      queues.close();
+    }
+    await expectCascaded(r, DEV_1, "dead-token");
+  });
+
+  test("superseded (another device registers the same APNs token)", async () => {
+    const r = await cascadeRig();
+    const res = await handleRegisterDevice(r.handlerDeps, DEV_2, {
+      apnsToken: APNS_1,
+      environment: "sandbox",
+      preferences: { critical: true, warning: true, info: true },
+    });
+    expect(res.status).toBe(200);
+    await expectCascaded(r, DEV_1, "superseded");
   });
 });

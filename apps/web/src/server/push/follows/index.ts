@@ -100,6 +100,31 @@ function merge(pending: Trigger | null, incoming: Trigger): Trigger {
 }
 
 /**
+ * Cascade device removals to follows: whenever the registry removes a device, for any reason (revoked, self,
+ * expired, dead-token, superseded), every follow of that device is removed. A throw or rejection is logged as
+ * push_internal_error and never reaches the registry.
+ *
+ * @param registry - The device registry whose removals are observed.
+ * @param follows - The follow store the device's follows are removed from.
+ * @param log - Log sink; defaults to the server's structured `log`.
+ * @returns The registry unsubscribe.
+ */
+export function bindFollowCascade(
+  registry: Pick<RegistryStore, "onRemoved">,
+  follows: Pick<FollowStore, "removeDevice">,
+  log: (evt: LogEvent) => void = defaultLog,
+): () => void {
+  const failed = (): void => log({ event: "push_internal_error", ok: false, route: "follows.onRemoved" });
+  return registry.onRemoved((id) => {
+    try {
+      follows.removeDevice(id).catch(failed);
+    } catch {
+      failed();
+    }
+  });
+}
+
+/**
  * Create the follow scheduler over an already-loaded store.
  *
  * @param deps - Stores, APNs client, monitor, topic and clock.

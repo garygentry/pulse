@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import * as contractModule from "@pulse/web-data/contract";
 import { __resetCapabilityProvidersForTest, currentServerCapabilities } from "@pulse/web-data/contract";
+import type { CycleState } from "@pulse/web-data/cycle";
 
 import { loadServerConfig, type ServerConfig } from "../../src/server/config.js";
 import * as storeAtomic from "../../src/server/mutations/stores/atomic-file.js";
@@ -18,6 +19,8 @@ import * as apnsModule from "../../src/server/push/apns/client.js";
 import { PUSH_ENV } from "../../src/server/push/constants.js";
 import { NODE_PUSH_FS, type PushFs } from "../../src/server/push/data-dir.js";
 import * as queueModule from "../../src/server/push/dispatch/queue.js";
+import * as followsModule from "../../src/server/push/follows/index.js";
+import type { FollowRecord } from "../../src/server/push/follows/store.js";
 import * as intakeModule from "../../src/server/push/intake.js";
 import * as memoryModule from "../../src/server/push/memory.js";
 import type { DeviceRecord } from "../../src/server/push/registry/schema.js";
@@ -52,6 +55,7 @@ const real = {
   createIntake: intakeModule.createIntake,
   createSweep: sweepModule.createSweep,
   createApnsClient: apnsModule.createApnsClient,
+  createFollowRuntime: followsModule.createFollowRuntime,
   registerCapabilityProvider: contractModule.registerCapabilityProvider,
   unregisterCapabilityProvider: contractModule.unregisterCapabilityProvider,
   setPushMetricsProvider: routesMetricsModule.setPushMetricsProvider,
@@ -72,6 +76,12 @@ const queueHook: { throwOnClose: boolean; monitor: queueModule.DeliveryMonitor |
   throwOnClose: false,
   monitor: null,
 };
+
+/** The follow runtime built by the last configured bootstrap (the real one, close recorded). */
+const followHook: { last: followsModule.FollowRuntime | null } = { last: null };
+
+/** Every capability provider registration while the suite is active, by name, in order. */
+const registrations: string[] = [];
 
 /** The last non-null metrics provider installed while the suite is active. */
 let lastProvider: (() => routesMetricsModule.PushMetricsSnapshot) | null = null;
@@ -158,6 +168,22 @@ mock.module("../../src/server/push/dispatch/queue.js", () => ({
   },
 }));
 
+mock.module("../../src/server/push/follows/index.js", () => ({
+  ...followsModule,
+  createFollowRuntime: (deps: followsModule.FollowRuntimeDeps) => {
+    const runtime = real.createFollowRuntime(deps);
+    if (!active) return runtime;
+    const wrapped = wrap(runtime, {
+      close: async () => {
+        events.push("follows close");
+        await runtime.close();
+      },
+    });
+    followHook.last = wrapped;
+    return wrapped;
+  },
+}));
+
 mock.module("../../src/server/push/intake.js", () => ({
   ...intakeModule,
   createIntake: (deps: intakeModule.IntakeDeps) => {
@@ -204,7 +230,10 @@ mock.module("@pulse/web-data/contract", () => ({
   ...contractModule,
   registerCapabilityProvider: (name: string, provider: () => boolean) => {
     real.registerCapabilityProvider(name, provider);
-    if (active) registeredProviders.set(name, provider);
+    if (active) {
+      registeredProviders.set(name, provider);
+      registrations.push(name);
+    }
   },
   unregisterCapabilityProvider: (name: string) => {
     if (active) {
@@ -407,6 +436,8 @@ beforeEach(() => {
   storeHook.removalSubscribers = 0;
   queueHook.throwOnClose = false;
   queueHook.monitor = null;
+  followHook.last = null;
+  registrations.length = 0;
   lastProvider = null;
   onLine.length = 0;
   logSpy = spyOn(console, "log").mockImplementation((...args: unknown[]) => {
@@ -608,7 +639,9 @@ describe("bootstrap: configured", () => {
     // The store reads through the injected PushFs.
     await storeHook.lastDeps?.readFile?.(join(dataDir, "push", "devices.json")).catch(() => undefined);
     expect(fs.calls).toContain(`readFile ${join(dataDir, "push", "devices.json")}`);
-    expect(fs.calls.filter((c) => c.startsWith("readFile"))).toHaveLength(2);
+    // devices.json at load, follows.json at load, and the re-read above.
+    expect(fs.calls).toContain(`readFile ${join(dataDir, "push", "follows.json")}`);
+    expect(fs.calls.filter((c) => c.startsWith("readFile"))).toHaveLength(3);
 
     expect(metricsText()).toContain("pulse_web_push_devices 0");
     // The configured routes serve push paths and resolve null elsewhere.
@@ -670,8 +703,8 @@ describe("bootstrap: configured", () => {
     await build(configFor(pushEnv(dataDir)), { timers: countingTimers() });
     const store = storeHook.last;
     if (store === null) throw new Error("no store");
-    // One subscriber: the queues, which drop the FIFO and the notified memory together.
-    expect(storeHook.removalSubscribers).toBe(1);
+    // Two subscribers: the queues (FIFO and notified memory together) and the follow cascade.
+    expect(storeHook.removalSubscribers).toBe(2);
 
     const id = "dev_BBBBBBBBBBB";
     await store.mutate((d) => ({ kind: "commit", devices: [...d, device(id, 2)], result: null }));
@@ -707,6 +740,7 @@ describe("bootstrap: close()", () => {
   const ORDER = [
     "sweep stop",
     "intake close",
+    "follows close",
     "queues close",
     "apns close",
     "flushSoft",
@@ -873,6 +907,110 @@ describe("bootstrap: writes and live-activity capabilities", () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// Follow runtime wiring: one live-activity provider per path, the follows gauge, the cascade, quarantine
+// ---------------------------------------------------------------------------------------------------------------
+
+const FOLLOW_FP = "00000000000000aa";
+
+/** A follow record for `deviceId` starting now, alive for an hour. */
+function followRecord(deviceId: string, fingerprint: string, activityToken: string): FollowRecord {
+  const now = Date.now();
+  return {
+    deviceId,
+    fingerprint,
+    activityToken,
+    environment: "sandbox",
+    startedAt: new Date(now - 60_000).toISOString(),
+    endsAt: new Date(now + 3_600_000).toISOString(),
+    lastSentHash: null,
+    lastSentAt: null,
+    lastState: null,
+  };
+}
+
+describe("bootstrap: follow runtime wiring", () => {
+  test("exactly one live-activity provider is registered per runtime path", async () => {
+    const liveRegistrations = (): number => registrations.filter((n) => n === "live-activity").length;
+
+    await build(configFor({}));
+    expect(liveRegistrations()).toBe(0);
+
+    registrations.length = 0;
+    await build(configFor({ [PUSH_ENV.keyId]: KEY_ID }));
+    expect(liveRegistrations()).toBe(1);
+
+    registrations.length = 0;
+    await build(configFor(pushEnv(freshDataDir())), { timers: countingTimers() });
+    expect(liveRegistrations()).toBe(1);
+
+    registrations.length = 0;
+    await build(configFor({ ...pushEnv(freshDataDir()), ...PROXY_HEADER_ENV }), { timers: countingTimers() });
+    expect(liveRegistrations()).toBe(1);
+  });
+
+  test("disabled and misconfigured: the follow members accept real input, never throw and do nothing", async () => {
+    const disabled = await build(configFor({}));
+    const misconfigured = await build(configFor({ [PUSH_ENV.keyId]: KEY_ID }));
+    lines.length = 0;
+    events.length = 0;
+    for (const rt of [disabled, misconfigured, createDisabledPushRuntime()]) {
+      expect(() => {
+        rt.onCycle(cycleWith(liveAlert(), 1));
+        rt.followNudge({ action: "ack.set", fingerprint: FOLLOW_FP, silence: null });
+        rt.attachAckLookup(() => undefined);
+        rt.attachAckLookup(null);
+      }).not.toThrow();
+    }
+    expect(followHook.last).toBeNull();
+    expect(lines).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  test("pulse_web_push_follows equals the follow store count, and a registry removal cascades to it", async () => {
+    await build(configFor(pushEnv(freshDataDir())), { timers: countingTimers() });
+    const store = storeHook.last;
+    const follows = followHook.last;
+    if (store === null || follows === null) throw new Error("no store or follow runtime");
+    const id = "dev_DDDDDDDDDDD";
+    await store.mutate((d) => ({ kind: "commit", devices: [...d, device(id, 4)], result: null }));
+
+    expect(lastProvider?.().follows).toBe(0);
+    expect(metricsText()).toContain("pulse_web_push_follows 0");
+    for (const fp of [FOLLOW_FP, "00000000000000bb"]) {
+      expect(await follows.store.upsert(followRecord(id, fp, "cd".repeat(32)), 3)).toMatchObject({ ok: true });
+    }
+    expect(lastProvider?.().follows).toBe(follows.store.list().length);
+    expect(follows.store.list()).toHaveLength(2);
+    expect(metricsText()).toContain("pulse_web_push_follows 2");
+
+    const removed = await store.mutate((d) => ({ kind: "commit", devices: d.filter((x) => x.id !== id), result: null }), "revoked");
+    expect(removed.ok).toBe(true);
+    const deadline = Date.now() + 2000;
+    while (follows.store.list().length > 0 && Date.now() < deadline) await Bun.sleep(5);
+    expect(follows.store.list()).toEqual([]);
+    expect(lastProvider?.().follows).toBe(0);
+    expect(metricsText()).toContain("pulse_web_push_follows 0");
+  });
+
+  test("a quarantined follows.json keeps push configured with push and live-activity advertised", async () => {
+    const dataDir = freshDataDir();
+    mkdirSync(join(dataDir, "push"), { recursive: true });
+    writeFileSync(join(dataDir, "push", "follows.json"), '{"formatVersion": 1, "follows": [ not json', { mode: 0o600 });
+
+    const rt = await build(configFor(pushEnv(dataDir)), { timers: countingTimers() });
+    expect(rt.state).toBe("configured");
+    expect(followHook.last?.store.loadStatus).toBe("quarantined");
+    expect(eventsNamed("push_follows_corrupt")).toEqual([expect.objectContaining({ ok: false, quarantined: true })]);
+    expect(providerAnswers()).toMatchObject({ push: true, "live-activity": true });
+    expect(currentServerCapabilities()).toEqual(LIVE_AND_PUSH);
+    expect(registrations.filter((n) => n === "live-activity")).toHaveLength(1);
+    expect(metricsText()).toContain('pulse_web_push_state{state="configured"} 1');
+    expect(metricsText()).toContain("pulse_web_push_follows 0");
+    expect(eventsNamed("push_started")).toEqual([expect.objectContaining({ ok: true, state: "configured" })]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 // Configured routes end to end (real clock and timers, fake APNs)
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -898,7 +1036,7 @@ describe.skipIf(tls === null)(`bootstrap: configured routes${tls === null ? " (s
   const JSON_TYPE = { "content-type": "application/json" };
 
   /** Start the fake, build a configured runtime against it, pair and register one device. */
-  async function pairedRuntime(): Promise<{ rt: PushRuntime; fake: FakeApns }> {
+  async function pairedRuntime(): Promise<{ rt: PushRuntime; fake: FakeApns; credential: string; deviceId: string }> {
     if (tls === null) throw new Error("unreachable");
     const started = await startFakeApns({ tls, providerPublicKey: keyPublic });
     fake = started;
@@ -924,7 +1062,8 @@ describe.skipIf(tls === null)(`bootstrap: configured routes${tls === null ? " (s
       preferences: { critical: true, warning: true, info: true },
     });
     expect(registered.status).toBe(200);
-    return { rt, fake: started };
+    const { deviceId } = (await registered.json()) as { deviceId: string };
+    return { rt, fake: started, credential, deviceId };
   }
 
   async function sendWebhook(rt: PushRuntime): Promise<void> {
@@ -978,7 +1117,120 @@ describe.skipIf(tls === null)(`bootstrap: configured routes${tls === null ? " (s
     const after = apns.requests[1]?.body as { aps: Record<string, unknown> };
     expect(after.aps.badge).toBe(4);
   }, 15_000);
+
+  const LA_TOKEN = "cd".repeat(32);
+  const liveActivity = (apns: FakeApns) => apns.requests.filter((r) => r.headers["apns-push-type"] === "liveactivity");
+  const apsEvent = (r: { body: unknown }) => (r.body as { aps: { event: string } }).aps.event;
+
+  test("a follow PUT through the configured dispatcher schedules its first diff: one update reaches the fake APNs", async () => {
+    const { rt, fake: apns, credential } = await pairedRuntime();
+    rt.attachRuntime(followRuntimeStub(cycleWith(liveAlert(), 1)));
+
+    const res = await call(rt, "PUT", `/api/push/device/follows/${FOLLOW_FP}`, {
+      ...JSON_TYPE,
+      authorization: `Bearer ${credential}`,
+    }, { activityToken: LA_TOKEN, startedAt: new Date().toISOString() });
+    expect(res.status).toBeLessThan(300);
+    await followHook.last?.settled();
+    await waitFor(() => liveActivity(apns).length === 1, "live activity update");
+    const sent = liveActivity(apns)[0];
+    expect(sent?.path).toBe(`/3/device/${LA_TOKEN}`);
+    expect(sent?.headers["apns-topic"]).toBe(`${TOPIC}.push-type.liveactivity`);
+    expect(sent === undefined ? null : apsEvent(sent)).toBe("update");
+  }, 15_000);
+
+  test("onCycle on a configured runtime triggers a Live Activity send to the fake APNs", async () => {
+    const { rt, fake: apns, deviceId } = await pairedRuntime();
+    const follows = followHook.last;
+    if (follows === null) throw new Error("no follow runtime");
+    expect(await follows.store.upsert(followRecord(deviceId, FOLLOW_FP, LA_TOKEN), 3)).toMatchObject({ ok: true });
+    expect(liveActivity(apns)).toHaveLength(0);
+
+    rt.onCycle(cycleWith(liveAlert(), 1));
+    await follows.settled();
+    await waitFor(() => liveActivity(apns).length === 1, "live activity update");
+    expect(liveActivity(apns)[0]?.path).toBe(`/3/device/${LA_TOKEN}`);
+    expect(follows.store.get({ deviceId, fingerprint: FOLLOW_FP })?.lastSentHash).not.toBeNull();
+  }, 15_000);
+
+  test("no Live Activity send starts after close()", async () => {
+    const { rt, fake: apns, deviceId } = await pairedRuntime();
+    const follows = followHook.last;
+    if (follows === null) throw new Error("no follow runtime");
+    expect(await follows.store.upsert(followRecord(deviceId, FOLLOW_FP, LA_TOKEN), 3)).toMatchObject({ ok: true });
+
+    // A send triggered just before close is awaited by close, before the APNs client closes.
+    rt.onCycle(cycleWith(liveAlert(), 1));
+    await rt.close();
+    const atClose = liveActivity(apns).length;
+    expect(atClose).toBeLessThanOrEqual(1);
+    expect(events.indexOf("follows close")).toBeLessThan(events.indexOf("apns close"));
+
+    // Every trigger after close is refused.
+    rt.onCycle(cycleWith(liveAlert({ severity: "warning" }), 2));
+    rt.followNudge({ action: "ack.set", fingerprint: FOLLOW_FP, silence: null });
+    rt.attachRuntime(followRuntimeStub(cycleWith(liveAlert({ severity: "info" }), 3)));
+    await follows.settled();
+    await Bun.sleep(50);
+    expect(liveActivity(apns)).toHaveLength(atClose);
+    expect(eventsNamed("push_internal_error")).toEqual([]);
+  }, 15_000);
 });
+
+/** A firing alert as it appears in the published alerts list. */
+function liveAlert(overrides: Record<string, unknown> = {}): unknown {
+  return {
+    fingerprint: FOLLOW_FP,
+    state: "firing",
+    severity: "critical",
+    name: "DiskFull",
+    target: null,
+    startsAt: new Date(Date.now() - 600_000).toISOString(),
+    labels: {},
+    annotations: {},
+    receivers: [],
+    silencedBy: [],
+    inhibitedBy: [],
+    group: null,
+    historyRef: { queryId: "alerts.firing", target: null },
+    ...overrides,
+  };
+}
+
+/** A current published cycle whose alerts list holds `alert`. */
+function cycleWith(alert: unknown, seq: number): CycleState {
+  const observedAt = new Date().toISOString();
+  const source = (name: string) => ({ state: "current", source: name, lastGoodAt: observedAt, message: null });
+  return {
+    observation: {
+      generation: "g-bootstrap",
+      seq,
+      observedAt,
+      appVersion: "test",
+      sources: { "alertmanager-alerts": { state: "current" } },
+    },
+    overview: { value: { alerts: [] } },
+    alerts: {
+      value: {
+        generatedAt: observedAt,
+        alertmanager: source("alertmanager"),
+        vmalert: source("vmalert"),
+        alerts: [alert],
+        rules: [],
+        silences: [],
+      },
+    },
+  } as unknown as CycleState;
+}
+
+/** A ServerRuntime stub whose latest published cycle is `cycle`. */
+function followRuntimeStub(cycle: CycleState): ServerRuntime {
+  const stub = {
+    getContext: () => ({ cycle }),
+    getStatus: () => ({ model: { loaded: true, formatVersion: 2, error: null } }),
+  };
+  return stub as unknown as ServerRuntime;
+}
 
 /** A ServerRuntime stub exposing only what the badge source reads, with `alerts` current alerts. */
 function badgeRuntime(alerts: number): ServerRuntime {

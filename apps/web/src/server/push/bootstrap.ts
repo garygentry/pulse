@@ -26,6 +26,7 @@ import type { PushConfigReason, PushConfigReasonKind, PushSurface } from "./conf
 import { PUSH_ENV, PUSH_LIMITS, PUSH_PATHS } from "./constants.js";
 import { NODE_PUSH_FS, probePushDataDir, type PushFs } from "./data-dir.js";
 import { FOLLOWS_FILE_NAME, FOLLOW_MAX_PER_DEVICE } from "./follows/constants.js";
+import { bindFollowCascade, createFollowRuntime, type FollowRuntime } from "./follows/index.js";
 import { createFollowStore, type FollowStore } from "./follows/store.js";
 import type { AckLookup } from "./follows/types.js";
 import { createDeliveryMonitor, createDeviceQueues, type DeviceQueues, type Timers } from "./dispatch/queue.js";
@@ -36,7 +37,7 @@ import { installPushMetrics } from "./metrics.js";
 import { createPairingService, type PairingService } from "./pairing.js";
 import { pushErrorResponse } from "./refusal.js";
 import { createDeviceStore, type RegistryStore } from "./registry/store.js";
-import { createPushDispatcher } from "./routes.js";
+import { createPushDispatcher, type PushHandlers } from "./routes.js";
 import type { PushSecret } from "./secrets.js";
 import { createSweep, type Sweep } from "./sweep.js";
 
@@ -137,6 +138,9 @@ export interface ConfiguredPushServices {
   readonly store: RegistryStore;
   /** The persisted follow registry (possibly quarantined and empty). */
   readonly follows: FollowStore;
+  /** The follow runtime's PUT/DELETE handlers (a new follow schedules its first diff). Absent: handlers bound
+   *  without a scheduler, so a new follow waits for the next cycle. */
+  readonly followHandlers?: Pick<PushHandlers, "follow" | "unfollow">;
   /** Token issue / cancel / redeem. */
   readonly pairing: PairingService;
   /** Per-device notified memory. */
@@ -230,6 +234,15 @@ async function step(fn: () => unknown): Promise<void> {
   }
 }
 
+/** Run a follow-runtime entry point; a throw is logged as push_internal_error and never reaches the caller. */
+function guarded(fn: () => void): void {
+  try {
+    fn();
+  } catch {
+    log({ event: "push_internal_error", ok: false, route: "follows" });
+  }
+}
+
 /** The parts a (possibly partial) configured build owns, closed in the binding order. */
 interface BuiltParts {
   sweep: Sweep | null;
@@ -237,12 +250,14 @@ interface BuiltParts {
   queues: DeviceQueues | null;
   apnsClient: ApnsClient | null;
   store: RegistryStore | null;
+  follows: FollowRuntime | null;
 }
 
-/** Close the built parts in order: sweep, intake, queues, APNs sessions, soft-field flush. */
+/** Close the built parts in order: sweep, intake, follow runtime, queues, APNs sessions, soft-field flush. */
 async function closeParts(parts: BuiltParts): Promise<void> {
   await step(() => parts.sweep?.close()); // no more expiry runs
   await step(() => parts.intake?.close()); // cancel a pending planning tick
+  await step(() => parts.follows?.close()); // refuse new diffs, await in-flight Live Activity sends
   await step(() => parts.queues?.close()); // cancel retry timers, abandon items uncounted
   await step(() => parts.apnsClient?.close()); // close both http2 sessions
   await step(() => parts.store?.flushSoft()); // persist pending seenAt / lastDelivery
@@ -318,7 +333,7 @@ export async function buildPushRuntime(config: ServerConfig, deps: PushBootstrap
   // 1. Disabled: no log, no provider, no timer, no file access.
   if (config.push.state === "disabled") return createDisabledPushRuntime();
 
-  const parts: BuiltParts = { sweep: null, intake: null, queues: null, apnsClient: null, store: null };
+  const parts: BuiltParts = { sweep: null, intake: null, queues: null, apnsClient: null, store: null, follows: null };
   try {
     return await buildActive(config, deps, parts);
   } catch {
@@ -399,6 +414,11 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
   // and its log limiter keys, so every removal cause clears them exactly once.
   const queues = createDeviceQueues({ apns: apnsClient, store, memory, signer, monitor, clock, timers, random, topic: apns.topic });
   parts.queues = queues;
+  // 11a. Follow runtime: per-follow serial diffs that send Live Activity pushes through the same APNs client. Every
+  // device removal cause (revoked, self, expired, dead-token, superseded) cascades to the device's follows.
+  const follows = createFollowRuntime({ store: followStore, registry: store, apns: apnsClient, monitor, topic: apns.topic, clock });
+  parts.follows = follows;
+  bindFollowCascade(store, followStore);
   // 12. Pairing.
   const pairing = createPairingService({
     store,
@@ -427,6 +447,7 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
     topic: apns.topic,
     store,
     follows: followStore,
+    followHandlers: follows.handlers,
     pairing,
     memory,
     queues,
@@ -453,7 +474,12 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
   registerCapabilityProvider(LIVE_ACTIVITY_CAPABILITY, () => !closed && isPushAvailable());
 
   // 17. Metrics provider.
-  const uninstallMetrics = installPushMetrics({ state: "configured", store, delivery: monitor });
+  const uninstallMetrics = installPushMetrics({
+    state: "configured",
+    store,
+    delivery: monitor,
+    follows: () => followStore.list().length,
+  });
 
   // 18. Started.
   log({
@@ -477,6 +503,7 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
     dispatcher,
     attachRuntime: (next: ServerRuntime): void => {
       runtime = next;
+      guarded(() => follows.attachRuntime(() => next.getContext(null).cycle));
     },
     close,
     deviceIndex: (): DeviceCredentialIndex | null => {
@@ -486,9 +513,9 @@ async function buildActive(config: ServerConfig, deps: PushBootstrapDeps, parts:
         return null;
       }
     },
-    // No follow runtime yet: these accept their input and do nothing.
-    followNudge: (_event: AppliedMutation): void => {},
-    attachAckLookup: (_lookup: AckLookup | null): void => {},
-    onCycle: (_cycle: CycleState): void => {},
+    // Follow entry points: each swallows (and logs) a throw so the refresh loop and mutation path never see one.
+    followNudge: (event: AppliedMutation): void => guarded(() => follows.nudge(event)),
+    attachAckLookup: (lookup: AckLookup | null): void => guarded(() => follows.attachAckLookup(lookup)),
+    onCycle: (cycle: CycleState): void => guarded(() => follows.onCycle(cycle)),
   });
 }

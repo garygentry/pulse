@@ -315,7 +315,7 @@ function bindHandlers(services: ConfiguredPushServices): PushHandlers {
     badge: () => currentBadge(services.getRuntime()),
     topic: services.topic,
   };
-  // The scheduler is not wired yet: a new follow waits for the next cycle's diff.
+  // Fallback when no follow runtime supplies handlers: a new follow waits for the next cycle's diff.
   const followDeps: FollowHandlerDeps = {
     follows: services.follows,
     registry: services.store,
@@ -346,8 +346,9 @@ function bindHandlers(services: ConfiguredPushServices): PushHandlers {
     listDevices: () => handleListAdminDevices(deps),
     adminRevokeDevice: (id) => handleRevokeDevice(deps, id),
     adminTest: (body) => handleAdminTest(testDeps, body),
-    follow: (deviceId, fingerprint, body) => handleFollow(followDeps, deviceId, fingerprint, body),
-    unfollow: (deviceId, fingerprint) => handleUnfollow(followDeps, deviceId, fingerprint),
+    follow:
+      services.followHandlers?.follow ?? ((deviceId, fingerprint, body) => handleFollow(followDeps, deviceId, fingerprint, body)),
+    unfollow: services.followHandlers?.unfollow ?? ((deviceId, fingerprint) => handleUnfollow(followDeps, deviceId, fingerprint)),
   };
 }
 
