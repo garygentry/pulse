@@ -48,12 +48,37 @@ describe("CONTRACT_LIMITS", () => {
     });
   });
 
-  test("every value is a non-negative safe integer and the table is frozen", () => {
+  test("pins every mutation and liveActivity value", () => {
+    expect(CONTRACT_LIMITS.mutation).toEqual({
+      bodyBytes: 16384, noteMaxChars: 280, rationaleMinChars: 10, rationaleMaxChars: 500,
+      silenceCommentPrefix: "[pulse] ", silenceCommentMaxBytes: 512, matchersMin: 1, matchersMax: 24,
+      matcherNameMaxBytes: 128, matcherValueMaxBytes: 256, labelNamePattern: "^[A-Za-z_][A-Za-z0-9_]*$",
+      idMaxBytes: 128, textControlRule: "no-control-except-newline", silenceMaxDurationMs: 604800000,
+      idempotencyKeyPattern: "^[A-Za-z0-9_-]{8,128}$",
+    });
+    expect(Object.keys(CONTRACT_LIMITS.mutation)).toEqual([
+      "bodyBytes", "noteMaxChars", "rationaleMinChars", "rationaleMaxChars", "silenceCommentPrefix",
+      "silenceCommentMaxBytes", "matchersMin", "matchersMax", "matcherNameMaxBytes", "matcherValueMaxBytes",
+      "labelNamePattern", "idMaxBytes", "textControlRule", "silenceMaxDurationMs", "idempotencyKeyPattern",
+    ]);
+    expect(CONTRACT_LIMITS.liveActivity).toEqual({
+      payloadBytes: 4096, maxFollowsPerDevice: 3, maxLifetimeSeconds: 28800, tokenMinChars: 64, tokenMaxChars: 200,
+    });
+    expect(new RegExp(CONTRACT_LIMITS.mutation.labelNamePattern).test("alertname")).toBe(true);
+    expect(new RegExp(CONTRACT_LIMITS.mutation.labelNamePattern).test("0bad")).toBe(false);
+  });
+
+  test("every value is a non-negative safe integer (or one of the named mutation strings) and the table is frozen", () => {
+    const STRING_KEYS = new Set(["mutation.silenceCommentPrefix", "mutation.labelNamePattern", "mutation.textControlRule",
+      "mutation.idempotencyKeyPattern"]);
     expect(Object.isFrozen(CONTRACT_LIMITS)).toBe(true);
     for (const [section, caps] of Object.entries(CONTRACT_LIMITS)) {
       expect(Object.isFrozen(caps)).toBe(true);
-      for (const [name, value] of Object.entries(caps)) {
-        expect(`${section}.${name}:${Number.isSafeInteger(value) && value >= 0}`).toBe(`${section}.${name}:true`);
+      for (const [name, value] of Object.entries(caps) as [string, number | string][]) {
+        const ok = STRING_KEYS.has(`${section}.${name}`)
+          ? typeof value === "string" && value.length > 0
+          : typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+        expect(`${section}.${name}:${ok}`).toBe(`${section}.${name}:true`);
       }
     }
   });

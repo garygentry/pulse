@@ -9,8 +9,18 @@ export type ServerCapability = string;
 /** Grammar every capability name must satisfy; registerCapabilityProvider enforces it. */
 export const SERVER_CAPABILITY_PATTERN: RegExp = /^[a-z][a-z0-9-]{0,31}$/;
 
-/** Every capability name this contract version defines (`push` since 1.1); each addition is a minor bump. */
-export const KNOWN_SERVER_CAPABILITIES: readonly ServerCapability[] = Object.freeze(["push"]);
+/** The server supports phone writes (contract 1.2): proxy-header auth mode and an active push gateway. */
+export const WRITES_CAPABILITY = "writes" as const satisfies ServerCapability;
+/** The server accepts follows and pushes Live Activity updates (contract 1.2): an active push gateway. */
+export const LIVE_ACTIVITY_CAPABILITY = "live-activity" as const satisfies ServerCapability;
+
+/**
+ * Every capability name this contract version defines (`push` since 1.1; `writes`, `live-activity` since 1.2);
+ * each addition is a minor bump.
+ */
+export const KNOWN_SERVER_CAPABILITIES: readonly ServerCapability[] = Object.freeze([
+  "push", WRITES_CAPABILITY, LIVE_ACTIVITY_CAPABILITY,
+]);
 
 /** Predicate deciding whether a capability is currently available. Must be synchronous, in-process and side-effect free. */
 export type CapabilityProvider = () => boolean;

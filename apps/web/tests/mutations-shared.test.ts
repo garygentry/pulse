@@ -11,6 +11,8 @@ import {
   PROPOSAL_RATIONALE_MAX_CHARS,
   PROPOSAL_RATIONALE_MIN_CHARS,
 } from "@pulse/core/proposals";
+import { CONTRACT_LIMITS } from "@pulse/web-data/contract";
+import { MUTATION_REASONS as WIRE_MUTATION_REASONS } from "@pulse/web-data/wire";
 
 import * as serverConstants from "../src/server/mutations/constants.js";
 import {
@@ -64,6 +66,7 @@ const EVERY_REASON: Record<MutationReason, true> = {
   "invalid-body": true, "body-too-large": true, "missing-idempotency-key": true, "idempotency-conflict": true,
   "audit-unavailable": true, "alert-not-firing": true, "silence-gone": true, "entity-not-found": true,
   "stale-proposal": true, "write-failed": true, "internal": true,
+  "device-unauthorized": true, "client-not-permitted": true,
   "upstream-timeout": true, "upstream-transport": true, "upstream-upstream-status": true,
   "upstream-malformed-json": true, "upstream-invalid-shape": true, "upstream-incompatible": true,
   "upstream-overflow": true, "upstream-disabled": true,
@@ -85,19 +88,26 @@ describe("MUTATION_REASONS is the closed, exhaustive MutationReason set (REQ-SEA
     expect(extra as string).toBe("unmatched");
   });
 
-  test("runtime: 23 unique values, exactly the MutationReason literals", () => {
-    expect(MUTATION_REASONS).toHaveLength(23);
+  test("runtime: 25 unique values, exactly the MutationReason literals, equal to the wire list", () => {
+    expect(MUTATION_REASONS).toHaveLength(25);
+    expect(WIRE_MUTATION_REASONS).toHaveLength(25);
+    expect(MUTATION_REASONS).toEqual(WIRE_MUTATION_REASONS);
+    expect(Object.isFrozen(WIRE_MUTATION_REASONS)).toBe(true);
     expect(new Set(MUTATION_REASONS).size).toBe(MUTATION_REASONS.length);
     expect([...MUTATION_REASONS].sort() as string[]).toEqual(Object.keys(EVERY_REASON).sort());
   });
 
-  test("runtime: the 00 §3.1 order is kept (15 named reasons, then the 8 upstream reasons)", () => {
-    expect(MUTATION_REASONS.slice(0, 15)).toEqual([
-      "untrusted-identity", "cross-origin", "capability-false", "write-path-degraded", "invalid-body",
-      "body-too-large", "missing-idempotency-key", "idempotency-conflict", "audit-unavailable",
-      "alert-not-firing", "silence-gone", "entity-not-found", "stale-proposal", "write-failed", "internal",
-    ]);
-    expect(MUTATION_REASONS.slice(15).every((r) => r.startsWith("upstream-"))).toBe(true);
+  test("runtime: the declared order is kept (17 named reasons, then the 8 upstream reasons)", () => {
+    for (const list of [MUTATION_REASONS, WIRE_MUTATION_REASONS]) {
+      expect(list.slice(0, 17)).toEqual([
+        "untrusted-identity", "cross-origin", "capability-false", "write-path-degraded", "invalid-body",
+        "body-too-large", "missing-idempotency-key", "idempotency-conflict", "audit-unavailable",
+        "alert-not-firing", "silence-gone", "entity-not-found", "stale-proposal", "write-failed", "internal",
+        "device-unauthorized", "client-not-permitted",
+      ]);
+      expect(list.slice(17)).toHaveLength(8);
+      expect(list.slice(17).every((r) => r.startsWith("upstream-"))).toBe(true);
+    }
   });
 
   test("every reason is metric-label safe (/^[a-z-]+$/)", () => {
@@ -164,6 +174,18 @@ describe("shared constants (00 §13)", () => {
     expect(PENDING_STALE_MS).toBe(30_000);
     expect(ALERTNAME_LABEL).toBe("alertname");
   });
+
+  test("every shared bound equals its CONTRACT_LIMITS.mutation counterpart", () => {
+    const m = CONTRACT_LIMITS.mutation;
+    expect(ACK_NOTE_MAX_CHARS).toBe(m.noteMaxChars);
+    expect(RATIONALE_MIN_CHARS).toBe(m.rationaleMinChars);
+    expect(RATIONALE_MAX_CHARS).toBe(m.rationaleMaxChars);
+    expect(SILENCE_MATCHERS_MIN).toBe(m.matchersMin);
+    expect(SILENCE_MATCHERS_MAX).toBe(m.matchersMax);
+    expect(SILENCE_COMMENT_PREFIX).toBe(m.silenceCommentPrefix);
+    expect(SILENCE_COMMENT_MAX_BYTES).toBe(m.silenceCommentMaxBytes);
+    expect(SILENCE_MAX_DURATION_MS).toBe(m.silenceMaxDurationMs);
+  });
 });
 
 describe("server constants (00 §13 server block, 03 §1)", () => {
@@ -178,6 +200,9 @@ describe("server constants (00 §13 server block, 03 §1)", () => {
   test("bounds", () => {
     expect(MUTATION_ID_MAX_BYTES).toBe(128);
     expect(MUTATION_BODY_MAX_BYTES).toBe(16_384);
+    expect(MUTATION_ID_MAX_BYTES).toBe(CONTRACT_LIMITS.mutation.idMaxBytes);
+    expect(MUTATION_BODY_MAX_BYTES).toBe(CONTRACT_LIMITS.mutation.bodyBytes);
+    expect(IDEMPOTENCY_KEY_RE.source).toBe(CONTRACT_LIMITS.mutation.idempotencyKeyPattern);
     expect(IDEMPOTENCY_TTL_MS).toBe(86_400_000);
     expect(IDEMPOTENCY_MAX_ENTRIES).toBe(10_000);
     expect(INVALID_FIELDS_MAX_BYTES).toBe(512);

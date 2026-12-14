@@ -143,6 +143,8 @@ export const REASON_TEXT: Readonly<Record<MutationClientError["reason"], string>
   "stale-proposal": "The declared value changed since this page loaded. Reload and propose again.",
   "write-failed": "Pulse could not save the change. Nothing was recorded; try again later.",
   "internal": "An internal error occurred. The action may not have completed.",
+  "device-unauthorized": "This device isn't paired with Pulse.",
+  "client-not-permitted": "This action isn't available from this client.",
   "upstream-timeout": "Alertmanager timed out. The action was not retried.",
   "upstream-transport": "Alertmanager could not be reached. The action was not retried.",
   "upstream-upstream-status": "Alertmanager rejected the request. The action was not retried.",

@@ -456,6 +456,8 @@ describe("renderLimitsTable", () => {
         body: "current views (whole body)",
         request: "requests",
         push: "push payload and registration",
+        mutation: "phone mutations",
+        liveActivity: "Live Activity follows",
       };
       expect(row.startsWith(`| ${groupCell[group] ?? group} | `)).toBe(true);
       expect(row.endsWith(" |  |")).toBe(false);

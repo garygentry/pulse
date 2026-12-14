@@ -20,7 +20,9 @@ const RUNTIME_EXPORTS: Readonly<Record<string, Kind>> = {
   parseContractVersion: "function",
   // capabilities
   KNOWN_SERVER_CAPABILITIES: "object",
+  LIVE_ACTIVITY_CAPABILITY: "string",
   SERVER_CAPABILITY_PATTERN: "regexp",
+  WRITES_CAPABILITY: "string",
   currentServerCapabilities: "function",
   registerCapabilityProvider: "function",
   unregisterCapabilityProvider: "function",

@@ -4,6 +4,8 @@
 // imported from @pulse/core/proposals — shared by web, core sign and the CLI. The audit-encoding bounds live
 // in audit.ts because they mirror writer.ts, not configuration.
 
+import { CONTRACT_LIMITS } from "@pulse/web-data/contract";
+
 /** Fixed prefix every mutation path sits under (REQ-SEAM-01); registration rejects any other path. */
 export const MUTATION_PATH_PREFIX = "/api/mutations/" as const;
 // Header names are lowercase (Headers lookups are case-insensitive; 03's mutationHeaders uses these values).
@@ -16,11 +18,11 @@ export const IDEMPOTENCY_REPLAYED_HEADER = "idempotency-replayed" as const;
 /** Cache-Control on every mutation response. */
 export const MUTATION_CACHE_CONTROL = "private, no-store" as const;
 /** Bound for ids that become audit targets/details (writer caps target and values at 256 bytes). */
-export const MUTATION_ID_MAX_BYTES = 128;                        // fingerprint, silenceId; no control chars
+export const MUTATION_ID_MAX_BYTES = CONTRACT_LIMITS.mutation.idMaxBytes; // fingerprint, silenceId; no control chars
 /** Request body cap (REQ-SEC-03). */
-export const MUTATION_BODY_MAX_BYTES = 16 * 1024;
+export const MUTATION_BODY_MAX_BYTES = CONTRACT_LIMITS.mutation.bodyBytes;
 /** Idempotency-Key grammar (REQ-IDEM-01). */
-export const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{8,128}$/;
+export const IDEMPOTENCY_KEY_RE = new RegExp(CONTRACT_LIMITS.mutation.idempotencyKeyPattern);
 /** Idempotency entry lifetime after completion (REQ-IDEM-02). */
 export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 /** Idempotency store capacity. */

@@ -1031,6 +1031,26 @@ The bodies the push operations take. Columns as in [Response fields](#fields). T
 | push payload and registration | notification body (`bodyBytes`) | 512 | bytes | truncated by the server at the last whole UTF-8 code point; no marker |
 | push payload and registration | device display name (`displayNameBytes`) | 64 | bytes | the request fails with `400 INVALID_REQUEST` |
 | push payload and registration | APNs device token (`apnsTokenMaxChars`) | 200 | characters | the request fails with `400 INVALID_REQUEST` |
+| phone mutations | mutation request body (`bodyBytes`) | 16384 (16 KiB) | bytes | the request is refused with reason `body-too-large` |
+| phone mutations | acknowledgement note (`noteMaxChars`) | 280 | characters | the request is refused with reason `invalid-body` |
+| phone mutations | rationale minimum, after trimming (`rationaleMinChars`) | 10 | characters | below the minimum, the request is refused with reason `invalid-body` |
+| phone mutations | rationale maximum, after trimming (`rationaleMaxChars`) | 500 | characters | the request is refused with reason `invalid-body` |
+| phone mutations | silence comment prefix (`silenceCommentPrefix`) | `[pulse] ` | text | prepended by the server to every Pulse-created silence comment |
+| phone mutations | silence comment, prefix included (`silenceCommentMaxBytes`) | 512 | bytes | the request is refused with reason `invalid-body` |
+| phone mutations | matchers per silence, minimum (`matchersMin`) | 1 | items | below the minimum, the request is refused with reason `invalid-body` |
+| phone mutations | matchers per silence, maximum (`matchersMax`) | 24 | items | the request is refused with reason `invalid-body` |
+| phone mutations | matcher label name (`matcherNameMaxBytes`) | 128 | bytes | the request is refused with reason `invalid-body` |
+| phone mutations | matcher label value (`matcherValueMaxBytes`) | 256 | bytes | the request is refused with reason `invalid-body` |
+| phone mutations | matcher label name grammar (`labelNamePattern`) | `^[A-Za-z_][A-Za-z0-9_]*$` | pattern | a non-matching name: the request is refused with reason `invalid-body` |
+| phone mutations | fingerprint and silence id (`idMaxBytes`) | 128 | bytes | the request is refused with reason `invalid-body` |
+| phone mutations | control characters in free text (`textControlRule`) | `no-control-except-newline` | text | any other control character: the request is refused with reason `invalid-body` |
+| phone mutations | silence duration (`silenceMaxDurationMs`) | 604800000 | milliseconds | the request is refused with reason `invalid-body` |
+| phone mutations | `Idempotency-Key` grammar (`idempotencyKeyPattern`) | `^[A-Za-z0-9_-]{8,128}$` | pattern | an absent or non-matching key is refused with reason `missing-idempotency-key` |
+| Live Activity follows | Live Activity push payload (`payloadBytes`) | 4096 (4 KiB) | bytes | never sent over the limit |
+| Live Activity follows | followed alerts per device (`maxFollowsPerDevice`) | 3 | items | the follow fails with `409 INVALID_REQUEST`, reason `follow-limit` |
+| Live Activity follows | activity lifetime from its start (`maxLifetimeSeconds`) | 28800 | seconds | the server ends the activity |
+| Live Activity follows | activity push token, minimum (`tokenMinChars`) | 64 | characters | the request fails with `400 INVALID_REQUEST` |
+| Live Activity follows | activity push token, maximum (`tokenMaxChars`) | 200 | characters | the request fails with `400 INVALID_REQUEST` |
 <!-- /generated:limits -->
 
 The server never sends a contract response above a stated maximum.

@@ -75,6 +75,32 @@ export const CONTRACT_LIMITS = Object.freeze({
     /** Device display name, after trimming. */ displayNameBytes: 64,
     /** APNs device token, hex characters. */ apnsTokenMaxChars: 200,
   } as const),
+  /** Phone mutation request bounds (acknowledge, remove acknowledgement, create and expire silence). */
+  mutation: Object.freeze({
+    /** Whole mutation request body, UTF-8 bytes. */ bodyBytes: 16384,
+    /** Ack note, code points. */ noteMaxChars: 280,
+    /** Rationale minimum, code points after trim. */ rationaleMinChars: 10,
+    /** Rationale maximum, code points after trim. */ rationaleMaxChars: 500,
+    /** Marker prefixed to every Pulse-created silence comment. */ silenceCommentPrefix: "[pulse] ",
+    /** Prefixed silence comment, UTF-8 bytes. */ silenceCommentMaxBytes: 512,
+    /** Minimum matchers per silence. */ matchersMin: 1,
+    /** Maximum matchers per silence. */ matchersMax: 24,
+    /** Matcher label name, UTF-8 bytes. */ matcherNameMaxBytes: 128,
+    /** Matcher label value, UTF-8 bytes. */ matcherValueMaxBytes: 256,
+    /** Grammar every matcher label name must satisfy. */ labelNamePattern: "^[A-Za-z_][A-Za-z0-9_]*$",
+    /** Fingerprint and silence id, UTF-8 bytes. */ idMaxBytes: 128,
+    /** Free-text rule: no control characters except newline. */ textControlRule: "no-control-except-newline",
+    /** Silence duration cap (7 days), milliseconds. */ silenceMaxDurationMs: 604800000,
+    /** Idempotency-Key grammar. */ idempotencyKeyPattern: "^[A-Za-z0-9_-]{8,128}$",
+  } as const),
+  /** Live Activity follow and payload bounds. */
+  liveActivity: Object.freeze({
+    /** Whole serialised Live Activity APNs payload. */ payloadBytes: 4096,
+    /** Followed alerts per device. */ maxFollowsPerDevice: 3,
+    /** Activity lifetime from start (8 hours), seconds. */ maxLifetimeSeconds: 28800,
+    /** ActivityKit push token minimum, hex characters. */ tokenMinChars: 64,
+    /** ActivityKit push token maximum, hex characters. */ tokenMaxChars: 200,
+  } as const),
 } as const);
 
 /** Type of CONTRACT_LIMITS (literal-typed). */

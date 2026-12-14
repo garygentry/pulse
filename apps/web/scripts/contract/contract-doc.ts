@@ -344,6 +344,7 @@ type LimitText = { readonly [G in keyof ContractLimits]: { readonly [K in keyof 
 const TRIMMED = "trimmed by the server to the first N in its existing order";
 const TRUNCATED = "truncated by the server at the last whole UTF-8 code point; no marker";
 const REJECTED = "the request fails with `502 HISTORY_LIMIT_EXCEEDED`; never trimmed";
+const INVALID_BODY = "the request is refused with reason `invalid-body`";
 const NOT_PUBLISHED =
   "the cycle is not published; the server keeps serving the previous cycle, or `503 NOT_READY` before the first";
 
@@ -389,6 +390,30 @@ export const LIMIT_LABELS = {
     displayNameBytes: "device display name",
     apnsTokenMaxChars: "APNs device token",
   },
+  mutation: {
+    bodyBytes: "mutation request body",
+    noteMaxChars: "acknowledgement note",
+    rationaleMinChars: "rationale minimum, after trimming",
+    rationaleMaxChars: "rationale maximum, after trimming",
+    silenceCommentPrefix: "silence comment prefix",
+    silenceCommentMaxBytes: "silence comment, prefix included",
+    matchersMin: "matchers per silence, minimum",
+    matchersMax: "matchers per silence, maximum",
+    matcherNameMaxBytes: "matcher label name",
+    matcherValueMaxBytes: "matcher label value",
+    labelNamePattern: "matcher label name grammar",
+    idMaxBytes: "fingerprint and silence id",
+    textControlRule: "control characters in free text",
+    silenceMaxDurationMs: "silence duration",
+    idempotencyKeyPattern: "`Idempotency-Key` grammar",
+  },
+  liveActivity: {
+    payloadBytes: "Live Activity push payload",
+    maxFollowsPerDevice: "followed alerts per device",
+    maxLifetimeSeconds: "activity lifetime from its start",
+    tokenMinChars: "activity push token, minimum",
+    tokenMaxChars: "activity push token, maximum",
+  },
 } as const satisfies LimitText;
 
 /** What happens above each maximum. A key added to CONTRACT_LIMITS without a rule fails typecheck. */
@@ -429,6 +454,30 @@ export const OVER_CAP = {
     displayNameBytes: "the request fails with `400 INVALID_REQUEST`",
     apnsTokenMaxChars: "the request fails with `400 INVALID_REQUEST`",
   },
+  mutation: {
+    bodyBytes: "the request is refused with reason `body-too-large`",
+    noteMaxChars: INVALID_BODY,
+    rationaleMinChars: "below the minimum, " + INVALID_BODY,
+    rationaleMaxChars: INVALID_BODY,
+    silenceCommentPrefix: "prepended by the server to every Pulse-created silence comment",
+    silenceCommentMaxBytes: INVALID_BODY,
+    matchersMin: "below the minimum, " + INVALID_BODY,
+    matchersMax: INVALID_BODY,
+    matcherNameMaxBytes: INVALID_BODY,
+    matcherValueMaxBytes: INVALID_BODY,
+    labelNamePattern: "a non-matching name: " + INVALID_BODY,
+    idMaxBytes: INVALID_BODY,
+    textControlRule: "any other control character: " + INVALID_BODY,
+    silenceMaxDurationMs: INVALID_BODY,
+    idempotencyKeyPattern: "an absent or non-matching key is refused with reason `missing-idempotency-key`",
+  },
+  liveActivity: {
+    payloadBytes: "never sent over the limit",
+    maxFollowsPerDevice: "the follow fails with `409 INVALID_REQUEST`, reason `follow-limit`",
+    maxLifetimeSeconds: "the server ends the activity",
+    tokenMinChars: "the request fails with `400 INVALID_REQUEST`",
+    tokenMaxChars: "the request fails with `400 INVALID_REQUEST`",
+  },
 } as const satisfies LimitText;
 
 const MIB = 1024 * 1024;
@@ -438,15 +487,21 @@ const GROUP_CELL: Readonly<Record<string, string>> = Object.freeze({
   body: "current views (whole body)",
   request: "requests",
   push: "push payload and registration",
+  mutation: "phone mutations",
+  liveActivity: "Live Activity follows",
 });
 
-function unitCell(key: string): string {
+function unitCell(key: string, value: number | string): string {
+  if (typeof value === "string") return key.endsWith("Pattern") ? "pattern" : "text";
   if (key.endsWith("Bytes")) return "bytes";
   if (key.endsWith("Chars")) return "characters";
+  if (key.endsWith("Ms")) return "milliseconds";
+  if (key.endsWith("Seconds")) return "seconds";
   return "items";
 }
 
-function maximumCell(value: number, isBytes: boolean): string {
+function maximumCell(value: number | string, isBytes: boolean): string {
+  if (typeof value === "string") return code(value);
   if (isBytes && value >= MIB && value % MIB === 0) return `${value} (${value / MIB} MiB)`;
   if (isBytes && value >= 1024 && value % 1024 === 0) return `${value} (${value / 1024} KiB)`;
   return String(value);
@@ -460,14 +515,14 @@ export function renderLimitsTable(limits: ContractLimits = CONTRACT_LIMITS): str
   const rows: string[][] = [];
   const labels: Readonly<Record<string, Readonly<Record<string, string>>>> = LIMIT_LABELS;
   const rules: Readonly<Record<string, Readonly<Record<string, string>>>> = OVER_CAP;
-  for (const [group, caps] of Object.entries(limits) as [string, Readonly<Record<string, number>>][]) {
+  for (const [group, caps] of Object.entries(limits) as [string, Readonly<Record<string, number | string>>][]) {
     for (const [key, value] of Object.entries(caps)) {
       const isBytes = key.endsWith("Bytes");
       rows.push([
         GROUP_CELL[group] ?? group,
         `${labels[group]?.[key] ?? key} (${code(key)})`,
         maximumCell(value, isBytes),
-        unitCell(key),
+        unitCell(key, value),
         rules[group]?.[key] ?? "",
       ]);
     }

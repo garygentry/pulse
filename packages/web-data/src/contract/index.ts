@@ -3,7 +3,7 @@
 
 export { CONTRACT_VERSION, CONTRACT_VERSION_PATTERN, decideCompatibility, formatContractVersion, parseContractVersion } from "./version.js";
 export type { ClientRequirement, CompatibilityOutcome, ContractVersion } from "./version.js";
-export { KNOWN_SERVER_CAPABILITIES, SERVER_CAPABILITY_PATTERN, currentServerCapabilities, registerCapabilityProvider, unregisterCapabilityProvider, __resetCapabilityProvidersForTest } from "./capabilities.js";
+export { KNOWN_SERVER_CAPABILITIES, LIVE_ACTIVITY_CAPABILITY, SERVER_CAPABILITY_PATTERN, WRITES_CAPABILITY, currentServerCapabilities, registerCapabilityProvider, unregisterCapabilityProvider, __resetCapabilityProvidersForTest } from "./capabilities.js";
 export type { CapabilityProvider, ServerCapability } from "./capabilities.js";
 export { CONTRACT_LIMITS, capList, truncateUtf8 } from "./limits.js";
 export type { ContractLimits, OverviewLimits } from "./limits.js";

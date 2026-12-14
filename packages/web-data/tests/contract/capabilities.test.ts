@@ -3,7 +3,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   KNOWN_SERVER_CAPABILITIES,
+  LIVE_ACTIVITY_CAPABILITY,
   SERVER_CAPABILITY_PATTERN,
+  WRITES_CAPABILITY,
   __resetCapabilityProvidersForTest,
   __seedCapabilityProviderForTest,
   currentServerCapabilities,
@@ -29,7 +31,8 @@ function thrown(fn: () => void): ContractError {
 
 describe("registerCapabilityProvider", () => {
   test("every known capability matches the grammar, and the list is frozen", () => {
-    expect([...KNOWN_SERVER_CAPABILITIES]).toEqual(["push"]);
+    expect([...KNOWN_SERVER_CAPABILITIES]).toEqual(["push", "writes", "live-activity"]);
+    expect([WRITES_CAPABILITY, LIVE_ACTIVITY_CAPABILITY]).toEqual(["writes", "live-activity"]);
     expect(Object.isFrozen(KNOWN_SERVER_CAPABILITIES)).toBe(true);
     for (const name of KNOWN_SERVER_CAPABILITIES) expect(SERVER_CAPABILITY_PATTERN.test(name)).toBe(true);
   });
@@ -52,6 +55,12 @@ describe("registerCapabilityProvider", () => {
     unregisterCapabilityProvider("push");
     available = true;
     expect(currentServerCapabilities()).toEqual([]);
+  });
+
+  test("each 1.2 capability name registers and reports", () => {
+    registerCapabilityProvider(WRITES_CAPABILITY, () => true);
+    registerCapabilityProvider(LIVE_ACTIVITY_CAPABILITY, () => true);
+    expect(currentServerCapabilities()).toEqual(["live-activity", "writes"]);
   });
 
   for (const bad of ["", "Push", "1push", "-push", "push_gateway", "push gateway", "a".repeat(33)]) {

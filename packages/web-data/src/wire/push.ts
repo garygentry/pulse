@@ -2,6 +2,8 @@
 // bodies, the APNs payload, and the operator/web-only push bodies shared by the server, web client and CLI.
 // Types only; nothing here is evaluated at runtime.
 
+import type { TargetIdentity } from "./history.js";
+
 /** APNs environment a device registered for. Sandbox = development builds, production = TestFlight/App Store. */
 export type PushEnvironment = "sandbox" | "production";
 
@@ -75,6 +77,16 @@ export interface DeviceRegistrationResponse {
   readonly seenAt: string;
 }
 
+/** The single alert a `kind: "alert"` payload is about. */
+export interface PushAlertInfo {
+  /** Alertmanager fingerprint, 16 lowercase hex characters. */
+  readonly fingerprint: string;
+  /** Whether the alert is firing or resolved. */
+  readonly status: PushAlertStatus;
+  /** The real severity (quiet delivery never rewrites it). */
+  readonly severity: PushSeverity;
+}
+
 /** Deep-link target. A discriminated union on `screen`. */
 export type PushTarget =
   | {
@@ -130,14 +142,7 @@ export interface PushPayload {
     /** Screen the app opens when the notification is tapped. */
     readonly target: PushTarget;
     /** The single alert this notification is about; absent unless `kind === "alert"`. */
-    readonly alert?: {
-      /** Alertmanager fingerprint, 16 lowercase hex characters. */
-      readonly fingerprint: string;
-      /** Whether the alert is firing or resolved. */
-      readonly status: PushAlertStatus;
-      /** The real severity (quiet delivery never rewrites it). */
-      readonly severity: PushSeverity;
-    };
+    readonly alert?: PushAlertInfo;
     /** Group roll-up; absent unless `kind === "summary"`. */
     readonly summary?: {
       /** Group collapse key: `g-` + 16 hex characters. */
@@ -233,4 +238,65 @@ export interface PushTestResult {
 export interface PushDevicesPayload {
   /** Every paired device; `[]` when none. */
   readonly devices: readonly DeviceSummary[];
+}
+
+/** Body of `PUT /api/push/device/follows/{fingerprint}`. */
+export interface FollowBody {
+  /** ActivityKit push token, lowercase hex, `liveActivity.tokenMinChars`..`tokenMaxChars` characters. */
+  readonly activityToken: string;
+  /** ISO-8601 UTC instant the activity started on the phone. */
+  readonly startedAt: string;
+}
+
+/** 200 body of the follow PUT. `endsAt` = startedAt + `liveActivity.maxLifetimeSeconds`. */
+export interface FollowResult {
+  /** The followed fingerprint. */
+  readonly fingerprint: string;
+  /** When the server ends the activity, ISO-8601 UTC. */
+  readonly endsAt: string;
+}
+
+/** Status shown by a Live Activity. Open on the wire: a client that does not know a value treats it as `firing`. */
+export type AlertActivityStatus = "firing" | "acknowledged" | "silenced" | "resolved";
+
+/** Live Activity content state. Pushed as `aps["content-state"]` and decoded by the app. */
+export interface AlertActivityState {
+  /** Current status of the followed alert. */
+  readonly status: AlertActivityStatus;
+  /** The alertname. */
+  readonly name: string;
+  /** The alert's severity label, as sent (open text). */
+  readonly severity: string;
+  /** The alert's target, or null when it has none. */
+  readonly target: TargetIdentity | null;
+  /** ISO-8601 UTC instant the alert started firing. */
+  readonly startsAt: string;
+  /** Display name of whoever acknowledged, or null when there is no ack (filled even while silenced). */
+  readonly ackBy: string | null;
+  /** ISO-8601 UTC ack time, or null when there is no ack. */
+  readonly ackAt: string | null;
+  /** ISO-8601 UTC: latest `endsAt` of the active silences on the alert, or null when none. */
+  readonly silencedUntil: string | null;
+  /** ISO-8601 UTC instant the alert resolved; null unless `status` is `resolved`. */
+  readonly resolvedAt: string | null;
+}
+
+/** Live Activity push event: `update` changes the content; `end` ends the activity. */
+export type AlertActivityEvent = "update" | "end";
+
+/** The APNs body of a Live Activity push. Serialised size ≤ `CONTRACT_LIMITS.liveActivity.payloadBytes`. */
+export interface LiveActivityPayload {
+  /** Apple-defined keys. */
+  readonly aps: {
+    /** Seconds since the epoch at which the content was produced. */
+    readonly timestamp: number;
+    /** `update` changes the content; `end` ends the activity. */
+    readonly event: AlertActivityEvent;
+    /** The new content. */
+    readonly "content-state": AlertActivityState;
+    /** Seconds since the epoch after which the system marks the content stale (timestamp + 900). */
+    readonly "stale-date": number;
+    /** `end` only: seconds since the epoch at which the ended activity is dismissed (now + 900). */
+    readonly "dismissal-date"?: number;
+  };
 }
