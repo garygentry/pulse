@@ -111,6 +111,22 @@ struct BearerAuthorization: Sendable, Equatable, CustomStringConvertible, Custom
   var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
 }
 
+/// The device credential for the `X-Pulse-Device` header, held for one request. Redacted in every textual form, like
+/// `BearerAuthorization`. The only place the header name literal appears in PulseKit sources.
+struct DeviceHeaderAuthorization: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible,
+                                  CustomReflectable {
+  /// `X-Pulse-Device`. Proxies forward it unchanged; they may consume `Authorization`.
+  static let headerName = "X-Pulse-Device"
+  /// The raw 43-character credential. Private.
+  private let credential: String
+  init(_ credential: DeviceCredential) { self.credential = credential.revealForAuthorization() }
+  /// The header value: the bare credential, no scheme word.
+  var headerValue: String { credential }
+  var description: String { "X-Pulse-Device <redacted>" }
+  var debugDescription: String { "X-Pulse-Device <redacted>" }
+  var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
+
 /// One path segment: a fixed literal, or a parameter value that is percent-encoded when the URL is built.
 enum PathSegment: Sendable, Equatable {
   case literal(String)
@@ -137,17 +153,21 @@ struct Endpoint: Sendable, Equatable {
   /// appears exactly once.
   let headers: [String: String]
   /// The JSON request body, or `nil`. When present, `Content-Type: application/json` is sent. At most
-  /// `PushLimits.requestBodyBytes`; `PulseClient` checks this before sending.
+  /// `operation.requestBodyLimit`; `PulseClient` checks this before sending.
   let body: Data?
   /// The device credential for `Authorization`, or `nil`. Never placed in `headers`.
   let authorization: BearerAuthorization?
   /// Row 6 behaviour. `.nonPulse` for every read.
   let authFailure: AuthFailureProfile
+  /// The device credential for `X-Pulse-Device`, or nil. Never placed in `headers`. Set on the four mutations and,
+  /// when the caller supplies a credential, on `GET /api/session`.
+  let deviceHeader: DeviceHeaderAuthorization?
 
-  /// Explicit memberwise init. The three push parameters default, so the read factories compile unchanged.
+  /// Explicit memberwise init. The write parameters default, so the read factories compile unchanged.
   init(operation: ContractOperation, method: HTTPMethod, path: [PathSegment], query: [URLQueryItem],
        conditionalView: ViewKind?, timeout: Duration, expects: ExpectedMediaType, headers: [String: String],
-       body: Data? = nil, authorization: BearerAuthorization? = nil, authFailure: AuthFailureProfile = .nonPulse) {
+       body: Data? = nil, authorization: BearerAuthorization? = nil, authFailure: AuthFailureProfile = .nonPulse,
+       deviceHeader: DeviceHeaderAuthorization? = nil) {
     self.operation = operation
     self.method = method
     self.path = path
@@ -159,6 +179,7 @@ struct Endpoint: Sendable, Equatable {
     self.body = body
     self.authorization = authorization
     self.authFailure = authFailure
+    self.deviceHeader = deviceHeader
   }
 }
 
@@ -250,6 +271,63 @@ extension Endpoint {
 }
 
 extension Endpoint {
+  private static let mutations: [PathSegment] = [.literal("api"), .literal("mutations")]
+  private static let follows: [PathSegment] =
+    [.literal("api"), .literal("push"), .literal("device"), .literal("follows")]
+
+  /// `Idempotency-Key` request header name (matched case-insensitively by the server). Not a secret.
+  static let idempotencyKeyHeader = "Idempotency-Key"
+
+  /// One of the four `POST /api/mutations/*` writes.
+  /// - `authorization` is nil: the server ignores `Authorization` on these routes and a proxy may consume it.
+  /// - `X-Pulse-Device` carries the credential; `Idempotency-Key` the operator action's key.
+  /// - `authFailure: .envelope`: a 401/403 with a JSON `ErrorEnvelope` is a Pulse refusal; a 401/403 without one is
+  ///   `.nonPulse(.unauthorized)` (a proxy refused the phone).
+  /// - The timeout is clamped to at least `MutationLimits.minimumRequestTimeout` (a zero interval would mean 60 s).
+  /// - Precondition (debug only): `operation.isMutation`.
+  static func mutation(_ operation: ContractOperation, body: Data, key: IdempotencyKey,
+                       credential: DeviceCredential, timeout: Duration) -> Endpoint {
+    assert(operation.isMutation, "not a mutation operation")
+    let tail: [PathSegment] = switch operation {
+      case .acknowledge: [.literal("acks")]
+      case .removeAcknowledgement: [.literal("acks"), .literal("remove")]
+      case .createSilence: [.literal("silences")]
+      default: [.literal("silences"), .literal("expire")]          // .expireSilence
+    }
+    return Endpoint(operation: operation, method: .post, path: mutations + tail, query: [],
+                    conditionalView: nil, timeout: max(timeout, MutationLimits.minimumRequestTimeout),
+                    expects: .json, headers: [idempotencyKeyHeader: key.rawValue],
+                    body: body, authorization: nil, authFailure: .envelope,
+                    deviceHeader: DeviceHeaderAuthorization(credential))
+  }
+
+  /// `PUT /api/push/device/follows/{fingerprint}` with `Authorization: Bearer`, like the device routes.
+  static func follow(fingerprint: String, body: Data, credential: DeviceCredential) -> Endpoint {
+    Endpoint(operation: .follow, method: .put, path: follows + [.parameter(fingerprint)], query: [],
+             conditionalView: nil, timeout: Timing.pushWriteTimeout, expects: .json, headers: [:],
+             body: body, authorization: BearerAuthorization(credential), authFailure: .envelope)
+  }
+
+  /// `DELETE /api/push/device/follows/{fingerprint}`; 204 only.
+  static func unfollow(fingerprint: String, credential: DeviceCredential) -> Endpoint {
+    Endpoint(operation: .unfollow, method: .delete, path: follows + [.parameter(fingerprint)], query: [],
+             conditionalView: nil, timeout: Timing.pushWriteTimeout, expects: .none, headers: [:],
+             body: nil, authorization: BearerAuthorization(credential), authFailure: .envelope)
+  }
+
+  /// `GET /api/session` with the announcement and, when given, `X-Pulse-Device`.
+  /// `authFailure` stays `.nonPulse`: the session is a read, and the server never refuses it for a bad credential
+  /// (it answers 200 with `device.recognised = false`). With `credential == nil` the endpoint equals
+  /// `session(announcing:)` exactly.
+  static func session(announcing requirement: ContractRequirement, credential: DeviceCredential?) -> Endpoint {
+    let base = session(announcing: requirement)
+    return Endpoint(operation: base.operation, method: base.method, path: base.path, query: base.query,
+                    conditionalView: base.conditionalView, timeout: base.timeout, expects: base.expects,
+                    headers: base.headers, deviceHeader: credential.map(DeviceHeaderAuthorization.init))
+  }
+}
+
+extension Endpoint {
   /// RFC 3986 unreserved characters, ASCII only. (`CharacterSet.alphanumerics` is not used: it includes non-ASCII
   /// letters.)
   static let unreserved = CharacterSet(
@@ -302,6 +380,8 @@ extension Endpoint {
     }
     // Last, with setValue: exactly one Authorization header, whatever `headers` holds.
     if let authorization { r.setValue(authorization.headerValue, forHTTPHeaderField: "Authorization") }
+    // Last, with setValue: exactly one X-Pulse-Device header, whatever `headers` holds.
+    if let deviceHeader { r.setValue(deviceHeader.headerValue, forHTTPHeaderField: DeviceHeaderAuthorization.headerName) }
     return r
   }
 }

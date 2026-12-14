@@ -10,9 +10,11 @@ import PulseTestSupport
 /// - no `import Security` in `Sources/PulseKit/Client/`;
 /// - no `"http"` literal outside `#if DEBUG` blocks in `Client/Transport.swift`;
 /// - no `.debugDescription` or `underlyingError` in `Client/Classifier.swift`;
-/// - `method: .post|.put|.delete` only in the three push factories of `Client/Endpoint.swift`, each with its
-///   contract method;
+/// - `method: .post|.put|.delete` only in the write factories of `Client/Endpoint.swift` (push, mutation, follow),
+///   each with its contract method;
 /// - `revealForAuthorization(` called only in `Client/Endpoint.swift` (declared in `Push/DeviceCredential.swift`);
+/// - the `"X-Pulse-Device"` literal only inside `DeviceHeaderAuthorization` (so the credential header is never built
+///   from `headers:`);
 /// - the `"Authorization"` literal only in `Client/Endpoint.swift`, set with `forHTTPHeaderField`, never passed in
 ///   `headers:`.
 /// Non-goals: behaviour (the stub tests cover it) and other modules.
@@ -138,18 +140,35 @@ struct ClientSourceGuardTests {
     }
   }
 
+  /// Code lines holding a literal containing `X-Pulse-Device`, as (path, enclosing top-level declaration name).
+  /// The enclosing name is that of the nearest preceding unindented `struct|enum|class|actor|extension` line.
+  static func deviceHeaderSites(in files: [(path: String, text: String)]) -> [(path: String, enclosing: String)] {
+    files.flatMap { file in
+      var enclosing = ""
+      return LinkSourceGuardTests.scan(file.text).compactMap { line -> (path: String, enclosing: String)? in
+        if let m = line.code.firstMatch(of: /^(?:public\s+|internal\s+|private\s+|fileprivate\s+)?(?:struct|enum|class|actor|extension)\s+(\w+)/) {
+          enclosing = String(m.1)
+        }
+        return line.literals.contains { $0.contains("X-Pulse-Device") } ? (file.path, enclosing) : nil
+      }
+    }
+  }
+
   static func sources() throws -> [(path: String, text: String)] {
     try SourceTree.swiftFiles(under: root).map { ($0.path, $0.text) }
   }
 
-  /// Write methods appear only in the three push factories, each with its contract method.
-  @Test("POST, PUT and DELETE are confined to the push factories")
+  /// Write methods appear only in the write factories, each with its contract method.
+  @Test("POST, PUT and DELETE are confined to the write factories")
   func writeMethodsAreConfined() throws {
     let text = try SourceTree.read("\(Self.root)/Client/Endpoint.swift")
     #expect(Self.writeMethodSites(in: text) == [
       .init(factory: "pairingRedeem", method: "post"),
       .init(factory: "deviceRegister", method: "put"),
       .init(factory: "deviceRemove", method: "delete"),
+      .init(factory: "mutation", method: "post"),
+      .init(factory: "follow", method: "put"),
+      .init(factory: "unfollow", method: "delete"),
     ])
     for file in try Self.sources() where !file.path.hasSuffix("Client/Endpoint.swift") {
       for site in Self.writeMethodSites(in: file.text) { Issue.record("\(file.path): \(site)") }
@@ -158,12 +177,12 @@ struct ClientSourceGuardTests {
 
   /// `revealForAuthorization()` is called only in Client/Endpoint.swift within PulseKit (its declaration is in
   /// Push/DeviceCredential.swift).
-  @Test("The credential is revealed only to build the Authorization header")
+  @Test("The credential is revealed only to build the Authorization and X-Pulse-Device headers")
   func credentialRevealIsConfined() throws {
     let files = try Self.sources()
     #expect(files.contains { $0.path.hasSuffix("Push/DeviceCredential.swift") })
     let sites = Self.revealSites(in: files)
-    #expect(sites.count == 1, "\(sites)")
+    #expect(sites.count == 2, "\(sites)")   // BearerAuthorization.init and DeviceHeaderAuthorization.init
     #expect(sites.allSatisfy { $0.contains("Client/Endpoint.swift:") }, "\(sites)")
   }
 
@@ -178,6 +197,17 @@ struct ClientSourceGuardTests {
       #expect(site.code.contains("authorization.headerValue"), "\(site.path)")
       #expect(site.code.contains("forHTTPHeaderField"), "\(site.path)")
       #expect(!site.code.contains("headers"), "\(site.path)")
+    }
+  }
+
+  /// The `"X-Pulse-Device"` literal appears in PulseKit code only inside `DeviceHeaderAuthorization`.
+  @Test("X-Pulse-Device is named only in DeviceHeaderAuthorization")
+  func deviceHeaderIsConfined() throws {
+    let sites = Self.deviceHeaderSites(in: try Self.sources())
+    #expect(!sites.isEmpty)
+    for site in sites {
+      #expect(site.path.hasSuffix("Client/Endpoint.swift"), "\(site.path)")
+      #expect(site.enclosing == "DeviceHeaderAuthorization", "\(site.path): \(site.enclosing)")
     }
   }
 
@@ -231,5 +261,18 @@ struct ClientSourceGuardTests {
     let found = Self.authorizationSites(in: auth)
     #expect(found.map(\.path) == ["Client/Endpoint.swift", "Client/PulseClient.swift"])
     #expect(found.first?.code.contains("headers") == true)
+
+    let device: [(path: String, text: String)] = [
+      ("Client/Endpoint.swift", """
+      struct DeviceHeaderAuthorization {
+        static let headerName = "X-Pulse-Device"
+      }
+      extension Endpoint {
+        // "X-Pulse-Device" in a comment
+        static let leak = ["X-Pulse-Device": "v"]
+      }
+      """),
+    ]
+    #expect(Self.deviceHeaderSites(in: device).map(\.enclosing) == ["DeviceHeaderAuthorization", "Endpoint"])
   }
 }

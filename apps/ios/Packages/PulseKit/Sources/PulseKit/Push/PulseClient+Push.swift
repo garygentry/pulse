@@ -16,7 +16,7 @@ extension PulseClient {
   ///     diagnostics name no field);
   ///   - `.cancelled`.
   public func redeemPairing(_ request: PairingRedeemRequest) async throws(PulseError) -> PairingRedemption {
-    let endpoint = Endpoint.pairingRedeem(body: try loggedBody(request, operation: .pairingRedeem))
+    let endpoint = Endpoint.pairingRedeem(body: try requestBody(request, operation: .pairingRedeem))
     let response = try await perform(endpoint, as: PairingRedeemResponse.self).value
     guard let redemption = PairingRedemption(validating: response) else {
       let error = PulseError.decoding(DecodingDiagnostics(operation: .pairingRedeem, codingPath: "",
@@ -35,7 +35,7 @@ extension PulseClient {
   ///   `.decoding`, `.cancelled`.
   public func putDevice(_ request: DeviceRegistrationRequest, credential: DeviceCredential)
     async throws(PulseError) -> DeviceRegistrationResponse {
-    let endpoint = Endpoint.deviceRegister(body: try loggedBody(request, operation: .deviceRegister),
+    let endpoint = Endpoint.deviceRegister(body: try requestBody(request, operation: .deviceRegister),
                                            credential: credential)
     return try await perform(endpoint, as: DeviceRegistrationResponse.self).value
   }
@@ -45,22 +45,5 @@ extension PulseClient {
   /// - Throws: As `putDevice`, except there is no `.decoding`. Any other 2xx is `.nonPulse(.notJSON)`.
   public func deleteDevice(credential: DeviceCredential) async throws(PulseError) {
     try await performNoContent(.deviceRemove(credential: credential))
-  }
-
-  /// The encoded body, or the synthesised 413 when encoding fails (unreachable for validated requests).
-  private func body(_ request: some Encodable & Sendable) throws(PulseError) -> Data {
-    guard let data = PushRequestEncoding.encode(request) else { throw Self.oversizedBodyError }
-    return data
-  }
-
-  /// `body(_:)`, logging a thrown error once.
-  private func loggedBody(_ request: some Encodable & Sendable, operation: ContractOperation)
-    throws(PulseError) -> Data {
-    do throws(PulseError) {
-      return try body(request)
-    } catch {
-      log(error, operation: operation)
-      throw error
-    }
   }
 }

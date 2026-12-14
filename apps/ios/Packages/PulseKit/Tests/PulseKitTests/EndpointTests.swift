@@ -232,3 +232,134 @@ struct EndpointTests {
     }
   }
 }
+
+// MARK: - Mutations, follow and the session device header
+
+extension EndpointTests {
+  struct MutationShape: CustomStringConvertible, Sendable {
+    let operation: ContractOperation
+    let path: String
+    var description: String { path }
+  }
+
+  static let mutationShapes: [MutationShape] = [
+    MutationShape(operation: .acknowledge, path: "/api/mutations/acks"),
+    MutationShape(operation: .removeAcknowledgement, path: "/api/mutations/acks/remove"),
+    MutationShape(operation: .createSilence, path: "/api/mutations/silences"),
+    MutationShape(operation: .expireSilence, path: "/api/mutations/silences/expire"),
+  ]
+
+  static let key = IdempotencyKey(validating: String(repeating: "0", count: 32))!
+
+  /// Header names in `r` equal to `name`, case-insensitively.
+  static func headerCount(_ r: URLRequest, _ name: String) -> Int {
+    (r.allHTTPHeaderFields ?? [:]).keys.filter { $0.caseInsensitiveCompare(name) == .orderedSame }.count
+  }
+
+  @Test("Each mutation builder sends POST, its path, one Idempotency-Key, one X-Pulse-Device and no Authorization",
+        arguments: mutationShapes)
+  func mutationShape(_ shape: MutationShape) throws {
+    let body = Data(#"{"fingerprint":"0000000000000000"}"#.utf8)
+    let e = Endpoint.mutation(shape.operation, body: body, key: Self.key, credential: TestCredential.a,
+                              timeout: .seconds(5))
+    #expect(e.operation == shape.operation)
+    #expect(e.method == .post)
+    #expect(e.authFailure == .envelope)
+    #expect(e.authorization == nil)
+    #expect(e.conditionalView == nil)
+    #expect(e.expects == .json)
+    #expect(e.timeout == .seconds(5))
+    #expect(e.headers == [Endpoint.idempotencyKeyHeader: Self.key.rawValue])
+    let r = try #require(e.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: "\"a\""))
+    #expect(r.url?.absoluteString == "https://pulse.example.com" + shape.path)
+    #expect(r.httpMethod == "POST")
+    #expect(r.httpBody == body)
+    #expect(r.value(forHTTPHeaderField: "Content-Type") == "application/json")
+    #expect(Self.headerCount(r, "Idempotency-Key") == 1)
+    #expect(r.value(forHTTPHeaderField: "Idempotency-Key") == Self.key.rawValue)
+    #expect(Self.headerCount(r, "X-Pulse-Device") == 1)
+    #expect(r.value(forHTTPHeaderField: "X-Pulse-Device") == TestCredential.a.revealForAuthorization())
+    #expect(Self.headerCount(r, "Authorization") == 0)
+    #expect(r.value(forHTTPHeaderField: "If-None-Match") == nil)
+    #expect(r.timeoutInterval == 5)
+  }
+
+  @Test("A mutation's timeout is clamped to at least 100 ms", arguments: [
+    (Duration.zero, Duration.milliseconds(100)), (.milliseconds(50), .milliseconds(100)),
+    (.milliseconds(100), .milliseconds(100)), (.seconds(3), .seconds(3)),
+  ])
+  func mutationTimeoutFloor(_ given: Duration, _ expected: Duration) throws {
+    let e = Endpoint.mutation(.acknowledge, body: Data("{}".utf8), key: Self.key, credential: TestCredential.a,
+                              timeout: given)
+    #expect(e.timeout == expected)
+    #expect(e.timeout >= MutationLimits.minimumRequestTimeout)
+    let r = try #require(e.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+    #expect(r.timeoutInterval == expected.timeInterval)
+  }
+
+  @Test("follow is PUT with Bearer and a percent-encoded fingerprint")
+  func followShape() throws {
+    let body = Data(#"{"pushToken":"00"}"#.utf8)
+    let e = Endpoint.follow(fingerprint: "a/b c", body: body, credential: TestCredential.b)
+    #expect(e.operation == .follow)
+    #expect(e.method == .put)
+    #expect(e.expects == .json)
+    #expect(e.authFailure == .envelope)
+    #expect(e.timeout == .seconds(10))
+    #expect(e.deviceHeader == nil)
+    #expect(e.headers.isEmpty)
+    let r = try #require(e.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+    #expect(r.url?.absoluteString == "https://pulse.example.com/api/push/device/follows/a%2Fb%20c")
+    #expect(r.httpMethod == "PUT")
+    #expect(r.httpBody == body)
+    #expect(r.value(forHTTPHeaderField: "Authorization") == "Bearer " + TestCredential.b.revealForAuthorization())
+    #expect(Self.headerCount(r, "X-Pulse-Device") == 0)
+  }
+
+  @Test("unfollow is DELETE with Bearer, no body and the .none media type")
+  func unfollowShape() throws {
+    let e = Endpoint.unfollow(fingerprint: "0000000000000000", credential: TestCredential.a)
+    #expect(e.operation == .unfollow)
+    #expect(e.method == .delete)
+    #expect(e.expects == .none)
+    #expect(e.body == nil)
+    #expect(e.authFailure == .envelope)
+    #expect(e.deviceHeader == nil)
+    let r = try #require(e.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+    #expect(r.url?.absoluteString == "https://pulse.example.com/api/push/device/follows/0000000000000000")
+    #expect(r.httpMethod == "DELETE")
+    #expect(r.value(forHTTPHeaderField: "Content-Type") == nil)
+    #expect(r.value(forHTTPHeaderField: "Authorization") == "Bearer " + TestCredential.a.revealForAuthorization())
+  }
+
+  @Test("session(announcing:credential: nil) equals session(announcing:)")
+  func sessionWithoutCredential() {
+    #expect(Endpoint.session(announcing: .current, credential: nil) == Endpoint.session(announcing: .current))
+  }
+
+  @Test("session(announcing:credential:) adds exactly one X-Pulse-Device and keeps the read profile")
+  func sessionWithCredential() throws {
+    let base = Endpoint.session(announcing: .current)
+    let e = Endpoint.session(announcing: .current, credential: TestCredential.a)
+    #expect(e != base)
+    #expect(e.headers == base.headers)
+    #expect(e.authFailure == .nonPulse)
+    #expect(e.authorization == nil)
+    #expect(e.method == .get)
+    #expect(e.timeout == base.timeout)
+    let r = try #require(e.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+    #expect(Self.headerCount(r, "X-Pulse-Device") == 1)
+    #expect(r.value(forHTTPHeaderField: "X-Pulse-Device") == TestCredential.a.revealForAuthorization())
+    #expect(Self.headerCount(r, "Authorization") == 0)
+  }
+
+  @Test("A credential in headers is overridden: X-Pulse-Device is set last, exactly once")
+  func deviceHeaderSetLast() throws {
+    let e = Endpoint(operation: .acknowledge, method: .post, path: [.literal("x")], query: [], conditionalView: nil,
+                     timeout: .seconds(1), expects: .json, headers: ["x-pulse-device": "spoofed"],
+                     deviceHeader: DeviceHeaderAuthorization(TestCredential.a))
+    let r = try #require(e.urlRequest(baseURL: ClientTestSupport.base, ifNoneMatch: nil))
+    #expect(Self.headerCount(r, "X-Pulse-Device") == 1)
+    #expect(r.value(forHTTPHeaderField: "X-Pulse-Device") == TestCredential.a.revealForAuthorization())
+  }
+}

@@ -168,15 +168,43 @@ public actor PulseClient {
 // MARK: - Pipeline
 
 extension PulseClient {
-  /// The synthesised refusal for a request body the client will not send (over `PushLimits.requestBodyBytes`, or
-  /// not encodable). It is exactly what the server would answer, so callers need no client-side validation case.
+  /// The synthesised refusal for a non-mutation request body the client will not send (over
+  /// `PushLimits.requestBodyBytes`, or not encodable). It is exactly what the server would answer, so callers need no client-side validation case.
   static var oversizedBodyError: PulseError {
     .server(status: 413, code: .known(.payloadTooLarge), message: "", retryAfter: nil)
   }
 
   /// Called when `transfer` refuses an over-limit body. The branch is unreachable with validated requests, so the
   /// default traps in Debug. Tests that drive the branch on purpose bind a no-op with `$oversizedBodyHook.withValue`.
-  @TaskLocal static var oversizedBodyHook: @Sendable () -> Void = { assertionFailure("push body over limit") }
+  @TaskLocal static var oversizedBodyHook: @Sendable () -> Void = { assertionFailure("request body over limit") }
+
+  /// The synthesised over-limit refusal for `operation`: the mutation routes answer 413 `INVALID_REQUEST` with
+  /// `reason: "body-too-large"`; every other route answers `oversizedBodyError`.
+  static func oversizedBodyError(for operation: ContractOperation) -> PulseError {
+    operation.isMutation
+      ? .server(status: 413, code: .known(.invalidRequest), message: "", retryAfter: nil, reason: "body-too-large")
+      : oversizedBodyError
+  }
+
+  /// The encoded body, or the synthesised 413 for `operation` when encoding fails (unreachable for validated
+  /// requests). Logs a thrown error once.
+  func requestBody(_ request: some Encodable & Sendable, operation: ContractOperation) throws(PulseError) -> Data {
+    guard let data = PushRequestEncoding.encode(request) else {
+      let error = Self.oversizedBodyError(for: operation)
+      log(error, operation: operation)
+      throw error
+    }
+    return data
+  }
+
+  /// The 400 the server would answer for a malformed id or token, synthesised so nothing is sent. Logged once.
+  /// `reason` is `"invalid-body"`, so `MutationRefusalReason` reads `.invalidBody`.
+  func rejectInvalidInput(_ operation: ContractOperation) -> PulseError {
+    let error = PulseError.server(status: 400, code: .known(.invalidRequest), message: "", retryAfter: nil,
+                                  reason: "invalid-body")
+    log(error, operation: operation)
+    return error
+  }
 
   /// Runs one request, decodes a 2xx and logs any thrown error once.
   func perform<Value: Decodable & Sendable>(_ endpoint: Endpoint, as type: Value.Type)
@@ -253,9 +281,9 @@ extension PulseClient {
     guard transportAdmitted else { throw .unreachable(.noRoute) }
 
     // 2. Body size: never send a body the server would refuse.
-    if let body = endpoint.body, body.count > PushLimits.requestBodyBytes {
+    if let body = endpoint.body, body.count > endpoint.operation.requestBodyLimit {
       Self.oversizedBodyHook()
-      throw Self.oversizedBodyError
+      throw Self.oversizedBodyError(for: endpoint.operation)
     }
 
     // 3. Request.
