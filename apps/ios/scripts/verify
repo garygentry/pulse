@@ -267,6 +267,16 @@ DEBUG_ONLY_ATS_KEYS=(NSAppTransportSecurity.NSAllowsLocalNetworking)
 DEBUG_FLAG_STRINGS=(PulseDebugMockServer PulseDebugStateOverride PulseStubScanner PulseStubCameraPermission PulseResetState
   PulseDebugTimelinePausedOffset PulseStubAPNsToken PulseStubNotificationPermission PulseDebugInjectNotification
   PulseDebugBGRefreshNow PulseDebugStickyArguments PulseDebugSeedPushStatus PulseDebugDelayNotificationsStart)
+# App extensions the app embeds under PlugIns/<name>.appex (executable <name>), each with its extension point.
+EXPECTED_APPEX=(PulseWidgets PulseNotificationService)
+# appex_extension_point NAME — the NSExtensionPointIdentifier the named extension must declare.
+appex_extension_point() {
+  case "$1" in
+    PulseWidgets) printf '%s' com.apple.widgetkit-extension ;;
+    PulseNotificationService) printf '%s' com.apple.usernotifications.service ;;
+    *) pulse_die 2 "no extension point recorded for $1; add it to appex_extension_point in scripts/verify" ;;
+  esac
+}
 
 stage_release_build() {
   local bundle release_plist
@@ -291,6 +301,7 @@ stage_release_build() {
     fi
     release_plist="$RELEASE_BUILD_PLIST"
   fi
+  check_appex_present "$(dirname "$release_plist")" "$(dirname "$DEBUG_PLIST")"
   check_plists "$release_plist" "$DEBUG_PLIST"
   check_privacy_manifest "$(dirname "$release_plist")"
   check_debug_strings "$(dirname "$release_plist")" "$(dirname "$DEBUG_PLIST")"
@@ -316,26 +327,82 @@ check_simulated_entitlements() {
   (apps/ios/$debug), so the Release check above proves nothing. Check OTHER_LDFLAGS in Config/Base.xcconfig."
   fi
   pulse_info "simulated entitlements section: absent in device Release, present in Debug simulator"
+  local release_app debug_app name rexe dexe
+  release_app="$(dirname "$release")"
+  debug_app="$(dirname "$debug")"
+  for name in "${EXPECTED_APPEX[@]}"; do
+    rexe="$release_app/PlugIns/$name.appex/$name"
+    dexe="$debug_app/PlugIns/$name.appex/$name"
+    if [ ! -f "$rexe" ] || [ ! -f "$dexe" ]; then
+      pulse_die 1 "$name.appex executable not found (apps/ios/$rexe or apps/ios/$dexe); build both first"
+    fi
+    if ! load="$(otool -l "$rexe" 2>&1)"; then
+      pulse_die 2 "otool could not read apps/ios/$rexe"
+    fi
+    if printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
+      pulse_die 1 "the device Release $name.appex executable carries a simulated entitlements section (apps/ios/$rexe).
+  The -sectcreate flag must stay under OTHER_LDFLAGS[sdk=iphonesimulator*] in Config/*.xcconfig."
+    fi
+    if ! load="$(otool -l "$dexe" 2>&1)" || ! printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
+      pulse_die 1 "entitlements check negative control failed: the Debug simulator $name.appex executable has no __entitlements
+  section (apps/ios/$dexe), so the Release check above proves nothing. Check Config/$name.xcconfig and Config/Base.xcconfig."
+    fi
+    pulse_info "$name.appex simulated entitlements section: absent in device Release, present in Debug simulator"
+  done
 }
 
-# check_privacy_manifest APP — the built app's PrivacyInfo.xcprivacy declares UserDefaults with reason CA92.1.
-check_privacy_manifest() {
-  local manifest="$1/PrivacyInfo.xcprivacy" i=0 type reasons found=0
-  if [ ! -f "$manifest" ]; then
-    pulse_die 1 "privacy manifest not found at apps/ios/$manifest; Pulse/PrivacyInfo.xcprivacy must be in the app target"
-  fi
+# check_appex_present RELEASE_APP DEBUG_APP — every EXPECTED_APPEX is embedded under PlugIns in both apps.
+check_appex_present() {
+  local release_app="$1" debug_app="$2" name
+  for name in "${EXPECTED_APPEX[@]}"; do
+    if [ ! -d "$release_app/PlugIns/$name.appex" ]; then
+      pulse_die 1 "the Release app does not embed $name.appex (apps/ios/$release_app/PlugIns/$name.appex missing).
+  The Pulse target's \"Embed Foundation Extensions\" phase must copy it."
+    fi
+    if [ ! -d "$debug_app/PlugIns/$name.appex" ]; then
+      pulse_die 1 "the Debug simulator app does not embed $name.appex (apps/ios/$debug_app/PlugIns/$name.appex missing).
+  The Pulse target's \"Embed Foundation Extensions\" phase must copy it."
+    fi
+    pulse_info "$name.appex: embedded in Release and Debug"
+  done
+}
+
+# privacy_reason_present MANIFEST REASON — true when MANIFEST declares UserDefaults with REASON.
+privacy_reason_present() {
+  local manifest="$1" reason="$2" i=0 type reasons
   while type="$(plutil -extract "NSPrivacyAccessedAPITypes.$i.NSPrivacyAccessedAPIType" raw -o - "$manifest" 2>/dev/null)"; do
     if [ "$type" = NSPrivacyAccessedAPICategoryUserDefaults ]; then
       reasons="$(plutil -extract "NSPrivacyAccessedAPITypes.$i.NSPrivacyAccessedAPITypeReasons" json -o - "$manifest" 2>/dev/null)" || reasons=""
-      case "$reasons" in *'"CA92.1"'*) found=1 ;; esac
+      case "$reasons" in *"\"$reason\""*) return 0 ;; esac
     fi
     i=$((i + 1))
   done
-  if [ "$found" != 1 ]; then
+  return 1
+}
+
+# check_privacy_manifest APP — the built app's PrivacyInfo.xcprivacy declares UserDefaults with reason CA92.1, and
+# each embedded extension's manifest declares UserDefaults with reason 1C8F.1 (app-group suite).
+check_privacy_manifest() {
+  local manifest="$1/PrivacyInfo.xcprivacy" name
+  if [ ! -f "$manifest" ]; then
+    pulse_die 1 "privacy manifest not found at apps/ios/$manifest; Pulse/PrivacyInfo.xcprivacy must be in the app target"
+  fi
+  if ! privacy_reason_present "$manifest" CA92.1; then
     pulse_die 1 "the Release app's privacy manifest does not declare NSPrivacyAccessedAPICategoryUserDefaults with reason CA92.1
-  (apps/ios/$manifest, $i accessed-API entries). Monitoring's view preferences use UserDefaults; add the entry to Pulse/PrivacyInfo.xcprivacy."
+  (apps/ios/$manifest). Monitoring's view preferences use UserDefaults; add the entry to Pulse/PrivacyInfo.xcprivacy."
   fi
   pulse_info "privacy manifest: UserDefaults declared with CA92.1"
+  for name in "${EXPECTED_APPEX[@]}"; do
+    manifest="$1/PlugIns/$name.appex/PrivacyInfo.xcprivacy"
+    if [ ! -f "$manifest" ]; then
+      pulse_die 1 "privacy manifest not found at apps/ios/$manifest; $name/PrivacyInfo.xcprivacy must be in the $name target"
+    fi
+    if ! privacy_reason_present "$manifest" 1C8F.1; then
+      pulse_die 1 "the Release $name.appex privacy manifest does not declare NSPrivacyAccessedAPICategoryUserDefaults with reason 1C8F.1
+  (apps/ios/$manifest). Add the entry to $name/PrivacyInfo.xcprivacy."
+    fi
+    pulse_info "$name.appex privacy manifest: UserDefaults declared with 1C8F.1"
+  done
 }
 
 check_plists() {
@@ -356,6 +423,18 @@ check_plists() {
   so the Release check above proves nothing. Check Pulse/Info-Debug.plist and Config/Debug.xcconfig."
     fi
     pulse_info "$key: absent in Release, true in Debug"
+  done
+  local name plist expected
+  for name in "${EXPECTED_APPEX[@]}"; do
+    plist="$(dirname "$release")/PlugIns/$name.appex/Info.plist"
+    expected="$(appex_extension_point "$name")"
+    if ! value="$(plutil -extract NSExtension.NSExtensionPointIdentifier raw -o - "$plist" 2>/dev/null)"; then
+      pulse_die 1 "the Release $name.appex Info.plist has no NSExtension.NSExtensionPointIdentifier (apps/ios/$plist)"
+    fi
+    if [ "$value" != "$expected" ]; then
+      pulse_die 1 "the Release $name.appex declares extension point $value, expected $expected (apps/ios/$plist)"
+    fi
+    pulse_info "$name.appex extension point: $expected"
   done
 }
 
