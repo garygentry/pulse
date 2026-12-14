@@ -12,6 +12,8 @@
 // The body also carries the contract handshake (`contract`: version plus server capabilities). The
 // optional `X-Pulse-Client` / `X-Pulse-Contract` announcement is bucketed into bounded labels and
 // counted; it never changes the response, and raw header values are never logged or used as a label.
+// A request carrying `X-Pulse-Device` also gets a `device` block (the phone's per-request write verdict), appended
+// after every other member; the credential is never logged or used as a label.
 
 import type { SessionPayload } from "@pulse/web-data/wire";
 import {
@@ -23,6 +25,7 @@ import {
 
 import { defineRoute } from "../../shared/registry.js";
 import { currentCapabilities } from "../mutations/session-provider.js";
+import { currentSessionDevice } from "../push/device-provider.js";
 import { recordClientHandshake } from "./metrics.js";
 
 /**
@@ -53,7 +56,9 @@ export const sessionRoute = defineRoute({
         capabilities: currentServerCapabilities(),
       },
     };
-    return Response.json(body, {
+    const device = currentSessionDevice(request.request.headers, ctx.identity, ctx.config.identity.mode);
+    // Appended LAST and only when the request sent X-Pulse-Device: without the header the body bytes are unchanged.
+    return Response.json(device === undefined ? body : { ...body, device }, {
       status: 200,
       headers: { "cache-control": "private, no-store" },
     });

@@ -92,6 +92,14 @@ function resolveTarget(fromFile: string, specifier: string): string | null {
 const SERVER_REL = "apps/web/src/server/";
 const PUSH_REL = "apps/web/src/server/push/";
 
+/** The one push file that may read the capability rule, the write-path snapshot and the device header name. */
+const DEVICE_PROVIDER = `${PUSH_REL}device-provider.ts`;
+const DEVICE_PROVIDER_MUTATION_EDGES: readonly string[] = [
+  "mutations/capabilities.ts",
+  "mutations/session-provider.ts",
+  "mutations/client-auth.ts",
+];
+
 /** Violations of the rules for a file inside push/** (`file` is repo-relative). */
 function pushFileViolations(file: string, source: string): string[] {
   const out: string[] = [];
@@ -123,6 +131,9 @@ function pushFileViolations(file: string, source: string): string[] {
     } else if (rel.startsWith("mutations/")) {
       if (rel === "mutations/refusal.ts") {
         if (!edge.typeOnly) out.push(`${where}: mutations/refusal.ts is imported for types only (never refuse())`);
+      } else if (file === DEVICE_PROVIDER && DEVICE_PROVIDER_MUTATION_EDGES.includes(rel)) {
+        // The session device block reuses the web's capability rule, the write-path snapshot and the header name.
+        continue;
       } else if (rel !== "mutations/guards.ts" && rel !== "mutations/stores/atomic-file.ts") {
         out.push(`${where}: push/** may import only guards.ts, stores/atomic-file.ts and refusal.ts from mutations/`);
       }
@@ -162,6 +173,8 @@ const EXTERNAL_ALLOWLIST: readonly AllowedEdge[] = [
   // The mutation dispatcher and its composition root take the live device-credential index as a seam (type only).
   { from: `${SERVER_REL}mutations/dispatcher.ts`, to: `${PUSH_REL}auth.ts`, typesOnly: true, names: ["DeviceCredentialIndex"] },
   { from: `${SERVER_REL}mutations/bootstrap.ts`, to: `${PUSH_REL}auth.ts`, typesOnly: true, names: ["DeviceCredentialIndex"] },
+  // The session route appends the per-request device block.
+  { from: `${SERVER_REL}routes/session.ts`, to: `${PUSH_REL}device-provider.ts`, names: ["currentSessionDevice"] },
   { from: SCRIPTS, to: `${PUSH_REL}handlers/` },
   { from: SCRIPTS, to: `${PUSH_REL}bootstrap.ts` },
   { from: SCRIPTS, to: `${PUSH_REL}payload.ts` },
