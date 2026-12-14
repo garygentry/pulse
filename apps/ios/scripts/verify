@@ -204,6 +204,7 @@ COVERAGE_SOURCES=(
   "Monitoring:/Packages/PulseApp/Sources/Monitoring/"
   "NotificationsCore:/Packages/PulseKit/Sources/NotificationsCore/"
   "Notifications:/Packages/PulseApp/Sources/Notifications/"
+  "GlanceCore:/Packages/PulseKit/Sources/GlanceCore/"
 )
 coverage_report() {
   local report entry name dir result pct

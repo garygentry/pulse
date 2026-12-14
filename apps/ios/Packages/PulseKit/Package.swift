@@ -11,6 +11,7 @@ let package = Package(
     .executable(name: "pulse-mock", targets: ["pulse-mock"]),
     .library(name: "PulseTestSupport", targets: ["PulseTestSupport"]),
     .library(name: "NotificationsCore", targets: ["NotificationsCore"]),
+    .library(name: "GlanceCore", targets: ["GlanceCore"]),
   ],
   targets: [
     .target(
@@ -25,6 +26,11 @@ let package = Package(
     .target(
       name: "NotificationsCore",
       dependencies: ["PulseKit"],
+      swiftSettings: [.swiftLanguageMode(.v6)]
+    ),
+    .target(
+      name: "GlanceCore",
+      dependencies: ["PulseKit", "MonitoringCore"],
       swiftSettings: [.swiftLanguageMode(.v6)]
     ),
     .target(
@@ -48,5 +54,8 @@ let package = Package(
     // PulseMock is test-only here: the tests read contract fixtures through FixtureCatalog.
     .testTarget(name: "NotificationsCoreTests",
                 dependencies: ["NotificationsCore", "PulseMock", "PulseTestSupport"]),
+    // No resources: scope parity reads the contract through FixtureCatalog, as above.
+    .testTarget(name: "GlanceCoreTests",
+                dependencies: ["GlanceCore", "PulseMock", "PulseTestSupport"]),
   ]
 )

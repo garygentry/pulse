@@ -25,44 +25,58 @@ struct ImportRulesTests {
   /// The notifications modules: no foundation or monitoring module may depend on them.
   static let notificationsModules: Set<String> = ["Notifications", "NotificationsCore"]
   static let testOnly: Set<String> = ["PulseTestSupport", "PulseMock", "Testing", "XCTest"]
+  /// The glance modules: no module that predates them may depend on them. The app and the widget extension may.
+  static let glanceModules: Set<String> = ["GlanceCore", "GlanceWidgetsUI", "Glance"]
+  /// The rules that predate the glance modules; each forbids all of `glanceModules`.
+  static let preGlanceRuleModules: [String] = [
+    "PulseKit", "PulseMock", "MonitoringCore", "NotificationsCore", "ConnectionStore", "AppShell", "Onboarding",
+    "Diagnostics", "Settings", "DebugSupport", "Monitoring", "Notifications",
+  ]
 
   static let rules: [ImportRule] = [
     .init(module: "PulseKit", sources: "Packages/PulseKit/Sources/PulseKit",
           forbidden: Set<String>(["SwiftUI", "UIKit", "Network"]).union(pulseAppModules).union(monitoringModules)
-            .union(notificationsModules).union(testOnly)),
+            .union(notificationsModules).union(testOnly).union(glanceModules)),
     .init(module: "PulseMock", sources: "Packages/PulseKit/Sources/PulseMock",
           forbidden: Set<String>(["SwiftUI", "UIKit", "PulseTestSupport", "Testing", "XCTest"]).union(pulseAppModules)
-            .union(monitoringModules).union(notificationsModules)),
+            .union(monitoringModules).union(notificationsModules).union(glanceModules)),
     .init(module: "MonitoringCore", sources: "Packages/PulseKit/Sources/MonitoringCore",
           forbidden: Set<String>(["SwiftUI", "UIKit", "Charts", "OSLog", "Observation", "AppShell", "ConnectionStore",
-                                  "PulseMock", "Monitoring"]).union(notificationsModules).union(testOnly)),
+                                  "PulseMock", "Monitoring"]).union(notificationsModules).union(testOnly)
+            .union(glanceModules)),
     .init(module: "NotificationsCore", sources: "Packages/PulseKit/Sources/NotificationsCore",
           forbidden: Set<String>(["SwiftUI", "UIKit", "Charts", "OSLog", "Observation", "UserNotifications",
                                   "BackgroundTasks", "AppShell", "ConnectionStore", "Onboarding", "PulseMock",
-                                  "Monitoring", "MonitoringCore", "Notifications"]).union(testOnly)),
+                                  "Monitoring", "MonitoringCore", "Notifications"]).union(testOnly)
+            .union(glanceModules)),
     .init(module: "ConnectionStore", sources: "Packages/PulseApp/Sources/ConnectionStore",
           forbidden: Set<String>(["SwiftUI", "UIKit", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport"])
-            .union(monitoringModules).union(notificationsModules).union(testOnly)),
+            .union(monitoringModules).union(notificationsModules).union(testOnly).union(glanceModules)),
     .init(module: "AppShell", sources: "Packages/PulseApp/Sources/AppShell",
           forbidden: Set<String>(["Onboarding", "Diagnostics", "Settings", "DebugSupport"]).union(monitoringModules)
-            .union(notificationsModules).union(testOnly)),
+            .union(notificationsModules).union(testOnly).union(glanceModules)),
     .init(module: "Onboarding", sources: "Packages/PulseApp/Sources/Onboarding",
           forbidden: Set<String>(["Settings", "Diagnostics", "DebugSupport"]).union(monitoringModules)
-            .union(notificationsModules).union(testOnly)),
+            .union(notificationsModules).union(testOnly).union(glanceModules)),
     .init(module: "Diagnostics", sources: "Packages/PulseApp/Sources/Diagnostics",
           forbidden: Set<String>(["Onboarding", "Settings", "DebugSupport"]).union(monitoringModules)
-            .union(notificationsModules).union(testOnly)),
+            .union(notificationsModules).union(testOnly).union(glanceModules)),
     .init(module: "Settings", sources: "Packages/PulseApp/Sources/Settings",
           forbidden: Set<String>(["Onboarding", "DebugSupport"]).union(monitoringModules).union(notificationsModules)
-            .union(testOnly)),
+            .union(testOnly).union(glanceModules)),
     .init(module: "DebugSupport", sources: "Packages/PulseApp/Sources/DebugSupport",
           forbidden: Set<String>(["AppShell", "Onboarding"]).union(monitoringModules).union(notificationsModules)
-            .union(testOnly)),
+            .union(testOnly).union(glanceModules)),
     .init(module: "Monitoring", sources: "Packages/PulseApp/Sources/Monitoring",
           forbidden: Set<String>(["UIKit", "Onboarding", "Settings", "Diagnostics", "DebugSupport"])
-            .union(notificationsModules).union(testOnly)),
+            .union(notificationsModules).union(testOnly).union(glanceModules)),
     .init(module: "Notifications", sources: "Packages/PulseApp/Sources/Notifications",
-          forbidden: Set<String>(["Settings", "Diagnostics", "DebugSupport", "Charts"]).union(testOnly)),
+          forbidden: Set<String>(["Settings", "Diagnostics", "DebugSupport", "Charts"]).union(testOnly)
+            .union(glanceModules)),
+    .init(module: "GlanceCore", sources: "Packages/PulseKit/Sources/GlanceCore",
+          forbidden: Set<String>(["SwiftUI", "UIKit", "WidgetKit", "ActivityKit", "AppIntents", "UserNotifications",
+                                  "NotificationsCore", "OSLog", "PulseMock", "GlanceWidgetsUI", "Glance"])
+            .union(pulseAppModules).union(testOnly)),
     .init(module: "Pulse (app)", sources: "Pulse", forbidden: testOnly),
     // The app-extension targets. Their sources sit outside the packages, so `everyModuleHasARule` does not see them.
     .init(module: "PulseWidgets", sources: "PulseWidgets",
@@ -203,5 +217,25 @@ struct ImportRulesTests {
     for rule in Self.rules where rule.module != "PulseMock" {
       #expect(rule.forbidden.isSuperset(of: Self.testOnly), "\(rule.module) may import a test-only module")
     }
+  }
+
+  @Test("The glance modules stay out of every older module and in reach of the app and widgets")
+  func glanceProtection() {
+    let byModule = Dictionary(uniqueKeysWithValues: Self.rules.map { ($0.module, $0.forbidden) })
+    #expect(Self.preGlanceRuleModules.count == 12)
+    for module in Self.preGlanceRuleModules {
+      #expect(byModule[module]?.isSuperset(of: Self.glanceModules) == true, "\(module) may import a glance module")
+    }
+    #expect(byModule["GlanceCore"]?.isSuperset(of: ["SwiftUI", "UIKit", "WidgetKit", "ActivityKit", "AppIntents",
+                                                    "UserNotifications", "NotificationsCore", "OSLog",
+                                                    "PulseMock"]) == true)
+    #expect(byModule["GlanceCore"]?.isSuperset(of: Self.pulseAppModules) == true, "GlanceCore may import PulseApp")
+    #expect(byModule["GlanceCore"]?.isSuperset(of: Self.testOnly) == true)
+    #expect(byModule["GlanceCore"]?.contains("PulseKit") == false)
+    #expect(byModule["GlanceCore"]?.contains("MonitoringCore") == false)
+    #expect(byModule["Pulse (app)"]?.contains("Glance") == false, "the app must be able to import Glance")
+    #expect(byModule["PulseWidgets"]?.contains("GlanceCore") == false, "the widgets must be able to import GlanceCore")
+    #expect(byModule["PulseWidgets"]?.contains("GlanceWidgetsUI") == false,
+            "the widgets must be able to import GlanceWidgetsUI")
   }
 }

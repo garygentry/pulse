@@ -52,6 +52,13 @@
     },
     {
       "target" : {
+        "containerPath" : "container:Packages/PulseKit",
+        "identifier" : "GlanceCoreTests",
+        "name" : "GlanceCoreTests"
+      }
+    },
+    {
+      "target" : {
         "containerPath" : "container:Packages/PulseApp",
         "identifier" : "ConnectionStoreTests",
         "name" : "ConnectionStoreTests"
