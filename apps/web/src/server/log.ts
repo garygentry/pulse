@@ -115,7 +115,7 @@ export interface LogEvent {
     | "push_follows_write_failed"
     /** Follows writes recovered after a failure: `{ ok: true }`. Edge. */
     | "push_follows_recovered"
-    /** A Live Activity push failed: `{ ok: false, deviceId, fingerprint, event, classification, status, reason }`.
+    /** A Live Activity push failed: `{ ok: false, deviceId, fingerprint, activityEvent, classification, status, reason }`.
      *  Rate-limited per follow. Never the activity token. */
     | "push_live_activity_failed"
     /** An unexpected exception in push code: `{ ok: false, route }`. On a request path `route` is the template
