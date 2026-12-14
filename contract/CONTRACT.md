@@ -1583,7 +1583,7 @@ Each index entry has these fields:
 A decoder is correct when it gives the result the index records for every fixture.
 
 <!-- generated:fixtures -->
-Index format 1, contract 1.2, 259 fixtures.
+Index format 1, contract 1.2, 305 fixtures.
 
 | Fixture | Operation | Scenario | Kind | Status | Expect | Expected result |
 |---|---|---|---|---|---|---|
@@ -1768,8 +1768,54 @@ Index format 1, contract 1.2, 259 fixtures.
 | [`fixtures/mutations-ack/request-with-note.json`](fixtures/mutations-ack/request-with-note.json) | `POST /api/mutations/acks` | `request-with-note` | request | — | accept | — |
 | [`fixtures/mutations-ack/succeeded.json`](fixtures/mutations-ack/succeeded.json) | `POST /api/mutations/acks` | `succeeded` | response | 200 | accept | — |
 | [`fixtures/mutations-ack/unknown-enum-mutation-reason.json`](fixtures/mutations-ack/unknown-enum-mutation-reason.json) | `POST /api/mutations/acks` | `unknown-enum-mutation-reason` | error | 401 | accept | — |
+| [`fixtures/mutations-silence-expire/failed-silence-gone.json`](fixtures/mutations-silence-expire/failed-silence-gone.json) | `POST /api/mutations/silences/expire` | `failed-silence-gone` | error | 404 | accept | — |
+| [`fixtures/mutations-silence-expire/failed-upstream-timeout.json`](fixtures/mutations-silence-expire/failed-upstream-timeout.json) | `POST /api/mutations/silences/expire` | `failed-upstream-timeout` | error | 504 | accept | — |
+| [`fixtures/mutations-silence-expire/failed-upstream-upstream-status.json`](fixtures/mutations-silence-expire/failed-upstream-upstream-status.json) | `POST /api/mutations/silences/expire` | `failed-upstream-upstream-status` | error | 502 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-audit-unavailable.json`](fixtures/mutations-silence-expire/refused-audit-unavailable.json) | `POST /api/mutations/silences/expire` | `refused-audit-unavailable` | error | 503 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-body-too-large.json`](fixtures/mutations-silence-expire/refused-body-too-large.json) | `POST /api/mutations/silences/expire` | `refused-body-too-large` | error | 413 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-capability-false.json`](fixtures/mutations-silence-expire/refused-capability-false.json) | `POST /api/mutations/silences/expire` | `refused-capability-false` | error | 403 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-cross-origin-header-dropped.json`](fixtures/mutations-silence-expire/refused-cross-origin-header-dropped.json) | `POST /api/mutations/silences/expire` | `refused-cross-origin-header-dropped` | error | 403 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-cross-origin.json`](fixtures/mutations-silence-expire/refused-cross-origin.json) | `POST /api/mutations/silences/expire` | `refused-cross-origin` | error | 403 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-device-repeated.json`](fixtures/mutations-silence-expire/refused-device-repeated.json) | `POST /api/mutations/silences/expire` | `refused-device-repeated` | error | 401 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-device-unauthorized.json`](fixtures/mutations-silence-expire/refused-device-unauthorized.json) | `POST /api/mutations/silences/expire` | `refused-device-unauthorized` | error | 401 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-idempotency-conflict.json`](fixtures/mutations-silence-expire/refused-idempotency-conflict.json) | `POST /api/mutations/silences/expire` | `refused-idempotency-conflict` | error | 409 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-invalid-body-fields.json`](fixtures/mutations-silence-expire/refused-invalid-body-fields.json) | `POST /api/mutations/silences/expire` | `refused-invalid-body-fields` | error | 400 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-invalid-body.json`](fixtures/mutations-silence-expire/refused-invalid-body.json) | `POST /api/mutations/silences/expire` | `refused-invalid-body` | error | 400 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-missing-idempotency-key.json`](fixtures/mutations-silence-expire/refused-missing-idempotency-key.json) | `POST /api/mutations/silences/expire` | `refused-missing-idempotency-key` | error | 400 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-untrusted-identity.json`](fixtures/mutations-silence-expire/refused-untrusted-identity.json) | `POST /api/mutations/silences/expire` | `refused-untrusted-identity` | error | 403 | accept | — |
+| [`fixtures/mutations-silence-expire/refused-write-path-degraded.json`](fixtures/mutations-silence-expire/refused-write-path-degraded.json) | `POST /api/mutations/silences/expire` | `refused-write-path-degraded` | error | 503 | accept | — |
+| [`fixtures/mutations-silence-expire/replayed.json`](fixtures/mutations-silence-expire/replayed.json) | `POST /api/mutations/silences/expire` | `replayed` | response | 200 | accept | — |
+| [`fixtures/mutations-silence-expire/request-rationale-short.json`](fixtures/mutations-silence-expire/request-rationale-short.json) | `POST /api/mutations/silences/expire` | `request-rationale-short` | request | — | accept | — |
+| [`fixtures/mutations-silence-expire/request-reject-rationale-bytes.json`](fixtures/mutations-silence-expire/request-reject-rationale-bytes.json) | `POST /api/mutations/silences/expire` | `request-reject-rationale-bytes` | request | — | reject | rejection `INVALID_REQUEST` |
 | [`fixtures/mutations-silence-expire/request-typical.json`](fixtures/mutations-silence-expire/request-typical.json) | `POST /api/mutations/silences/expire` | `request-typical` | request | — | accept | — |
+| [`fixtures/mutations-silence-expire/request-with-rationale.json`](fixtures/mutations-silence-expire/request-with-rationale.json) | `POST /api/mutations/silences/expire` | `request-with-rationale` | request | — | accept | — |
 | [`fixtures/mutations-silence-expire/succeeded.json`](fixtures/mutations-silence-expire/succeeded.json) | `POST /api/mutations/silences/expire` | `succeeded` | response | 200 | accept | — |
+| [`fixtures/mutations-silence/failed-upstream-timeout.json`](fixtures/mutations-silence/failed-upstream-timeout.json) | `POST /api/mutations/silences` | `failed-upstream-timeout` | error | 504 | accept | — |
+| [`fixtures/mutations-silence/failed-upstream-upstream-status.json`](fixtures/mutations-silence/failed-upstream-upstream-status.json) | `POST /api/mutations/silences` | `failed-upstream-upstream-status` | error | 502 | accept | — |
+| [`fixtures/mutations-silence/refused-audit-unavailable.json`](fixtures/mutations-silence/refused-audit-unavailable.json) | `POST /api/mutations/silences` | `refused-audit-unavailable` | error | 503 | accept | — |
+| [`fixtures/mutations-silence/refused-body-too-large.json`](fixtures/mutations-silence/refused-body-too-large.json) | `POST /api/mutations/silences` | `refused-body-too-large` | error | 413 | accept | — |
+| [`fixtures/mutations-silence/refused-capability-false.json`](fixtures/mutations-silence/refused-capability-false.json) | `POST /api/mutations/silences` | `refused-capability-false` | error | 403 | accept | — |
+| [`fixtures/mutations-silence/refused-cross-origin-header-dropped.json`](fixtures/mutations-silence/refused-cross-origin-header-dropped.json) | `POST /api/mutations/silences` | `refused-cross-origin-header-dropped` | error | 403 | accept | — |
+| [`fixtures/mutations-silence/refused-cross-origin.json`](fixtures/mutations-silence/refused-cross-origin.json) | `POST /api/mutations/silences` | `refused-cross-origin` | error | 403 | accept | — |
+| [`fixtures/mutations-silence/refused-device-repeated.json`](fixtures/mutations-silence/refused-device-repeated.json) | `POST /api/mutations/silences` | `refused-device-repeated` | error | 401 | accept | — |
+| [`fixtures/mutations-silence/refused-device-unauthorized.json`](fixtures/mutations-silence/refused-device-unauthorized.json) | `POST /api/mutations/silences` | `refused-device-unauthorized` | error | 401 | accept | — |
+| [`fixtures/mutations-silence/refused-idempotency-conflict.json`](fixtures/mutations-silence/refused-idempotency-conflict.json) | `POST /api/mutations/silences` | `refused-idempotency-conflict` | error | 409 | accept | — |
+| [`fixtures/mutations-silence/refused-invalid-body-fields.json`](fixtures/mutations-silence/refused-invalid-body-fields.json) | `POST /api/mutations/silences` | `refused-invalid-body-fields` | error | 400 | accept | — |
+| [`fixtures/mutations-silence/refused-invalid-body.json`](fixtures/mutations-silence/refused-invalid-body.json) | `POST /api/mutations/silences` | `refused-invalid-body` | error | 400 | accept | — |
+| [`fixtures/mutations-silence/refused-missing-idempotency-key.json`](fixtures/mutations-silence/refused-missing-idempotency-key.json) | `POST /api/mutations/silences` | `refused-missing-idempotency-key` | error | 400 | accept | — |
+| [`fixtures/mutations-silence/refused-untrusted-identity.json`](fixtures/mutations-silence/refused-untrusted-identity.json) | `POST /api/mutations/silences` | `refused-untrusted-identity` | error | 403 | accept | — |
+| [`fixtures/mutations-silence/refused-write-path-degraded.json`](fixtures/mutations-silence/refused-write-path-degraded.json) | `POST /api/mutations/silences` | `refused-write-path-degraded` | error | 503 | accept | — |
+| [`fixtures/mutations-silence/replayed.json`](fixtures/mutations-silence/replayed.json) | `POST /api/mutations/silences` | `replayed` | response | 201 | accept | — |
+| [`fixtures/mutations-silence/request-max-matchers.json`](fixtures/mutations-silence/request-max-matchers.json) | `POST /api/mutations/silences` | `request-max-matchers` | request | — | accept | — |
+| [`fixtures/mutations-silence/request-max-rationale.json`](fixtures/mutations-silence/request-max-rationale.json) | `POST /api/mutations/silences` | `request-max-rationale` | request | — | accept | — |
+| [`fixtures/mutations-silence/request-reject-ends-past.json`](fixtures/mutations-silence/request-reject-ends-past.json) | `POST /api/mutations/silences` | `request-reject-ends-past` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-silence/request-reject-ends-too-far.json`](fixtures/mutations-silence/request-reject-ends-too-far.json) | `POST /api/mutations/silences` | `request-reject-ends-too-far` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-silence/request-reject-label-name.json`](fixtures/mutations-silence/request-reject-label-name.json) | `POST /api/mutations/silences` | `request-reject-label-name` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-silence/request-reject-no-alertname.json`](fixtures/mutations-silence/request-reject-no-alertname.json) | `POST /api/mutations/silences` | `request-reject-no-alertname` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-silence/request-reject-rationale-bytes.json`](fixtures/mutations-silence/request-reject-rationale-bytes.json) | `POST /api/mutations/silences` | `request-reject-rationale-bytes` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-silence/request-reject-rationale-short.json`](fixtures/mutations-silence/request-reject-rationale-short.json) | `POST /api/mutations/silences` | `request-reject-rationale-short` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-silence/request-reject-regex-member.json`](fixtures/mutations-silence/request-reject-regex-member.json) | `POST /api/mutations/silences` | `request-reject-regex-member` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/mutations-silence/request-reject-too-many-matchers.json`](fixtures/mutations-silence/request-reject-too-many-matchers.json) | `POST /api/mutations/silences` | `request-reject-too-many-matchers` | request | — | reject | rejection `INVALID_REQUEST` |
 | [`fixtures/mutations-silence/request-typical.json`](fixtures/mutations-silence/request-typical.json) | `POST /api/mutations/silences` | `request-typical` | request | — | accept | — |
 | [`fixtures/mutations-silence/succeeded.json`](fixtures/mutations-silence/succeeded.json) | `POST /api/mutations/silences` | `succeeded` | response | 201 | accept | — |
 | [`fixtures/overview/all-optional.json`](fixtures/overview/all-optional.json) | `GET /api/overview` | `all-optional` | response | 200 | accept | — |

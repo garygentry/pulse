@@ -400,7 +400,7 @@ const FIXTURE_IDENTITY_VALUE = "user-0001";
 /** The stub Alertmanager base URL; only the scripted fake fetch answers it. */
 const STUB_ALERTMANAGER_URL = "https://alertmanager.example.com";
 /** The silence id the scripted Alertmanager returns on create. */
-export const FIXTURE_SILENCE_ID = "00000000-0000-4000-8000-000000000003";
+export const FIXTURE_SILENCE_ID = "00000000-0000-4000-8000-0000000000a1";
 
 /** Knobs for one write stub runtime. Every member is optional. */
 export interface StubWriteOptions {
@@ -482,7 +482,10 @@ function stubAlertmanagerFetch(mode: NonNullable<StubWriteOptions["alertmanager"
   };
 }
 
-/** The latest cycle the stub runtime publishes: one firing alert, FINGERPRINT(1), and no silences. */
+/**
+ * The latest cycle the stub runtime publishes: one firing alert, FINGERPRINT(1), and the fixture silence, active. Listing
+ * the silence keeps an Alertmanager 500 on expire an upstream failure rather than "already gone".
+ */
 function stubWriteCycle(): CycleState {
   const alert = {
     fingerprint: FINGERPRINT(1),
@@ -496,7 +499,9 @@ function stubWriteCycle(): CycleState {
   };
   // Only the members the write handlers read: the alert list, the silence list and Alertmanager's state.
   return {
-    alerts: { value: { alerts: [alert], silences: [], alertmanager: { state: "current" } } },
+    alerts: {
+      value: { alerts: [alert], silences: [{ id: FIXTURE_SILENCE_ID, state: "active" }], alertmanager: { state: "current" } },
+    },
   } as unknown as CycleState;
 }
 

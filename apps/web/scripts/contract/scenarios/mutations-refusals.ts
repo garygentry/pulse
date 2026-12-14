@@ -231,3 +231,20 @@ function assertFields(body: unknown, expected: boolean, subject: string): void {
     throw new ContractToolError("SCENARIO_INVALID", subject, `details.fields is ${expected ? "absent" : "present"}`);
   }
 }
+
+/**
+ * The mutation reasons no fixture produces, each with why. Every other `MutationReason` has at least one fixture under
+ * `contract/fixtures/mutations-*`; the contract scenario tests hold both halves.
+ */
+export const UNPRODUCED_REASONS: Readonly<Partial<Record<MutationReason, string>>> = Object.freeze({
+  internal: "an encoder defect or a handler throw; no request reaches it without a code fault",
+  "client-not-permitted": "applies only to proposal writes, which are not phone operations",
+  "entity-not-found": "returned by proposal writes only",
+  "stale-proposal": "returned by proposal writes only",
+  "upstream-transport": "a network failure; the stub Alertmanager does not script it, and it shares the upstream-other row upstream-upstream-status proves",
+  "upstream-malformed-json": "an unparseable Alertmanager answer; the stub Alertmanager does not script it, and it shares the upstream-other row upstream-upstream-status proves",
+  "upstream-invalid-shape": "an Alertmanager answer of the wrong shape; the stub Alertmanager does not script it, and it shares the upstream-other row upstream-upstream-status proves",
+  "upstream-incompatible": "an unsupported Alertmanager version; the stub Alertmanager does not script it, and it shares the upstream-other row upstream-upstream-status proves",
+  "upstream-overflow": "an Alertmanager answer over the read bound; the stub Alertmanager does not script it, and it shares the upstream-other row upstream-upstream-status proves",
+  "upstream-disabled": "a disabled Alertmanager client; the stub Alertmanager does not script it, and it shares the upstream-other row upstream-upstream-status proves",
+});

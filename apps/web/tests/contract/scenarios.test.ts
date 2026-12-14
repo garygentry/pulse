@@ -9,7 +9,7 @@ import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 import { CONTRACT_LIMITS, ENUM_FALLBACKS } from "@pulse/web-data/contract";
-import { SSE_RETRY_MS } from "@pulse/web-data/wire";
+import { MUTATION_REASONS, SSE_RETRY_MS } from "@pulse/web-data/wire";
 
 import { GENERATION } from "../../scripts/contract/scenarios/common.js";
 import {
@@ -19,7 +19,7 @@ import {
   typicalAckBody,
   typicalSilenceBody,
 } from "../../scripts/contract/scenarios/mutations-common.js";
-import { replayedAnswer } from "../../scripts/contract/scenarios/mutations-refusals.js";
+import { replayedAnswer, UNPRODUCED_REASONS } from "../../scripts/contract/scenarios/mutations-refusals.js";
 import {
   createStubWriteRuntime,
   FIXTURE_IDEMPOTENCY_KEY,
@@ -476,5 +476,92 @@ describe("phone-write ack fixtures", () => {
       expect(body.code).toBe("INVALID_REQUEST");
       expect(body.details.reason).toBe("cross-origin");
     }
+  }, GENERATION_TIMEOUT);
+});
+
+describe("phone-write silence fixtures", () => {
+  const SHARED_REFUSALS = [
+    "refused-audit-unavailable", "refused-body-too-large", "refused-capability-false", "refused-cross-origin",
+    "refused-cross-origin-header-dropped", "refused-device-repeated", "refused-device-unauthorized",
+    "refused-idempotency-conflict", "refused-invalid-body", "refused-invalid-body-fields", "refused-missing-idempotency-key",
+    "refused-untrusted-identity", "refused-write-path-degraded",
+  ];
+  const SILENCE_RESPONSES = [...SHARED_REFUSALS, "failed-upstream-timeout", "failed-upstream-upstream-status", "replayed", "succeeded"];
+  const names = (list: readonly string[]): string[] => list.map((name) => `${name}.json`).sort();
+  const rationaleBytes = (rationale: string): number => utf8Bytes(rationale);
+  const RATIONALE_MAX_BYTES = CONTRACT_LIMITS.mutation.silenceCommentMaxBytes - utf8Bytes(CONTRACT_LIMITS.mutation.silenceCommentPrefix);
+
+  test("each group carries its request fixtures and the response rows", async () => {
+    expect(await scenariosOf("mutations-silence")).toEqual(
+      names([
+        ...SILENCE_RESPONSES, "request-max-matchers", "request-max-rationale", "request-reject-ends-past",
+        "request-reject-ends-too-far", "request-reject-label-name", "request-reject-no-alertname",
+        "request-reject-rationale-bytes", "request-reject-rationale-short", "request-reject-regex-member",
+        "request-reject-too-many-matchers", "request-typical",
+      ]),
+    );
+    expect(await scenariosOf("mutations-silence-expire")).toEqual(
+      names([
+        ...SILENCE_RESPONSES, "failed-silence-gone", "request-rationale-short", "request-reject-rationale-bytes",
+        "request-typical", "request-with-rationale",
+      ]),
+    );
+  }, GENERATION_TIMEOUT);
+
+  test("statuses: create succeeds 201, expire 200, upstream failures 504 and 502, silence-gone 404", async () => {
+    const index = await fixtureIndex();
+    const status = (group: string, scenario: string): number | null | undefined =>
+      index.fixtures.find((entry) => entry.group === group && entry.scenario === scenario)?.status;
+    expect(status("mutations-silence", "succeeded")).toBe(201);
+    expect(status("mutations-silence", "replayed")).toBe(201);
+    expect(status("mutations-silence-expire", "succeeded")).toBe(200);
+    expect(status("mutations-silence-expire", "failed-silence-gone")).toBe(404);
+    for (const group of ["mutations-silence", "mutations-silence-expire"]) {
+      expect(status(group, "failed-upstream-timeout")).toBe(504);
+      expect(status(group, "failed-upstream-upstream-status")).toBe(502);
+      expect((await json(`${group}/failed-upstream-upstream-status`)).details.reason).toBe("upstream-upstream-status");
+    }
+    expect((await json("mutations-silence/succeeded")).result).toEqual({ silenceId: FIXTURE_SILENCE_ID, endsAt: typicalSilenceBody().endsAt });
+  }, GENERATION_TIMEOUT);
+
+  test("request fixtures: reject scenarios are refused INVALID_REQUEST, the rest accepted", async () => {
+    const index = await fixtureIndex();
+    for (const entry of index.fixtures.filter((e) => e.kind === "request" && e.group.startsWith("mutations-silence"))) {
+      const reject = entry.scenario.startsWith("request-reject-");
+      expect(entry.expect).toBe(reject ? "reject" : "accept");
+      if (reject) expect(entry.rejection).toBe("INVALID_REQUEST");
+    }
+  }, GENERATION_TIMEOUT);
+
+  test("the rationale fixtures sit at the code-point limit, at and one past the byte ceiling", async () => {
+    const max: string = (await json("mutations-silence/request-max-rationale")).rationale;
+    expect([...max].length).toBe(CONTRACT_LIMITS.mutation.rationaleMaxChars);
+    expect(rationaleBytes(max)).toBe(RATIONALE_MAX_BYTES);
+    expect(RATIONALE_MAX_BYTES).toBe(504);
+    for (const group of ["mutations-silence", "mutations-silence-expire"]) {
+      const over: string = (await json(`${group}/request-reject-rationale-bytes`)).rationale;
+      expect([...over].length).toBe(CONTRACT_LIMITS.mutation.rationaleMaxChars);
+      expect(rationaleBytes(over)).toBeGreaterThan(RATIONALE_MAX_BYTES);
+    }
+    expect([...(await json("mutations-silence/request-reject-rationale-short")).rationale].length).toBe(
+      CONTRACT_LIMITS.mutation.rationaleMinChars - 1,
+    );
+    expect((await json("mutations-silence/request-max-matchers")).matchers).toHaveLength(CONTRACT_LIMITS.mutation.matchersMax);
+    expect((await json("mutations-silence/request-reject-too-many-matchers")).matchers).toHaveLength(CONTRACT_LIMITS.mutation.matchersMax + 1);
+  }, GENERATION_TIMEOUT);
+
+  test("every MutationReason is produced by a mutations-* fixture or listed in UNPRODUCED_REASONS, never both", async () => {
+    const produced = new Set<string>();
+    for (const file of await generated()) {
+      if (!/^contract\/fixtures\/mutations-[^/]+\/(?!unknown-enum-)[^/]+\.json$/.test(file.path)) continue;
+      const reason = JSON.parse(DECODER.decode(file.bytes))?.details?.reason;
+      if (typeof reason === "string") produced.add(reason);
+    }
+    for (const reason of MUTATION_REASONS) {
+      const listed = Object.hasOwn(UNPRODUCED_REASONS, reason);
+      expect({ reason, covered: produced.has(reason) !== listed }).toEqual({ reason, covered: true });
+      if (listed) expect(UNPRODUCED_REASONS[reason]?.trim().length ?? 0).toBeGreaterThan(0);
+    }
+    for (const reason of Object.keys(UNPRODUCED_REASONS)) expect(MUTATION_REASONS).toContain(reason as (typeof MUTATION_REASONS)[number]);
   }, GENERATION_TIMEOUT);
 });
