@@ -29,3 +29,25 @@ public enum MutationLimits {
   /// `Idempotency-Key` grammar.
   public static let idempotencyKeyPattern = "^[A-Za-z0-9_-]{8,128}$"
 }
+
+extension MutationLimits {
+  /// Floor for a per-request timeout handed to URLSession. Client-only; not a contract value.
+  public static let minimumRequestTimeout: Duration = .milliseconds(100)
+
+  /// `^[A-Za-z0-9_-]{8,128}$`, as a computed `Regex` (`Regex` is not `Sendable`, as in `PushLimits`).
+  public static var idempotencyKeyRegex: Regex<Substring> { #/^[A-Za-z0-9_-]{8,128}$/# }
+  /// `^[A-Za-z_][A-Za-z0-9_]*$`.
+  public static var labelNameRegex: Regex<Substring> { #/^[A-Za-z_][A-Za-z0-9_]*$/# }
+
+  /// Whole-string match of `idempotencyKeyRegex`. The only holder of the key grammar.
+  public static func isIdempotencyKey(_ s: String) -> Bool { s.wholeMatch(of: idempotencyKeyRegex) != nil }
+
+  /// Whole-string match of `labelNameRegex`.
+  public static func isLabelName(_ s: String) -> Bool { s.wholeMatch(of: labelNameRegex) != nil }
+
+  /// Non-empty, at most `idMaxBytes` UTF-8 bytes, no Unicode control scalar. The fingerprint and silence id rule.
+  public static func isWireID(_ s: String) -> Bool {
+    let n = s.utf8.count
+    return n >= 1 && n <= idMaxBytes && !s.unicodeScalars.contains { $0.properties.generalCategory == .control }
+  }
+}

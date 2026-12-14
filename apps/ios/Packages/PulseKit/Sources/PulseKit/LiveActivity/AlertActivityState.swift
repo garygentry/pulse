@@ -56,3 +56,12 @@ public enum LiveActivityLimits {
   /// Most activity-token characters (hex).
   public static let tokenMaxChars = 200
 }
+
+extension LiveActivityLimits {
+  /// Lowercase hex, `tokenMinChars`…`tokenMaxChars` (64…200) characters: the server's follow schema
+  /// (`APNS_TOKEN_PATTERN`).
+  public static var activityTokenRegex: Regex<Substring> { #/^[0-9a-f]{64,200}$/# }
+
+  /// Whole-string match of `activityTokenRegex`.
+  public static func isActivityToken(_ s: String) -> Bool { s.wholeMatch(of: activityTokenRegex) != nil }
+}
