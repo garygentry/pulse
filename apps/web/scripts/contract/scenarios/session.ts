@@ -7,7 +7,13 @@ import { setWritePathProvider } from "../../../src/server/mutations/session-prov
 import type { WritePathSnapshot } from "../../../src/server/mutations/write-path.js";
 import { sessionRoute } from "../../../src/server/routes/session.js";
 import { ContractToolError } from "../errors.js";
-import { errorEnvelopeBody, responseBody, stubContext, stubRouteRequest } from "../stub-context.js";
+import {
+  createStubWriteRuntime,
+  errorEnvelopeBody,
+  responseBody,
+  stubContext,
+  stubRouteRequest,
+} from "../stub-context.js";
 import { jsonFixture, jsonObject, utf8OfBytes } from "./common.js";
 import type { ScenarioModule } from "./index.js";
 
@@ -72,6 +78,25 @@ function assertAllCapabilities(body: unknown, scenario: string): void {
   }
 }
 
+/**
+ * The session as a paired phone sees it while the ack store has failed: a trusted identity, an active push gateway,
+ * a recognised device and a non-null `device.denial` (`write-path-degraded`), so every optional member is present.
+ */
+async function degradedDeviceSessionBody(): Promise<unknown> {
+  const subject = "session/all-optional";
+  const stub = await createStubWriteRuntime({ degraded: "acks" });
+  try {
+    const body = await responseBody(await stub.session({ "x-pulse-device": stub.credential }), 200);
+    const device = jsonObject(jsonObject(body, subject).device, subject);
+    if (device.recognised !== true || device.id !== stub.deviceId || device.denial !== "write-path-degraded") {
+      throw new ContractToolError("SCENARIO_INVALID", subject, "expected a recognised device denied write-path-degraded");
+    }
+    return body;
+  } finally {
+    await stub.close();
+  }
+}
+
 /** Guard: the push-capability call must advertise exactly `["push"]`. */
 function assertPushCapability(body: unknown): void {
   const subject = "session/push-capability";
@@ -88,8 +113,8 @@ export const sessionScenarios: ScenarioModule = {
     const trusted = { authMode: "proxy-header", healthyWritePath: true } as const;
     const empty = await sessionBody();
     const typical = await sessionBody({ ...trusted, identity: OPERATOR });
-    // The session payload has no optional members; all-optional is typical with every nullable member set.
-    const allOptional = await sessionBody({ ...trusted, identity: OPERATOR });
+    // Every optional member present (the device block) and every nullable member set (identity, device.denial).
+    const allOptional = await degradedDeviceSessionBody();
     const maxSize = await sessionBody({ ...trusted, identity: LONGEST_IDENTITY });
     assertAllCapabilities(typical, "typical");
     assertAllCapabilities(maxSize, "max-size");

@@ -74,4 +74,6 @@ export interface SessionPayload {
   readonly capabilities: SessionCapabilities;
   /** Contract handshake: the contract version this server speaks plus its currently available capabilities. */
   readonly contract: ContractHandshake;
+  /** Present only when the request carried `X-Pulse-Device`. Absent otherwise, so the body is byte-identical to 1.1. */
+  readonly device?: SessionDevice;
 }

@@ -25,8 +25,11 @@ import { fixtureIndex, generatedText, GENERATION_TIMEOUT } from "./generated.js"
 const UTF8 = new TextEncoder();
 const bytes = (s: string): number => UTF8.encode(s).byteLength;
 
+/** The pairing, registration and notification payload groups this file covers (the follow groups have their own). */
+const PUSH_GROUPS: ReadonlySet<string> = new Set(["push-pairing", "push-device", "push-payload"]);
+
 async function entries(): Promise<readonly FixtureIndexEntry[]> {
-  return (await fixtureIndex()).fixtures.filter((entry) => entry.group.startsWith("push-"));
+  return (await fixtureIndex()).fixtures.filter((entry) => PUSH_GROUPS.has(entry.group));
 }
 
 async function body(entry: FixtureIndexEntry): Promise<unknown> {

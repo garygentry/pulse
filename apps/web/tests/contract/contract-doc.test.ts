@@ -28,7 +28,14 @@ import {
 } from "../../scripts/contract/contract-doc.js";
 import type { GeneratedSectionName } from "../../scripts/contract/contract-doc.js";
 import { ContractToolError } from "../../scripts/contract/errors.js";
-import { MAX_PARAM_BYTES, MAX_QUERY_BYTES, OPERATIONS } from "../../scripts/contract/operations.js";
+import {
+  compareOperationErrors,
+  MAX_PARAM_BYTES,
+  MAX_QUERY_BYTES,
+  mutationErrors,
+  OPERATIONS,
+} from "../../scripts/contract/operations.js";
+import { DEVICE_MUTATION_ACTIONS, type DeviceMutationAction } from "../../src/server/mutations/client-auth.js";
 import type { ContractOperation } from "../../scripts/contract/operations.js";
 import { SHAPE_ROOTS } from "../../scripts/contract/shape-types.js";
 import type { ShapeNode, ShapeSnapshot } from "../../scripts/contract/shape-types.js";
@@ -50,6 +57,14 @@ import type { StaticAssets } from "../../src/server/assets.js";
 import type { ServerRuntime } from "../../src/server/refresh.js";
 import { dispatch, dispatchMutation } from "../../src/server/router.js";
 import { createStubPushRuntime, resetHandlerGlobals, type StubPushRuntime } from "../../scripts/contract/stub-context.js";
+import { FINGERPRINT } from "../../scripts/contract/scenarios/push-common.js";
+import {
+  attachFollowCycle,
+  followPath,
+  pairRegistered,
+  putFollow,
+  TYPICAL_FOLLOW,
+} from "../../scripts/contract/scenarios/push-follow.js";
 import { ROUTES } from "../../src/server/routes/registry.js";
 import type { RouteDefinition, RouteRequest, ServerContext } from "../../src/shared/registry.js";
 
@@ -180,8 +195,20 @@ describe("generated section names", () => {
       "fields:BundleErrorBody",
       "fields:PairingRedeemResponse",
       "fields:DeviceRegistrationResponse",
+      "fields:SetAckResponse",
+      "fields:RemoveAckResponse",
+      "fields:CreateSilenceResponse",
+      "fields:ExpireSilenceResponse",
+      "fields:MutationRefusal",
+      "fields:FollowResult",
+      "fields:LiveActivityPayload",
       "fields:PairingRedeemRequest",
       "fields:DeviceRegistrationRequest",
+      "fields:SetAckBody",
+      "fields:RemoveAckBody",
+      "fields:CreateSilenceBody",
+      "fields:ExpireSilenceBody",
+      "fields:FollowBody",
       "limits",
       "enum-fallbacks",
       "fields:PushPayload",
@@ -593,7 +620,7 @@ describe("generated sections over the real wire types", () => {
     for (const entry of ENUM_FALLBACKS) expect(first["enum-fallbacks"]).toContain(`| \`${entry.group}\` | `);
     expect(first["fields:SessionPayload"]).toContain("| `authMode` | enum | no | no | `none`, `proxy-header` (unknown: see `auth-mode`) |");
     expect(first["fields:SessionPayload"]).toContain("| `contract.capabilities[]` | string | no | no |  |");
-    expect(first.fixtures.startsWith("Index format 1, contract 1.1, 0 fixtures.\n\n| Fixture |")).toBe(true);
+    expect(first.fixtures.startsWith("Index format 1, contract 1.2, 0 fixtures.\n\n| Fixture |")).toBe(true);
     const filled = renderContractDoc(CONTRACT_MD, first);
     expect(renderContractDoc(filled, first)).toBe(filled);
   }, GENERATION_TIMEOUT);
@@ -661,6 +688,12 @@ describe("OPERATIONS", () => {
       "POST /api/push/pairings/redeem",
       "PUT /api/push/device",
       "DELETE /api/push/device",
+      "POST /api/mutations/acks",
+      "POST /api/mutations/acks/remove",
+      "POST /api/mutations/silences",
+      "POST /api/mutations/silences/expire",
+      "PUT /api/push/device/follows/:fingerprint",
+      "DELETE /api/push/device/follows/:fingerprint",
     ]);
     expect(Object.isFrozen(OPERATIONS)).toBe(true);
     expect(Object.isFrozen(OPERATIONS[0])).toBe(true);
@@ -688,16 +721,25 @@ describe("OPERATIONS", () => {
   });
 
   test("the push rows use the push paths, an authorised caller, and a body only where the method carries one", () => {
-    const push = OPERATIONS.filter((op) => op.auth !== "none");
+    const push = OPERATIONS.filter((op) => op.auth === "pairing-token" || op.auth === "device-credential");
     expect(push.map((op) => op.label)).toEqual([
       `POST ${PUSH_PATHS.redeem}`,
       `PUT ${PUSH_PATHS.device}`,
       `DELETE ${PUSH_PATHS.device}`,
+      `PUT ${PUSH_PATHS.follows}`,
+      `DELETE ${PUSH_PATHS.follows}`,
     ]);
-    expect(push.map((op) => op.path)).toEqual([PUSH_PATHS.redeem, PUSH_PATHS.device, PUSH_PATHS.device]);
+    expect(push.map((op) => op.path)).toEqual([
+      PUSH_PATHS.redeem,
+      PUSH_PATHS.device,
+      PUSH_PATHS.device,
+      PUSH_PATHS.follows,
+      PUSH_PATHS.follows,
+    ]);
     for (const op of push) {
       expect(op.label).toBe(`${op.method} ${op.path}`);
       expect(op.fixtureGroups.length).toBeGreaterThan(0);
+      expect(op.errors.every((e) => e.body === "ErrorEnvelope")).toBe(true);
       expect(op.requestRoot === null).toBe(op.method === "DELETE");
       expect(op.responseRoot === null).toBe(op.success.length === 1 && op.success[0] === 204);
       for (const root of [op.requestRoot, op.responseRoot]) {
@@ -827,6 +869,34 @@ describe("OPERATIONS", () => {
             producer: (stub) => stub.send("DELETE", PUSH_PATHS.device, { headers: bearer("A".repeat(43)) }),
           },
         },
+        [`PUT ${PUSH_PATHS.follows}`]: {
+          400: { producer: async (stub) => putFollow(stub, FINGERPRINT(1), "{", await pairRegistered(stub)) },
+          401: { producer: (stub) => putFollow(stub, FINGERPRINT(1), TYPICAL_FOLLOW, null) },
+          409: {
+            producer: async (stub) => {
+              const credential = await pairRegistered(stub);
+              const fingerprints = [1, 2, 3, 4].map(FINGERPRINT);
+              attachFollowCycle(stub, fingerprints);
+              for (const fingerprint of fingerprints.slice(0, 3)) {
+                const res = await putFollow(stub, fingerprint, TYPICAL_FOLLOW, credential);
+                expect(res.status).toBe(200);
+              }
+              return putFollow(stub, FINGERPRINT(4), TYPICAL_FOLLOW, credential);
+            },
+          },
+          413: { producer: async (stub) => putFollow(stub, FINGERPRINT(1), oversize, await pairRegistered(stub)) },
+          503: {
+            options: { state: "misconfigured" },
+            producer: (stub) => putFollow(stub, FINGERPRINT(1), TYPICAL_FOLLOW, "A".repeat(43)),
+          },
+        },
+        [`DELETE ${PUSH_PATHS.follows}`]: {
+          401: { producer: (stub) => stub.send("DELETE", followPath(FINGERPRINT(1))) },
+          503: {
+            options: { state: "misconfigured" },
+            producer: (stub) => stub.send("DELETE", followPath(FINGERPRINT(1)), { headers: bearer("A".repeat(43)) }),
+          },
+        },
       };
       const DRIVEN = new Set([400, 401, 403, 409, 413, 429, 503]);
       const runtime = {
@@ -837,7 +907,7 @@ describe("OPERATIONS", () => {
       const assets: StaticAssets = { get: () => undefined, shell: () => "" };
       const disabled = createDisabledPushRuntime().dispatcher;
       try {
-        for (const op of OPERATIONS.filter((candidate) => candidate.auth !== "none")) {
+        for (const op of OPERATIONS.filter((c) => c.auth === "pairing-token" || c.auth === "device-credential")) {
           const table = producers[op.label];
           expect(table).toBeDefined();
           for (const row of op.errors) {
@@ -1023,5 +1093,59 @@ describe("contract/CONTRACT.md", () => {
     const hosts = [...CONTRACT_MD.matchAll(/https?:\/\/([A-Za-z0-9.-]+)/g)].map((m) => m[1]);
     expect(hosts.length).toBeGreaterThan(0);
     for (const host of hosts) expect(host).toBe("pulse.example.com");
+  });
+});
+
+describe("phone write operations", () => {
+  const ACTION_BY_PATH: Readonly<Record<string, DeviceMutationAction>> = {
+    "/api/mutations/acks": "ack.set",
+    "/api/mutations/acks/remove": "ack.remove",
+    "/api/mutations/silences": "silence.create",
+    "/api/mutations/silences/expire": "silence.expire",
+  };
+  const rows = OPERATIONS.filter((op) => op.fixtureGroups.some((g) => g.startsWith("mutations-")));
+
+  test("there is one device-and-identity row per phone action", () => {
+    expect(rows.map((op) => ACTION_BY_PATH[op.path]).sort()).toEqual([...DEVICE_MUTATION_ACTIONS].sort());
+    for (const op of rows) {
+      expect(op.method).toBe("POST");
+      expect(op.auth).toBe("device-and-identity");
+      expect(op.caching.kind).toBe("no-store");
+      expect(op.success).toEqual([op.path === "/api/mutations/silences" ? 201 : 200]);
+    }
+  });
+
+  test("every error row is a MutationRefusal and the list equals mutationErrors(action)", () => {
+    for (const op of rows) {
+      const action = ACTION_BY_PATH[op.path] as DeviceMutationAction;
+      expect(op.errors.every((e) => e.body === "MutationRefusal")).toBe(true);
+      expect(op.errors).toEqual(mutationErrors(action));
+    }
+  });
+
+  test("mutationErrors: no client-not-permitted, one internal row, sorted, failed rows per action", () => {
+    const reasons = (action: DeviceMutationAction) => mutationErrors(action).map((e) => e.reason);
+    for (const action of DEVICE_MUTATION_ACTIONS) {
+      const errors = mutationErrors(action);
+      expect(reasons(action)).not.toContain("client-not-permitted");
+      expect(reasons(action).filter((r) => r === "internal")).toHaveLength(1);
+      expect([...errors].sort(compareOperationErrors)).toEqual([...errors]);
+    }
+    expect(reasons("ack.set")).toContain("alert-not-firing");
+    expect(reasons("ack.remove")).not.toContain("alert-not-firing");
+    expect(reasons("silence.expire")).toContain("silence-gone");
+    expect(reasons("silence.create")).not.toContain("silence-gone");
+    expect(reasons("silence.create")).toEqual(expect.arrayContaining(["upstream-timeout", "upstream-*"]));
+    expect(reasons("ack.set")).not.toContain("upstream-timeout");
+  });
+
+  test("the session row takes an optional X-Pulse-Device header", () => {
+    const session = OPERATIONS.find((op) => op.label === "GET /api/session");
+    expect(session?.params.find((p) => p.name === "X-Pulse-Device")?.required).toBe(false);
+  });
+
+  test("every ContractAuth value renders an auth cell", () => {
+    const rendered = renderOperationsTable(OPERATIONS);
+    expect(rendered).toContain("`X-Pulse-Device: <credential>`");
   });
 });

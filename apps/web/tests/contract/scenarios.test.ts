@@ -259,6 +259,8 @@ describe("unknown-enum fixtures", () => {
     DeviceRegistrationRequest: "push-device",
     DeviceRegistrationResponse: "push-device",
     PushPayload: "push-payload",
+    MutationRefusal: "mutations-ack",
+    LiveActivityPayload: "push-live-activity",
   };
 
   test("there is exactly one per enum fallback entry, in the group of its first path's root", async () => {

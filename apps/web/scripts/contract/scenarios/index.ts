@@ -19,9 +19,14 @@ import { historyChecksScenarios } from "./history-checks.js";
 import { historyEstateScenarios } from "./history-estate.js";
 import { historyTargetScenarios } from "./history-target.js";
 import { overviewScenarios } from "./overview.js";
+import { mutationsAckRemoveScenarios, mutationsAckScenarios } from "./mutations-acks.js";
+import { mutationsSilenceExpireScenarios, mutationsSilenceScenarios } from "./mutations-silences.js";
 import { pushDeviceScenarios } from "./push-device.js";
+import { pushFollowScenarios, pushUnfollowScenarios } from "./push-follow.js";
+import { pushLiveActivityScenarios } from "./push-live-activity.js";
 import { pushPairingScenarios } from "./push-pairing.js";
 import { pushPayloadScenarios } from "./push-payload.js";
+import { scopeScenarios } from "./scope.js";
 import { sessionScenarios } from "./session.js";
 import { timelineScenarios } from "./timeline.js";
 
@@ -68,6 +73,14 @@ export const SCENARIO_MODULES: readonly ScenarioModule[] = Object.freeze([
   pushPairingScenarios,
   pushDeviceScenarios,
   pushPayloadScenarios,
+  mutationsAckScenarios,
+  mutationsAckRemoveScenarios,
+  mutationsSilenceScenarios,
+  mutationsSilenceExpireScenarios,
+  pushFollowScenarios,
+  pushUnfollowScenarios,
+  pushLiveActivityScenarios,
+  scopeScenarios,
 ]);
 
 /** The value written where a client knows no such enum member. */
@@ -94,6 +107,19 @@ const UNKNOWN_ENUM_BASE = {
   DeviceRegistrationResponse: { group: "push-device", scenario: "registered" },
   PairingRedeemRequest: { group: "push-pairing", scenario: "typical" },
   DeviceRegistrationRequest: { group: "push-device", scenario: "typical" },
+  MutationRefusal: { group: "mutations-ack", scenario: "refused-device-unauthorized" },
+  LiveActivityPayload: { group: "push-live-activity", scenario: "update-firing" },
+  // No literal union in these roots yet; the bases are ready for a future enum member.
+  SetAckResponse: { group: "mutations-ack", scenario: "succeeded" },
+  RemoveAckResponse: { group: "mutations-ack-remove", scenario: "succeeded" },
+  CreateSilenceResponse: { group: "mutations-silence", scenario: "succeeded" },
+  ExpireSilenceResponse: { group: "mutations-silence-expire", scenario: "succeeded" },
+  FollowResult: { group: "push-follow", scenario: "followed" },
+  SetAckBody: { group: "mutations-ack", scenario: "request-typical" },
+  RemoveAckBody: { group: "mutations-ack-remove", scenario: "request-typical" },
+  CreateSilenceBody: { group: "mutations-silence", scenario: "request-typical" },
+  ExpireSilenceBody: { group: "mutations-silence-expire", scenario: "request-typical" },
+  FollowBody: { group: "push-follow", scenario: "request-typical" },
 } as const satisfies Readonly<Record<string, { readonly group: FixtureGroup; readonly scenario: string }>>;
 
 /** One step of a shape path below its root. */

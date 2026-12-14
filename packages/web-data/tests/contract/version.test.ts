@@ -12,10 +12,10 @@ import {
 } from "../../src/contract/version.js";
 
 describe("CONTRACT_VERSION", () => {
-  test("is frozen and equals 1.1", () => {
-    expect(CONTRACT_VERSION).toEqual({ major: 1, minor: 1 });
+  test("is frozen and equals 1.2", () => {
+    expect(CONTRACT_VERSION).toEqual({ major: 1, minor: 2 });
     expect(Object.isFrozen(CONTRACT_VERSION)).toBe(true);
-    expect(formatContractVersion(CONTRACT_VERSION)).toBe("1.1");
+    expect(formatContractVersion(CONTRACT_VERSION)).toBe("1.2");
   });
 
   test("the grammar pattern is stateless", () => {

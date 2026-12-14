@@ -37,11 +37,18 @@ const entry = (group: string, paths: readonly string[], fallback: EnumFallback):
  * field value: a client ignores a key it does not know.
  */
 export const ENUM_FALLBACKS: readonly EnumFallbackEntry[] = Object.freeze([
+  entry("alert-activity-event", [
+    "LiveActivityPayload.aps.event",
+  ], { kind: "display-rule", rule: "Ignore the update; the system ends the activity at its stale date." }),
+  entry("alert-activity-status", [
+    "LiveActivityPayload.aps.content-state.status",
+  ], { kind: "as-member", member: "firing" }),
   entry("alert-state", [
     "AlertsPayload.alerts[].state",
   ], { kind: "as-member", member: "firing" }),
   entry("api-error-code", [
     "ErrorEnvelope.code",
+    "MutationRefusal.code",
   ], { kind: "display-rule", rule: "Treat as a generic failure and show the message." }),
   entry("attribution", [
     "IntervalHistoryPayload.lanes[].attribution",
@@ -113,6 +120,9 @@ export const ENUM_FALLBACKS: readonly EnumFallbackEntry[] = Object.freeze([
   entry("delivery-form", [
     "EstatePayload.estate.hosts[](collectionClass=managed-linux).detail.deliveryForm",
   ], { kind: "display-rule", rule: "Show the value as text." }),
+  entry("device-write-denial", [
+    "SessionPayload.device.denial",
+  ], { kind: "as-member", member: "write-path-degraded" }),
   entry("finding-code", [
     "EstatePayload.findings.value.findings[].code",
   ], { kind: "display-rule", rule: "Show the code as text." }),
@@ -129,6 +139,9 @@ export const ENUM_FALLBACKS: readonly EnumFallbackEntry[] = Object.freeze([
     "EndpointHistoryPayload.incidents[].state",
     "IntervalHistoryPayload.lanes[].intervals[].state",
   ], { kind: "as-member", member: "failed" }),
+  entry("mutation-reason", [
+    "MutationRefusal.details.reason",
+  ], { kind: "as-member", member: "internal" }),
   entry("overview-severity", [
     "OverviewSnapshotV2.alerts[].severity",
     "OverviewSnapshotV2.hosts[].activeAlerts[].severity",
@@ -208,6 +221,7 @@ export const ENUM_FALLBACKS: readonly EnumFallbackEntry[] = Object.freeze([
     "HistoryPayload.target.kind",
     "IntervalHistoryPayload.lanes[].target.kind",
     "IntervalHistoryPayload.target.kind",
+    "LiveActivityPayload.aps.content-state.target.kind",
     "OverviewSnapshotV2.alerts[].target.kind",
     "OverviewSnapshotV2.hosts[].activeAlerts[].target.kind",
     "OverviewSnapshotV2.hosts[].services[].activeAlerts[].target.kind",

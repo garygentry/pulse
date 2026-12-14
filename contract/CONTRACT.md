@@ -145,7 +145,7 @@ caching.
 <!-- generated:operations -->
 | Operation | Method | Path | Auth | Parameters | Request body | Success | Errors | Caching | Response |
 |---|---|---|---|---|---|---|---|---|---|
-| Session | `GET` | `/api/session` | none | `X-Pulse-Client` (header, optional): client name, lower-case letters, digits and hyphens, 1 to 32 characters; ignored when malformed<br>`X-Pulse-Contract` (header, optional): the client's `<major>.<minMinor>`; ignored when malformed | none | 200 | `400` `INVALID_REQUEST`: query string over 2048 bytes, a repeated query key, or a malformed/over-512-byte path parameter<br>`500` `INTERNAL_ERROR`: unexpected server fault | `private, no-store` | [`SessionPayload`](#fields-sessionpayload) |
+| Session | `GET` | `/api/session` | none | `X-Pulse-Client` (header, optional): client name, lower-case letters, digits and hyphens, 1 to 32 characters; ignored when malformed<br>`X-Pulse-Contract` (header, optional): the client's `<major>.<minMinor>`; ignored when malformed<br>`X-Pulse-Device` (header, optional): the device credential, 43 base64url characters; when sent, the response carries `device`; an invalid value still answers 200 with `device.recognised: false` | none | 200 | `400` `INVALID_REQUEST`: query string over 2048 bytes, a repeated query key, or a malformed/over-512-byte path parameter<br>`500` `INTERNAL_ERROR`: unexpected server fault | `private, no-store` | [`SessionPayload`](#fields-sessionpayload) |
 | Overview | `GET` | `/api/overview` | none | none | none | 200, 304 | `400` `INVALID_REQUEST`: query string over 2048 bytes, a repeated query key, or a malformed/over-512-byte path parameter<br>`500` `INTERNAL_ERROR`: unexpected server fault<br>`503` `ESTATE_BUNDLE_*` (BundleErrorBody): the estate bundle failed to load<br>`503` `NOT_READY`: before the first cycle is published | ETag + If-None-Match → 304; `private, no-cache`; Vary: Accept-Encoding | [`OverviewSnapshotV2`](#fields-overviewsnapshotv2) |
 | Alerts | `GET` | `/api/alerts` | none | none | none | 200, 304 | `400` `INVALID_REQUEST`: query string over 2048 bytes, a repeated query key, or a malformed/over-512-byte path parameter<br>`500` `INTERNAL_ERROR`: unexpected server fault<br>`503` `ESTATE_BUNDLE_*` (BundleErrorBody): the estate bundle failed to load<br>`503` `NOT_READY`: before the first cycle is published | ETag + If-None-Match → 304; `private, no-cache`; Vary: Accept-Encoding | [`AlertsPayload`](#fields-alertspayload) |
 | Estate | `GET` | `/api/estate` | none | none | none | 200, 304 | `400` `INVALID_REQUEST`: query string over 2048 bytes, a repeated query key, or a malformed/over-512-byte path parameter<br>`500` `INTERNAL_ERROR`: unexpected server fault<br>`503` `ESTATE_BUNDLE_*` (BundleErrorBody): the estate bundle failed to load<br>`503` `NOT_READY`: before the first cycle is published | ETag + If-None-Match → 304; `private, no-cache`; Vary: Accept-Encoding | [`EstatePayload`](#fields-estatepayload) |
@@ -158,6 +158,12 @@ caching.
 | Redeem pairing token | `POST` | `/api/push/pairings/redeem` | pairing token (body `token`) | none | [`PairingRedeemRequest`](#fields-pairingredeemrequest) | 201 | `400` `INVALID_REQUEST`: the media type is not `application/json`, the body is not valid JSON, or it fails validation (unknown member, missing member, bad value)<br>`403` `PAIRING_REFUSED`: the token is missing, malformed, unknown, expired or already used; the response does not say which<br>`405` `METHOD_NOT_ALLOWED`: push is not configured on this server (the `push` capability is absent)<br>`409` `DEVICE_CAP_REACHED`: the server's paired-device limit is reached; an operator must revoke a device first<br>`413` `PAYLOAD_TOO_LARGE`: the body is over 4096 bytes<br>`429` `RATE_LIMITED`: too many failed redemptions recently; every outstanding token was invalidated [Retry-After]<br>`500` `INTERNAL_ERROR`: unexpected server fault<br>`503` `PUSH_UNAVAILABLE`: push is configured but unavailable (misconfigured, or the device registry cannot be written) | `private, no-store` | [`PairingRedeemResponse`](#fields-pairingredeemresponse) |
 | Register device | `PUT` | `/api/push/device` | `Authorization: Bearer <credential>` | none | [`DeviceRegistrationRequest`](#fields-deviceregistrationrequest) | 200 | `400` `INVALID_REQUEST`: the media type is not `application/json`, the body is not valid JSON, or it fails validation (unknown member, missing member, bad value)<br>`401` `UNAUTHORIZED`: the `Authorization` header is missing, repeated or malformed, or the credential is unknown or revoked; the response does not say which<br>`405` `METHOD_NOT_ALLOWED`: push is not configured on this server (the `push` capability is absent)<br>`413` `PAYLOAD_TOO_LARGE`: the body is over 4096 bytes<br>`500` `INTERNAL_ERROR`: unexpected server fault<br>`503` `PUSH_UNAVAILABLE`: push is configured but unavailable (misconfigured, or the device registry cannot be written) | `private, no-store` | [`DeviceRegistrationResponse`](#fields-deviceregistrationresponse) |
 | Remove device | `DELETE` | `/api/push/device` | `Authorization: Bearer <credential>` | none | none | 204 | `401` `UNAUTHORIZED`: the `Authorization` header is missing, repeated or malformed, or the credential is unknown or revoked; the response does not say which<br>`405` `METHOD_NOT_ALLOWED`: push is not configured on this server (the `push` capability is absent)<br>`500` `INTERNAL_ERROR`: unexpected server fault<br>`503` `PUSH_UNAVAILABLE`: push is configured but unavailable (misconfigured, or the device registry cannot be written) | `private, no-store` | none (204) |
+| Acknowledge alert | `POST` | `/api/mutations/acks` | trusted proxy identity + `X-Pulse-Device: <credential>` + `Idempotency-Key` | `X-Pulse-Device` (header, required): the device credential, 43 base64url characters; exactly one; never `Authorization`<br>`Idempotency-Key` (header, required): `^[A-Za-z0-9_-]{8,128}$`; one key per operator action; reuse it on every retry of that action | [`SetAckBody`](#fields-setackbody) | 200 | `400` `INVALID_REQUEST` (MutationRefusal) `invalid-body`: wrong media type, malformed JSON, or a body that fails validation; `details.fields` lists the paths<br>`400` `INVALID_REQUEST` (MutationRefusal) `missing-idempotency-key`: `Idempotency-Key` is absent or does not match `mutation.idempotencyKeyPattern`<br>`401` `UNAUTHORIZED` (MutationRefusal) `device-unauthorized`: `X-Pulse-Device` is malformed, repeated, unknown or revoked, or push is not active<br>`403` `INVALID_REQUEST` (MutationRefusal) `capability-false`: the person lacks the capability<br>`403` `INVALID_REQUEST` (MutationRefusal) `cross-origin`: a device request carries `Sec-Fetch-Site` other than `same-origin`, or a request without `X-Pulse-Device` fails the browser same-origin check<br>`403` `INVALID_REQUEST` (MutationRefusal) `untrusted-identity`: the request carries no trusted proxy identity (auth mode `none`, an untrusted peer, or no identity header)<br>`404` `TARGET_NOT_FOUND` (MutationRefusal) `alert-not-firing`: the fingerprint is not firing in the latest cycle<br>`409` `INVALID_REQUEST` (MutationRefusal) `idempotency-conflict`: the same key was used with a different body<br>`413` `INVALID_REQUEST` (MutationRefusal) `body-too-large`: the body is over 16384 bytes<br>`500` `INTERNAL_ERROR` (MutationRefusal) `internal`: unexpected server fault<br>`500` `INTERNAL_ERROR` (MutationRefusal) `write-failed`: the ack store could not persist<br>`503` `SOURCE_UNAVAILABLE` (MutationRefusal) `audit-unavailable`: the audit record could not be written<br>`503` `SOURCE_UNAVAILABLE` (MutationRefusal) `write-path-degraded`: the capability's write-path store is unhealthy | `private, no-store` | [`SetAckResponse`](#fields-setackresponse) |
+| Remove acknowledgement | `POST` | `/api/mutations/acks/remove` | trusted proxy identity + `X-Pulse-Device: <credential>` + `Idempotency-Key` | `X-Pulse-Device` (header, required): the device credential, 43 base64url characters; exactly one; never `Authorization`<br>`Idempotency-Key` (header, required): `^[A-Za-z0-9_-]{8,128}$`; one key per operator action; reuse it on every retry of that action | [`RemoveAckBody`](#fields-removeackbody) | 200 | `400` `INVALID_REQUEST` (MutationRefusal) `invalid-body`: wrong media type, malformed JSON, or a body that fails validation; `details.fields` lists the paths<br>`400` `INVALID_REQUEST` (MutationRefusal) `missing-idempotency-key`: `Idempotency-Key` is absent or does not match `mutation.idempotencyKeyPattern`<br>`401` `UNAUTHORIZED` (MutationRefusal) `device-unauthorized`: `X-Pulse-Device` is malformed, repeated, unknown or revoked, or push is not active<br>`403` `INVALID_REQUEST` (MutationRefusal) `capability-false`: the person lacks the capability<br>`403` `INVALID_REQUEST` (MutationRefusal) `cross-origin`: a device request carries `Sec-Fetch-Site` other than `same-origin`, or a request without `X-Pulse-Device` fails the browser same-origin check<br>`403` `INVALID_REQUEST` (MutationRefusal) `untrusted-identity`: the request carries no trusted proxy identity (auth mode `none`, an untrusted peer, or no identity header)<br>`409` `INVALID_REQUEST` (MutationRefusal) `idempotency-conflict`: the same key was used with a different body<br>`413` `INVALID_REQUEST` (MutationRefusal) `body-too-large`: the body is over 16384 bytes<br>`500` `INTERNAL_ERROR` (MutationRefusal) `internal`: unexpected server fault<br>`500` `INTERNAL_ERROR` (MutationRefusal) `write-failed`: the ack store could not persist<br>`503` `SOURCE_UNAVAILABLE` (MutationRefusal) `audit-unavailable`: the audit record could not be written<br>`503` `SOURCE_UNAVAILABLE` (MutationRefusal) `write-path-degraded`: the capability's write-path store is unhealthy | `private, no-store` | [`RemoveAckResponse`](#fields-removeackresponse) |
+| Create silence | `POST` | `/api/mutations/silences` | trusted proxy identity + `X-Pulse-Device: <credential>` + `Idempotency-Key` | `X-Pulse-Device` (header, required): the device credential, 43 base64url characters; exactly one; never `Authorization`<br>`Idempotency-Key` (header, required): `^[A-Za-z0-9_-]{8,128}$`; one key per operator action; reuse it on every retry of that action | [`CreateSilenceBody`](#fields-createsilencebody) | 201 | `400` `INVALID_REQUEST` (MutationRefusal) `invalid-body`: wrong media type, malformed JSON, or a body that fails validation; `details.fields` lists the paths<br>`400` `INVALID_REQUEST` (MutationRefusal) `missing-idempotency-key`: `Idempotency-Key` is absent or does not match `mutation.idempotencyKeyPattern`<br>`401` `UNAUTHORIZED` (MutationRefusal) `device-unauthorized`: `X-Pulse-Device` is malformed, repeated, unknown or revoked, or push is not active<br>`403` `INVALID_REQUEST` (MutationRefusal) `capability-false`: the person lacks the capability<br>`403` `INVALID_REQUEST` (MutationRefusal) `cross-origin`: a device request carries `Sec-Fetch-Site` other than `same-origin`, or a request without `X-Pulse-Device` fails the browser same-origin check<br>`403` `INVALID_REQUEST` (MutationRefusal) `untrusted-identity`: the request carries no trusted proxy identity (auth mode `none`, an untrusted peer, or no identity header)<br>`409` `INVALID_REQUEST` (MutationRefusal) `idempotency-conflict`: the same key was used with a different body<br>`413` `INVALID_REQUEST` (MutationRefusal) `body-too-large`: the body is over 16384 bytes<br>`500` `INTERNAL_ERROR` (MutationRefusal) `internal`: unexpected server fault<br>`502` `SOURCE_UNAVAILABLE` (MutationRefusal) `upstream-*`: Alertmanager failed (any other `upstream-*` reason)<br>`503` `SOURCE_UNAVAILABLE` (MutationRefusal) `audit-unavailable`: the audit record could not be written<br>`503` `SOURCE_UNAVAILABLE` (MutationRefusal) `write-path-degraded`: the capability's write-path store is unhealthy<br>`504` `SOURCE_TIMEOUT` (MutationRefusal) `upstream-timeout`: Alertmanager timed out | `private, no-store` | [`CreateSilenceResponse`](#fields-createsilenceresponse) |
+| Expire silence | `POST` | `/api/mutations/silences/expire` | trusted proxy identity + `X-Pulse-Device: <credential>` + `Idempotency-Key` | `X-Pulse-Device` (header, required): the device credential, 43 base64url characters; exactly one; never `Authorization`<br>`Idempotency-Key` (header, required): `^[A-Za-z0-9_-]{8,128}$`; one key per operator action; reuse it on every retry of that action | [`ExpireSilenceBody`](#fields-expiresilencebody) | 200 | `400` `INVALID_REQUEST` (MutationRefusal) `invalid-body`: wrong media type, malformed JSON, or a body that fails validation; `details.fields` lists the paths<br>`400` `INVALID_REQUEST` (MutationRefusal) `missing-idempotency-key`: `Idempotency-Key` is absent or does not match `mutation.idempotencyKeyPattern`<br>`401` `UNAUTHORIZED` (MutationRefusal) `device-unauthorized`: `X-Pulse-Device` is malformed, repeated, unknown or revoked, or push is not active<br>`403` `INVALID_REQUEST` (MutationRefusal) `capability-false`: the person lacks the capability<br>`403` `INVALID_REQUEST` (MutationRefusal) `cross-origin`: a device request carries `Sec-Fetch-Site` other than `same-origin`, or a request without `X-Pulse-Device` fails the browser same-origin check<br>`403` `INVALID_REQUEST` (MutationRefusal) `untrusted-identity`: the request carries no trusted proxy identity (auth mode `none`, an untrusted peer, or no identity header)<br>`404` `TARGET_NOT_FOUND` (MutationRefusal) `silence-gone`: the silence does not exist or already ended<br>`409` `INVALID_REQUEST` (MutationRefusal) `idempotency-conflict`: the same key was used with a different body<br>`413` `INVALID_REQUEST` (MutationRefusal) `body-too-large`: the body is over 16384 bytes<br>`500` `INTERNAL_ERROR` (MutationRefusal) `internal`: unexpected server fault<br>`502` `SOURCE_UNAVAILABLE` (MutationRefusal) `upstream-*`: Alertmanager failed (any other `upstream-*` reason)<br>`503` `SOURCE_UNAVAILABLE` (MutationRefusal) `audit-unavailable`: the audit record could not be written<br>`503` `SOURCE_UNAVAILABLE` (MutationRefusal) `write-path-degraded`: the capability's write-path store is unhealthy<br>`504` `SOURCE_TIMEOUT` (MutationRefusal) `upstream-timeout`: Alertmanager timed out | `private, no-store` | [`ExpireSilenceResponse`](#fields-expiresilenceresponse) |
+| Follow alert | `PUT` | `/api/push/device/follows/:fingerprint` | `Authorization: Bearer <credential>` | `fingerprint` (path, required): 16 lowercase hex characters | [`FollowBody`](#fields-followbody) | 200 | `400` `INVALID_REQUEST`: the media type is not `application/json`, the body is not valid JSON, or it fails validation (unknown member, missing member, bad value)<br>`401` `UNAUTHORIZED`: the `Authorization` header is missing, repeated or malformed, or the credential is unknown or revoked; the response does not say which<br>`404` `API_NOT_FOUND` `alert-not-found`: the fingerprint is not in the latest cycle<br>`405` `METHOD_NOT_ALLOWED`: push is not configured on this server (the `push` capability is absent)<br>`409` `INVALID_REQUEST` `follow-limit`: this device already follows 3 alerts<br>`413` `PAYLOAD_TOO_LARGE`: the body is over 4096 bytes<br>`500` `INTERNAL_ERROR`: unexpected server fault<br>`503` `PUSH_UNAVAILABLE`: push is configured but unavailable (misconfigured, or the device registry cannot be written) | `private, no-store` | [`FollowResult`](#fields-followresult) |
+| Unfollow alert | `DELETE` | `/api/push/device/follows/:fingerprint` | `Authorization: Bearer <credential>` | `fingerprint` (path, required): 16 lowercase hex characters | none | 204 | `401` `UNAUTHORIZED`: the `Authorization` header is missing, repeated or malformed, or the credential is unknown or revoked; the response does not say which<br>`405` `METHOD_NOT_ALLOWED`: push is not configured on this server (the `push` capability is absent)<br>`500` `INTERNAL_ERROR`: unexpected server fault<br>`503` `PUSH_UNAVAILABLE`: push is configured but unavailable (misconfigured, or the device registry cannot be written) | `private, no-store` | none (204) |
 
 - **Session:** Served even when the estate bundle failed to load. Unknown query keys are ignored.
 - **Overview:** Before the first cycle, the server may answer 200 with the same body type and no `ETag`, `X-Pulse-*` or `Vary` headers.
@@ -170,6 +176,21 @@ caching.
 - **Register device:** Refresh the registration at least every 30 days whenever the app runs, including background launches. A device not seen for 90 days is removed.
 - **Register device:** On `401 UNAUTHORIZED`, discard the stored credential and show that the device must be paired again. Do not retry with the same credential.
 - **Remove device:** No request body. On 204 the credential is invalidated and nothing more is sent to the device; discard it.
+- **Acknowledge alert:** The person comes from the trusted proxy's identity header, which the proxy must inject for the phone's requests and must not strip `X-Pulse-Device`. A request without `X-Pulse-Device` is a browser request and must pass the same-origin check.
+- **Acknowledge alert:** `details.reason` is the machine reason; render it, not `message`. Unknown reasons are `internal`.
+- **Acknowledge alert:** A retry with the same `Idempotency-Key` and body replays the stored outcome with `Idempotency-Replayed: true`; the store is in memory, so a retry across a server restart may apply twice.
+- **Remove acknowledgement:** The person comes from the trusted proxy's identity header, which the proxy must inject for the phone's requests and must not strip `X-Pulse-Device`. A request without `X-Pulse-Device` is a browser request and must pass the same-origin check.
+- **Remove acknowledgement:** `details.reason` is the machine reason; render it, not `message`. Unknown reasons are `internal`.
+- **Remove acknowledgement:** A retry with the same `Idempotency-Key` and body replays the stored outcome with `Idempotency-Replayed: true`; the store is in memory, so a retry across a server restart may apply twice.
+- **Create silence:** The person comes from the trusted proxy's identity header, which the proxy must inject for the phone's requests and must not strip `X-Pulse-Device`. A request without `X-Pulse-Device` is a browser request and must pass the same-origin check.
+- **Create silence:** `details.reason` is the machine reason; render it, not `message`. Unknown reasons are `internal`.
+- **Create silence:** A retry with the same `Idempotency-Key` and body replays the stored outcome with `Idempotency-Replayed: true`; the store is in memory, so a retry across a server restart may apply twice.
+- **Create silence:** The server sets every matcher `isEqual: true, isRegex: false` and prefixes the comment with `[pulse] `.
+- **Expire silence:** The person comes from the trusted proxy's identity header, which the proxy must inject for the phone's requests and must not strip `X-Pulse-Device`. A request without `X-Pulse-Device` is a browser request and must pass the same-origin check.
+- **Expire silence:** `details.reason` is the machine reason; render it, not `message`. Unknown reasons are `internal`.
+- **Expire silence:** A retry with the same `Idempotency-Key` and body replays the stored outcome with `Idempotency-Replayed: true`; the store is in memory, so a retry across a server restart may apply twice.
+- **Follow alert:** The body is `Content-Type: application/json`, at most 4096 bytes. A repeated PUT for the same fingerprint replaces the token. The server sends Live Activity pushes (see `LiveActivityPayload`) until the alert resolves, the device unfollows or is removed, or `endsAt` passes.
+- **Unfollow alert:** No request body. Answers 204 whether or not the alert was followed.
 <!-- /generated:operations -->
 
 Paths use `:name` for path parameters, percent-encoded. Error bodies are `ErrorEnvelope` `{code, message, details?}`
@@ -209,6 +230,13 @@ listed here, and a client must ignore them (see [Tolerance rules](#tolerance)).
 | `contract.capabilities[]` | string | no | no |  |
 | `contract.major` | number | no | no |  |
 | `contract.minor` | number | no | no |  |
+| `device` | object | yes | no |  |
+| `device.denial` | enum | no | yes | `auth-mode-none`, `capability-false`, `device-unrecognised`, `no-trusted-identity`, `push-inactive`, `write-path-degraded` (unknown: see `device-write-denial`) |
+| `device.id` | string | no | yes |  |
+| `device.recognised` | boolean | no | no |  |
+| `device.writes` | object | no | no |  |
+| `device.writes.ack` | boolean | no | no |  |
+| `device.writes.silence` | boolean | no | no |  |
 | `identity` | object | no | yes |  |
 | `identity.displayName` | string | no | no |  |
 | `identity.source` | constant | no | no | `proxy-header` |
@@ -955,6 +983,113 @@ listed here, and a client must ignore them (see [Tolerance rules](#tolerance)).
 | `seenAt` | string | no | no |  |
 <!-- /generated:fields:DeviceRegistrationResponse -->
 
+<a id="fields-setackresponse"></a>
+
+### SetAckResponse
+
+<!-- generated:fields:SetAckResponse -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `outcome` | constant | no | no | `succeeded` |
+| `requestId` | string | no | no |  |
+| `result` | object | no | no |  |
+| `result.at` | string | no | no |  |
+| `result.fingerprint` | string | no | no |  |
+<!-- /generated:fields:SetAckResponse -->
+
+<a id="fields-removeackresponse"></a>
+
+### RemoveAckResponse
+
+<!-- generated:fields:RemoveAckResponse -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `outcome` | constant | no | no | `succeeded` |
+| `requestId` | string | no | no |  |
+| `result` | object | no | no |  |
+| `result.fingerprint` | string | no | no |  |
+| `result.removed` | boolean | no | no |  |
+<!-- /generated:fields:RemoveAckResponse -->
+
+<a id="fields-createsilenceresponse"></a>
+
+### CreateSilenceResponse
+
+<!-- generated:fields:CreateSilenceResponse -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `outcome` | constant | no | no | `succeeded` |
+| `requestId` | string | no | no |  |
+| `result` | object | no | no |  |
+| `result.endsAt` | string | no | no |  |
+| `result.silenceId` | string | no | no |  |
+<!-- /generated:fields:CreateSilenceResponse -->
+
+<a id="fields-expiresilenceresponse"></a>
+
+### ExpireSilenceResponse
+
+<!-- generated:fields:ExpireSilenceResponse -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `outcome` | constant | no | no | `succeeded` |
+| `requestId` | string | no | no |  |
+| `result` | object | no | no |  |
+| `result.silenceId` | string | no | no |  |
+<!-- /generated:fields:ExpireSilenceResponse -->
+
+<a id="fields-mutationrefusal"></a>
+
+### MutationRefusal
+
+<!-- generated:fields:MutationRefusal -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `code` | enum | no | no | `API_NOT_FOUND`, `CYCLE_BUILD_FAILED`, `DEVICE_CAP_REACHED`, `ESTATE_BUNDLE_INCOHERENT`, `ESTATE_BUNDLE_MISSING`, `ESTATE_BUNDLE_STRUCTURE`, `ESTATE_BUNDLE_UNPARSEABLE`, `ESTATE_BUNDLE_UNREADABLE`, `ESTATE_BUNDLE_VERSION`, `HISTORY_CANCELLED`, `HISTORY_LIMIT_EXCEEDED`, `HISTORY_OVERLOADED`, `INTERNAL_ERROR`, `INVALID_REQUEST`, `METHOD_NOT_ALLOWED`, `MODEL_CHANGED`, `NOT_READY`, `PAIRING_REFUSED`, `PAYLOAD_TOO_LARGE`, `PUSH_UNAVAILABLE`, `QUERY_NOT_APPLICABLE`, `QUERY_NOT_FOUND`, `RANGE_UNSUPPORTED`, `RATE_LIMITED`, `SOURCE_TIMEOUT`, `SOURCE_UNAVAILABLE`, `TARGET_NOT_FOUND`, `UNAUTHORIZED` (unknown: see `api-error-code`) |
+| `details` | object | no | no |  |
+| `details.fields` | string | yes | no |  |
+| `details.reason` | enum | no | no | `alert-not-firing`, `audit-unavailable`, `body-too-large`, `capability-false`, `client-not-permitted`, `cross-origin`, `device-unauthorized`, `entity-not-found`, `idempotency-conflict`, `internal`, `invalid-body`, `missing-idempotency-key`, `silence-gone`, `stale-proposal`, `untrusted-identity`, `upstream-disabled`, `upstream-incompatible`, `upstream-invalid-shape`, `upstream-malformed-json`, `upstream-overflow`, `upstream-timeout`, `upstream-transport`, `upstream-upstream-status`, `write-failed`, `write-path-degraded` (unknown: see `mutation-reason`) |
+| `details.requestId` | string | yes | no |  |
+| `message` | string | no | no |  |
+<!-- /generated:fields:MutationRefusal -->
+
+<a id="fields-followresult"></a>
+
+### FollowResult
+
+<!-- generated:fields:FollowResult -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `endsAt` | string | no | no |  |
+| `fingerprint` | string | no | no |  |
+<!-- /generated:fields:FollowResult -->
+
+<a id="fields-liveactivitypayload"></a>
+
+### LiveActivityPayload
+
+<!-- generated:fields:LiveActivityPayload -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `aps` | object | no | no |  |
+| `aps.content-state` | object | no | no |  |
+| `aps.content-state.ackAt` | string | no | yes |  |
+| `aps.content-state.ackBy` | string | no | yes |  |
+| `aps.content-state.name` | string | no | no |  |
+| `aps.content-state.resolvedAt` | string | no | yes |  |
+| `aps.content-state.severity` | string | no | no |  |
+| `aps.content-state.silencedUntil` | string | no | yes |  |
+| `aps.content-state.startsAt` | string | no | no |  |
+| `aps.content-state.status` | enum | no | no | `acknowledged`, `firing`, `resolved`, `silenced` (unknown: see `alert-activity-status`) |
+| `aps.content-state.target` | object | no | yes |  |
+| `aps.content-state.target.id` | string | no | no |  |
+| `aps.content-state.target.kind` | enum | no | no | `endpoint`, `host`, `service` (unknown: see `target-kind`) |
+| `aps.dismissal-date` | number | yes | no |  |
+| `aps.event` | enum | no | no | `end`, `update` (unknown: see `alert-activity-event`) |
+| `aps.stale-date` | number | no | no |  |
+| `aps.timestamp` | number | no | no |  |
+<!-- /generated:fields:LiveActivityPayload -->
+
 <a id="request-bodies"></a>
 
 ## Request bodies
@@ -986,6 +1121,65 @@ The bodies the push operations take. Columns as in [Response fields](#fields). T
 | `preferences.info` | boolean | no | no |  |
 | `preferences.warning` | boolean | no | no |  |
 <!-- /generated:fields:DeviceRegistrationRequest -->
+
+<a id="fields-setackbody"></a>
+
+### SetAckBody
+
+<!-- generated:fields:SetAckBody -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `fingerprint` | string | no | no |  |
+| `note` | string | yes | no |  |
+<!-- /generated:fields:SetAckBody -->
+
+<a id="fields-removeackbody"></a>
+
+### RemoveAckBody
+
+<!-- generated:fields:RemoveAckBody -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `fingerprint` | string | no | no |  |
+<!-- /generated:fields:RemoveAckBody -->
+
+<a id="fields-createsilencebody"></a>
+
+### CreateSilenceBody
+
+<!-- generated:fields:CreateSilenceBody -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `endsAt` | string | no | no |  |
+| `fingerprint` | string | no | no |  |
+| `matchers` | array | no | no |  |
+| `matchers[]` | object | no | no |  |
+| `matchers[].name` | string | no | no |  |
+| `matchers[].value` | string | no | no |  |
+| `rationale` | string | no | no |  |
+<!-- /generated:fields:CreateSilenceBody -->
+
+<a id="fields-expiresilencebody"></a>
+
+### ExpireSilenceBody
+
+<!-- generated:fields:ExpireSilenceBody -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `rationale` | string | yes | no |  |
+| `silenceId` | string | no | no |  |
+<!-- /generated:fields:ExpireSilenceBody -->
+
+<a id="fields-followbody"></a>
+
+### FollowBody
+
+<!-- generated:fields:FollowBody -->
+| Field | Type | Optional | Nullable | Values |
+|---|---|---|---|---|
+| `activityToken` | string | no | no |  |
+| `startedAt` | string | no | no |  |
+<!-- /generated:fields:FollowBody -->
 
 <a id="limits"></a>
 
@@ -1076,8 +1270,10 @@ A client should size its decode buffers from this table, not from observed respo
 <!-- generated:enum-fallbacks -->
 | Group | Fields | Known values | Unknown value |
 |---|---|---|---|
+| `alert-activity-event` | `LiveActivityPayload.aps.event` | `end`, `update` | Ignore the update; the system ends the activity at its stale date. |
+| `alert-activity-status` | `LiveActivityPayload.aps.content-state.status` | `acknowledged`, `firing`, `resolved`, `silenced` | treat as `firing` |
 | `alert-state` | `AlertsPayload.alerts[].state` | `firing`, `inhibited`, `silenced` | treat as `firing` |
-| `api-error-code` | `ErrorEnvelope.code` | `API_NOT_FOUND`, `CYCLE_BUILD_FAILED`, `DEVICE_CAP_REACHED`, `ESTATE_BUNDLE_INCOHERENT`, `ESTATE_BUNDLE_MISSING`, `ESTATE_BUNDLE_STRUCTURE`, `ESTATE_BUNDLE_UNPARSEABLE`, `ESTATE_BUNDLE_UNREADABLE`, `ESTATE_BUNDLE_VERSION`, `HISTORY_CANCELLED`, `HISTORY_LIMIT_EXCEEDED`, `HISTORY_OVERLOADED`, `INTERNAL_ERROR`, `INVALID_REQUEST`, `METHOD_NOT_ALLOWED`, `MODEL_CHANGED`, `NOT_READY`, `PAIRING_REFUSED`, `PAYLOAD_TOO_LARGE`, `PUSH_UNAVAILABLE`, `QUERY_NOT_APPLICABLE`, `QUERY_NOT_FOUND`, `RANGE_UNSUPPORTED`, `RATE_LIMITED`, `SOURCE_TIMEOUT`, `SOURCE_UNAVAILABLE`, `TARGET_NOT_FOUND`, `UNAUTHORIZED` | Treat as a generic failure and show the message. |
+| `api-error-code` | `ErrorEnvelope.code`<br>`MutationRefusal.code` | `API_NOT_FOUND`, `CYCLE_BUILD_FAILED`, `DEVICE_CAP_REACHED`, `ESTATE_BUNDLE_INCOHERENT`, `ESTATE_BUNDLE_MISSING`, `ESTATE_BUNDLE_STRUCTURE`, `ESTATE_BUNDLE_UNPARSEABLE`, `ESTATE_BUNDLE_UNREADABLE`, `ESTATE_BUNDLE_VERSION`, `HISTORY_CANCELLED`, `HISTORY_LIMIT_EXCEEDED`, `HISTORY_OVERLOADED`, `INTERNAL_ERROR`, `INVALID_REQUEST`, `METHOD_NOT_ALLOWED`, `MODEL_CHANGED`, `NOT_READY`, `PAIRING_REFUSED`, `PAYLOAD_TOO_LARGE`, `PUSH_UNAVAILABLE`, `QUERY_NOT_APPLICABLE`, `QUERY_NOT_FOUND`, `RANGE_UNSUPPORTED`, `RATE_LIMITED`, `SOURCE_TIMEOUT`, `SOURCE_UNAVAILABLE`, `TARGET_NOT_FOUND`, `UNAUTHORIZED` | Treat as a generic failure and show the message. |
 | `attribution` | `IntervalHistoryPayload.lanes[].attribution` | `matched`, `unmatched` | treat as `unmatched` |
 | `auth-mode` | `SessionPayload.authMode` | `none`, `proxy-header` | Treat as no write access. |
 | `availability-state` | `AlertsPayload.alertmanager.state`<br>`AlertsPayload.vmalert.state`<br>`EstatePayload.coverage.availability.state`<br>`EstatePayload.declaredVersusScraped.availability.state`<br>`EstatePayload.findings.availability.state`<br>`EstatePayload.liveTargets[].availability.state`<br>`LiveTick.observation.sources.alertmanager-alerts.state`<br>`LiveTick.observation.sources.alertmanager-receivers.state`<br>`LiveTick.observation.sources.alertmanager-silences.state`<br>`LiveTick.observation.sources.alertmanager-status.state`<br>`LiveTick.observation.sources.gatus-statuses.state`<br>`LiveTick.observation.sources.grafana-health.state`<br>`LiveTick.observation.sources.victoriametrics-buildinfo.state`<br>`LiveTick.observation.sources.victoriametrics-signals.state`<br>`LiveTick.observation.sources.victoriametrics-targets.state`<br>`LiveTick.observation.sources.vmalert-rules.state`<br>`OverviewSnapshotV2.coverage.availability.state`<br>`OverviewSnapshotV2.engine.availability.state`<br>`OverviewSnapshotV2.hosts[].rollupEvidence.availability.state`<br>`OverviewSnapshotV2.hosts[].services[].statusEvidence.availability.state`<br>`OverviewSnapshotV2.hosts[].statusEvidence.availability.state`<br>`OverviewSnapshotV2.signals[].availability.state` | `current`, `not-configured`, `stale`, `unavailable` | treat as `unavailable` |
@@ -1091,11 +1287,13 @@ A client should size its decode buffers from this table, not from observed respo
 | `declared-scrape-health` | `EstatePayload.declaredVersusScraped.value[].health` | `down`, `unknown`, `up` | treat as `unknown` |
 | `declared-scrape-state` | `EstatePayload.declaredVersusScraped.value[].state` | `engine`, `matched`, `missing`, `unexpected`, `unknown` | treat as `unknown` |
 | `delivery-form` | `EstatePayload.estate.hosts[](collectionClass=managed-linux).detail.deliveryForm` | `compose`, `systemd` | Show the value as text. |
+| `device-write-denial` | `SessionPayload.device.denial` | `auth-mode-none`, `capability-false`, `device-unrecognised`, `no-trusted-identity`, `push-inactive`, `write-path-degraded` | treat as `write-path-degraded` |
 | `finding-code` | `EstatePayload.findings.value.findings[].code` | `backup_command_host`, `connect_link_no_address`, `connect_link_refused`, `duplicate_command_signal`, `duplicate_estate`, `duplicate_identity`, `gatus_unsafe_name`, `host_local_probe_host`, `incomplete_nas_api`, `inert_alert_binding`, `invalid_enum`, `invalid_hypervisor_endpoint`, `invalid_layer`, `invalid_timezone`, `malformed_yaml`, `missing_chat_id`, `missing_field`, `missing_rationale`, `missing_timezone`, `missing_version`, `proposal_already_decided`, `proposal_cannot_clear_base`, `proposal_dirty_tree`, `proposal_invalid_estate`, `proposal_not_found`, `proposal_overlay_ambiguous`, `proposal_signature_invalid`, `proposal_stale`, `push_device_not_found`, `push_misconfigured`, `push_no_devices`, `push_not_configured`, `push_operator_refused`, `push_operator_secret_missing`, `push_pair_no_address`, `push_server_missing`, `push_server_unreachable`, `push_test_failed`, `secret_literal`, `unknown_field`, `unresolved_channel`, `unresolved_host`, `unsupported_version`, `web_artifact_leak_detected`, `web_sensitive_channel_option_omitted`, `web_unsafe_provenance`, `web_url_userinfo_removed`, `wrong_type` | Show the code as text. |
 | `finding-severity` | `EstatePayload.findings.value.findings[].severity` | `error`, `info`, `warning` | treat as `info` |
 | `health-state` | `EstatePayload.liveTargets[].state` | `healthy`, `not-configured`, `unhealthy`, `unknown` | treat as `unknown` |
 | `history-severity` | `IntervalHistoryPayload.lanes[].severity` | `critical`, `info`, `unknown`, `warning` | treat as `unknown` |
 | `interval-state` | `EndpointHistoryPayload.incidents[].state`<br>`IntervalHistoryPayload.lanes[].intervals[].state` | `failed`, `firing` | treat as `failed` |
+| `mutation-reason` | `MutationRefusal.details.reason` | `alert-not-firing`, `audit-unavailable`, `body-too-large`, `capability-false`, `client-not-permitted`, `cross-origin`, `device-unauthorized`, `entity-not-found`, `idempotency-conflict`, `internal`, `invalid-body`, `missing-idempotency-key`, `silence-gone`, `stale-proposal`, `untrusted-identity`, `upstream-disabled`, `upstream-incompatible`, `upstream-invalid-shape`, `upstream-malformed-json`, `upstream-overflow`, `upstream-timeout`, `upstream-transport`, `upstream-upstream-status`, `write-failed`, `write-path-degraded` | treat as `internal` |
 | `overview-severity` | `OverviewSnapshotV2.alerts[].severity`<br>`OverviewSnapshotV2.hosts[].activeAlerts[].severity`<br>`OverviewSnapshotV2.hosts[].services[].activeAlerts[].severity` | `critical`, `info`, `warning` | Display as the lowest severity, labelled unknown. |
 | `provenance` | `EndpointHistoryPayload.incidents[].provenance`<br>`IntervalHistoryPayload.lanes[].intervals[].provenance` | `gatus`, `vmalert` | Show the value as text. |
 | `push-alert-status` | `PushPayload.pulse.alert.status` | `firing`, `resolved` | treat as `firing` |
@@ -1111,7 +1309,7 @@ A client should size its decode buffers from this table, not from observed respo
 | `silence-state` | `AlertsPayload.silences[].state` | `active`, `expired`, `pending` | treat as `expired` |
 | `source-id` | `AlertsPayload.alertmanager.source`<br>`AlertsPayload.vmalert.source`<br>`EstatePayload.coverage.availability.source`<br>`EstatePayload.declaredVersusScraped.availability.source`<br>`EstatePayload.findings.availability.source`<br>`EstatePayload.liveTargets[].availability.source`<br>`OverviewSnapshotV2.coverage.availability.source`<br>`OverviewSnapshotV2.engine.availability.source`<br>`OverviewSnapshotV2.hosts[].rollupEvidence.availability.source`<br>`OverviewSnapshotV2.hosts[].services[].statusEvidence.availability.source`<br>`OverviewSnapshotV2.hosts[].statusEvidence.availability.source`<br>`OverviewSnapshotV2.signals[].availability.source` | `alertmanager-alerts`, `alertmanager-receivers`, `alertmanager-silences`, `alertmanager-status`, `gatus-statuses`, `grafana-health`, `rendered-estate`, `victoriametrics-buildinfo`, `victoriametrics-signals`, `victoriametrics-targets`, `vmalert-rules` | Show under 'other sources'. |
 | `suppression-class` | `EstatePayload.coverage.value.covered[].suppressed.class`<br>`EstatePayload.coverage.value.gaps[].suppressed.class`<br>`EstatePayload.coverage.value.suppressed[].suppressed.class`<br>`EstatePayload.estate.hosts[].suppressed.class`<br>`EstatePayload.estate.services[].suppressed.class`<br>`EstatePayload.estate.suppressions[].class` | `excluded`, `expected-churn`, `known-expected` | Show as suppressed. |
-| `target-kind` | `AlertsPayload.alerts[].historyRef.target.kind`<br>`AlertsPayload.alerts[].target.kind`<br>`EndpointHistoryPayload.target.kind`<br>`EstatePayload.liveTargets[].target.kind`<br>`HistoryPayload.target.kind`<br>`IntervalHistoryPayload.lanes[].target.kind`<br>`IntervalHistoryPayload.target.kind`<br>`OverviewSnapshotV2.alerts[].target.kind`<br>`OverviewSnapshotV2.hosts[].activeAlerts[].target.kind`<br>`OverviewSnapshotV2.hosts[].services[].activeAlerts[].target.kind`<br>`OverviewSnapshotV2.recentChecks[].target.kind`<br>`OverviewSnapshotV2.signals[].target.kind`<br>`TimelinePayload.targets[].parent.kind`<br>`TimelinePayload.targets[].target.kind` | `endpoint`, `host`, `service` | Show as a generic target with no drill-down. |
+| `target-kind` | `AlertsPayload.alerts[].historyRef.target.kind`<br>`AlertsPayload.alerts[].target.kind`<br>`EndpointHistoryPayload.target.kind`<br>`EstatePayload.liveTargets[].target.kind`<br>`HistoryPayload.target.kind`<br>`IntervalHistoryPayload.lanes[].target.kind`<br>`IntervalHistoryPayload.target.kind`<br>`LiveActivityPayload.aps.content-state.target.kind`<br>`OverviewSnapshotV2.alerts[].target.kind`<br>`OverviewSnapshotV2.hosts[].activeAlerts[].target.kind`<br>`OverviewSnapshotV2.hosts[].services[].activeAlerts[].target.kind`<br>`OverviewSnapshotV2.recentChecks[].target.kind`<br>`OverviewSnapshotV2.signals[].target.kind`<br>`TimelinePayload.targets[].parent.kind`<br>`TimelinePayload.targets[].target.kind` | `endpoint`, `host`, `service` | Show as a generic target with no drill-down. |
 | `target-status` | `OverviewSnapshotV2.hosts[].rollup`<br>`OverviewSnapshotV2.hosts[].rollupEvidence.status`<br>`OverviewSnapshotV2.hosts[].services[].status`<br>`OverviewSnapshotV2.hosts[].services[].statusEvidence.status`<br>`OverviewSnapshotV2.hosts[].status`<br>`OverviewSnapshotV2.hosts[].statusEvidence.status` | `critical`, `ok`, `suppressed`, `unknown`, `warning` | treat as `unknown` |
 | `unit` | `HistoryPayload.unit`<br>`OverviewSnapshotV2.signals[].unit` | `bytes`, `count`, `milliseconds`, `percent`, `scalar`, `seconds`, `state` | Show the raw number with no unit. |
 | `view-id` | `LiveTick.identities` |  | Ignore the key. |
@@ -1334,10 +1532,16 @@ instead.
 | `aps.badge` | number | yes | no |  |
 | `aps.category` | enum | no | no | `PULSE_ALERT_FIRING`, `PULSE_ALERT_RESOLVED`, `PULSE_ALERT_SUMMARY`, `PULSE_TEST` (unknown: see `push-category`) |
 | `aps.interruption-level` | enum | no | no | `active`, `passive`, `time-sensitive` (unknown: see `push-interruption-level`) |
+| `aps.mutable-content` | constant | yes | no | `1` |
 | `aps.sound` | constant | yes | no | `default` |
 | `pulse` | object | no | no |  |
 | `pulse.alert` | object | yes | no |  |
 | `pulse.alert.fingerprint` | string | no | no |  |
+| `pulse.alert.name` | string | yes | no |  |
+| `pulse.alert.scope` | array | yes | no |  |
+| `pulse.alert.scope[]` | object | no | no |  |
+| `pulse.alert.scope[].name` | string | no | no |  |
+| `pulse.alert.scope[].value` | string | no | no |  |
 | `pulse.alert.severity` | enum | no | no | `critical`, `info`, `unknown`, `warning` (unknown: see `push-severity`) |
 | `pulse.alert.status` | enum | no | no | `firing`, `resolved` (unknown: see `push-alert-status`) |
 | `pulse.collapseId` | string | no | yes |  |
@@ -1379,7 +1583,7 @@ Each index entry has these fields:
 A decoder is correct when it gives the result the index records for every fixture.
 
 <!-- generated:fixtures -->
-Index format 1, contract 1.1, 207 fixtures.
+Index format 1, contract 1.2, 224 fixtures.
 
 | Fixture | Operation | Scenario | Kind | Status | Expect | Expected result |
 |---|---|---|---|---|---|---|
@@ -1445,10 +1649,10 @@ Index format 1, contract 1.1, 207 fixtures.
 | [`fixtures/events/tick-unknown-view.json`](fixtures/events/tick-unknown-view.json) | `SSE /api/events` | `tick-unknown-view` | event | — | accept | — |
 | [`fixtures/events/unknown-enum-view-id.json`](fixtures/events/unknown-enum-view-id.json) | `SSE /api/events` | `unknown-enum-view-id` | event | — | accept | — |
 | [`fixtures/handshake/client-too-old.json`](fixtures/handshake/client-too-old.json) | `handshake` | `client-too-old` | handshake | — | accept | outcome `client-too-old` for client `0.0` |
-| [`fixtures/handshake/compatible.json`](fixtures/handshake/compatible.json) | `handshake` | `compatible` | handshake | — | accept | outcome `compatible` for client `1.1` |
-| [`fixtures/handshake/server-too-old-absent.json`](fixtures/handshake/server-too-old-absent.json) | `handshake` | `server-too-old-absent` | handshake | — | accept | outcome `server-too-old` for client `1.1` |
+| [`fixtures/handshake/compatible.json`](fixtures/handshake/compatible.json) | `handshake` | `compatible` | handshake | — | accept | outcome `compatible` for client `1.2` |
+| [`fixtures/handshake/server-too-old-absent.json`](fixtures/handshake/server-too-old-absent.json) | `handshake` | `server-too-old-absent` | handshake | — | accept | outcome `server-too-old` for client `1.2` |
 | [`fixtures/handshake/server-too-old-major.json`](fixtures/handshake/server-too-old-major.json) | `handshake` | `server-too-old-major` | handshake | — | accept | outcome `server-too-old` for client `2.0` |
-| [`fixtures/handshake/server-too-old-minor.json`](fixtures/handshake/server-too-old-minor.json) | `handshake` | `server-too-old-minor` | handshake | — | accept | outcome `server-too-old` for client `1.2` |
+| [`fixtures/handshake/server-too-old-minor.json`](fixtures/handshake/server-too-old-minor.json) | `handshake` | `server-too-old-minor` | handshake | — | accept | outcome `server-too-old` for client `1.3` |
 | [`fixtures/history-alerts/all-optional.json`](fixtures/history-alerts/all-optional.json) | `GET /api/history/alerts` | `all-optional` | response | 200 | accept | — |
 | [`fixtures/history-alerts/bundle-error.json`](fixtures/history-alerts/bundle-error.json) | `GET /api/history/alerts` | `bundle-error` | error | 503 | accept | — |
 | [`fixtures/history-alerts/empty.json`](fixtures/history-alerts/empty.json) | `GET /api/history/alerts` | `empty` | response | 200 | accept | — |
@@ -1523,6 +1727,16 @@ Index format 1, contract 1.1, 207 fixtures.
 | [`fixtures/history-target/max-size-points.json`](fixtures/history-target/max-size-points.json) | `GET /api/history/target/:drilldownId/:queryId` | `max-size-points` | response | 200 | accept | — |
 | [`fixtures/history-target/max-size-series.json`](fixtures/history-target/max-size-series.json) | `GET /api/history/target/:drilldownId/:queryId` | `max-size-series` | response | 200 | accept | — |
 | [`fixtures/history-target/typical.json`](fixtures/history-target/typical.json) | `GET /api/history/target/:drilldownId/:queryId` | `typical` | response | 200 | accept | — |
+| [`fixtures/mutations-ack-remove/request-typical.json`](fixtures/mutations-ack-remove/request-typical.json) | `POST /api/mutations/acks/remove` | `request-typical` | request | — | accept | — |
+| [`fixtures/mutations-ack-remove/succeeded.json`](fixtures/mutations-ack-remove/succeeded.json) | `POST /api/mutations/acks/remove` | `succeeded` | response | 200 | accept | — |
+| [`fixtures/mutations-ack/refused-device-unauthorized.json`](fixtures/mutations-ack/refused-device-unauthorized.json) | `POST /api/mutations/acks` | `refused-device-unauthorized` | error | 401 | accept | — |
+| [`fixtures/mutations-ack/request-typical.json`](fixtures/mutations-ack/request-typical.json) | `POST /api/mutations/acks` | `request-typical` | request | — | accept | — |
+| [`fixtures/mutations-ack/succeeded.json`](fixtures/mutations-ack/succeeded.json) | `POST /api/mutations/acks` | `succeeded` | response | 200 | accept | — |
+| [`fixtures/mutations-ack/unknown-enum-mutation-reason.json`](fixtures/mutations-ack/unknown-enum-mutation-reason.json) | `POST /api/mutations/acks` | `unknown-enum-mutation-reason` | error | 401 | accept | — |
+| [`fixtures/mutations-silence-expire/request-typical.json`](fixtures/mutations-silence-expire/request-typical.json) | `POST /api/mutations/silences/expire` | `request-typical` | request | — | accept | — |
+| [`fixtures/mutations-silence-expire/succeeded.json`](fixtures/mutations-silence-expire/succeeded.json) | `POST /api/mutations/silences/expire` | `succeeded` | response | 200 | accept | — |
+| [`fixtures/mutations-silence/request-typical.json`](fixtures/mutations-silence/request-typical.json) | `POST /api/mutations/silences` | `request-typical` | request | — | accept | — |
+| [`fixtures/mutations-silence/succeeded.json`](fixtures/mutations-silence/succeeded.json) | `POST /api/mutations/silences` | `succeeded` | response | 201 | accept | — |
 | [`fixtures/overview/all-optional.json`](fixtures/overview/all-optional.json) | `GET /api/overview` | `all-optional` | response | 200 | accept | — |
 | [`fixtures/overview/bundle-error.json`](fixtures/overview/bundle-error.json) | `GET /api/overview` | `bundle-error` | error | 503 | accept | — |
 | [`fixtures/overview/empty.json`](fixtures/overview/empty.json) | `GET /api/overview` | `empty` | response | 200 | accept | — |
@@ -1545,6 +1759,11 @@ Index format 1, contract 1.1, 207 fixtures.
 | [`fixtures/push-device/typical.json`](fixtures/push-device/typical.json) | `PUT /api/push/device` | `typical` | request | — | accept | — |
 | [`fixtures/push-device/unauthorized.json`](fixtures/push-device/unauthorized.json) | `PUT /api/push/device` | `unauthorized` | error | 401 | accept | — |
 | [`fixtures/push-device/unknown-enum-push-environment.json`](fixtures/push-device/unknown-enum-push-environment.json) | `PUT /api/push/device` | `unknown-enum-push-environment` | request | — | reject | rejection `INVALID_REQUEST` |
+| [`fixtures/push-follow/followed.json`](fixtures/push-follow/followed.json) | `PUT /api/push/device/follows/:fingerprint` | `followed` | response | 200 | accept | — |
+| [`fixtures/push-follow/request-typical.json`](fixtures/push-follow/request-typical.json) | `PUT /api/push/device/follows/:fingerprint` | `request-typical` | request | — | accept | — |
+| [`fixtures/push-live-activity/unknown-enum-alert-activity-event.json`](fixtures/push-live-activity/unknown-enum-alert-activity-event.json) | `push-live-activity` | `unknown-enum-alert-activity-event` | payload | — | accept | — |
+| [`fixtures/push-live-activity/unknown-enum-alert-activity-status.json`](fixtures/push-live-activity/unknown-enum-alert-activity-status.json) | `push-live-activity` | `unknown-enum-alert-activity-status` | payload | — | accept | — |
+| [`fixtures/push-live-activity/update-firing.json`](fixtures/push-live-activity/update-firing.json) | `push-live-activity` | `update-firing` | payload | — | accept | — |
 | [`fixtures/push-pairing/device-cap-reached.json`](fixtures/push-pairing/device-cap-reached.json) | `POST /api/push/pairings/redeem` | `device-cap-reached` | error | 409 | accept | — |
 | [`fixtures/push-pairing/invalid-request.json`](fixtures/push-pairing/invalid-request.json) | `POST /api/push/pairings/redeem` | `invalid-request` | error | 400 | accept | — |
 | [`fixtures/push-pairing/max-length-name.json`](fixtures/push-pairing/max-length-name.json) | `POST /api/push/pairings/redeem` | `max-length-name` | request | — | accept | — |
@@ -1575,6 +1794,7 @@ Index format 1, contract 1.1, 207 fixtures.
 | [`fixtures/push-payload/unknown-enum-push-severity.json`](fixtures/push-payload/unknown-enum-push-severity.json) | `push-payload` | `unknown-enum-push-severity` | payload | — | accept | — |
 | [`fixtures/push-payload/unknown-enum-push-target-screen.json`](fixtures/push-payload/unknown-enum-push-target-screen.json) | `push-payload` | `unknown-enum-push-target-screen` | payload | — | accept | — |
 | [`fixtures/push-payload/unknown-field.json`](fixtures/push-payload/unknown-field.json) | `push-payload` | `unknown-field` | payload | — | accept | — |
+| [`fixtures/push-unfollow/unauthorized.json`](fixtures/push-unfollow/unauthorized.json) | `DELETE /api/push/device/follows/:fingerprint` | `unauthorized` | error | 401 | accept | — |
 | [`fixtures/session/all-optional.json`](fixtures/session/all-optional.json) | `GET /api/session` | `all-optional` | response | 200 | accept | — |
 | [`fixtures/session/empty.json`](fixtures/session/empty.json) | `GET /api/session` | `empty` | response | 200 | accept | — |
 | [`fixtures/session/error-invalid-request.json`](fixtures/session/error-invalid-request.json) | `GET /api/session` | `error-invalid-request` | error | 400 | accept | — |
@@ -1583,6 +1803,7 @@ Index format 1, contract 1.1, 207 fixtures.
 | [`fixtures/session/typical.json`](fixtures/session/typical.json) | `GET /api/session` | `typical` | response | 200 | accept | — |
 | [`fixtures/session/unknown-capability.json`](fixtures/session/unknown-capability.json) | `GET /api/session` | `unknown-capability` | response | 200 | accept | — |
 | [`fixtures/session/unknown-enum-auth-mode.json`](fixtures/session/unknown-enum-auth-mode.json) | `GET /api/session` | `unknown-enum-auth-mode` | response | 200 | accept | — |
+| [`fixtures/session/unknown-enum-device-write-denial.json`](fixtures/session/unknown-enum-device-write-denial.json) | `GET /api/session` | `unknown-enum-device-write-denial` | response | 200 | accept | — |
 | [`fixtures/timeline/all-optional.json`](fixtures/timeline/all-optional.json) | `GET /api/timeline` | `all-optional` | response | 200 | accept | — |
 | [`fixtures/timeline/bundle-error.json`](fixtures/timeline/bundle-error.json) | `GET /api/timeline` | `bundle-error` | error | 503 | accept | — |
 | [`fixtures/timeline/empty.json`](fixtures/timeline/empty.json) | `GET /api/timeline` | `empty` | response | 200 | accept | — |

@@ -97,4 +97,18 @@ export const SHAPE_ROOTS = [
   "DeviceRegistrationRequest",
   "DeviceRegistrationResponse",
   "PushPayload",
+  // phone writes (contract 1.2)
+  "SetAckBody",
+  "SetAckResponse",
+  "RemoveAckBody",
+  "RemoveAckResponse",
+  "CreateSilenceBody",
+  "CreateSilenceResponse",
+  "ExpireSilenceBody",
+  "ExpireSilenceResponse",
+  "MutationRefusal",
+  // Live Activity (contract 1.2)
+  "FollowBody",
+  "FollowResult",
+  "LiveActivityPayload",
 ] as const;

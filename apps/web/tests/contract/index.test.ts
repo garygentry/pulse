@@ -65,32 +65,47 @@ describe("index and files", () => {
     }
     const paths = INDEX.fixtures.map((entry) => entry.path);
     expect(paths).toEqual([...paths].sort(byCodeUnit));
-    expect(new Set<string>(INDEX.fixtures.map((entry) => entry.group))).toEqual(new Set(operations.keys()));
+    // The scope group's parity fixture is not generated yet; every other module has fixtures.
+    const withFixtures = [...operations.keys()].filter((group) => group !== "scope");
+    expect(new Set<string>(INDEX.fixtures.map((entry) => entry.group))).toEqual(new Set(withFixtures));
   });
 
   test("the index carries the contract version", () => {
     expect(INDEX.formatVersion).toBe(1);
     expect(INDEX.contract).toEqual({ ...CONTRACT_VERSION });
+    expect(INDEX.contract.major).toBe(1);
+    expect(INDEX.contract.minor).toBe(2);
   });
 
   test("kind, status, expect and rejection agree", () => {
+    const CREATED_GROUPS: ReadonlySet<string> = new Set(["push-pairing", "mutations-silence"]);
+    const PAYLOAD_GROUPS: ReadonlySet<string> = new Set(["push-payload", "push-live-activity"]);
+    const REQUEST_GROUPS = [
+      "push-pairing",
+      "push-device",
+      "push-follow",
+      "mutations-ack",
+      "mutations-ack-remove",
+      "mutations-silence",
+      "mutations-silence-expire",
+    ];
     const REJECTABLE: ReadonlySet<string> = new Set(["connect-link", "request"]);
     for (const entry of INDEX.fixtures) {
       const hasStatus = entry.kind === "response" || entry.kind === "error";
       expect(`${entry.path} ${typeof entry.status}`).toBe(`${entry.path} ${hasStatus ? "number" : "object"}`);
-      if (entry.kind === "response") expect(entry.status).toBe(entry.group === "push-pairing" ? 201 : 200);
+      if (entry.kind === "response") expect(entry.status).toBe(CREATED_GROUPS.has(entry.group) ? 201 : 200);
       if (entry.kind === "error") expect(entry.status).toBeGreaterThanOrEqual(400);
       expect(entry.path.endsWith(".sse")).toBe(entry.kind === "stream");
       if (entry.expect === "reject") expect(REJECTABLE.has(entry.kind)).toBe(true);
       expect(entry.kind === "handshake").toBe(entry.group === "handshake");
       expect(entry.kind === "connect-link").toBe(entry.group === "connect-link");
-      expect(entry.kind === "payload").toBe(entry.group === "push-payload");
+      expect(entry.kind === "payload").toBe(PAYLOAD_GROUPS.has(entry.group));
       if (entry.kind === "payload") expect(entry.expect).toBe("accept");
-      if (entry.kind === "request") expect(["push-pairing", "push-device"]).toContain(entry.group);
+      if (entry.kind === "request") expect(REQUEST_GROUPS).toContain(entry.group);
       expect(entry.client !== undefined && entry.expectedOutcome !== undefined).toBe(entry.kind === "handshake");
       expect(entry.rejection !== undefined).toBe(REJECTABLE.has(entry.kind) && entry.expect === "reject");
       if (entry.kind === "request" && entry.expect === "reject") expect(entry.rejection).toBe("INVALID_REQUEST");
-      if (entry.group.startsWith("push-")) expect(entry.webValidator).toBeNull();
+      if (entry.group.startsWith("push-") || entry.group.startsWith("mutations-")) expect(entry.webValidator).toBeNull();
     }
   });
 

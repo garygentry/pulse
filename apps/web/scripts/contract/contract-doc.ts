@@ -29,7 +29,15 @@ export type GeneratedSectionName =
   | "fixtures";
 
 /** Request-body roots: documented under "Request bodies", after the response fields. */
-const REQUEST_BODY_ROOTS: ReadonlySet<string> = new Set(["PairingRedeemRequest", "DeviceRegistrationRequest"]);
+const REQUEST_BODY_ROOTS: ReadonlySet<string> = new Set([
+  "PairingRedeemRequest",
+  "DeviceRegistrationRequest",
+  "SetAckBody",
+  "RemoveAckBody",
+  "CreateSilenceBody",
+  "ExpireSilenceBody",
+  "FollowBody",
+]);
 /** The push payload root: documented under "Push payload", after the connect link. */
 const PAYLOAD_ROOT = "PushPayload";
 
@@ -184,10 +192,12 @@ function renderErrors(errors: readonly ContractOperationError[]): string {
       continue;
     }
     const headers = error.headers !== undefined && error.headers.length > 0 ? ` [${error.headers.join(", ")}]` : "";
+    const body = error.body === "MutationRefusal" ? " (MutationRefusal)" : "";
+    const reason = error.reason !== undefined ? ` ${code(error.reason)}` : "";
     entries.push({
       status: error.status,
       code: error.code,
-      text: `${code(error.status)} ${code(error.code)}: ${error.when}${headers}`,
+      text: `${code(error.status)} ${code(error.code)}${body}${reason}: ${error.when}${headers}`,
     });
   }
   entries.sort((a, b) => (a.status !== b.status ? a.status - b.status : byCodeUnit(a.code, b.code)));
@@ -212,6 +222,7 @@ const AUTH_CELL: Readonly<Record<ContractAuth, string>> = {
   none: "none",
   "pairing-token": "pairing token (body `token`)",
   "device-credential": "`Authorization: Bearer <credential>`",
+  "device-and-identity": "trusted proxy identity + `X-Pulse-Device: <credential>` + `Idempotency-Key`",
 };
 
 /** A backticked root name linking to its field table. */

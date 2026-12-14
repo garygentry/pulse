@@ -102,7 +102,17 @@ afterAll(() => {
 
 describe("frozen shape snapshots", () => {
   test("the request roots are the request bodies the operations table names", () => {
-    expect(REQUEST_ROOTS).toEqual(new Set(["PairingRedeemRequest", "DeviceRegistrationRequest"]));
+    expect(REQUEST_ROOTS).toEqual(
+      new Set([
+        "PairingRedeemRequest",
+        "DeviceRegistrationRequest",
+        "SetAckBody",
+        "RemoveAckBody",
+        "CreateSilenceBody",
+        "ExpireSilenceBody",
+        "FollowBody",
+      ]),
+    );
   });
 
   test("the current extraction equals the snapshot frozen for CONTRACT_VERSION", async () => {

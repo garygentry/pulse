@@ -3,6 +3,7 @@
 // Types only; nothing here is evaluated at runtime.
 
 import type { TargetIdentity } from "./history.js";
+import type { SilenceMatcherInput } from "./mutations.js";
 
 /** APNs environment a device registered for. Sandbox = development builds, production = TestFlight/App Store. */
 export type PushEnvironment = "sandbox" | "production";
@@ -85,6 +86,13 @@ export interface PushAlertInfo {
   readonly status: PushAlertStatus;
   /** The real severity (quiet delivery never rewrites it). */
   readonly severity: PushSeverity;
+  /** The alertname, at most 128 UTF-8 bytes. Firing alert payloads only. Untrusted on the client. */
+  readonly name?: string;
+  /**
+   * Default silence scope of the alert. Firing alert payloads only. Omitted when any matcher breaks the mutation
+   * bounds or the payload would exceed `CONTRACT_LIMITS.push.payloadBytes`. Untrusted on the client.
+   */
+  readonly scope?: readonly SilenceMatcherInput[];
 }
 
 /** Deep-link target. A discriminated union on `screen`. */
@@ -130,6 +138,8 @@ export interface PushPayload {
     readonly sound?: "default";
     /** Current firing-alert count. Absent when the read model is unavailable. */
     readonly badge?: number;
+    /** 1 on firing and resolved alert payloads, so the Notification Service Extension runs. */
+    readonly "mutable-content"?: 1;
   };
   /** Pulse-defined keys. */
   readonly pulse: {

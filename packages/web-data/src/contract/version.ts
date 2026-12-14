@@ -22,8 +22,8 @@ export interface ClientRequirement {
 /** The three handshake outcomes. */
 export type CompatibilityOutcome = "compatible" | "server-too-old" | "client-too-old";
 
-/** The version this server speaks. */
-export const CONTRACT_VERSION: ContractVersion = Object.freeze({ major: 1, minor: 1 });
+/** The version this server speaks. 1.2 (ios-glance): phone writes, session device block, follows, Live Activity. */
+export const CONTRACT_VERSION: ContractVersion = Object.freeze({ major: 1, minor: 2 });
 
 /**
  * Grammar shared by parseContractVersion and the X-Pulse-Contract header: no leading zeros, ≤ 4 digits

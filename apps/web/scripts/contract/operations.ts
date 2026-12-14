@@ -7,6 +7,9 @@ import { QUERY_CATALOG, RANGE_IDS, queryIdsForTargetKind } from "@pulse/web-data
 import { SSE_HEARTBEAT_MS, SSE_MAX_STREAMS, SSE_RETRY_MS } from "@pulse/web-data/wire";
 import type { ApiErrorCode } from "@pulse/web-data/wire";
 
+import { DEVICE_HEADER, type DeviceMutationAction } from "../../src/server/mutations/client-auth.js";
+import { IDEMPOTENCY_KEY_HEADER } from "../../src/server/mutations/constants.js";
+import { FAILED_POLICY, REFUSAL_POLICY, type ReasonPolicy, type RefusalReason } from "../../src/server/mutations/refusal.js";
 import { PUSH_PATHS } from "../../src/server/push/constants.js";
 import { MAX_PARAM_BYTES, MAX_QUERY_BYTES } from "../../src/server/routes/compile.js";
 import { CHECKS_DEFAULT_RANGE, HISTORY_STATUS } from "../../src/server/routes/history.js";
@@ -45,7 +48,9 @@ export interface ContractOperationError {
   /** HTTP status. */
   readonly status: number;
   /** Which wire body carries it. */
-  readonly body: "ErrorEnvelope" | "BundleErrorBody";
+  readonly body: "ErrorEnvelope" | "BundleErrorBody" | "MutationRefusal";
+  /** The `details.reason` the body carries, when the row is one reason of several sharing a code. */
+  readonly reason?: string;
   /** When it is returned (one short clause). */
   readonly when: string;
   /** Response headers a client may act on. */
@@ -66,8 +71,10 @@ export type ContractMethod = "GET" | "POST" | "PUT" | "DELETE";
  * What authorises a contract operation. Reads are always `none`.
  * - `pairing-token`: the one-time token in the request body (`PairingRedeemRequest.token`).
  * - `device-credential`: exactly one `Authorization: Bearer <credential>` header.
+ * - `device-and-identity`: the trusted proxy's identity header for the person, exactly one
+ *   `X-Pulse-Device: <credential>` header for the device, and an `Idempotency-Key` header (contract 1.2).
  */
-export type ContractAuth = "none" | "pairing-token" | "device-credential";
+export type ContractAuth = "none" | "pairing-token" | "device-credential" | "device-and-identity";
 
 /** One contract operation. */
 export interface ContractOperation {
@@ -101,10 +108,13 @@ export interface ContractOperation {
   readonly source: string;
 }
 
-/** Sort key order for error rows: status ascending, then code (code-unit). Stable for equal keys. */
+const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Sort key order for error rows: status ascending, then code, then reason (code-unit). Stable for equal keys. */
 export function compareOperationErrors(a: ContractOperationError, b: ContractOperationError): number {
   if (a.status !== b.status) return a.status - b.status;
-  return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
+  if (a.code !== b.code) return byCodeUnit(a.code, b.code);
+  return byCodeUnit(a.reason ?? "", b.reason ?? "");
 }
 
 /** Router query guard and path-parameter guard; runs for every matched route. */
@@ -296,6 +306,143 @@ function historyOperation(
   };
 }
 
+/** Reasons a mutation row can name: every refusal reason plus the failed reasons, upstream collapsed to two. */
+type MutationRowReason = RefusalReason | "alert-not-firing" | "silence-gone" | "write-failed" | "upstream-timeout" | "upstream-other";
+
+/** When each mutation reason is returned. A reason without a clause fails typecheck. */
+const MUTATION_WHEN = {
+  "untrusted-identity": "the request carries no trusted proxy identity (auth mode `none`, an untrusted peer, or no identity header)",
+  "device-unauthorized": "`X-Pulse-Device` is malformed, repeated, unknown or revoked, or push is not active",
+  "cross-origin": "a device request carries `Sec-Fetch-Site` other than `same-origin`, or a request without `X-Pulse-Device` fails the browser same-origin check",
+  "capability-false": "the person lacks the capability",
+  "client-not-permitted": "the action is not one of the four phone actions",
+  "write-path-degraded": "the capability's write-path store is unhealthy",
+  "invalid-body": "wrong media type, malformed JSON, or a body that fails validation; `details.fields` lists the paths",
+  "missing-idempotency-key": "`Idempotency-Key` is absent or does not match `mutation.idempotencyKeyPattern`",
+  "body-too-large": `the body is over ${CONTRACT_LIMITS.mutation.bodyBytes} bytes`,
+  "idempotency-conflict": "the same key was used with a different body",
+  "audit-unavailable": "the audit record could not be written",
+  internal: "unexpected server fault",
+  "alert-not-firing": "the fingerprint is not firing in the latest cycle",
+  "silence-gone": "the silence does not exist or already ended",
+  "write-failed": "the ack store could not persist",
+  "upstream-timeout": "Alertmanager timed out",
+  "upstream-other": "Alertmanager failed (any other `upstream-*` reason)",
+} as const satisfies Record<MutationRowReason, string>;
+
+/** The failed (post-handler) reasons each phone action's handler can return. */
+const MUTATION_FAILED: Readonly<Record<DeviceMutationAction, readonly MutationRowReason[]>> = {
+  "ack.set": ["alert-not-firing", "write-failed", "internal"],
+  "ack.remove": ["write-failed", "internal"],
+  "silence.create": ["internal", "upstream-timeout", "upstream-other"],
+  "silence.expire": ["silence-gone", "internal", "upstream-timeout", "upstream-other"],
+};
+
+function failedPolicy(reason: MutationRowReason): ReasonPolicy {
+  switch (reason) {
+    case "upstream-timeout":
+      return FAILED_POLICY.upstreamTimeout;
+    case "upstream-other":
+      return FAILED_POLICY.upstreamOther;
+    case "alert-not-firing":
+    case "silence-gone":
+    case "write-failed":
+    case "internal":
+      return FAILED_POLICY[reason];
+    default:
+      return REFUSAL_POLICY[reason];
+  }
+}
+
+/**
+ * One MutationRefusal row per reason `action` can produce, sorted. Every refusal reason applies except
+ * `client-not-permitted`, which no phone action can reach; `internal` (a refusal and a failure, both 500) is one row.
+ */
+export function mutationErrors(action: DeviceMutationAction): readonly ContractOperationError[] {
+  const reasons = new Set<MutationRowReason>(
+    (Object.keys(REFUSAL_POLICY) as RefusalReason[]).filter((r) => r !== "client-not-permitted"),
+  );
+  for (const reason of MUTATION_FAILED[action]) reasons.add(reason);
+  return sorted(
+    [...reasons].map((reason) => {
+      const policy = reason === "internal" ? FAILED_POLICY.internal : failedPolicy(reason);
+      return {
+        code: policy.code,
+        status: policy.status,
+        body: "MutationRefusal" as const,
+        reason: reason === "upstream-other" ? "upstream-*" : reason,
+        when: MUTATION_WHEN[reason],
+      };
+    }),
+  );
+}
+
+/** The device credential header, shared by the phone writes and the session device block. */
+const DEVICE_CREDENTIAL_TEXT = "the device credential, 43 base64url characters";
+
+/** Request headers of every phone write. The identity header name is deployment-specific and described in prose. */
+const MUTATION_HEADERS: readonly ContractParam[] = [
+  {
+    name: headerName(DEVICE_HEADER),
+    in: "header",
+    required: true,
+    values: { kind: "text", description: DEVICE_CREDENTIAL_TEXT },
+    note: "exactly one; never `Authorization`",
+  },
+  {
+    name: headerName(IDEMPOTENCY_KEY_HEADER),
+    in: "header",
+    required: true,
+    values: { kind: "text", description: `\`${CONTRACT_LIMITS.mutation.idempotencyKeyPattern}\`` },
+    note: "one key per operator action; reuse it on every retry of that action",
+  },
+];
+
+/** Notes shared by every phone write. */
+const MUTATION_NOTES: readonly string[] = [
+  "The person comes from the trusted proxy's identity header, which the proxy must inject for the phone's requests and must not strip `X-Pulse-Device`. A request without `X-Pulse-Device` is a browser request and must pass the same-origin check.",
+  "`details.reason` is the machine reason; render it, not `message`. Unknown reasons are `internal`.",
+  "A retry with the same `Idempotency-Key` and body replays the stored outcome with `Idempotency-Replayed: true`; the store is in memory, so a retry across a server restart may apply twice.",
+];
+
+/** A phone write: POST, device-and-identity, no-store, errors derived from the refusal policy. */
+function mutationOperation(
+  name: string,
+  path: string,
+  action: DeviceMutationAction,
+  requestRoot: "SetAckBody" | "RemoveAckBody" | "CreateSilenceBody" | "ExpireSilenceBody",
+  responseRoot: "SetAckResponse" | "RemoveAckResponse" | "CreateSilenceResponse" | "ExpireSilenceResponse",
+  success: 200 | 201,
+  group: FixtureGroup,
+  source: string,
+  notes: readonly string[] = [],
+): ContractOperation {
+  return {
+    label: `POST ${path}`,
+    name,
+    method: "POST",
+    path,
+    auth: "device-and-identity",
+    params: MUTATION_HEADERS,
+    requestRoot,
+    success: [success],
+    responseRoot,
+    errors: mutationErrors(action),
+    caching: NO_STORE,
+    fixtureGroups: [group],
+    notes: [...MUTATION_NOTES, ...notes],
+    source,
+  };
+}
+
+/** The follow path's fingerprint parameter. */
+const FINGERPRINT_PARAM: ContractParam = {
+  name: "fingerprint",
+  in: "path",
+  required: true,
+  values: { kind: "text", description: "16 lowercase hex characters" },
+};
+
 function deepFreeze<T>(value: T): T {
   if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
     Object.freeze(value);
@@ -326,6 +473,13 @@ export const OPERATIONS: readonly ContractOperation[] = deepFreeze([
         required: false,
         values: { kind: "text", description: "the client's `<major>.<minMinor>`" },
         note: "ignored when malformed",
+      },
+      {
+        name: headerName(DEVICE_HEADER),
+        in: "header",
+        required: false,
+        values: { kind: "text", description: DEVICE_CREDENTIAL_TEXT },
+        note: "when sent, the response carries `device`; an invalid value still answers 200 with `device.recognised: false`",
       },
     ],
     requestRoot: null,
@@ -512,4 +666,79 @@ export const OPERATIONS: readonly ContractOperation[] = deepFreeze([
     notes: ["No request body. On 204 the credential is invalidated and nothing more is sent to the device; discard it."],
     source: "apps/web/src/server/push/handlers/device.ts",
   },
+  mutationOperation(
+    "Acknowledge alert", "/api/mutations/acks", "ack.set", "SetAckBody", "SetAckResponse", 200, "mutations-ack",
+    "apps/web/src/server/mutations/handlers/acks.ts",
+  ),
+  mutationOperation(
+    "Remove acknowledgement", "/api/mutations/acks/remove", "ack.remove", "RemoveAckBody", "RemoveAckResponse", 200,
+    "mutations-ack-remove", "apps/web/src/server/mutations/handlers/acks.ts",
+  ),
+  mutationOperation(
+    "Create silence", "/api/mutations/silences", "silence.create", "CreateSilenceBody", "CreateSilenceResponse", 201,
+    "mutations-silence", "apps/web/src/server/mutations/handlers/silences.ts",
+    [
+      `The server sets every matcher \`isEqual: true, isRegex: false\` and prefixes the comment with \`${CONTRACT_LIMITS.mutation.silenceCommentPrefix}\`.`,
+    ],
+  ),
+  mutationOperation(
+    "Expire silence", "/api/mutations/silences/expire", "silence.expire", "ExpireSilenceBody", "ExpireSilenceResponse",
+    200, "mutations-silence-expire", "apps/web/src/server/mutations/handlers/silences.ts",
+  ),
+  {
+    label: `PUT ${PUSH_PATHS.follows}`,
+    name: "Follow alert",
+    method: "PUT",
+    path: PUSH_PATHS.follows,
+    auth: "device-credential",
+    params: [FINGERPRINT_PARAM],
+    requestRoot: "FollowBody",
+    success: [200],
+    responseRoot: "FollowResult",
+    errors: sorted([
+      PUSH_INVALID,
+      PUSH_UNAUTHORIZED,
+      {
+        code: "API_NOT_FOUND",
+        status: 404,
+        body: "ErrorEnvelope",
+        reason: "alert-not-found",
+        when: "the fingerprint is not in the latest cycle",
+      },
+      PUSH_NOT_CONFIGURED,
+      {
+        code: "INVALID_REQUEST",
+        status: 409,
+        body: "ErrorEnvelope",
+        reason: "follow-limit",
+        when: `this device already follows ${CONTRACT_LIMITS.liveActivity.maxFollowsPerDevice} alerts`,
+      },
+      PUSH_TOO_LARGE,
+      INTERNAL,
+      PUSH_UNAVAILABLE,
+    ]),
+    caching: NO_STORE,
+    fixtureGroups: ["push-follow", "push-live-activity"],
+    notes: [
+      `The body is ${PUSH_BODY}. A repeated PUT for the same fingerprint replaces the token. The server sends Live Activity pushes (see \`LiveActivityPayload\`) until the alert resolves, the device unfollows or is removed, or \`endsAt\` passes.`,
+    ],
+    source: "apps/web/src/server/push/follows/routes.ts",
+  },
+  {
+    label: `DELETE ${PUSH_PATHS.follows}`,
+    name: "Unfollow alert",
+    method: "DELETE",
+    path: PUSH_PATHS.follows,
+    auth: "device-credential",
+    params: [FINGERPRINT_PARAM],
+    requestRoot: null,
+    success: [204],
+    responseRoot: null,
+    errors: sorted([PUSH_UNAUTHORIZED, PUSH_NOT_CONFIGURED, INTERNAL, PUSH_UNAVAILABLE]),
+    caching: NO_STORE,
+    fixtureGroups: ["push-unfollow"],
+    notes: ["No request body. Answers 204 whether or not the alert was followed."],
+    source: "apps/web/src/server/push/follows/routes.ts",
+  },
 ] satisfies ContractOperation[]);
+
