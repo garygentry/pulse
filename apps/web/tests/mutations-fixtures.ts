@@ -14,6 +14,8 @@ import type { Identity, IdentityConfig } from "@pulse/web-data/identity";
 import type { FetchLike } from "@pulse/web-data/sources";
 import { loadProposalSecret, loadServerConfig, type ServerConfig } from "../src/server/config.js";
 import { buildWriteRuntime, type WriteRuntime } from "../src/server/mutations/bootstrap.js";
+import type { AppliedMutation } from "../src/server/mutations/client-auth.js";
+import type { DeviceCredentialIndex } from "../src/server/push/auth.js";
 import { resetWritePathProvider } from "../src/server/mutations/session-provider.js";
 import { resetProposalStoreProvider } from "../src/server/mutations/stores/proposal-store.js";
 import type { ServerRuntime } from "../src/server/refresh.js";
@@ -228,6 +230,9 @@ export interface WriteRuntimeOptions {
   /** Scripted Alertmanager (default: an empty script answering 200 `{}`). */ readonly am?: FakeAlertmanagerFetch;
   /** Extra env (applied last; `undefined` deletes). */ readonly env?: Readonly<Record<string, string | undefined>>;
   /** Initial stub context (default: no cycle, no estate). */ readonly context?: Partial<HarnessContext>;
+  /** Device-credential index accessor (default `() => null`: push inactive, every device request refused). */
+  readonly deviceIndex?: () => DeviceCredentialIndex | null;
+  /** Applied-mutation hook (default: none). */ readonly onApplied?: (event: AppliedMutation) => void;
 }
 
 /** A built write runtime plus the stub ServerRuntime it is attached to. */
@@ -271,7 +276,12 @@ export async function writeRuntimeFor(opts: WriteRuntimeOptions = {}): Promise<W
     else env[k] = v;
   }
   const config = loadServerConfig(env);
-  const write = await buildWriteRuntime(config, { secret: loadProposalSecret(env), fetchImpl: am.fetch });
+  const write = await buildWriteRuntime(config, {
+    secret: loadProposalSecret(env),
+    fetchImpl: am.fetch,
+    deviceIndex: opts.deviceIndex ?? ((): null => null),
+    ...(opts.onApplied !== undefined ? { onApplied: opts.onApplied } : {}),
+  });
 
   let context: HarnessContext = { cycle: opts.context?.cycle ?? null, estate: opts.context?.estate ?? null };
   const contextFor = (identity: Identity | null): ServerContext =>

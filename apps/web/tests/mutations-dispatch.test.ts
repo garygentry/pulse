@@ -206,6 +206,7 @@ function makeHarness(opts: { audit?: AuditWriter } = {}): Harness {
     writePath,
     idempotency,
     now: clock.now,
+    deviceIndex: () => null,
   };
   const dispatcher = createMutationDispatcher(deps);
   return harness;

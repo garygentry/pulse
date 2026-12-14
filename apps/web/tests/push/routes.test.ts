@@ -127,6 +127,7 @@ function realMutationDispatcher(identityConfig: IdentityConfig): MutationDispatc
     audit: {} as never,
     writePath: {} as never,
     idempotency: {} as never,
+    deviceIndex: () => null,
   });
 }
 

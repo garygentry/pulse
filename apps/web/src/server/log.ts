@@ -62,6 +62,9 @@ export interface LogEvent {
     | "mutation_refused"
     /** Internal defect: `{ ok: false, requestId, action, phase: "encode"|"validate"|"handler"|"dispatch", error, stack? }` — the ONLY event that may carry `stack`. */
     | "mutation_internal_error"
+    /** The applied-mutation hook threw after a succeeded write; the response is unchanged:
+     *  `{ ok: false, requestId, action }`. */
+    | "mutation_applied_hook_failed"
     /** Audit append returned `{ok:false}`: `{ ok: false, requestId, action, phase: "attempted"|"finalize", kind }` (kind = AuditFailure.kind, including `"invalid"`). */
     | "audit_write_failed"
     /** Ack auto-clear reconcile removed acks this cycle (count > 0 only): `{ ok: true, count }`. */

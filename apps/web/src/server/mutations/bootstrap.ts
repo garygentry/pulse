@@ -22,6 +22,8 @@ import type { ProposalListBody } from "../../shared/mutations.js";
 import { setWritePathStatusProvider } from "../routes/metrics.js";
 import { IDEMPOTENCY_MAX_ENTRIES, IDEMPOTENCY_TTL_MS } from "./constants.js";
 import { createMutations } from "./definitions.js";
+import type { DeviceCredentialIndex } from "../push/auth.js";
+import type { AppliedMutation } from "./client-auth.js";
 import { createMutationDispatcher } from "./dispatcher.js";
 import { createIdempotencyStore, type IdempotencyStore } from "./idempotency.js";
 import { createMutationRegistry, MutationRegistrationError } from "./registry.js";
@@ -41,6 +43,13 @@ export interface BuildWriteRuntimeDeps {
   readonly secret: SecretProvider;
   /** Network seam for the Alertmanager write client (tests / dev-loop e2e). */
   readonly fetchImpl?: FetchLike;
+  /**
+   * Live device-credential index for phone writes (X-Pulse-Device). `() => null` while push is inactive, which
+   * refuses every device request 401 `device-unauthorized`. Browser requests never call it.
+   */
+  readonly deviceIndex: () => DeviceCredentialIndex | null;
+  /** Called once after each non-replayed succeeded write (browser or device). A throw is caught and logged. */
+  readonly onApplied?: (event: AppliedMutation) => void;
 }
 
 /** Everything the proxy-header composition root needs (built only in proxy-header mode). */
@@ -219,6 +228,8 @@ export async function buildWriteRuntime(config: ServerConfig, deps: BuildWriteRu
     writePath,
     identityConfig: config.identity,
     getRuntime: () => runtime,
+    deviceIndex: deps.deviceIndex,
+    ...(deps.onApplied !== undefined ? { onApplied: deps.onApplied } : {}),
   });
 
   // 11. Providers (read by /api/session, /healthz, /metrics, GET /api/proposals).

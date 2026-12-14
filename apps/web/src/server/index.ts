@@ -42,7 +42,7 @@ export async function main(): Promise<void> {
     // Every auth mode, after the config parse and before the server runtime. Never rejects.
     push = await buildPushRuntime(config);
     if (config.identity.mode === "proxy-header") {
-      write = await buildWriteRuntime(config, { secret: loadProposalSecret(process.env) });
+      write = await buildWriteRuntime(config, { secret: loadProposalSecret(process.env), deviceIndex: () => null });
     }
     // builds source clients (03) + the mutable state holder; the write runtime adds ackStore/onSlowCycle
     runtime = createServerRuntime(config, {

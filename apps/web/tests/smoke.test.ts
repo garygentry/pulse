@@ -665,7 +665,7 @@ describe("smoke:web (in-process) — SC-07 degraded write path: reads served, re
     };
     const config = loadServerConfig(env);
     const fetchImpl = makeRouter(() => new Set());
-    write = await buildWriteRuntime(config, { secret: loadProposalSecret(env), fetchImpl });
+    write = await buildWriteRuntime(config, { secret: loadProposalSecret(env), fetchImpl, deviceIndex: () => null });
     const rt = createServerRuntime(config, {
       ...write.runtimeDeps,
       fetchImpl,
@@ -742,7 +742,7 @@ async function composeLikeMain(env: Record<string, string | undefined>): Promise
   let write: WriteRuntime | null = null;
   const fetchImpl = makeRouter(() => new Set());
   if (config.identity.mode === "proxy-header") {
-    write = await buildWriteRuntime(config, { secret: loadProposalSecret(env), fetchImpl });
+    write = await buildWriteRuntime(config, { secret: loadProposalSecret(env), fetchImpl, deviceIndex: () => null });
     order.push("write");
   }
   const runtime = createServerRuntime(config, {

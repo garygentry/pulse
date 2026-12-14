@@ -159,6 +159,9 @@ const EXTERNAL_ALLOWLIST: readonly AllowedEdge[] = [
     to: `${PUSH_REL}auth.ts`,
     names: ["authoriseDevice", "DeviceCredentialIndex"],
   },
+  // The mutation dispatcher and its composition root take the live device-credential index as a seam (type only).
+  { from: `${SERVER_REL}mutations/dispatcher.ts`, to: `${PUSH_REL}auth.ts`, typesOnly: true, names: ["DeviceCredentialIndex"] },
+  { from: `${SERVER_REL}mutations/bootstrap.ts`, to: `${PUSH_REL}auth.ts`, typesOnly: true, names: ["DeviceCredentialIndex"] },
   { from: SCRIPTS, to: `${PUSH_REL}handlers/` },
   { from: SCRIPTS, to: `${PUSH_REL}bootstrap.ts` },
   { from: SCRIPTS, to: `${PUSH_REL}payload.ts` },

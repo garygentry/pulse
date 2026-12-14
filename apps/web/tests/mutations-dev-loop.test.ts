@@ -259,7 +259,7 @@ devLoopDescribe("dev-loop e2e — silences, acks, proposals and the degraded wri
       PULSE_PROPOSAL_SECRET: SECRET,
     };
     const config = loadServerConfig(env);
-    write = await buildWriteRuntime(config, { secret: loadProposalSecret(env) });
+    write = await buildWriteRuntime(config, { secret: loadProposalSecret(env), deviceIndex: () => null });
     runtime = createServerRuntime(config, { ...write.runtimeDeps, monotonicNow: () => mono });
     write.attachRuntime(runtime);
     const handler = createFetchHandler(runtime, undefined, write.dispatcher);

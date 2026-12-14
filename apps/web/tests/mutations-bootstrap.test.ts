@@ -132,7 +132,7 @@ describe("buildWriteRuntime — auth mode gate (REQ-SEAM-02)", () => {
     expect(config.identity.mode).toBe("none");
     let caught: unknown = null;
     try {
-      await buildWriteRuntime(config, { secret: loadProposalSecret(env) });
+      await buildWriteRuntime(config, { secret: loadProposalSecret(env), deviceIndex: () => null });
     } catch (err) {
       caught = err;
     }
@@ -282,7 +282,7 @@ describe("buildWriteRuntime — providers, slow-cycle hook and close() (REQ-SEAM
   test("attachRuntime binds the runtime: before it the dispatcher refuses internal, after it the request succeeds (REQ-SEAM-05)", async () => {
     // writeRuntimeFor attaches its stub; a fresh build over the same dir shows the unattached behaviour.
     h = await writeRuntimeFor();
-    const unattached = await buildWriteRuntime(h.config, { secret: loadProposalSecret({ PULSE_PROPOSAL_SECRET: TEST_PROPOSAL_SECRET }) });
+    const unattached = await buildWriteRuntime(h.config, { secret: loadProposalSecret({ PULSE_PROPOSAL_SECRET: TEST_PROPOSAL_SECRET }), deviceIndex: () => null });
     try {
       const refused = await unattached.dispatcher(trustedRequest("/api/mutations/acks/remove", { fingerprint: "fp-1" }));
       expect(refused?.status).toBe(500);

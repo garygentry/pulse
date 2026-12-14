@@ -10,7 +10,12 @@ import type { MutationDispatchContext, MutationDispatcher } from "../router.js";
 import type { ServerRuntime } from "../refresh.js";
 import type { ServerContext } from "../../shared/registry.js";
 import { log } from "../log.js";
-import { recordAuditWriteFailure, recordMutation } from "../routes/metrics.js";
+import type { DeviceCredentialIndex } from "../push/auth.js";
+import { recordAuditWriteFailure, recordDeviceMutation, recordMutation } from "../routes/metrics.js";
+import type { CreateSilenceResult } from "../../shared/mutations.js";
+import {
+  authoriseMutationClient, hasDeviceHeader, isDeviceMutationAction, type AppliedMutation, type MutationClient,
+} from "./client-auth.js";
 import { computeCapabilities } from "./capabilities.js";
 import { MUTATION_BODY_MAX_BYTES } from "./constants.js";
 import {
@@ -24,7 +29,7 @@ import {
 } from "./refusal.js";
 import { newRequestId } from "./request-id.js";
 import type {
-  AuditDetails, MutationDefinition, MutationHandlerMeta, MutationOutcome, MutationRegistry,
+  AuditDetails, MutationAction, MutationDefinition, MutationHandlerMeta, MutationOutcome, MutationRegistry,
 } from "./registry.js";
 import type { WritePath } from "./write-path.js";
 
@@ -49,6 +54,31 @@ export interface MutationDispatcherDeps {
   readonly idempotency: IdempotencyStore;
   /** Clock seam for audit `at`, validate(now) and handler meta.now; defaults to `() => new Date()`. */
   readonly now?: () => Date;
+  /**
+   * Live device-credential index, read once per X-Pulse-Device request (step 3a). `null` (push inactive) or a throw
+   * refuses the request 401 `device-unauthorized`. Never called for a browser request.
+   */
+  readonly deviceIndex: () => DeviceCredentialIndex | null;
+  /** Called once after each non-replayed succeeded write, after the response is settled. A throw is caught and logged. */
+  readonly onApplied?: (event: AppliedMutation) => void;
+}
+
+/**
+ * The applied-mutation event for a succeeded write: the alert fingerprint for ack writes and silence creation, and
+ * the created silence for `silence.create`. Pure; the result is frozen.
+ */
+export function appliedMutationFor(action: MutationAction, body: unknown, result: unknown): AppliedMutation {
+  const fingerprint = action === "ack.set" || action === "ack.remove" || action === "silence.create"
+    ? (body as { readonly fingerprint: string }).fingerprint
+    : null;
+  const created = action === "silence.create" ? (result as CreateSilenceResult) : null;
+  const silence = created === null ? null : Object.freeze({ id: created.silenceId, endsAt: created.endsAt });
+  return Object.freeze({ action, fingerprint, silence });
+}
+
+/** Audit `client` for a device request; undefined for a browser (its audit details stay unchanged). */
+function auditClientOf(client: MutationClient): { readonly kind: "ios"; readonly deviceId: string } | undefined {
+  return client.kind === "device" ? { kind: "ios", deviceId: client.device.id } : undefined;
 }
 
 /** What an in-flight waiter must emit when it receives the settled template (step 9, idempotency lookup). */
@@ -83,8 +113,13 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
   const logInternal = (rc: ResponseContext, phase: "encode" | "handler" | "validate" | "dispatch", err: unknown): void =>
     log({ event: "mutation_internal_error", ok: false, requestId: rc.requestId, action: rc.action, phase, ...errorText(err) });
 
-  const logOutcome = (action: ResponseContext["action"], stored: StoredOutcome, replayed: boolean): void => {
-    const extra = replayed ? { replayed: true } : {};
+  const logOutcome = (
+    action: ResponseContext["action"], stored: StoredOutcome, replayed: boolean, client: MutationClient,
+  ): void => {
+    const extra = {
+      ...(replayed ? { replayed: true } : {}),
+      ...(client.kind === "device" ? { client: "ios", deviceId: client.device.id } : {}),
+    };
     if ("outcome" in stored.body) {
       log({ event: "mutation_succeeded", ok: true, requestId: stored.requestId, action, status: stored.status, ...extra });
     } else {
@@ -93,18 +128,47 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
   };
 
   /** Step 9 hit: replay without effect or audit (REQ-IDEM-03). */
-  const replay = (stored: StoredOutcome, action: ResponseContext["action"]): Response => {
-    recordMutation(action, "replayed");
-    logOutcome(action, stored, true);
+  const replay = (stored: StoredOutcome, action: ResponseContext["action"], client: MutationClient): Response => {
+    recordReplayed(action, client);
+    logOutcome(action, stored, true, client);
     return storedResponse(stored, true);
   };
 
   /** A concurrent duplicate: answer with a clone of the settled template (never the template itself). */
-  const answerWaiter = (template: Response, action: ResponseContext["action"]): Response => {
+  const answerWaiter = (template: Response, rc: ResponseContext, client: MutationClient): Response => {
     const meta = waiterMeta.get(template);
-    if (meta?.kind === "refusal") emitRefusal(meta.reason, { action, requestId: meta.requestId });
-    else if (meta?.kind === "outcome") { recordMutation(action, "replayed"); logOutcome(action, meta.stored, true); }
+    if (meta?.kind === "refusal") {
+      emitRefusal(meta.reason, { action: rc.action, requestId: meta.requestId, ...(rc.viaDevice === true ? { viaDevice: true } : {}) });
+    } else if (meta?.kind === "outcome") {
+      recordReplayed(rc.action, client);
+      logOutcome(rc.action, meta.stored, true, client);
+    }
     return template.clone();
+  };
+
+  /** A replayed answer counts in the mutation family and, for a device, in the device family. */
+  function recordReplayed(action: MutationAction, client: MutationClient): void {
+    recordMutation(action, "replayed");
+    if (client.kind === "device" && isDeviceMutationAction(action)) recordDeviceMutation(action, "replayed");
+  }
+
+  /** Step 3a: the index accessor is a seam; a throw is treated as "push inactive". */
+  const safeIndex = (): DeviceCredentialIndex | null => {
+    try {
+      return deps.deviceIndex();
+    } catch {
+      return null;
+    }
+  };
+
+  /** Step 13: tell the hook about a non-replayed success. Never changes the response. */
+  const notifyApplied = (action: MutationAction, body: unknown, result: unknown, rc: ResponseContext): void => {
+    if (deps.onApplied === undefined) return;
+    try {
+      deps.onApplied(appliedMutationFor(action, body, result));
+    } catch {
+      log({ event: "mutation_applied_hook_failed", ok: false, requestId: rc.requestId, action });
+    }
   };
 
   /** Step 11 + normalization via FAILED_POLICY (the policy tables alone choose a mutation status). */
@@ -132,20 +196,22 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
   /** Step 12: finalize record. Never changes the response (REQ-AUD-03). */
   const finalize = async (
     def: MutationDefinition<unknown, unknown>, identity: Identity, target: string, attemptedDetails: AuditDetails,
-    outcome: NormalizedOutcome, rc: ResponseContext,
+    outcome: NormalizedOutcome, rc: ResponseContext, client: MutationClient,
   ): Promise<void> => {
+    const auditClient = auditClientOf(client);
+    const withClient = auditClient !== undefined ? { client: auditClient } : {};
     // The dispatcher (not the handler) adds `reason` on failure; it overrides any handler-supplied key.
     const extra: AuditDetails = outcome.outcome === "failed" ? { ...outcome.details, reason: outcome.reason } : outcome.details;
     const base = { actor: identity, action: def.action, capability: def.capability, target, outcome: outcome.outcome, requestId: rc.requestId };
     const enc = encodeAuditDetails(extra);
     let event: AuditEvent | null = null;
     try {
-      event = enc.ok ? buildAuditEvent({ ...base, at: now(), details: { ...attemptedDetails, ...enc.details } }) : null;
+      event = enc.ok ? buildAuditEvent({ ...base, at: now(), details: { ...attemptedDetails, ...enc.details }, ...withClient }) : null;
       if (event === null || !isWriterValidEvent(event)) {
         logInternal(rc, "encode", new Error(enc.ok ? "finalize event invalid" : `finalize details defect: ${enc.defect}`));
         // Fallback: attempted details (known valid) + reason only; outcome details are dropped.
         const minimal: AuditDetails = outcome.outcome === "failed" ? { ...attemptedDetails, reason: outcome.reason } : attemptedDetails;
-        event = buildAuditEvent({ ...base, at: now(), details: minimal });
+        event = buildAuditEvent({ ...base, at: now(), details: minimal, ...withClient });
       }
     } catch (err) {
       logInternal(rc, "encode", err);
@@ -172,8 +238,16 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
     const identity = resolveIdentity(request, context.peerIp, deps.identityConfig);
     if (identity === null) return refuse("untrusted-identity", rc);
 
-    // (4) Same-origin (REQ-SEAM-03c, REQ-SEC-02).
-    if (!checkSameOrigin(headers).ok) return refuse("cross-origin", rc);
+    // (3a) Client: no X-Pulse-Device → browser; otherwise the credential (then Sec-Fetch-Site) must check out.
+    const classified = authoriseMutationClient(headers, rc.viaDevice === true ? safeIndex() : null);
+    if (!classified.ok) return refuse(classified.refusal, rc);
+    const client = classified.client;
+
+    // (4) Same-origin for browsers (REQ-SEAM-03c, REQ-SEC-02); a device's Sec-Fetch-Site was checked at 3a.
+    if (client.kind === "browser" && !checkSameOrigin(headers).ok) return refuse("cross-origin", rc);
+
+    // (5a) A device may perform only the four phone actions (never proposal.create), whatever the store state.
+    if (client.kind === "device" && !isDeviceMutationAction(def.action)) return refuse("client-not-permitted", rc);
 
     // (5) Capability, re-evaluated per request (REQ-AUTHZ-03). Store denial → 503, else 403.
     const { denials } = computeCapabilities(identity, deps.identityConfig.mode, deps.writePath.snapshot());
@@ -221,9 +295,9 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
     }
     const scope: IdempotencyScope = { subject: identity.subject, action: def.action, key: key.value };
     const found = deps.idempotency.lookup(scope, bodyHash);
-    if (found.kind === "replay") return replay(found.outcome, def.action);
+    if (found.kind === "replay") return replay(found.outcome, def.action, client);
     if (found.kind === "conflict") return refuse("idempotency-conflict", rc);
-    if (found.kind === "in-flight") return answerWaiter(await found.pending, def.action);
+    if (found.kind === "in-flight") return answerWaiter(await found.pending, rc, client);
 
     const inflight = Promise.withResolvers<Response>(); // never rejects
     deps.idempotency.begin(scope, bodyHash, inflight.promise);
@@ -242,6 +316,7 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
       return refuse(reason, rc);
     };
 
+    const auditClient = auditClientOf(client);
     try {
       // (10) Audit `attempted`, fail-closed (REQ-SEAM-04, REQ-AUD-02).
       let target: string;
@@ -255,6 +330,7 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
         attempted = buildAuditEvent({
           at: now(), actor: identity, action: def.action, capability: def.capability, target,
           outcome: "attempted", requestId: rc.requestId, details: attemptedDetails,
+          ...(auditClient !== undefined ? { client: auditClient } : {}),
         });
         if (!isWriterValidEvent(attempted)) throw new Error("attempted event fails writer bounds");
       } catch (err) {
@@ -273,14 +349,16 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
       const outcome = await runHandler(def, body, ctx, identity, meta, rc);
 
       // (12) Audit finalize, same requestId (REQ-SEAM-04, REQ-AUD-03).
-      await finalize(def, identity, target, attemptedDetails, outcome, rc);
+      await finalize(def, identity, target, attemptedDetails, outcome, rc, client);
 
       // (13) Record, emit, respond.
       const stored = outcomeToStored(outcome, rc.requestId);
       deps.idempotency.complete(scope, stored);
       recordMutation(def.action, outcome.outcome);
-      logOutcome(def.action, stored, false);
+      if (client.kind === "device" && isDeviceMutationAction(def.action)) recordDeviceMutation(def.action, outcome.outcome);
+      logOutcome(def.action, stored, false, client);
       settle(storedResponse(stored, true), { kind: "outcome", stored });
+      if (outcome.outcome === "succeeded") notifyApplied(def.action, body, outcome.result, rc);
       return storedResponse(stored, false);
     } finally {
       if (!settled) {
@@ -296,7 +374,10 @@ export function createMutationDispatcher(deps: MutationDispatcherDeps): Mutation
     const def = deps.registry.match(context.pathname);
     if (def === undefined || context.request.method !== "POST") return null;
     // (2) Request id; every response from here carries X-Request-Id + cache-control.
-    const rc: ResponseContext = { action: def.action, requestId: newRequestId() };
+    // A request carrying X-Pulse-Device is a device request for refusal logs and metrics, even before it is classified.
+    const rc: ResponseContext = {
+      action: def.action, requestId: newRequestId(), ...(hasDeviceHeader(context.request.headers) ? { viaDevice: true } : {}),
+    };
     try {
       return await pipeline(def, context, rc);
     } catch (err) {

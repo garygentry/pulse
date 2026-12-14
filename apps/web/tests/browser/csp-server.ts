@@ -87,7 +87,7 @@ async function main(): Promise<void> {
     PULSE_PROPOSAL_SECRET: "csp-suite-proposal-secret-0123456789abcdef",
   };
   const config = loadServerConfig(env);
-  const write = await buildWriteRuntime(config, { secret: loadProposalSecret(env), fetchImpl });
+  const write = await buildWriteRuntime(config, { secret: loadProposalSecret(env), fetchImpl, deviceIndex: () => null });
   const runtime = createServerRuntime(config, { ...write.runtimeDeps, fetchImpl });
   write.attachRuntime(runtime);
   const handler = createFetchHandler(runtime, loadStaticAssets(clientDir), write.dispatcher);
