@@ -7,8 +7,9 @@ Contents: [About](#about) · [Versioning](#versioning) · [Handshake](#handshake
 [Announcing the client](#announcing) · [Tolerance rules](#tolerance) · [Operations](#operations) ·
 [Response fields](#fields) · [Request bodies](#request-bodies) · [Limits](#limits) · [Enum fallbacks](#enum-fallbacks) · [Caching](#caching) ·
 [Live events](#events) · [Request limits](#request-limits) · [Authentication](#auth) ·
-[Not in the contract](#not-in-contract) · [Connect link](#connect-link) · [Push payload](#push-payload) · [Fixtures](#fixtures) ·
-[Extending the contract](#extending)
+[Not in the contract](#not-in-contract) · [Connect link](#connect-link) · [Push payload](#push-payload) ·
+[Live Activity](#live-activity) · [Fixtures](#fixtures) · [Extending the contract](#extending) ·
+[Version history](#version-history)
 
 <a id="about"></a>
 
@@ -19,6 +20,8 @@ format that a separately installed Pulse client may rely on. Its reads cover the
 estate and timeline views, the four history families (estate, target, alerts and checks), and the live event
 stream. It also has three client-originated operations for push notifications: redeeming a pairing token, and
 registering or removing a device. A pairing token or a device credential authorises them. Reads need no credential.
+Since 1.2 it also has four phone writes (acknowledge an alert, remove an acknowledgement, create a silence, expire a
+silence) and following or unfollowing an alert as a Live Activity.
 
 This contract is a promise to first-party Pulse clients maintained in this repository. It makes no stability
 promise to any third-party client.
@@ -28,7 +31,7 @@ under `fixtures/`, the fixture index and the shape baselines under `shape/` are 
 running route handlers. Generated sections are marked and must not be edited by hand: a hand edit is overwritten by
 the next generation, and the test suite fails first.
 
-The current contract version is `1.1` (`CONTRACT_VERSION`). The [Fixtures](#fixtures) section repeats the version the
+The current contract version is `1.2` (`CONTRACT_VERSION`). The [Fixtures](#fixtures) section repeats the version the
 generated content was built for.
 
 <a id="versioning"></a>
@@ -90,11 +93,18 @@ On `client-too-old` or `server-too-old` a client must stop: show the incompatibl
 which side must be updated, and show no monitoring data.
 
 **Capabilities.** `contract.capabilities` lists the optional features the server can provide right now. A capability
-is listed only while the feature is available. Contract 1.1 defines one capability, `push`. It is listed only while the
-server can accept pairing and registration right now. It is absent when push is not configured or is misconfigured. A
-client shows push features, and calls the push operations, only while `push` is listed. The `session/push-capability`
-fixture shows it present. A client must hide any feature
-whose capability is absent, and must ignore capability names it does not know.
+is listed only while the feature is available. A client must hide any feature whose capability is absent, and must
+ignore capability names it does not know. Contract 1.2 defines three capabilities:
+
+| Capability | Listed while | Gates | Since |
+|---|---|---|---|
+| `push` | the server can accept pairing and registration right now; absent when push is not configured or is misconfigured | push features and the push operations | 1.1 |
+| `writes` | the authentication mode is proxy-header and the push gateway is active | the phone writes (acknowledge, remove acknowledgement, create silence, expire silence) | 1.2 |
+| `live-activity` | the push gateway is active | following an alert as a Live Activity | 1.2 |
+
+The `session/push-capability` fixture shows `push` present. A capability says only that the feature works on this
+server. Whether this person may write is a separate question that only the write itself decides (see
+[Authentication](#auth)).
 
 The session's top-level `capabilities` object is a different thing: it holds the per-identity write permissions and
 keeps that meaning.
@@ -137,10 +147,20 @@ these rules. Its validators stay strict. The rules bind every separately install
 
 ## Operations
 
-Reads are `GET` operations and need no credential. The three push operations are `POST`, `PUT` and `DELETE`. Their
-Auth column names what authorises them, and their Request body column names the JSON body they take (see
-[Request bodies](#request-bodies)). The table lists each operation with its parameters, statuses, errors and
+Reads are `GET` operations and need no credential. The push, follow and phone-write operations use `POST`, `PUT` and
+`DELETE`. Their Auth column names what authorises them, and their Request body column names the JSON body they take
+(see [Request bodies](#request-bodies)). The table lists each operation with its parameters, statuses, errors and
 caching.
+
+The Auth column takes one of these values (see [Authentication](#auth)):
+
+- **`none`**: no credential. Every read.
+- **`pairing-token`**, shown as "pairing token (body `token`)": the one-time pairing token in the request body.
+- **`device-credential`**, shown as `Authorization: Bearer <credential>`: the device credential in the
+  `Authorization` header.
+- **`device-and-identity`**, shown as "trusted proxy identity + `X-Pulse-Device: <credential>` + `Idempotency-Key`":
+  the trusted reverse proxy's identity header for the person, the device credential in `X-Pulse-Device`, and an
+  `Idempotency-Key`. The phone writes.
 
 <!-- generated:operations -->
 | Operation | Method | Path | Auth | Parameters | Request body | Success | Errors | Caching | Response |
@@ -1391,6 +1411,16 @@ data: {"identities":{…},"observation":{…}}
 
 ## Authentication
 
+Reads need no credentials. The push device operations authorise with the device credential in `Authorization:
+Bearer`. Phone writes (`device-and-identity`) need both: the trusted reverse proxy's identity header for the person,
+exactly as the web UI has it, and the device credential in a dedicated `X-Pulse-Device` header. Proxies forward that
+header unchanged, and many consume `Authorization`. Each write also carries an `Idempotency-Key`. The credential still
+cannot read or change another device's registration. A write whose `X-Pulse-Device` header does not reach the server is
+treated as a browser request and refused `cross-origin`. A missing identity is refused `untrusted-identity`, and nothing
+falls back to a device or shared identity. `GET /api/session` accepts an optional `X-Pulse-Device`. When it is sent,
+the response carries `device`, this device's and this person's write verdict. It is a hint: a write is decided only by
+the write itself.
+
 - Reads need no client credentials, in any authentication mode (`PULSE_WEB_AUTH_MODE`). This does not change.
 - `identity` in the session response may be `null`. A client must not treat that as an error.
 - **Pairing token.** `POST /api/push/pairings/redeem` is authorised by the one-time token in the body's `token`
@@ -1402,7 +1432,8 @@ data: {"identities":{…},"observation":{…}}
 - **Device credential.** A successful redemption returns `credential`, 43 base64url characters, exactly once. The
   client stores it in the Keychain. It must never log it, show it, put it in a URL, or send it anywhere except the
   header `Authorization: Bearer <credential>` on `PUT` and `DELETE /api/push/device`. The header must appear exactly
-  once. A missing, repeated, malformed, unknown or revoked credential gets the same `401 UNAUTHORIZED`, with an
+  once. The follow operations use the same header. The phone writes send the same credential in `X-Pulse-Device`
+  instead, never in `Authorization`. A missing, repeated, malformed, unknown or revoked credential gets the same `401 UNAUTHORIZED`, with an
   identical body.
 - **On 401**, the client discards the stored credential and tells the user the device must be paired again. It does
   not retry with the same credential.
@@ -1411,15 +1442,24 @@ data: {"identities":{…},"observation":{…}}
 - A credential identifies one device only. It can never read or change another device's registration.
 - Any access control in front of the server, such as a VPN or a proxy, is deployment configuration and is outside
   the contract. The push operations do not depend on it: they work in every authentication mode.
+- **Phone writes.** A write needs the proxy-header authentication mode: the proxy must inject the person's identity
+  header on the phone's requests and must forward `X-Pulse-Device` unchanged. A refused write is `MutationRefusal`; a
+  client branches on `details.reason` and treats an unknown reason as `internal`. A retry with the same
+  `Idempotency-Key` and body replays the stored outcome.
 
 <a id="not-in-contract"></a>
 
 ## Not in the contract
 
+`POST /api/mutations/acks`, `/acks/remove`, `/silences` and `/silences/expire` are in the contract since 1.2. Estate-edit
+proposals (`POST /api/mutations/proposals`, `GET /api/proposals`) and every other `/api/mutations/*` route stay out. A
+device client calling one is refused `client-not-permitted`.
+
 A client must not depend on any of the following:
 
 - `GET /api/engine`;
-- the proposals routes;
+- estate-edit proposals (`POST /api/mutations/proposals`, `GET /api/proposals`) and every other `/api/mutations/*`
+  route. A device client calling one is refused `client-not-permitted`;
 - `/healthz` and `/metrics`;
 - `GET /api/connect-link`, which serves the web UI only;
 - every other non-GET method (they return `405 METHOD_NOT_ALLOWED`);
@@ -1500,6 +1540,18 @@ dictionary. `pulse` is Pulse's own. A client must ignore unknown members in both
 - Title and body may contain alert names and target labels, and nothing else from the deployment. Over-long text is
   truncated (title 128, body 512 UTF-8 bytes) so the notification is always sent.
 - `pulse.v` is 1 throughout contract 1.x.
+- `aps["mutable-content"]` is `1` on every `alert` payload, firing and resolved, so the app's notification service
+  extension can run. It is absent on `summary` and `test`. Since 1.2.
+- `pulse.alert.name` is the alert's `alertname`. It is present only on a firing alert, and may be absent even then
+  (for example when the name is too long to fit). Since 1.2.
+- `pulse.alert.scope` is the alert's default silence scope, the matchers a silence created from the notification
+  uses: `alertname`, `host` and (when present) `service` when the alert has a non-empty `host` label; otherwise every
+  label, `alertname` first and then by name in code-unit order. It is present only on a firing alert that has a
+  `name`. The server omits it silently when a matcher breaks a silence bound (`CONTRACT_LIMITS.mutation`) or the
+  payload would exceed its byte cap. Since 1.2.
+- **A client must validate `name` and `scope` before use**, and treat both as untrusted input: 1 to 24 matchers
+  (`matchersMax`), every name matching `labelNamePattern` and at most 128 bytes, every value 1 to 256 bytes, and
+  `{name: "alertname", value: name}` among them. A client that finds either invalid uses neither.
 
 | Severity | Audible interruption level |
 |---|---|
@@ -1556,6 +1608,33 @@ instead.
 | `pulse.target.screen` | enum | no | no | `alert`, `alerts`, `home` (unknown: see `push-target-screen`) |
 | `pulse.v` | constant | no | no | `1` |
 <!-- /generated:fields:PushPayload -->
+
+<a id="live-activity"></a>
+
+## Live Activity
+
+A device follows a firing alert with `PUT /api/push/device/follows/:fingerprint`, sending the activity's push token,
+and stops with `DELETE` on the same path. While the `live-activity` capability is listed, the server then sends
+Live Activity pushes for that alert. Each body is one [`LiveActivityPayload`](#fields-liveactivitypayload) of at most
+4096 bytes (`CONTRACT_LIMITS.liveActivity.payloadBytes`).
+
+- **Topic.** The pushes are APNs `liveactivity` pushes on the configured topic with the suffix
+  `.push-type.liveactivity` appended.
+- **Event.** `aps.event` is `update` when the content changes, or `end` when the activity ends.
+  `aps["content-state"]` carries the alert's current state: status, name, severity, target, start time,
+  acknowledgement, silence end and resolution time.
+- **`stale-date`.** `aps["stale-date"]` is `aps.timestamp` plus 900 seconds. The server re-sends an unchanged state
+  before it goes stale. If no push arrives (for example when the server cannot tell whether the alert is still
+  firing), the system marks the content stale and the client shows it as out of date.
+- **`dismissal-date`.** Present only on `end`: `aps.timestamp` plus 900 seconds, when the ended activity is removed
+  from the Lock Screen.
+- **End conditions.** The server sends `end` when the alert resolves (with `status` `resolved`) or when the follow's
+  lifetime passes (`endsAt`, at most 28800 seconds after it started). It sends nothing more after the device unfollows
+  or is removed. A device follows at most 3 alerts at once.
+- A client must ignore unknown members in `aps` and in `content-state`, and apply the [Enum fallbacks](#enum-fallbacks)
+  to `status` and `event`.
+
+Payload fixtures are under `fixtures/push-live-activity/`.
 
 <a id="fixtures"></a>
 
@@ -1954,3 +2033,17 @@ sure `bun test` passes.
 5. **Connect-link parameter.** Append the name to `KNOWN_LINK_PARAMS` (it must match `LINK_PARAM_NAME_PATTERN` and
    must not be `v` or `url`). Add valid and invalid connect-link fixtures. Document it under
    [Connect link](#connect-link). The link format version does not change. Bump the contract `minor`.
+
+<a id="version-history"></a>
+
+## Version history
+
+- **1.2** — Phone writes: acknowledge, remove acknowledgement, create silence, expire silence
+  (`device-and-identity`); `writes` and `live-activity` capabilities; optional `SessionPayload.device` (on
+  `X-Pulse-Device`); push payload `pulse.alert.name`, `pulse.alert.scope`, `aps["mutable-content"]`; follow and unfollow;
+  `LiveActivityPayload`; `CONTRACT_LIMITS.mutation` and `.liveActivity`; the `scope` parity fixture. Additive: 1.0 and
+  1.1 clients are unaffected.
+- **1.1** — Push notifications: pairing-token redemption, device registration and removal; the `push` capability; the
+  connect-link `pair` parameter; `PushPayload`; request bodies.
+- **1.0** — The first contract: the session handshake, the current views, the four history families and the live
+  event stream.

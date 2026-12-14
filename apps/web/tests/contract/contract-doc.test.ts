@@ -36,7 +36,7 @@ import {
   OPERATIONS,
 } from "../../scripts/contract/operations.js";
 import { DEVICE_MUTATION_ACTIONS, type DeviceMutationAction } from "../../src/server/mutations/client-auth.js";
-import type { ContractOperation } from "../../scripts/contract/operations.js";
+import type { ContractAuth, ContractOperation } from "../../scripts/contract/operations.js";
 import { SHAPE_ROOTS } from "../../scripts/contract/shape-types.js";
 import type { ShapeNode, ShapeSnapshot } from "../../scripts/contract/shape-types.js";
 import type { FixtureIndex } from "../../scripts/contract/types.js";
@@ -986,8 +986,10 @@ describe("contract/CONTRACT.md", () => {
       ["not-in-contract", "Not in the contract"],
       ["connect-link", "Connect link"],
       ["push-payload", "Push payload"],
+      ["live-activity", "Live Activity"],
       ["fixtures", "Fixtures"],
       ["extending", "Extending the contract"],
+      ["version-history", "Version history"],
     ];
     expect(lines.filter((line) => line.startsWith("## ")).map((line) => line.slice(3))).toEqual(expected.map(([, title]) => title));
     for (const [anchor, title] of expected) {
@@ -1030,7 +1032,7 @@ describe("contract/CONTRACT.md", () => {
       "Error bodies are `ErrorEnvelope` `{code, message, details?}` unless marked `BundleErrorBody`. A client must branch on `code`, never on `message`.",
       // Push: what the contract covers, and the version it is at.
       "It also has three client-originated operations for push notifications: redeeming a pairing token, and registering or removing a device.",
-      "The current contract version is `1.1`",
+      "The current contract version is `1.2`",
       // Authentication.
       "Every failure (missing, malformed, unknown, expired, already used) is the same `403 PAIRING_REFUSED`, with an identical body. A client must not try to tell them apart.",
       "It must never log it, show it, put it in a URL, or send it anywhere except the header `Authorization: Bearer <credential>` on `PUT` and `DELETE /api/push/device`. The header must appear exactly once.",
@@ -1147,5 +1149,86 @@ describe("phone write operations", () => {
   test("every ContractAuth value renders an auth cell", () => {
     const rendered = renderOperationsTable(OPERATIONS);
     expect(rendered).toContain("`X-Pulse-Device: <credential>`");
+  });
+});
+
+// ── The 1.2 hand-written sections ────────────────────────────────────────────────────────────────
+
+/** The hand-written text of one `## ` section, from its heading to the next `## ` heading. */
+function handSection(title: string): string {
+  const start = CONTRACT_MD.indexOf(`\n## ${title}\n`);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const next = CONTRACT_MD.indexOf("\n## ", start + 1);
+  return CONTRACT_MD.slice(start, next === -1 ? undefined : next);
+}
+
+describe("contract/CONTRACT.md 1.2 sections", () => {
+  // A Record over the union: adding a ContractAuth member without a glossary entry fails typecheck here.
+  const AUTH_VALUES: Readonly<Record<ContractAuth, true>> = {
+    none: true,
+    "pairing-token": true,
+    "device-credential": true,
+    "device-and-identity": true,
+  };
+
+  test("every ContractAuth value has a glossary line under Operations, including device-and-identity", () => {
+    const glossary = handSection("Operations").split("\n");
+    const values = Object.keys(AUTH_VALUES) as ContractAuth[];
+    expect(values).toContain("device-and-identity");
+    for (const op of OPERATIONS) expect(values).toContain(op.auth);
+    for (const value of values) {
+      expect(glossary.filter((line) => line.startsWith(`- **\`${value}\`**`))).toHaveLength(1);
+    }
+  });
+
+  test("every mutation row's errors equal mutationErrors(action), each with a MutationRefusal body", () => {
+    const ACTION_BY_PATH: Readonly<Record<string, DeviceMutationAction>> = {
+      "/api/mutations/acks": "ack.set",
+      "/api/mutations/acks/remove": "ack.remove",
+      "/api/mutations/silences": "silence.create",
+      "/api/mutations/silences/expire": "silence.expire",
+    };
+    const mutationOps = OPERATIONS.filter((op) => op.auth === "device-and-identity");
+    expect(mutationOps).toHaveLength(DEVICE_MUTATION_ACTIONS.length);
+    const table = renderOperationsTable(OPERATIONS).split("\n");
+    for (const op of mutationOps) {
+      const action = ACTION_BY_PATH[op.path] as DeviceMutationAction;
+      expect(op.errors).toEqual(mutationErrors(action));
+      for (const row of op.errors) expect(row.body).toBe("MutationRefusal");
+      // The committed table carries the same row the renderer produces for this operation.
+      const rendered = table.find((line) => line.includes(`| \`${op.method}\` | \`${op.path}\` |`));
+      expect(rendered).toBeDefined();
+      expect(CONTRACT_MD.split("\n")).toContain(rendered as string);
+    }
+  });
+
+  test("Version history has a 1.2 entry", () => {
+    const history = handSection("Version history");
+    expect(history).toContain("- **1.2** — Phone writes");
+    for (const fact of ["`device-and-identity`", "`writes`", "`live-activity`", "`LiveActivityPayload`", "Additive"]) {
+      expect(history).toContain(fact);
+    }
+  });
+
+  test("Not in the contract keeps proposals out and names the four mutation routes as in", () => {
+    const section = handSection("Not in the contract");
+    expect(section).toContain("proposals");
+    expect(section).toContain("`POST /api/mutations/proposals`, `GET /api/proposals`");
+    expect(section).toContain("`client-not-permitted`");
+    expect(section).toContain("`POST /api/mutations/acks`, `/acks/remove`, `/silences` and `/silences/expire`");
+  });
+
+  test("Capabilities, Push payload and Live Activity carry the 1.2 additions", () => {
+    const flat = CONTRACT_MD.replace(/\s+/g, " ");
+    expect(flat).toContain("| `writes` |");
+    expect(flat).toContain("| `live-activity` |");
+    for (const fact of ["`pulse.alert.name`", "`pulse.alert.scope`", '`aps["mutable-content"]`', "A client must validate `name` and `scope` before use"]) {
+      expect(handSection("Push payload")).toContain(fact);
+    }
+    const live = handSection("Live Activity");
+    for (const fact of ["`.push-type.liveactivity`", "`LiveActivityPayload`", "`stale-date`", "`dismissal-date`", "End conditions"]) {
+      expect(live).toContain(fact);
+    }
+    expect(handSection("Authentication")).toContain("refused `cross-origin`");
   });
 });
