@@ -14,6 +14,12 @@ public enum MockCLICommand: Sendable, Equatable {
   case push(Bool)
   /// `revoke on` / `revoke off`: the device revoke switch.
   case revoke(Bool)
+  /// `writes MODE`: the write path (`MockWriteMode.init(argument:)`).
+  case writes(MockWriteMode)
+  /// `latency MS`: the write latency in milliseconds, 0…60000.
+  case latency(Int)
+  /// `follows`: list the followed fingerprints.
+  case follows
   /// `help`.
   case help
   /// `quit`.
@@ -42,6 +48,11 @@ public enum MockCLICommand: Sendable, Equatable {
       self = Self.onOff(words[1]).map(Self.push) ?? .unknown(trimmed)
     case "revoke" where words.count == 2:
       self = Self.onOff(words[1]).map(Self.revoke) ?? .unknown(trimmed)
+    case "writes" where words.count == 2:
+      self = MockWriteMode(argument: words[1]).map(Self.writes) ?? .unknown(trimmed)
+    case "latency" where words.count == 2:
+      self = MockCLIOptions.writeLatencyMilliseconds(words[1]).map(Self.latency) ?? .unknown(trimmed)
+    case "follows" where words.count == 1: self = .follows
     case "help" where words.count == 1: self = .help
     case "quit" where words.count == 1: self = .quit
     case let name? where words.count == 1:
@@ -58,6 +69,12 @@ public enum MockCLICommand: Sendable, Equatable {
     case "off": false
     default: nil
     }
+  }
+
+  /// `duration` in whole milliseconds, for `status`.
+  private static func milliseconds(_ duration: Duration) -> Int64 {
+    let (seconds, attoseconds) = duration.components
+    return seconds * 1_000 + attoseconds / 1_000_000_000_000_000
   }
 
   /// Runs the command against `mock` and returns the text to print (no trailing newline; empty prints nothing).
@@ -81,6 +98,8 @@ public enum MockCLICommand: Sendable, Equatable {
         requests \(mock.requests.count)
         push capability \(mock.pushCapability ? "on" : "off")
         revoked \(mock.deviceRevoked ? "on" : "off")
+        writes \(mock.writeMode)
+        write latency \(Self.milliseconds(mock.writeLatency))
         """
     case .requests:
       // Never the body: the authorization summary carries no secret.
@@ -97,6 +116,26 @@ public enum MockCLICommand: Sendable, Equatable {
       do throws(MockServerError) {
         try await mock.setDeviceRevoked(revoked)
         return "revoke \(revoked ? "on" : "off")"
+      } catch {
+        return error.description
+      }
+    case .writes(let mode):
+      do throws(MockServerError) {
+        try await mock.setWrites(mode)
+        return "writes \(mode)"
+      } catch {
+        return error.description
+      }
+    case .latency(let milliseconds):
+      do throws(MockServerError) {
+        try await mock.setWriteLatency(.milliseconds(milliseconds))
+        return "write latency \(milliseconds)"
+      } catch {
+        return error.description
+      }
+    case .follows:
+      do throws(MockServerError) {
+        return try await mock.followedFingerprints().joined(separator: "\n")
       } catch {
         return error.description
       }

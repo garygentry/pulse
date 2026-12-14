@@ -547,6 +547,12 @@ extension MockServer: MockControlling {
   /// The current revoke switch (printed by the `pulse-mock` `status` command).
   var deviceRevoked: Bool { state.withLock { $0.push.revoked } }
 
+  /// The current write mode (printed by the `pulse-mock` `status` command).
+  var writeMode: MockWriteMode { state.withLock { $0.writes.mode } }
+
+  /// The current write latency (printed by the `pulse-mock` `status` command).
+  var writeLatency: Duration { state.withLock { $0.writes.latency } }
+
   /// Steps 1–4 of `select`: validate, load the fixture outside the lock, store it under the lock. Emits no tick.
   func storeSelection(scenario: String, for operation: MockOperation) throws(MockServerError) {
     if state.withLock({ $0.stopped }) { throw .stopped }

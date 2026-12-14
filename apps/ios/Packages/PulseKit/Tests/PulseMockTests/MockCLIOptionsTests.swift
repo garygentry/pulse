@@ -83,8 +83,15 @@ struct MockCLIOptionsTests {
 
   @Test("Usage lists every flag and every condition name")
   func usage() {
-    for flag in ["--port", "--condition", "--contract-dir", "--heartbeat", "--no-interactive", "--control", "--help"] {
-      #expect(MockCLIOptions.usage.contains(flag), "\(flag)")
+    let flags = [
+      "--port", "--condition", "--contract-dir", "--heartbeat", "--no-interactive", "--control", "--help",
+      "--scenario", "--push-capability", "--revoked", "--writes", "--write-latency",
+    ]
+    for flag in flags { #expect(MockCLIOptions.usage.contains(flag), "\(flag)") }
+    for operation in Self.writeOperationNames { #expect(MockCLIOptions.usage.contains(operation), "\(operation)") }
+    for command in ["writes", "latency", "follows"] {
+      #expect(MockCLIOptions.interactiveHelp.contains(command), "\(command)")
+      #expect(MockCLIOptions.usage.contains(command), "\(command)")
     }
     for condition in MockCondition.allNamed {
       #expect(MockCLIOptions.usage.contains(condition.name), "\(condition.name)")
@@ -149,8 +156,80 @@ struct MockCLIOptionsTests {
     #expect(MockCLIError.unknownOperation("bogus").description
       == "unknown operation 'bogus'; expected one of: overview, alerts, estate, timeline, "
       + "history-estate[:<queryId>], history-target[:<queryId>], history-alerts, history-checks, "
-      + "pairing-redeem, device-register, device-remove")
+      + "pairing-redeem, device-register, device-remove, mutation-ack, mutation-ack-remove, mutation-silence, "
+      + "mutation-silence-expire, follow, unfollow")
     #expect(MockCLIOptions.usage.contains("--scenario"))
+  }
+
+  /// The write and follow operation names `--scenario` accepts.
+  static let writeOperationNames = [
+    "mutation-ack", "mutation-ack-remove", "mutation-silence", "mutation-silence-expire", "follow", "unfollow",
+  ]
+
+  @Test("--scenario accepts every write and follow operation")
+  func scenarioWriteOperations() throws {
+    let options = try MockCLIOptions.parse(Self.writeOperationNames.flatMap { ["--scenario", "\($0)=succeeded"] })
+    let expected: [MockOperation: String] = [
+      .acknowledge: "succeeded", .removeAcknowledgement: "succeeded", .createSilence: "succeeded",
+      .expireSilence: "succeeded", .follow: "succeeded", .unfollow: "succeeded",
+    ]
+    #expect(options.scenarios == expected)
+    #expect(options.configuration.scenarios == expected)
+    let message = MockCLIError.unknownOperation("x").description
+    for name in Self.writeOperationNames { #expect(message.contains(name), "\(name)") }
+  }
+
+  // MARK: --writes and --write-latency
+
+  @Test("--writes parses every form", arguments: [
+    ("unsupported", MockWriteMode.unsupported),
+    ("available", .available),
+    ("denied:capability-false", .denied(.refused(.capabilityFalse))),
+    ("denied:write-path-degraded", .denied(.refused(.writePathDegraded))),
+    ("denied:proxy", .denied(.proxy)),
+    ("denied:header-dropped", .denied(.headerDropped)),
+  ])
+  func writesFlag(raw: String, expected: MockWriteMode) throws {
+    let options = try MockCLIOptions.parse(["--writes", raw])
+    #expect(options.writes == expected)
+    #expect(options.configuration.writes == expected)
+    #expect(expected.description == raw)
+  }
+
+  @Test("--write-latency bounds: 0 and 60000 accepted")
+  func writeLatencyBounds() throws {
+    #expect(MockCLIOptions().writeLatency == .zero)
+    #expect(try MockCLIOptions.parse(["--write-latency", "0"]).writeLatency == .zero)
+    let options = try MockCLIOptions.parse(["--write-latency", "60000"])
+    #expect(options.writeLatency == .milliseconds(60_000))
+    #expect(options.configuration.writeLatency == .milliseconds(60_000))
+    #expect(try MockCLIOptions.parse(["--write-latency", "250"]).configuration.writeLatency == .milliseconds(250))
+  }
+
+  @Test("--writes and --write-latency errors", arguments: [
+    (["--writes", "on"], MockCLIError.invalidWrites("on")),
+    (["--writes", "denied"], .invalidWrites("denied")),
+    (["--writes", "denied:"], .invalidWrites("denied:")),
+    (["--writes", "denied:bogus"], .invalidWrites("denied:bogus")),
+    (["--writes", "Available"], .invalidWrites("Available")),
+    (["--writes"], .missingValue(flag: "--writes")),
+    (["--write-latency", "-1"], .invalidLatency("-1")),
+    (["--write-latency", "60001"], .invalidLatency("60001")),
+    (["--write-latency", "1.5"], .invalidLatency("1.5")),
+    (["--write-latency", "slow"], .invalidLatency("slow")),
+    (["--write-latency"], .missingValue(flag: "--write-latency")),
+  ])
+  func writeErrors(arguments: [String], expected: MockCLIError) {
+    #expect(throws: expected) { try MockCLIOptions.parse(arguments) }
+  }
+
+  @Test("--writes and --write-latency error messages")
+  func writeMessages() {
+    #expect(MockCLIError.invalidWrites("on").description
+      == "invalid writes mode 'on'; expected unsupported, available, denied:<reason>, denied:proxy or "
+      + "denied:header-dropped")
+    #expect(MockCLIError.invalidLatency("-1").description
+      == "invalid write latency '-1': expected milliseconds from 0 to 60000")
   }
 
   @Test("MockOperation CLI names round-trip")
@@ -183,6 +262,19 @@ struct MockCLIOptionsTests {
     #expect(MockCLICommand(line: "   ") == .empty)
     #expect(MockCLICommand(line: "Quit") == .unknown("Quit"))
     #expect(MockCLICommand(line: "status now") == .unknown("status now"))
+    #expect(MockCLICommand(line: "writes available") == .writes(.available))
+    #expect(MockCLICommand(line: "writes unsupported") == .writes(.unsupported))
+    #expect(MockCLICommand(line: "writes denied:proxy") == .writes(.denied(.proxy)))
+    #expect(MockCLICommand(line: "writes denied:header-dropped") == .writes(.denied(.headerDropped)))
+    #expect(MockCLICommand(line: "writes denied:silence-gone") == .writes(.denied(.refused(.silenceGone))))
+    #expect(MockCLICommand(line: "writes bogus") == .unknown("writes bogus"))
+    #expect(MockCLICommand(line: "writes") == .unknown("writes"))
+    #expect(MockCLICommand(line: "latency 0") == .latency(0))
+    #expect(MockCLICommand(line: "latency 60000") == .latency(60_000))
+    #expect(MockCLICommand(line: "latency -1") == .unknown("latency -1"))
+    #expect(MockCLICommand(line: "latency 60001") == .unknown("latency 60001"))
+    #expect(MockCLICommand(line: "follows") == .follows)
+    #expect(MockCLICommand(line: "follows all") == .unknown("follows all"))
   }
 
   @Test("Interactive commands drive a real server", .tags(.loopback), .timeLimit(.minutes(1)))
@@ -201,7 +293,16 @@ struct MockCLIOptionsTests {
     #expect(await MockCLICommand(line: "requests").run(on: server) == "")
     #expect(await MockCLICommand(line: "bogus").run(on: server) == "unknown command 'bogus'; type help")
     #expect(await MockCLICommand(line: "help").run(on: server) == MockCLIOptions.interactiveHelp)
+    #expect(status.contains("writes unsupported"))
+    #expect(status.contains("write latency 0"))
+    #expect(await MockCLICommand(line: "writes denied:proxy").run(on: server) == "writes denied:proxy")
+    #expect(await MockCLICommand(line: "latency 250").run(on: server) == "write latency 250")
+    let changed = await MockCLICommand(line: "status").run(on: server)
+    #expect(changed.contains("writes denied:proxy"))
+    #expect(changed.contains("write latency 250"))
+    #expect(await MockCLICommand(line: "follows").run(on: server) == "")
     await server.stop()
+    #expect(await MockCLICommand(line: "follows").run(on: server) == MockServerError.stopped.description)
     #expect(await MockCLICommand(line: "normal").run(on: server) == MockServerError.stopped.description)
   }
 }

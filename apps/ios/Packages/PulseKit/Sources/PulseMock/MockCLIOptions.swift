@@ -22,12 +22,25 @@ public struct MockCLIOptions: Sendable, Equatable {
   public var pushCapability: Bool = false
   /// `--revoked` starts with the device revoke switch on.
   public var deviceRevoked: Bool = false
+  /// `--writes MODE` (`MockWriteMode.init(argument:)`). Default `.unsupported`.
+  public var writes: MockWriteMode = .unsupported
+  /// `--write-latency MS` (0…60000 milliseconds), added before each mutation response. Default zero.
+  public var writeLatency: Duration = .zero
 
   /// The defaults listed on each property.
   public init() {}
 
   /// The heartbeat bounds, in seconds.
   static let heartbeatRange: ClosedRange<Double> = 1...60
+
+  /// The write latency bounds, in milliseconds (`--write-latency` and the interactive `latency` command).
+  static let writeLatencyRange: ClosedRange<Int> = 0...60_000
+
+  /// `raw` as whole milliseconds in `writeLatencyRange`, else `nil`.
+  static func writeLatencyMilliseconds(_ raw: String) -> Int? {
+    guard let milliseconds = Int(raw), writeLatencyRange.contains(milliseconds) else { return nil }
+    return milliseconds
+  }
 
   /// Parses arguments without the executable name.
   ///
@@ -74,6 +87,14 @@ public struct MockCLIOptions: Sendable, Equatable {
         options.pushCapability = true
       case "--revoked":
         options.deviceRevoked = true
+      case "--writes":
+        let raw = try value(for: flag)
+        guard let mode = MockWriteMode(argument: raw) else { throw .invalidWrites(raw) }
+        options.writes = mode
+      case "--write-latency":
+        let raw = try value(for: flag)
+        guard let milliseconds = writeLatencyMilliseconds(raw) else { throw .invalidLatency(raw) }
+        options.writeLatency = .milliseconds(milliseconds)
       case "--scenario":
         let raw = try value(for: flag)
         guard let equals = raw.firstIndex(of: "=") else { throw .invalidScenario(raw) }
@@ -94,14 +115,14 @@ public struct MockCLIOptions: Sendable, Equatable {
   public var configuration: MockServer.Configuration {
     MockServer.Configuration(
       heartbeatInterval: heartbeat, controlRoutes: control, scenarios: scenarios, pushCapability: pushCapability,
-      deviceRevoked: deviceRevoked)
+      deviceRevoked: deviceRevoked, writes: writes, writeLatency: writeLatency)
   }
 
   /// The `--help` text, listing every flag and every `MockCondition.name`.
   public static let usage: String = """
     Usage: pulse-mock [--port N] [--condition NAME] [--contract-dir PATH] [--heartbeat SECONDS]
-                      [--scenario OP=NAME ...] [--push-capability] [--revoked] [--no-interactive] [--control]
-                      [--help]
+                      [--scenario OP=NAME ...] [--push-capability] [--revoked] [--writes MODE]
+                      [--write-latency MS] [--no-interactive] [--control] [--help]
 
     Serves the contract fixtures as a Pulse server on 127.0.0.1 for simulator sessions.
 
@@ -111,9 +132,13 @@ public struct MockCLIOptions: Sendable, Equatable {
       --contract-dir PATH   The contract/ directory (default: PULSE_CONTRACT_DIR, else found from the source tree).
       --heartbeat SECONDS   Seconds between SSE keep-alive comments, 1-60 (default 5).
       --scenario OP=NAME    Serve fixture NAME for OP (repeatable; OP is overview, alerts, …, history-target[:<queryId>],
-                            pairing-redeem, device-register, device-remove).
+                            pairing-redeem, device-register, device-remove, mutation-ack, mutation-ack-remove,
+                            mutation-silence, mutation-silence-expire, follow, unfollow).
       --push-capability     Advertise the push capability and serve the push routes (default off: they answer 405).
       --revoked             Start with the device revoke switch on (PUT and DELETE /api/push/device answer 401).
+      --writes MODE         Write path: unsupported (default; mutation routes answer 404), available, denied:<reason>,
+                            denied:proxy or denied:header-dropped.
+      --write-latency MS    Milliseconds added before each mutation response, 0-60000 (default 0).
       --no-interactive      Do not read commands from standard input.
       --control             Enable the /__mock/* remote-control routes.
       --help, -h            Show this help.
@@ -129,10 +154,15 @@ public struct MockCLIOptions: Sendable, Equatable {
   public static let interactiveHelp: String = """
       <condition name>        Switch to that condition (for example notReady).
       tick [view,view,...]    Publish a tick; with views, change only those identities (e.g. tick overview,alerts).
-      status                  Show the condition, open streams, current tick id, request count and push switches.
+      status                  Show the condition, open streams, current tick id, request count, push switches
+                              and write settings.
       requests                List every request received (status method target authorization); never bodies.
       push on|off             Turn the push capability on or off.
       revoke on|off           Turn the device revoke switch on or off.
+      writes MODE             Set the write path (unsupported, available, denied:<reason>, denied:proxy,
+                              denied:header-dropped).
+      latency MS              Set the write latency in milliseconds, 0-60000.
+      follows                 List the followed fingerprints, oldest first.
       help                    Show this list.
       quit                    Stop the server and exit.
     """
@@ -156,6 +186,10 @@ public enum MockCLIError: Error, Sendable, Equatable, CustomStringConvertible {
   case invalidScenario(String)
   /// The operation part of `--scenario` was not a `MockOperation` name.
   case unknownOperation(String)
+  /// `--writes` was not a `MockWriteMode` CLI form.
+  case invalidWrites(String)
+  /// `--write-latency` was not an integer number of milliseconds in 0…60000.
+  case invalidLatency(String)
 
   public var description: String {
     switch self {
@@ -177,7 +211,13 @@ public enum MockCLIError: Error, Sendable, Equatable, CustomStringConvertible {
     case .unknownOperation(let name):
       "unknown operation '\(name)'; expected one of: overview, alerts, estate, timeline, history-estate[:<queryId>], "
         + "history-target[:<queryId>], history-alerts, history-checks, "
-        + "pairing-redeem, device-register, device-remove"
+        + "pairing-redeem, device-register, device-remove, mutation-ack, mutation-ack-remove, mutation-silence, "
+        + "mutation-silence-expire, follow, unfollow"
+    case .invalidWrites(let raw):
+      "invalid writes mode '\(raw)'; expected unsupported, available, denied:<reason>, denied:proxy or "
+        + "denied:header-dropped"
+    case .invalidLatency(let raw):
+      "invalid write latency '\(raw)': expected milliseconds from 0 to 60000"
     }
   }
 }
