@@ -131,6 +131,78 @@ struct MockRouterTests {
     #expect(response.body.isEmpty)
   }
 
+  static let mutationRoutes: [(String, MockRoute, ContractOperation)] = [
+    ("/api/mutations/acks", .mutationAck, .acknowledge),
+    ("/api/mutations/acks/remove", .mutationAckRemove, .removeAcknowledgement),
+    ("/api/mutations/silences", .mutationSilence, .createSilence),
+    ("/api/mutations/silences/expire", .mutationSilenceExpire, .expireSilence),
+  ]
+
+  @Test("The four mutation paths match on POST", arguments: mutationRoutes)
+  func mutationPaths(_ target: String, _ route: MockRoute, _ operation: ContractOperation) throws {
+    let matched = try MockRouter.match(S.request(target, method: "POST")).get()
+    #expect(matched == route)
+    #expect(matched.operation == operation)
+    #expect(matched.isMutation && !matched.isPush)
+    #expect(MockOperation.keys(for: matched).map(\.contractOperation) == [operation.rawValue])
+    // Past the GET-only guard: with writes unsupported (the default) the route answers 404 API_NOT_FOUND.
+    let response = try S.respond(target, method: "POST")
+    #expect(response.status == 404)
+    #expect(response.body == (try S.fixture(.anyAPI, .error, "api-not-found")))
+  }
+
+  @Test("A mutation path with another method answers 405 with Allow: POST",
+        arguments: mutationRoutes.flatMap { route in ["GET", "PUT", "DELETE"].map { (route.0, route.2, $0) } })
+  func mutationMethodNotAllowed(_ target: String, _ operation: ContractOperation, _ method: String) throws {
+    #expect(try MockRouter.match(S.request(target, method: method))
+      == .failure(.pushMethodNotAllowed(allow: "POST", operation: operation)))
+    let response = try S.respond(target, method: method)
+    #expect(response.status == 405)
+    #expect(response.header("Allow") == "POST")
+    #expect(try JSONSerialization.jsonObject(with: response.body) as? [String: String]
+      == ["code": "METHOD_NOT_ALLOWED", "message": "Push notifications are not configured on this server."])
+  }
+
+  @Test("Unknown mutation paths answer 404", arguments: [
+    "/api/mutations", "/api/mutations/acks/x", "/api/mutations/silences/remove", "/api/mutations/other",
+    "/api/mutations/acks/remove/x",
+  ])
+  func unknownMutationPath(_ target: String) throws {
+    #expect(try MockRouter.match(S.request(target, method: "POST")) == .failure(.unknownPath))
+  }
+
+  @Test("The follows path matches PUT and DELETE with a decoded fingerprint; other methods answer 405 PUT, DELETE")
+  func followsPath() throws {
+    #expect(try MockRouter.match(S.request("/api/push/device/follows/0000000000000001", method: "PUT")).get()
+      == .follow(fingerprint: "0000000000000001"))
+    #expect(try MockRouter.match(S.request("/api/push/device/follows/ab%2Fc", method: "DELETE")).get()
+      == .unfollow(fingerprint: "ab/c"))
+    #expect(MockRoute.follow(fingerprint: "a").operation == .follow)
+    #expect(MockRoute.unfollow(fingerprint: "a").operation == .unfollow)
+    #expect(MockRoute.follow(fingerprint: "a").isPush)
+    #expect(MockOperation.keys(for: .unfollow(fingerprint: "a")) == [.unfollow])
+    for method in ["GET", "POST", "PATCH"] {
+      #expect(try MockRouter.match(S.request("/api/push/device/follows/0000000000000001", method: method))
+        == .failure(.pushMethodNotAllowed(allow: "PUT, DELETE", operation: nil)))
+      let response = try S.respond("/api/push/device/follows/0000000000000001", method: method)
+      #expect(response.status == 405)
+      #expect(response.header("Allow") == "PUT, DELETE")
+    }
+    #expect(try MockRouter.match(S.request("/api/push/device/follows/%zz", method: "PUT"))
+      == .failure(.invalidParameter(.follow)))
+    #expect(try S.respond("/api/push/device/follows/%zz", method: "PUT").status == 404)
+    #expect(try MockRouter.match(S.request("/api/push/device/follows", method: "PUT")) == .failure(.unknownPath))
+  }
+
+  @Test(".nonPulse wins on mutation and follows paths")
+  func nonPulseOnWritePaths() throws {
+    for (target, method) in [("/api/mutations/acks", "POST"), ("/api/push/device/follows/0000000000000001", "PUT")] {
+      let response = try S.respond(target, method: method, condition: .nonPulse)
+      #expect(response.status == 200)
+      #expect(response.body == MockRouter.nonPulseBody)
+    }
+  }
+
   @Test("A rejection names the operation it was addressed to")
   func rejectionOperation() {
     #expect(RouteRejection.unknownPath.operation == nil)

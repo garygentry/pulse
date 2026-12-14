@@ -1,7 +1,7 @@
 import Foundation
 import PulseKit
 
-/// A mock operation (a read, or one of the three push writes) whose served fixture can be chosen with `MockServer.select(scenario:for:)` or
+/// A mock operation (a read, a push write, a follow or a mutation) whose served fixture can be chosen with `MockServer.select(scenario:for:)` or
 /// `MockServer.overrideBody(_:for:)`.
 public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
   /// The four view reads (`GET /api/overview`, `/api/alerts`, `/api/estate`, `/api/timeline`).
@@ -20,6 +20,18 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
   case deviceRegister
   /// `DELETE /api/push/device`. CLI name `device-remove`.
   case deviceRemove
+  /// `POST /api/mutations/acks`. CLI name `mutation-ack`.
+  case acknowledge
+  /// `POST /api/mutations/acks/remove`. CLI name `mutation-ack-remove`.
+  case removeAcknowledgement
+  /// `POST /api/mutations/silences`. CLI name `mutation-silence`.
+  case createSilence
+  /// `POST /api/mutations/silences/expire`. CLI name `mutation-silence-expire`.
+  case expireSilence
+  /// `PUT /api/push/device/follows/:fingerprint`. CLI name `follow`.
+  case follow
+  /// `DELETE /api/push/device/follows/:fingerprint`. CLI name `unfollow`.
+  case unfollow
 
   /// The `contract/index.json` operation key: `ContractOperation.<case>.rawValue`, e.g. `"GET /api/overview"`.
   public var contractOperation: String { operation.rawValue }
@@ -38,10 +50,16 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case .pairingRedeem: .pairingRedeem
     case .deviceRegister: .deviceRegister
     case .deviceRemove: .deviceRemove
+    case .acknowledge: .acknowledge
+    case .removeAcknowledgement: .removeAcknowledgement
+    case .createSilence: .createSilence
+    case .expireSilence: .expireSilence
+    case .follow: .follow
+    case .unfollow: .unfollow
     }
   }
 
-  /// The current view, for identity and ETag bumps; `nil` for history and push operations.
+  /// The current view, for identity and ETag bumps; `nil` for history, push, follow and mutation operations.
   var view: ViewKind? {
     switch self {
     case .overview: .overview
@@ -50,12 +68,14 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case .timeline: .timeline
     case .historyEstate, .historyTarget, .historyAlerts, .historyChecks: nil
     case .pairingRedeem, .deviceRegister, .deviceRemove: nil
+    case .acknowledge, .removeAcknowledgement, .createSilence, .expireSilence, .follow, .unfollow: nil
     }
   }
 
   /// CLI name: `overview`, `alerts`, `estate`, `timeline`, `history-estate`, `history-estate:<queryId>`,
   /// `history-target`, `history-target:<queryId>`, `history-alerts`, `history-checks`, `pairing-redeem`,
-  /// `device-register`, `device-remove`.
+  /// `device-register`, `device-remove`, `mutation-ack`, `mutation-ack-remove`, `mutation-silence`,
+  /// `mutation-silence-expire`, `follow`, `unfollow`.
   public var description: String {
     switch self {
     case .overview: "overview"
@@ -71,6 +91,12 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case .pairingRedeem: "pairing-redeem"
     case .deviceRegister: "device-register"
     case .deviceRemove: "device-remove"
+    case .acknowledge: "mutation-ack"
+    case .removeAcknowledgement: "mutation-ack-remove"
+    case .createSilence: "mutation-silence"
+    case .expireSilence: "mutation-silence-expire"
+    case .follow: "follow"
+    case .unfollow: "unfollow"
     }
   }
 
@@ -100,6 +126,12 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case ("pairing-redeem", nil): self = .pairingRedeem
     case ("device-register", nil): self = .deviceRegister
     case ("device-remove", nil): self = .deviceRemove
+    case ("mutation-ack", nil): self = .acknowledge
+    case ("mutation-ack-remove", nil): self = .removeAcknowledgement
+    case ("mutation-silence", nil): self = .createSilence
+    case ("mutation-silence-expire", nil): self = .expireSilence
+    case ("follow", nil): self = .follow
+    case ("unfollow", nil): self = .unfollow
     default: return nil
     }
   }
@@ -134,13 +166,26 @@ public enum MockOperation: Sendable, Hashable, CustomStringConvertible {
     case .pairingRedeem: [.pairingRedeem]
     case .deviceRegister: [.deviceRegister]
     case .deviceRemove: [.deviceRemove]
+    case .mutationAck: [.acknowledge]
+    case .mutationAckRemove: [.removeAcknowledgement]
+    case .mutationSilence: [.createSilence]
+    case .mutationSilenceExpire: [.expireSilence]
+    case .follow: [.follow]
+    case .unfollow: [.unfollow]
     case .session, .events: []
     }
   }
 
-  /// The three push operations, in contract order.
-  static let push: [MockOperation] = [.pairingRedeem, .deviceRegister, .deviceRemove]
+  /// The push operations answered by `PushRouter` (the three device writes and the two follow calls), in contract
+  /// order.
+  static let push: [MockOperation] = [.pairingRedeem, .deviceRegister, .deviceRemove, .follow, .unfollow]
 
   /// Whether this is a push write (served by `PushRouter`).
   var isPush: Bool { Self.push.contains(self) }
+
+  /// The four mutations answered by `MutationRouter`, in contract order.
+  static let mutations: [MockOperation] = [.acknowledge, .removeAcknowledgement, .createSilence, .expireSilence]
+
+  /// Whether this is a mutation (served by `MutationRouter`).
+  var isMutation: Bool { Self.mutations.contains(self) }
 }

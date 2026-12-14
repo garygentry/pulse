@@ -500,7 +500,7 @@ struct PushRouteTests {
       #expect(operation.isPush)
       #expect(MockOperation(argument: name + ":x") == nil)
     }
-    #expect(MockOperation.push == [.pairingRedeem, .deviceRegister, .deviceRemove])
+    #expect(MockOperation.push == [.pairingRedeem, .deviceRegister, .deviceRemove, .follow, .unfollow])
     #expect(!MockOperation.overview.isPush)
     let message = MockCLIError.unknownOperation("nope").description
     let order = ["history-checks", "pairing-redeem", "device-register", "device-remove"]

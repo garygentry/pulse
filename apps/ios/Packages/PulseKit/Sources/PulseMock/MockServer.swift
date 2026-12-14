@@ -41,6 +41,7 @@ public final class MockServer: Sendable {
     var initialState = ServerState(
       condition: condition, ticks: TickState(current: initial, emitted: 0, template: initial.data))
     initialState.push = PushSwitches(capability: configuration.pushCapability, revoked: configuration.deviceRevoked)
+    initialState.writes = WriteSwitches(mode: configuration.writes, latency: configuration.writeLatency)
     self.state = Mutex(initialState)
   }
 
@@ -209,8 +210,13 @@ extension MockServer {
     /// How long a `timeout` push selection holds before closing with no response. Default
     /// `Timing.pushWriteTimeout + 5 s`, so the client's own timeout always fires first.
     public var pushHold: Duration
-    /// The largest request body accepted; a larger `Content-Length` answers 413 and closes. Default 8192.
+    /// The largest request body accepted; a larger `Content-Length` answers 413 and closes. Default 17 408: above
+    /// `MutationLimits.bodyBytes`, so an oversized mutation body reaches the mutation route's own 413.
     public var maxBodyBytes: Int
+    /// The write mode in force from the start. Default `.unsupported` (mutation routes answer 404).
+    public var writes: MockWriteMode
+    /// Delay added before every mutation response. Default zero.
+    public var writeLatency: Duration
 
     /// The default `pushHold`.
     public static let defaultPushHold: Duration = Timing.pushWriteTimeout + .seconds(5)
@@ -227,7 +233,9 @@ extension MockServer {
       pushCapability: Bool = false,
       deviceRevoked: Bool = false,
       pushHold: Duration = Configuration.defaultPushHold,
-      maxBodyBytes: Int = 8_192
+      maxBodyBytes: Int = 17_408,
+      writes: MockWriteMode = .unsupported,
+      writeLatency: Duration = .zero
     ) {
       self.heartbeatInterval = heartbeatInterval
       self.retryMillisecondsOverride = retryMillisecondsOverride
@@ -241,6 +249,8 @@ extension MockServer {
       self.deviceRevoked = deviceRevoked
       self.pushHold = pushHold
       self.maxBodyBytes = maxBodyBytes
+      self.writes = writes
+      self.writeLatency = writeLatency
     }
   }
 }
@@ -474,7 +484,7 @@ extension MockServer: MockControlling {
       return
     }
     var lookup = operation.contractOperation
-    if operation.isPush {
+    if operation.isPush || operation.isMutation {
       if let synth = PushScenario(rawValue: scenario), synth.applies(to: operation) {
         let body = fixtures.push.synthesized(synth, for: operation)
         state.withLock { s in
@@ -549,6 +559,8 @@ struct ServerState {
   var overrides: [MockOperation: Data] = [:]
   /// The push capability and revoke switches.
   var push = PushSwitches(capability: false, revoked: false)
+  /// The write mode, latency, idempotency store, follows and sequence.
+  var writes = WriteSwitches()
 
   /// Removes and returns the listener and every connection.
   mutating func takeNetwork() -> (NWListener?, [MockConnection]) {
@@ -851,12 +863,22 @@ extension MockServer {
 
   private func serve(_ request: HTTPRequest, on connection: MockConnection) {
     let route = MockRouter.match(request)
-    let (condition, ticks, selection, push) = state.withLock {
-      ($0.condition, $0.ticks, MockSelection(selections: $0.selections, overrides: $0.overrides), $0.push)
+    let (condition, ticks, selection, push, before) = state.withLock {
+      ($0.condition, $0.ticks, MockSelection(selections: $0.selections, overrides: $0.overrides), $0.push, $0.writes)
     }
+    var writes = before
     let reply = MockRouter.reply(
       to: request, route: route, condition: condition, fixtures: fixtures, playback: playback, ticks: ticks,
-      selection: selection, push: push, pushHold: configuration.pushHold)
+      selection: selection, push: push, pushHold: configuration.pushHold, writes: &writes)
+    // Requests are served one at a time on `queue`, so only the router's own updates are written back; a mode or
+    // latency set meanwhile is kept.
+    if writes != before {
+      state.withLock { s in
+        s.writes.replay = writes.replay
+        s.writes.follows = writes.follows
+        s.writes.sequence = writes.sequence
+      }
+    }
     // A redeemed pairing models a fresh credential: the revoke switch turns off.
     if case .success(.pairingRedeem) = route, reply.status == 201 {
       state.withLock { $0.push.revoked = false }
@@ -865,11 +887,13 @@ extension MockServer {
 
     switch reply {
     case .response(let response):
+      send(response, keepAlive: request.keepAlive, on: connection)
+    case .delayed(let response, let delay):
       let keepAlive = request.keepAlive
-      connection.nw.send(content: response.serialized(keepAlive: keepAlive), completion: .idempotent)
-      if !keepAlive {
-        connection.state.withLock { $0.closing = true }
-        close(connection)
+      if !keepAlive { connection.state.withLock { $0.closing = true } }
+      queue.asyncAfter(deadline: .now() + delay.intervalSeconds) { [weak self] in
+        guard let self, self.state.withLock({ $0.connections[connection.id] != nil }) else { return }
+        self.send(response, keepAlive: keepAlive, on: connection)
       }
     case .stream(let prelude, _):
       connection.state.withLock { $0.isStream = true }
@@ -889,6 +913,15 @@ extension MockServer {
         guard let self, self.state.withLock({ $0.connections[connection.id] != nil }) else { return }
         self.close(connection)
       }
+    }
+  }
+
+  /// Sends a complete response; without keep-alive, closes the connection after it.
+  private func send(_ response: HTTPResponse, keepAlive: Bool, on connection: MockConnection) {
+    connection.nw.send(content: response.serialized(keepAlive: keepAlive), completion: .idempotent)
+    if !keepAlive {
+      connection.state.withLock { $0.closing = true }
+      close(connection)
     }
   }
 

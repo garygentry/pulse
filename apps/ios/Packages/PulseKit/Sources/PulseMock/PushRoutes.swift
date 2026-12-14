@@ -21,7 +21,8 @@ enum PushScenario: String, CaseIterable, Sendable {
   /// Whether `operation` accepts this synthesized scenario.
   func applies(to operation: MockOperation) -> Bool {
     switch (self, operation) {
-    case (.pushNotConfigured, _), (.timeout, _), (.serverError, _): operation.isPush
+    case (.pushNotConfigured, _): operation.isPush
+    case (.timeout, _), (.serverError, _): operation.isPush || operation.isMutation
     case (.deviceRemoved, .deviceRemove): true
     case (.registeredUnknownEnvironment, .deviceRegister): true
     default: false
@@ -36,7 +37,7 @@ enum PushScenario: String, CaseIterable, Sendable {
   static let unknownEnvironment = "unrecognised-environment"
 }
 
-/// Answers the three push routes. Pure, like `MockRouter.reply`: no I/O and no locks.
+/// Answers the push routes (device writes and follows). Pure, like `MockRouter.reply`: no I/O and no locks.
 ///
 /// Order of checks, the first that applies answers: wrong method (405) → capability off (405) → `PUT`/`DELETE`
 /// with a missing, repeated or malformed bearer (401) → revoked (401) → `POST`/`PUT` with a non-JSON content type
@@ -62,6 +63,8 @@ enum PushRouter {
     if case .failure(.pushMethodNotAllowed(let allow, _)) = route {
       return json(push.methodNotAllowed, extra: [("Allow", allow)])
     }
+    // An undecodable follows fingerprint names no alert.
+    if case .failure(.invalidParameter) = route { return json(fixtures.apiNotFound) }
     guard case .success(let route) = route, route.isPush, let operation = MockOperation.keys(for: route).first else {
       return json(push.methodNotAllowed)
     }
@@ -71,6 +74,9 @@ enum PushRouter {
       guard isWellFormedBearer(request.headers.values("authorization")) else { return json(push.unauthorized) }
       if switches.revoked { return json(push.unauthorized) }
     }
+    // Follow behaviour is not modelled yet: an authorised follow call answers 404 `API_NOT_FOUND`.
+    if case .follow = route { return json(fixtures.apiNotFound) }
+    if case .unfollow = route { return json(fixtures.apiNotFound) }
     if route != .deviceRemove {
       guard isJSONContentType(request.headers.values("content-type")), isJSONObject(request.body) else {
         return json(push.invalidRequest[operation] ?? push.methodNotAllowed)
@@ -151,7 +157,7 @@ enum PushRouter {
   }
 
   /// One `Content-Type` whose media type is `application/json` (parameters allowed).
-  private static func isJSONContentType(_ values: [String]) -> Bool {
+  static func isJSONContentType(_ values: [String]) -> Bool {
     guard values.count == 1, let value = values.first else { return false }
     let media = value.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
     return media.trimmingCharacters(in: .whitespaces).lowercased() == "application/json"

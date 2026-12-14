@@ -2,7 +2,7 @@ import Foundation
 import PulseKit
 
 /// A matched route. Path parameters are percent-decoded; `range` is the raw query value.
-enum MockRoute: Sendable, Equatable {
+enum MockRoute: Sendable, Hashable {
   case session, overview, alerts, estate, timeline
   case estateHistory(queryID: String, range: String?)
   case targetHistory(drilldownID: String, queryID: String, range: String?)
@@ -15,6 +15,18 @@ enum MockRoute: Sendable, Equatable {
   case deviceRegister
   /// `DELETE /api/push/device`.
   case deviceRemove
+  /// `POST /api/mutations/acks`.
+  case mutationAck
+  /// `POST /api/mutations/acks/remove`.
+  case mutationAckRemove
+  /// `POST /api/mutations/silences`.
+  case mutationSilence
+  /// `POST /api/mutations/silences/expire`.
+  case mutationSilenceExpire
+  /// `PUT /api/push/device/follows/:fingerprint`; `fingerprint` is percent-decoded.
+  case follow(fingerprint: String)
+  /// `DELETE /api/push/device/follows/:fingerprint`; `fingerprint` is percent-decoded.
+  case unfollow(fingerprint: String)
 
   /// The `ContractOperation` whose fixtures this route serves.
   var operation: ContractOperation {
@@ -32,13 +44,27 @@ enum MockRoute: Sendable, Equatable {
     case .pairingRedeem: .pairingRedeem
     case .deviceRegister: .deviceRegister
     case .deviceRemove: .deviceRemove
+    case .mutationAck: .acknowledge
+    case .mutationAckRemove: .removeAcknowledgement
+    case .mutationSilence: .createSilence
+    case .mutationSilenceExpire: .expireSilence
+    case .follow: .follow
+    case .unfollow: .unfollow
     }
   }
 
-  /// Whether this is one of the three push routes (answered by `PushRouter`).
+  /// Whether this is a push route (device writes and follows, answered by `PushRouter`).
   var isPush: Bool {
     switch self {
-    case .pairingRedeem, .deviceRegister, .deviceRemove: true
+    case .pairingRedeem, .deviceRegister, .deviceRemove, .follow, .unfollow: true
+    default: false
+    }
+  }
+
+  /// Whether this is one of the four mutation routes (answered by `MutationRouter`).
+  var isMutation: Bool {
+    switch self {
+    case .mutationAck, .mutationAckRemove, .mutationSilence, .mutationSilenceExpire: true
     default: false
     }
   }
@@ -71,8 +97,9 @@ enum RouteRejection: Error, Sendable, Equatable {
   case invalidQuery(ContractOperation)
   /// → 404 `<group>/error-query-not-found`.
   case unknownQueryID(ContractOperation)
-  /// A push path with a method it does not serve → 405 `METHOD_NOT_ALLOWED` envelope with `Allow: <allow>`.
-  /// `operation` is `nil` for the device path (POST or GET on `/api/push/device` names no single operation).
+  /// A push or mutation path with a method it does not serve → 405 `METHOD_NOT_ALLOWED` envelope with
+  /// `Allow: <allow>`. `operation` is `nil` for the device and follows paths (a wrong method on them names no single
+  /// operation).
   case pushMethodNotAllowed(allow: String, operation: ContractOperation?)
 
   /// The operation the request was addressed to, or `nil` for an unrouted path.
@@ -92,11 +119,13 @@ enum MockReply: Sendable {
   /// Send nothing. Close the connection after `duration`, or earlier if the client closes it. Recorded with status 0
   /// ("no response").
   case hold(Duration)
+  /// Send `response` after `delay`, on the server queue. Recorded with the response's status.
+  case delayed(HTTPResponse, Duration)
 
   /// The status recorded for the request (`200` for a stream, `0` for a hold).
   var status: Int {
     switch self {
-    case .response(let response): response.status
+    case .response(let response), .delayed(let response, _): response.status
     case .stream: 200
     case .hold: 0
     }
@@ -136,6 +165,26 @@ enum MockRouter {
       return request.method == "POST"
         ? .success(.pairingRedeem)
         : .failure(.pushMethodNotAllowed(allow: "POST", operation: .pairingRedeem))
+    case 3 where rest[0] == "mutations":
+      switch (rest[1], rest[2]) {
+      case ("acks", "remove"): return mutation(request, .mutationAckRemove)
+      case ("silences", "expire"): return mutation(request, .mutationSilenceExpire)
+      default: return .failure(.unknownPath)
+      }
+    case 2 where rest[0] == "mutations":
+      switch rest[1] {
+      case "acks": return mutation(request, .mutationAck)
+      case "silences": return mutation(request, .mutationSilence)
+      default: return .failure(.unknownPath)
+      }
+    case 4 where rest[0] == "push" && rest[1] == "device" && rest[2] == "follows":
+      let method = request.method
+      guard method == "PUT" || method == "DELETE" else {
+        return .failure(.pushMethodNotAllowed(allow: "PUT, DELETE", operation: nil))
+      }
+      let op: ContractOperation = method == "PUT" ? .follow : .unfollow
+      guard let fingerprint = decodeParameter(rest[3]) else { return .failure(.invalidParameter(op)) }
+      return .success(method == "PUT" ? .follow(fingerprint: fingerprint) : .unfollow(fingerprint: fingerprint))
     case 2 where rest[0] == "push" && rest[1] == "device":
       switch request.method {
       case "PUT": return .success(.deviceRegister)
@@ -168,6 +217,12 @@ enum MockRouter {
     default:
       return .failure(.unknownPath)
     }
+  }
+
+  /// A mutation path: `POST` hits the route; any other method is a 405 with `Allow: POST`.
+  private static func mutation(_ request: HTTPRequest, _ route: MockRoute) -> Result<MockRoute, RouteRejection> {
+    request.method == "POST"
+      ? .success(route) : .failure(.pushMethodNotAllowed(allow: "POST", operation: route.operation))
   }
 
   /// A percent-decoded path parameter: 1–512 UTF-8 bytes, no control character. `nil` when invalid.
@@ -208,13 +263,36 @@ enum MockRouter {
     push: PushSwitches = PushSwitches(capability: false, revoked: false),
     pushHold: Duration = MockServer.Configuration.defaultPushHold
   ) -> MockReply {
-    // Push paths dispatch on method in `match`; every other path keeps the GET-only answer.
+    var writes = WriteSwitches()
+    return reply(
+      to: request, route: route, condition: condition, fixtures: fixtures, playback: playback, ticks: ticks,
+      selection: selection, push: push, pushHold: pushHold, writes: &writes)
+  }
+
+  /// The full reply for a request under a condition. Pure apart from `writes`: a mutation route advances its
+  /// sequence and stores its replayable response there. No I/O, no locks.
+  static func reply(
+    to request: HTTPRequest,
+    route: Result<MockRoute, RouteRejection>,
+    condition: MockCondition,
+    fixtures: MockFixtureSet,
+    playback: SSEPlayback,
+    ticks: TickState,
+    selection: MockSelection = .none,
+    push: PushSwitches = PushSwitches(capability: false, revoked: false),
+    pushHold: Duration = MockServer.Configuration.defaultPushHold,
+    writes: inout WriteSwitches,
+    now: Date = .now
+  ) -> MockReply {
+    // Push and mutation paths dispatch on method in `match`; every other path keeps the GET-only answer.
     let isPushPath: Bool = switch route {
       case .success(let matched): matched.isPush
       case .failure(.pushMethodNotAllowed): true
+      case .failure(.invalidParameter(.follow)), .failure(.invalidParameter(.unfollow)): true
       default: false
     }
-    guard isPushPath || request.method == "GET" else {
+    let isMutationPath: Bool = if case .success(let matched) = route { matched.isMutation } else { false }
+    guard isPushPath || isMutationPath || request.method == "GET" else {
       return .response(HTTPResponse(status: 405, headers: [("Allow", "GET")], body: Data()))
     }
     let condition = condition.effective
@@ -223,6 +301,11 @@ enum MockRouter {
         status: 200,
         headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
         body: nonPulseBody))
+    }
+    if case .success(let matched) = route, matched.isMutation {
+      return MutationRouter.reply(
+        to: request, route: matched, writes: &writes, push: push, fixtures: fixtures, selection: selection,
+        hold: pushHold, now: now)
     }
     if isPushPath {
       return PushRouter.reply(
