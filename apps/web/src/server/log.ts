@@ -120,7 +120,8 @@ export interface LogEvent {
     | "push_live_activity_failed"
     /** An unexpected exception in push code: `{ ok: false, route }`. On a request path `route` is the template
      *  label (pushRouteLabel). On a background path it is one of "bootstrap" | "intake" | "dispatch" | "apns" |
-     *  "sweep" | "registry.onRemoved" | "follows.onRemoved". No message and no stack: a push error text could contain request data. */
+     *  "sweep" | "registry.onRemoved" | "follows.onRemoved" | "follows.diff". No message and no stack: a push error
+     *  text could contain request data. */
     | "push_internal_error";
   /** True for success/steady events, false for failures/warnings. */
   ok?: boolean;

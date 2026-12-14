@@ -1,11 +1,21 @@
 // apps/web/tests/push/follows-differ.test.ts — the pure follow differ: status precedence, nudge overlays, presence
-// (resolved only on a current, untrimmed list), hash-driven update/none/refresh decisions and lifetime ends.
+// (resolved only on a current, untrimmed list), hash-driven update/none/refresh decisions and lifetime ends. The
+// scheduler section drives createFollowRuntime against the fake APNs over loopback TLS with a fake clock.
 
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { createPrivateKey } from "node:crypto";
 import type { CycleState } from "@pulse/web-data/cycle";
 import type { ActiveAlert, ActiveSilence, AlertActivityState, AlertsPayload } from "@pulse/web-data/wire";
 
+import type { LogEvent } from "../../src/server/log.js";
+import type { AppliedMutation } from "../../src/server/mutations/client-auth.js";
 import type { AckRecord } from "../../src/server/mutations/stores/ack-store.js";
+import { createApnsClient, type ApnsClient } from "../../src/server/push/apns/client.js";
+import { createProviderTokenSigner } from "../../src/server/push/apns/jwt.js";
+import type { ApnsSettings } from "../../src/server/push/config.js";
+import { createDeliveryMonitor } from "../../src/server/push/dispatch/queue.js";
+import { FOLLOW_DISMISS_SECONDS, FOLLOW_MAX_PER_DEVICE } from "../../src/server/push/follows/constants.js";
+import { createFollowRuntime, type FollowRuntime } from "../../src/server/push/follows/index.js";
 import {
   activityStateFor,
   activityStateHash,
@@ -14,7 +24,14 @@ import {
   resolvedStateFrom,
   type NudgeOverlay,
 } from "../../src/server/push/follows/differ.js";
-import type { FollowRecord } from "../../src/server/push/follows/store.js";
+import { createFollowStore, type FollowRecord, type FollowStore } from "../../src/server/push/follows/store.js";
+import type { DeviceRecord } from "../../src/server/push/registry/schema.js";
+import { createDeviceStore, type RegistryStore } from "../../src/server/push/registry/store.js";
+import { hashCredential } from "../../src/server/push/secrets.js";
+import { startFakeApns, type FakeApns, type FakeApnsRequest } from "./helpers/fake-apns.js";
+import { createFakeClock, createFakeTimers, memoryPushFs, type FakeClock } from "./helpers/fakes.js";
+import { createTestApnsKey } from "./helpers/keys.js";
+import { createTestTls } from "./helpers/tls.js";
 
 const FP = "00000000000000aa";
 const OBSERVED_AT = "2026-11-01T01:00:00.000Z";
@@ -372,5 +389,338 @@ describe("decideFollow", () => {
       expect(decideFollow(follow(), cycle(payload([])), null, at)).toEqual(drop);
       expect(decideFollow(follow(), cycle(payload([], { state: "stale" })), null, at)).toEqual(drop);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Scheduler: createFollowRuntime
+// ---------------------------------------------------------------------------------------------------------------
+
+const tls = createTestTls();
+const SCHED_TOPIC = "com.example.pulse";
+const SCHED_DEVICE = "dev_AAAAAAAAAAA";
+const FP_2 = "00000000000000bb";
+const TOKEN_A = "0".repeat(64);
+const TOKEN_B = `${"0".repeat(63)}1`;
+
+interface Gate {
+  /** Resolves when a send reaches the gate. */
+  readonly entered: Promise<void>;
+  /** Let the held send through. */
+  release(): void;
+  /** Resolves when the held send has its answer. */
+  readonly done: Promise<void>;
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+describe.skipIf(tls === null)("createFollowRuntime against the fake APNs (requires openssl)", () => {
+  const providerKey = createTestApnsKey();
+  const settings: ApnsSettings = Object.freeze({
+    key: createPrivateKey(providerKey.pem),
+    keyId: "ABC123DEFG",
+    teamId: "TEAM456XYZ",
+    topic: SCHED_TOPIC,
+  });
+
+  let fake: FakeApns | undefined;
+  let client: ApnsClient | undefined;
+  let runtime: FollowRuntime | undefined;
+  let consoleSpy: ReturnType<typeof spyOn> | undefined;
+
+  beforeEach(() => {
+    consoleSpy = spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(async () => {
+    await runtime?.close();
+    runtime = undefined;
+    await client?.close();
+    client = undefined;
+    await fake?.close();
+    fake = undefined;
+    consoleSpy?.mockRestore();
+  });
+
+  interface Sched {
+    readonly apns: FakeApns;
+    readonly clock: FakeClock;
+    readonly store: FollowStore;
+    readonly registry: RegistryStore;
+    readonly runtime: FollowRuntime;
+    readonly logs: LogEvent[];
+    /** Hold the next APNs send until released. */
+    hold(): Gate;
+  }
+
+  function deviceRecord(): DeviceRecord {
+    return {
+      id: SCHED_DEVICE,
+      displayName: "Example iPhone",
+      credentialHash: hashCredential("A".repeat(43)),
+      apnsToken: "0".repeat(64),
+      environment: "sandbox",
+      preferences: { critical: true, warning: true, info: true },
+      pairedAt: "2026-10-31T00:00:00.000Z",
+      seenAt: "2026-10-31T00:00:00.000Z",
+      lastDelivery: null,
+    };
+  }
+
+  async function sched(follows: readonly FollowRecord[]): Promise<Sched> {
+    if (tls === null) throw new Error("unreachable");
+    const apns = await startFakeApns({ tls, providerPublicKey: providerKey.publicKey });
+    fake = apns;
+    const clock = createFakeClock(NOW);
+    const timers = createFakeTimers(clock);
+    const signer = createProviderTokenSigner(settings.key, settings.keyId, settings.teamId, clock);
+    const real = createApnsClient(settings, signer, { origins: apns.origins, ca: apns.ca, clock, timers });
+    client = real;
+    let gate: { entered: () => void; open: Promise<void>; done: () => void } | null = null;
+    const gated: ApnsClient = {
+      async send(environment, token, request) {
+        const g = gate;
+        gate = null;
+        if (g !== null) {
+          g.entered();
+          await g.open;
+        }
+        const res = await real.send(environment, token, request);
+        g?.done();
+        return res;
+      },
+      close: () => real.close(),
+    };
+
+    const fs = memoryPushFs();
+    fs.seed("/data/push/devices.json", JSON.stringify({ formatVersion: 1, devices: [deviceRecord()] }));
+    const registry = await createDeviceStore("/data/push/devices.json", {
+      clock,
+      timers,
+      readFile: fs.storeReadFile,
+      writeFile: fs.storeWriteFile,
+    });
+    const store = await createFollowStore("/data/push/follows.json", {
+      clock,
+      knownDeviceIds: new Set([SCHED_DEVICE]),
+      maxTotal: 60,
+      readFile: fs.storeReadFile,
+      writeFile: fs.storeWriteFile,
+      rename: fs.rename,
+    });
+    for (const f of follows) {
+      const r = await store.upsert({ ...f, deviceId: SCHED_DEVICE }, FOLLOW_MAX_PER_DEVICE);
+      expect(r).toMatchObject({ kind: "created" });
+    }
+    const logs: LogEvent[] = [];
+    runtime = createFollowRuntime({
+      store,
+      registry,
+      apns: gated,
+      monitor: createDeliveryMonitor({ clock, log: (e) => logs.push(e) }),
+      topic: SCHED_TOPIC,
+      clock,
+      log: (e) => logs.push(e),
+    });
+    return {
+      apns,
+      clock,
+      store,
+      registry,
+      runtime,
+      logs,
+      hold() {
+        const entered = deferred();
+        const open = deferred();
+        const done = deferred();
+        gate = { entered: entered.resolve, open: open.promise, done: done.resolve };
+        return { entered: entered.promise, release: open.resolve, done: done.promise };
+      },
+    };
+  }
+
+  let seq = 0;
+  /** A current cycle with a fresh, increasing seq. */
+  function cycleOf(alerts: readonly ActiveAlert[]): CycleState {
+    seq += 1;
+    return {
+      observation: { generation: "g-test", seq, observedAt: OBSERVED_AT, appVersion: "test", sources: {} },
+      alerts: { value: payload(alerts) },
+    } as unknown as CycleState;
+  }
+
+  interface Aps {
+    readonly timestamp: number;
+    readonly event: string;
+    readonly "content-state": AlertActivityState;
+    readonly "dismissal-date"?: number;
+  }
+  const apsOf = (r: FakeApnsRequest): Aps => (r.body as { aps: Aps }).aps;
+  const toToken = (token: string) => (r: FakeApnsRequest) => r.path === `/3/device/${token}`;
+  const removed = (s: Sched) =>
+    s.logs.filter((e) => e.event === "push_follow_removed").map((e) => ({ fingerprint: e["fingerprint"], reason: e["reason"] }));
+
+  test("a changed alert reaches APNs before the clock advances 10 s, and the sent state is committed", async () => {
+    const s = await sched([follow()]);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    expect(s.clock.nowMs()).toBeLessThan(NOW + 10_000);
+    expect(s.apns.requests).toHaveLength(1);
+    const aps = apsOf(s.apns.requests[0]!);
+    expect(aps.event).toBe("update");
+    expect(aps["content-state"]).toEqual(firingState());
+    expect(s.apns.requests[0]!.headers["apns-priority"]).toBe("10");
+    const stored = s.store.get({ deviceId: SCHED_DEVICE, fingerprint: FP });
+    expect(stored?.lastSentHash).toBe(activityStateHash(firingState()));
+    expect(stored?.lastSentAt).toBe(new Date(NOW).toISOString());
+    expect(s.runtime.count()).toBe(1);
+
+    // An unchanged cycle sends nothing.
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(1);
+  });
+
+  test("two triggers during an in-flight send produce exactly one further send with the newest state", async () => {
+    const s = await sched([follow()]);
+    const gate = s.hold();
+    s.runtime.onCycle(cycleOf([alert()]));
+    await gate.entered;
+    s.clock.advance(1000);
+    s.runtime.onCycle(cycleOf([alert({ severity: "warning" })]));
+    s.clock.advance(1000);
+    s.runtime.onCycle(cycleOf([alert({ severity: "info" })]));
+    gate.release();
+    await s.runtime.settled();
+
+    expect(s.apns.requests).toHaveLength(2);
+    expect(apsOf(s.apns.requests[0]!)["content-state"].severity).toBe("critical");
+    expect(apsOf(s.apns.requests[1]!)["content-state"].severity).toBe("info");
+    const stamps = s.apns.requests.map((r) => apsOf(r).timestamp);
+    expect(stamps[1]!).toBeGreaterThan(stamps[0]!);
+  });
+
+  test("an older cycle queued behind a newer one does not win", async () => {
+    const s = await sched([follow()]);
+    const gate = s.hold();
+    const first = cycleOf([alert()]);
+    s.runtime.onCycle(first);
+    await gate.entered;
+    const newer = cycleOf([alert({ severity: "info" })]);
+    const older = { ...first, observation: { ...first.observation, seq: 0 } } as CycleState;
+    s.runtime.onCycle(newer);
+    s.runtime.onCycle(older);
+    gate.release();
+    await s.runtime.settled();
+    expect(s.apns.requests.map((r) => apsOf(r)["content-state"].severity)).toEqual(["critical", "info"]);
+  });
+
+  test("an ack.set nudge sends acknowledged with ackBy before the next cycle; expire and null nudges send nothing", async () => {
+    const s = await sched([follow()]);
+    let ack: AckRecord | undefined;
+    s.runtime.attachAckLookup((fp) => (fp === FP ? ack : undefined));
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(1);
+
+    ack = ACK;
+    s.clock.advance(1000);
+    s.runtime.nudge({ action: "ack.set", fingerprint: FP, silence: null } as AppliedMutation);
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(2);
+    const state = apsOf(s.apns.requests[1]!)["content-state"];
+    expect(state.status).toBe("acknowledged");
+    expect(state.ackBy).toBe(ACK.actor.displayName);
+
+    s.runtime.nudge({ action: "silence.expire", fingerprint: FP, silence: null } as AppliedMutation);
+    s.runtime.nudge({ action: "silence.create", fingerprint: null, silence: { id: "s-1", endsAt: ENDS_AT } } as AppliedMutation);
+    s.runtime.nudge({ action: "ack.remove", fingerprint: null, silence: null } as AppliedMutation);
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(2);
+  });
+
+  test("a resolved alert sends end with status resolved and a dismissal-date, then the follow is gone", async () => {
+    const s = await sched([follow()]);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+
+    s.clock.advance(5000);
+    s.runtime.onCycle(cycleOf([]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(2);
+    const aps = apsOf(s.apns.requests[1]!);
+    expect(aps.event).toBe("end");
+    expect(aps["content-state"].status).toBe("resolved");
+    expect(aps["dismissal-date"]).toBe(aps.timestamp + FOLLOW_DISMISS_SECONDS);
+    expect(s.store.get({ deviceId: SCHED_DEVICE, fingerprint: FP })).toBeUndefined();
+    expect(s.runtime.count()).toBe(0);
+    expect(removed(s)).toEqual([{ fingerprint: FP, reason: "resolved" }]);
+
+    s.runtime.onCycle(cycleOf([]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(2);
+  });
+
+  test("a transient-failing end is retried on the next triggers and dropped after 3 failures", async () => {
+    const s = await sched([follow()]);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    const failure = { kind: "status", status: 500, reason: "InternalServerError" } as const;
+    s.apns.script(TOKEN_A, failure, failure, failure);
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      s.clock.advance(1000);
+      s.runtime.onCycle(cycleOf([]));
+      await s.runtime.settled();
+      const ends = s.apns.requests.filter((r) => apsOf(r).event === "end");
+      expect(ends).toHaveLength(attempt);
+      const present = s.store.get({ deviceId: SCHED_DEVICE, fingerprint: FP }) !== undefined;
+      expect(present).toBe(attempt < 3);
+    }
+    expect(removed(s)).toEqual([{ fingerprint: FP, reason: "end-failed" }]);
+  });
+
+  test("410 Unregistered on an update removes only that follow; the device and its other follows remain", async () => {
+    const s = await sched([follow(), follow({ fingerprint: FP_2, activityToken: TOKEN_B })]);
+    s.apns.script(TOKEN_A, { kind: "status", status: 410, reason: "Unregistered" });
+    s.runtime.onCycle(cycleOf([alert(), alert({ fingerprint: FP_2, name: "CpuHigh" })]));
+    await s.runtime.settled();
+
+    expect(s.apns.requests.filter(toToken(TOKEN_A))).toHaveLength(1);
+    expect(s.apns.requests.filter(toToken(TOKEN_B))).toHaveLength(1);
+    expect(s.store.get({ deviceId: SCHED_DEVICE, fingerprint: FP })).toBeUndefined();
+    expect(s.store.get({ deviceId: SCHED_DEVICE, fingerprint: FP_2 })?.lastSentHash).not.toBeNull();
+    expect(s.registry.list().map((d) => d.id)).toEqual([SCHED_DEVICE]);
+    expect(removed(s)).toEqual([{ fingerprint: FP, reason: "dead-token" }]);
+  });
+
+  test("close() resolves after in-flight sends, and no send starts afterwards", async () => {
+    const s = await sched([follow()]);
+    const gate = s.hold();
+    s.runtime.onCycle(cycleOf([alert()]));
+    await gate.entered;
+    s.runtime.onCycle(cycleOf([alert({ severity: "info" })]));
+
+    let answered = false;
+    void gate.done.then(() => {
+      answered = true;
+    });
+    const closing = s.runtime.close();
+    expect(s.runtime.close()).toBe(closing);
+    gate.release();
+    await closing;
+    expect(answered).toBe(true);
+    expect(s.apns.requests).toHaveLength(1);
+
+    s.runtime.onCycle(cycleOf([alert({ severity: "warning" })]));
+    s.runtime.nudge({ action: "ack.set", fingerprint: FP, silence: null } as AppliedMutation);
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(1);
   });
 });
