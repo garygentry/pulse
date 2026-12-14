@@ -697,7 +697,7 @@ struct ConnectionMachine: Sendable {
     case .unreachable, .timeout: .failure(.unreachable)
     case .certificateUntrusted: .failure(.certificateNotTrusted)
     case .nonPulse: .failure(.unhealthy(.nonPulse))
-    case .server(_, let code, let message, _): .failure(.unhealthy(.api(code: code.rawValue, message: message)))
+    case .server(_, let code, let message, _, _): .failure(.unhealthy(.api(code: code.rawValue, message: message)))
     case .bundle(let kind, let message): .failure(.unhealthy(.bundle(kind: kind.rawValue, message: message)))
     case .decoding: .decode
     case .incompatible(let outcome): .incompatible(outcome.sideToUpdate ?? .updateServer)
@@ -721,7 +721,7 @@ struct ConnectionMachine: Sendable {
   }
 
   private static func retryAfter(of error: PulseError) -> Duration? {
-    if case .server(_, _, _, let retryAfter) = error { return retryAfter }
+    if case .server(_, _, _, let retryAfter, _) = error { return retryAfter }
     return nil
   }
 }

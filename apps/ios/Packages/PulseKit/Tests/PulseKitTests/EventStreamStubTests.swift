@@ -204,7 +204,7 @@ struct EventStreamStubTests {
        { $0 == .nonPulse(.redirect(status: 302)) }),
       (.respond(status: 401, headers: ["Content-Type": "text/html"]), { $0 == .nonPulse(.unauthorized(status: 401)) }),
       (.respond(status: 403, headers: ["Content-Type": "text/html"]), { $0 == .nonPulse(.unauthorized(status: 403)) }),
-      (.json(500, envelope), { if case .server(status: 500, _, _, _) = $0 { true } else { false } }),
+      (.json(500, envelope), { if case .server(status: 500, _, _, _, _) = $0 { true } else { false } }),
     ]
     for (step, matches) in cases {
       let h = StreamHarness([step])

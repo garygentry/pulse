@@ -103,7 +103,7 @@ extension PulseError {
       return ConnectionState.serverUnhealthy(reason: .nonPulse).message
     case .notReady:
       return ConnectionState.loading(serverStarting: true).message
-    case .server(_, let code, let message, _):
+    case .server(_, let code, let message, _, _):
       return ConnectionState.serverUnhealthy(reason: .api(code: code.rawValue, message: message)).message
     case .bundle(let kind, let message):
       return ConnectionState.serverUnhealthy(reason: .bundle(kind: kind.rawValue, message: message)).message

@@ -157,7 +157,8 @@ enum PushFixtureCheck {
   }
 
   /// Error fixtures carry an `ErrorEnvelope` with a contract (`.known`) code, and classify against their operation's
-  /// endpoint as `.server(status, code, message, nil)`. That includes the 401/403 fixtures, which exercise row 6
+  /// endpoint as `.server(status, code, message, nil, reason)`, where `reason` is the envelope's string
+  /// `details.reason` (`follow-limit`, `alert-not-found`) or nil. That includes the 401/403 fixtures, which exercise row 6
   /// under the `.envelope` profile.
   static func errorBody(_ entry: FixtureEntry, _ data: Data) throws {
     guard let envelope = try decodeAccepted(entry, { try JSONDecoder().decode(ErrorEnvelope.self, from: data) })
@@ -176,10 +177,16 @@ enum PushFixtureCheck {
     let disposition = Classifier.classify(response: response, body: data, endpoint: endpoint,
                                           sentConditional: false, now: Date(timeIntervalSince1970: 1_800_000_000))
     let expected = ResponseDisposition.failure(.server(status: status, code: envelope.code,
-                                                       message: envelope.message, retryAfter: nil))
+                                                       message: envelope.message, retryAfter: nil,
+                                                       reason: expectedReason(envelope)))
     guard disposition == expected else {
       throw FixtureCheckFailure.outcomeMismatch(entry: entry.description, expected: "classified as .server(\(status), \(envelope.code.rawValue))", actual: "a different classification")
     }
+  }
+
+  /// The fixture's own `details.reason` when it is a string: what the classifier must carry on `.server`.
+  static func expectedReason(_ envelope: ErrorEnvelope) -> String? {
+    if case .string(let reason)? = envelope.details?["reason"] { reason } else { nil }
   }
 
   /// The endpoint an error fixture is classified against, by index operation key (credentials are

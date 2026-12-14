@@ -37,7 +37,7 @@ extension HistoryFailure {
   /// handles it). `offered` and `current` feed `.rangeUnsupported(suggested:)`.
   public static func classify(_ error: PulseError, offered: [RangeID], current: RangeID?) -> HistoryFailure? {
     switch error {
-    case .server(_, let code, let message, let retryAfter):
+    case .server(_, let code, let message, let retryAfter, _):
       switch code.known {
       case .historyOverloaded: return .overloaded(retryAfter: retryAfter)
       case .rangeUnsupported: return .rangeUnsupported(suggested: suggestion(offered: offered, current: current))

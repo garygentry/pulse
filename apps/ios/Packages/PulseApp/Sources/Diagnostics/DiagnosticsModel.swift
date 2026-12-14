@@ -274,7 +274,7 @@ extension PulseError {
     case .nonPulse(.unauthorized(let status)): ("nonPulse", "unauthorized \(status)")
     case .nonPulse(.notJSON(let contentType)): ("nonPulse", "notJSON \(contentType ?? "none")")
     case .notReady: ("notReady", "NOT_READY")
-    case .server(let status, let code, let message, let retryAfter):
+    case .server(let status, let code, let message, let retryAfter, _):
       ("server", "\(status) \(code.rawValue): \(message)"
         + (retryAfter.map { " retryAfter=\($0.components.seconds)s" } ?? ""))
     case .bundle(let kind, let message): ("bundle", "\(kind.rawValue): \(message)")

@@ -349,7 +349,7 @@ extension AddFailure {
     case .certificateUntrusted: self = .certificateNotTrusted
     case .nonPulse: self = .nonPulse
     case .notReady: self = .serverUnhealthy(.api(code: APIErrorCode.notReady.rawValue, message: ""))
-    case .server(_, let code, let message, _): self = .serverUnhealthy(.api(code: code.rawValue, message: message))
+    case .server(_, let code, let message, _, _): self = .serverUnhealthy(.api(code: code.rawValue, message: message))
     case .bundle(let kind, let message): self = .serverUnhealthy(.bundle(kind: kind.rawValue, message: message))
     case .decoding: self = .serverUnhealthy(.decoding)
     case .incompatible, .cancelled: self = .unreachable

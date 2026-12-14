@@ -25,14 +25,14 @@ enum ResponseDisposition: Sendable, Equatable {
 /// | 4b | any other error | `.unreachable(.lost)` |
 /// | 5a | 304 answering an `If-None-Match` | not modified |
 /// | 5 | any other 3xx | `.nonPulse(.redirect(status:))` |
-/// | 6 | 401, 403 | `.envelope` profile with a JSON `ErrorEnvelope` → `.server(status:code:message:retryAfter:)`;
+/// | 6 | 401, 403 | `.envelope` profile with a JSON `ErrorEnvelope` → `.server(status:code:message:retryAfter:reason:)`;
 /// |   |          | otherwise `.nonPulse(.unauthorized(status:))` |
 /// | 6b | 2xx when no body is expected (`.none`) | 204 → success, body ignored; other 2xx → `.nonPulse(.notJSON(contentType:))` |
 /// | 7 | unexpected media type | `.nonPulse(.notJSON(contentType:))` |
 /// | — | 2xx with the expected media type | decode |
 /// | 8 | 503 `NOT_READY` | `.notReady` |
 /// | 9 | 503 `ESTATE_BUNDLE_*` decoding as `BundleErrorBody` | `.bundle(kind:message:)` |
-/// | 10 | any other non-2xx `ErrorEnvelope` | `.server(status:code:message:retryAfter:)` |
+/// | 10 | any other non-2xx `ErrorEnvelope` | `.server(status:code:message:retryAfter:reason:)` |
 /// | 10a | any other non-2xx JSON | `.nonPulse(.notJSON(contentType:))` |
 /// | S | session 2xx with no non-null `authMode` | `.nonPulse(.notJSON(contentType:))` |
 /// | 11 | 2xx that fails to decode | `.decoding(DecodingDiagnostics)` |
@@ -102,7 +102,8 @@ extension Classifier {
          let envelope = try? JSONDecoder().decode(ErrorEnvelope.self, from: body) {
         return .failure(.server(status: status, code: envelope.code, message: envelope.message,
                                 retryAfter: parseRetryAfter(response.value(forHTTPHeaderField: "Retry-After"),
-                                                            now: now)))
+                                                            now: now),
+                                reason: refusalReason(envelope)))
       }
       return .failure(.nonPulse(.unauthorized(status: status)))
     }
@@ -156,8 +157,20 @@ extension Classifier {
       return .nonPulse(.notJSON(contentType: contentType))                                          // 10a
     }
     return .server(status: status, code: envelope.code, message: envelope.message,
-                   retryAfter: parseRetryAfter(retryAfter, now: now))                               // 10
+                   retryAfter: parseRetryAfter(retryAfter, now: now),
+                   reason: refusalReason(envelope))                                                 // 10
   }
+
+  /// The envelope's `details.reason` when it is a string that wholly matches `^[a-z][a-z0-9-]{0,63}$`, else `nil`.
+  /// Rows 6 and 10 carry it on `.server`; any other shape (number, bool, ill-formed text) is dropped.
+  static func refusalReason(_ envelope: ErrorEnvelope) -> String? {
+    guard case .string(let value)? = envelope.details?["reason"],
+          value.wholeMatch(of: refusalReasonPattern) != nil else { return nil }
+    return value
+  }
+
+  /// The grammar of a refusal reason token.
+  static var refusalReasonPattern: Regex<Substring> { #/[a-z][a-z0-9-]{0,63}/# }
 
   /// Reads only `code`, to route between `BundleErrorBody` and `ErrorEnvelope`.
   struct ErrorCodeProbe: Decodable { let code: String }

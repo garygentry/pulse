@@ -255,7 +255,7 @@ struct PulseClientStubTests {
       switch (fixture, error) {
       case ("fixtures/alerts/error-not-ready.json", .notReady): break
       case ("fixtures/errors/bundle-error-missing.json", .bundle): break
-      case ("fixtures/errors/internal-error.json", .server(500, .known(.internalError), _, _)): break
+      case ("fixtures/errors/internal-error.json", .server(500, .known(.internalError), _, _, _)): break
       default: Issue.record("unexpected \(error) for \(fixture)")
       }
     }

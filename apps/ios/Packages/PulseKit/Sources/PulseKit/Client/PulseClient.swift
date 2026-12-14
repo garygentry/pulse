@@ -304,7 +304,7 @@ extension PulseClient {
         decode.failure op=\(operation.rawValue, privacy: .public) path=\(d.codingPath, privacy: .public) \
         kind=\(d.kind, privacy: .public) host=\(host, privacy: .private)
         """)
-    case .server(_, _, let message, _), .bundle(_, let message):
+    case .server(_, _, let message, _, _), .bundle(_, let message):
       logger.error("""
         client.error op=\(operation.rawValue, privacy: .public) error=\(error.logName, privacy: .public) \
         message=\(message, privacy: .private) host=\(host, privacy: .private)

@@ -13,8 +13,9 @@ public enum PulseError: Error, Sendable, Equatable {
   case nonPulse(NonPulseCause)
   /// 503 `NOT_READY`: before the server's first cycle.
   case notReady
-  /// Any other `ErrorEnvelope` response.
-  case server(status: Int, code: OpenEnum<APIErrorCode>, message: String, retryAfter: Duration?)
+  /// Any other `ErrorEnvelope` response. `reason` is the envelope's well-formed `details.reason` string (a
+  /// lower-case kebab token), or `nil` when the body carries none.
+  case server(status: Int, code: OpenEnum<APIErrorCode>, message: String, retryAfter: Duration?, reason: String? = nil)
   /// 503 `BundleErrorBody`.
   case bundle(kind: OpenEnum<BundleErrorKind>, message: String)
   /// A 2xx body failed to decode.
@@ -76,7 +77,8 @@ extension PulseError {
     case .nonPulse(.unauthorized(let status)): "nonPulse.unauthorized.\(status)"
     case .nonPulse(.notJSON(let contentType)): "nonPulse.notJSON.\(Classifier.mediaType(of: contentType) ?? "none")"
     case .notReady: "notReady"
-    case .server(let status, let code, _, _): "server.\(status).\(code.rawValue)"
+    case .server(let status, let code, _, _, let reason):
+      reason.map { "server.\(status).\(code.rawValue).\($0)" } ?? "server.\(status).\(code.rawValue)"
     case .bundle(let kind, _): "bundle.\(kind.rawValue)"
     case .decoding: "decoding"
     case .incompatible(let outcome): "incompatible.\(outcome.fixtureName)"

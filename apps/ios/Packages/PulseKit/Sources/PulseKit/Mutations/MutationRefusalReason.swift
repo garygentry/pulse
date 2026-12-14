@@ -13,3 +13,14 @@ public enum MutationRefusalReason: String, ContractFallback {
   case upstreamOverflow = "upstream-overflow", upstreamDisabled = "upstream-disabled"
   public static let contractFallback: Self = .internal
 }
+
+extension MutationRefusalReason {
+  /// The server's `details.reason` for a classified `.server` error, read through `OpenEnum`.
+  /// - `.server` with a reason: that reason. An unknown string resolves to `.internal` (`contractFallback`).
+  /// - `.server` with no reason (an older server, a 404/405 on a missing route, a 413 from the push path): `.internal`.
+  /// - Any other case (`.nonPulse`, `.timeout`, `.unreachable`, …): nil; the caller maps those itself.
+  public init?(_ error: PulseError) {
+    guard case .server(_, _, _, _, let reason) = error else { return nil }
+    self = reason.map { OpenEnum<MutationRefusalReason>(rawValue: $0).resolved } ?? .contractFallback
+  }
+}

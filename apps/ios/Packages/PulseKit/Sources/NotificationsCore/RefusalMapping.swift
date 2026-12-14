@@ -67,7 +67,7 @@ public enum RefusalMapping {
   /// A cancellation maps to `.timedOut`, because whether the server recorded the phone is unknown.
   public static func redeemOutcome(_ error: PulseError) -> RedeemOutcome {
     switch error {
-    case .server(_, let code, _, _):
+    case .server(_, let code, _, _, _):
       switch code.known {
       case .pairingRefused?: return .tokenRefused
       case .deviceCapReached?: return .capReached
@@ -89,7 +89,7 @@ public enum RefusalMapping {
   /// proxy (`.nonPulse(.unauthorized)`) is transient. Never returns `.apnsUnavailable` or `.storage`.
   public static func registrationOutcome(_ error: PulseError) -> RegistrationOutcome {
     switch error {
-    case .server(_, let code, _, _):
+    case .server(_, let code, _, _, _):
       switch code.known {
       case .unauthorized?: return .revoked
       case .methodNotAllowed?: return .capabilityLost
