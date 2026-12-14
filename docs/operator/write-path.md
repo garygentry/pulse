@@ -59,6 +59,40 @@ falls back to polling. The next poll then shows the session message. A stream op
 session expired can keep delivering updates, but each view refresh it triggers goes through the
 proxy and reports the expiry.
 
+## Phone writes
+
+The Pulse iPhone app can acknowledge an alert, remove an acknowledgement, and create or expire a
+silence. These phone writes go through the same write path, audit log and stores as the web UI.
+
+- **When they exist.** Only in `proxy-header` mode with [push](/push-gateway/) configured and
+  healthy. There are no new variables: a server that meets both conditions accepts phone writes, and
+  any other server refuses them.
+- **Person and device.** Each phone write carries both the person (the proxy's identity header) and
+  the device (the `X-Pulse-Device` header, holding the credential the phone received when it was
+  paired). The server checks the device first and then applies the same identity, capability and
+  store checks as a web write.
+- **What the proxy must do.** The phone's requests to `/api/session` and to the four routes
+  `/api/mutations/acks`, `/api/mutations/acks/remove`, `/api/mutations/silences` and
+  `/api/mutations/silences/expire` must pass through the trusted forward-auth proxy, which must:
+  1. inject the identity header for the phone's user, exactly as for the browser; and
+  2. forward `X-Pulse-Device` to the web service **unchanged**.
+
+  A proxy that strips `X-Pulse-Device` makes the request look like a browser request without a
+  same-origin marker, so it is refused as `cross-origin`. The app's diagnostics then say that the
+  proxy may not forward `X-Pulse-Device`. See
+  [Phone writes and the proxy](/push-gateway/#phone-writes-and-the-proxy) for an example rule.
+- **Revocation.** Revoking a device (in the web UI or with `pulse push revoke <id>`), or removing the
+  person at the proxy, stops that phone's next write. There is no grace period.
+- **No proposals.** Estate-edit proposals are never available from the phone. A device that calls
+  any other mutation route is refused as `client-not-permitted`.
+- **Retries across a restart.** The idempotency window that makes a retried write safe is held in
+  memory for 24 hours. A phone that retries a silence after the web service restarted may create the
+  silence twice. Expire the duplicate if that happens.
+- **Metrics.** `pulse_web_device_mutations_total{action,outcome}` counts phone writes (including
+  idempotent replays) and `pulse_web_device_mutation_refusals_total{reason}` counts phone requests
+  refused before running. Both are present only in proxy-header mode, next to the families listed
+  under [Reading health](#reading-health).
+
 ## Environment
 
 | Env | Default (proxy-header) | Validation | On invalid |
@@ -104,6 +138,9 @@ The shipped compose file sets `PULSE_WEB_DATA_DIR: /data` and
   (`succeeded` or `failed`) after. If the `attempted` record cannot be written, the action does
   not run. Refused requests (bad origin, no identity, invalid body, …) are never audited; they are
   counted in metrics instead.
+- **Phone writes.** A write from the Pulse iPhone app adds `details.client` (`"ios"`) and
+  `details.deviceId` (`dev_…`) to both records. A record without `client` came from the web UI.
+  `actor` is the same proxy identity in both cases.
 - **Growth estimate.** Tens of actions per day × about 2 records × at most about 4 KB per record
   (details are capped at 32 entries of at most 256 bytes) is at most about **400 KB/day**, or about
   **150 MB/year** worst case. Typical records are under 1 KB, which gives about **35 MB/year**.
@@ -181,6 +218,9 @@ store fails, the affected capabilities turn off and report a reason; reads keep 
 - **`/healthz`.** The body carries `writePath.<capability>.{ok, reason}` for `silence`, `ack` and
   `proposeEstateEdit`. The top-level `status` is **not** affected by write-path problems, so the
   container healthcheck never restarts the app over a full disk.
+- **`/api/session`.** `contract.capabilities` lists `writes` when the server accepts
+  [phone writes](#phone-writes): `proxy-header` mode with an active push gateway. When it is
+  missing, the phone shows no write controls.
 - **Metrics** (on `/metrics`):
   - `pulse_web_write_path_status{store,reason}` — one series per store; alert on
     `reason!="ok"`. Present only in proxy-header mode.

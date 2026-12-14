@@ -22,6 +22,8 @@ and check it. When one of its alerts fires, go to the [push runbook](/push/).
 - **Off until configured.** With none of the four `PULSE_PUSH_APNS_*` variables set (the shipped
   default), push is `disabled`: every `/api/push/*` path behaves exactly like an unknown path, no
   log line is written, and `/metrics` shows only the state gauge.
+- **Phone writes in `proxy-header` mode.** With push healthy and forward-auth in front, the phone can
+  also acknowledge and silence alerts; see [Phone writes](/write-path/#phone-writes).
 
 ## Variables
 
@@ -154,6 +156,35 @@ chat, tickets or logs. A plain connect link without a pairing code is still not 
 When the device cap (`PULSE_PUSH_MAX_DEVICES`) is reached, pairing is refused: revoke a device on the
 screen or with `pulse push revoke <id>` and try again. In `proxy-header` auth mode, issuing a code from
 the web UI is a gated write that needs a trusted identity and a same-origin request.
+
+### Phone writes and the proxy
+
+[Phone writes](/write-path/#phone-writes) need two things from the forward-auth proxy on the phone's
+requests to `/api/session` and `/api/mutations/{acks,acks/remove,silences,silences/expire}`: it must
+inject the identity header for the phone's user, and it must forward `X-Pulse-Device` to the web
+service unchanged. A proxy that strips `X-Pulse-Device` causes `cross-origin` refusals.
+
+For example, with Caddy in front of the web service (`authelia:9091` stands for your forward-auth
+service):
+
+```caddyfile
+pulse.example.com {
+	forward_auth authelia:9091 {
+		uri /api/authz/forward-auth
+		copy_headers Remote-User
+	}
+	# The original request headers, including X-Pulse-Device, reach the web
+	# service unchanged. Do not add a `header_up -X-Pulse-Device` rule.
+	reverse_proxy web:8080
+}
+```
+
+Whatever proxy you use, check that it neither drops nor rewrites `X-Pulse-Device`, and that it still
+preserves `Host`.
+
+The push and follow routes (`/api/push/device` and the routes under it) do not change: they keep
+authenticating the device with `Authorization: Bearer <credential>`. Only the session and mutation
+routes read `X-Pulse-Device`.
 
 ## The CLI
 
