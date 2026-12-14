@@ -107,6 +107,7 @@ const RESERVED_KEY_RE = /\.\d+$/;
  *   response schema bounds ids at 512 B → ≤ 2 chunks.
  * - `matchers`: `matchersSha256` = sha256Hex(raw, pre-neutralization) always; neutralize, chunk →
  *   `matchers.1..m` (m ≤ 12); `matchersTruncated` = whether chunks were dropped (never a defect).
+ * - `client` / `deviceId` are reserved: only buildAuditEvent adds them, for device clients.
  * - other strings: neutralized, otherwise passed through (an oversized value surfaces in
  *   isWriterValidEvent as a defect); numbers must be finite.
  */
@@ -128,13 +129,22 @@ export function encodeAuditDetails(raw: AuditDetails): AuditDetailsEncoding {
       });
       continue;
     }
-    if (RESERVED_KEY_RE.test(key) || key === "matchersSha256" || key === "matchersTruncated") {
+    if (
+      RESERVED_KEY_RE.test(key) || key === "matchersSha256" || key === "matchersTruncated" ||
+      key === "client" || key === "deviceId"
+    ) {
       return { ok: false, defect: "reserved-key", key };
     }
     if (typeof value === "number" && !Number.isFinite(value)) return { ok: false, defect: "non-finite-number", key };
     out[key] = typeof value === "string" ? neutralizeControl(value) : value;
   }
   return { ok: true, details: out };
+}
+
+/** The detail pair a device client's audit events carry (both phases). Absent on web events. */
+export interface AuditClientDetail {
+  /** Client kind; the only device client is the iOS app. */ readonly client: "ios";
+  /** The device's registry id (`dev_` + 11 base64url chars). */ readonly deviceId: string;
 }
 
 /** Inputs to one audit event. */
@@ -147,12 +157,16 @@ export interface AuditEventInput {
   /** Phase. */ readonly outcome: AuditEvent["outcome"];
   /** Shared request id (attempted and finalize). */ readonly requestId: string;
   /** ENCODED details (encodeAuditDetails output). */ readonly details: AuditDetails;
+  /** Device clients only. Merged into details as `client: "ios"` and `deviceId`. Absent means a web client. */
+  readonly client?: { readonly kind: "ios"; readonly deviceId: string };
 }
 
 /**
  * Build an AuditEvent (REQ-AUD-01). The actor is a fresh 3-key object (the writer rejects any other key
  * count), `correlationId` is always null (mutations have no correlation id), and the target is
- * neutralized. Pure; throws only a RangeError when `at` is an invalid Date (a clock defect, caught by the
+ * neutralized. Without `client` the details are the SAME object as `input.details` (web audit lines stay
+ * byte-identical); with it they are a copy plus `client` and `deviceId`. Pure; throws only a RangeError
+ * when `at` is an invalid Date (a clock defect, caught by the
  * dispatcher as `internal`).
  */
 export function buildAuditEvent(input: AuditEventInput): AuditEvent {
@@ -165,7 +179,10 @@ export function buildAuditEvent(input: AuditEventInput): AuditEvent {
     outcome: input.outcome,
     requestId: input.requestId,
     correlationId: null,
-    details: input.details,
+    details:
+      input.client === undefined
+        ? input.details
+        : { ...input.details, client: input.client.kind, deviceId: input.client.deviceId },
   };
 }
 

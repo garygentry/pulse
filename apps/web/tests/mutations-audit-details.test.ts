@@ -37,6 +37,9 @@ const bytes = (s: string): number => utf8.encode(s).length;
 
 const ALICE: Identity = { subject: "alice", displayName: "Alice Operator", source: "proxy-header" };
 const AT = new Date("2026-09-29T12:00:00.000Z");
+/** Public-safe placeholder device id (DEVICE_ID_PATTERN). */
+const DEVICE_ID = "dev_AAAAAAAAAAA";
+const DEVICE = { kind: "ios", deviceId: DEVICE_ID } as const;
 
 /** Encode or fail the test. */
 function encoded(raw: AuditDetails): AuditDetails {
@@ -46,8 +49,13 @@ function encoded(raw: AuditDetails): AuditDetails {
 }
 
 /** A writer-shaped event over encoded details. */
-function eventWith(details: AuditDetails, outcome: AuditEvent["outcome"] = "succeeded"): AuditEvent {
+function eventWith(
+  details: AuditDetails,
+  outcome: AuditEvent["outcome"] = "succeeded",
+  client?: typeof DEVICE,
+): AuditEvent {
   return buildAuditEvent({
+    ...(client !== undefined ? { client } : {}),
     at: AT,
     actor: ALICE,
     action: "silence.create",
@@ -201,6 +209,15 @@ describe("encodeAuditDetails defects (REQ-AUD-01)", () => {
     });
   });
 
+  test("reserved-key for raw client / deviceId (only buildAuditEvent may add them)", () => {
+    expect(encodeAuditDetails({ client: "ios" })).toEqual({ ok: false, defect: "reserved-key", key: "client" });
+    expect(encodeAuditDetails({ hasNote: false, deviceId: DEVICE_ID })).toEqual({
+      ok: false,
+      defect: "reserved-key",
+      key: "deviceId",
+    });
+  });
+
   test("non-finite-number", () => {
     for (const n of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       expect(encodeAuditDetails({ durationSeconds: n })).toEqual({
@@ -228,6 +245,31 @@ describe("worst-case budget and sensitive keys (REQ-AUD-01, REQ-AUD-05)", () => 
     expect(Object.keys(d).length).toBe(27);
     expect(Object.keys(d).length).toBeLessThanOrEqual(AUDIT_MAX_ENTRIES);
     expect(isWriterValidEvent(eventWith(d, "succeeded"))).toBe(true);
+  });
+
+  test("the 29-entry silence.create device finalize event is writer-valid", async () => {
+    const d = worst();
+    expect(chunksOf(d, "matchers")).toHaveLength(12);
+    expect(chunksOf(d, "rationale")).toHaveLength(8);
+    expect(chunksOf(d, "silenceId")).toHaveLength(2);
+    const e = eventWith(d, "succeeded", DEVICE);
+    expect(Object.keys(e.details).length).toBe(29);
+    expect(Object.keys(e.details).length).toBeLessThanOrEqual(AUDIT_MAX_ENTRIES);
+    expect(isWriterValidEvent(e)).toBe(true);
+    const dir = mkdtempSync(join(tmpdir(), "pulse-audit-device-"));
+    const writer = createJsonlAuditWriter({ absolutePath: join(dir, "audit.jsonl") });
+    try {
+      expect((await writer.append(e)).ok).toBe(true);
+    } finally {
+      await writer.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("client and deviceId contain no sensitive substring", () => {
+    for (const key of ["client", "deviceId"]) {
+      for (const s of AUDIT_SENSITIVE_KEY_SUBSTRINGS) expect(key.toLowerCase().includes(s)).toBe(false);
+    }
   });
 
   test("no emitted key (any action's details) contains a sensitive substring", () => {
@@ -275,6 +317,26 @@ describe("buildAuditEvent (REQ-AUD-01, REQ-AUD-05)", () => {
     expect(JSON.stringify(e)).not.toContain("10.0.0.1");
     expect(JSON.stringify(e)).not.toContain("Remote-User");
     expect(isWriterValidEvent(e)).toBe(true);
+  });
+
+  test("with client: details carry client \"ios\" and deviceId; the input details are not mutated", () => {
+    const details: AuditDetails = { hasNote: false };
+    const e = eventWith(details, "attempted", DEVICE);
+    expect(e.details).toEqual({ hasNote: false, client: "ios", deviceId: DEVICE_ID });
+    expect(e.details.client).toBe("ios");
+    expect(e.details.deviceId).toBe(DEVICE_ID);
+    expect(e.details).not.toBe(details);
+    expect(details).toEqual({ hasNote: false });
+    expect(Object.keys(e.actor)).toHaveLength(3);
+    expect(isWriterValidEvent(e)).toBe(true);
+  });
+
+  test("without client: details are the same reference as the input (web lines unchanged)", () => {
+    const details: AuditDetails = { hasNote: false };
+    const e = eventWith(details, "attempted");
+    expect(e.details).toBe(details);
+    expect(Object.hasOwn(e.details, "client")).toBe(false);
+    expect(Object.hasOwn(e.details, "deviceId")).toBe(false);
   });
 
   test("an invalid Date throws RangeError", () => {
@@ -391,6 +453,29 @@ describe("isWriterValidEvent parity with createJsonlAuditWriter (REQ-AUD-01, REQ
     }
     // The corpus exercises both sides.
     expect(valid).toBe(10);
+    expect(corpus.length - valid).toBeGreaterThan(20);
+  });
+
+  /** The same event as a device client would produce: details gain client/deviceId when they are an object. */
+  const asDevice = (event: AuditEvent): AuditEvent => {
+    const d = event.details as unknown;
+    if (typeof d !== "object" || d === null || Array.isArray(d)) return event;
+    return { ...event, details: { ...(d as AuditDetails), client: "ios", deviceId: DEVICE_ID } };
+  };
+
+  test("writer/mirror parity also holds for device events over the whole corpus", async () => {
+    let valid = 0;
+    for (const [name, event] of corpus) {
+      const device = asDevice(event);
+      const mirror = isWriterValidEvent(device);
+      const result = await writer.append(device);
+      expect({ name: `device ${name}`, ok: result.ok }).toEqual({ name: `device ${name}`, ok: mirror });
+      if (mirror) valid += 1;
+    }
+    // 32 entries + 2 overflows; the class-instance details become a plain object once copied.
+    expect(isWriterValidEvent(asDevice(mk({ details: many(32) })))).toBe(false);
+    expect(isWriterValidEvent(asDevice(mk({ details: many(30) })))).toBe(true);
+    expect(valid).toBeGreaterThanOrEqual(9);
     expect(corpus.length - valid).toBeGreaterThan(20);
   });
 
