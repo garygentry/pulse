@@ -4,7 +4,9 @@
 // final /metrics body are then checked: no secret or derived form appears (not even an 8-character slice of one),
 // every line is a known LogEvent, push events carry only allowlisted keys, the device store is the single emitter of
 // removals, rate-limited delivery lines stay bounded, and every series of the closed push label sets was produced by
-// a real call site. A second run with push disabled shows no push line at all and only the disabled state gauge.
+// a real call site. Every follow path (routes, cycle-driven Live Activity sends, store load and write failures) runs
+// with marker activity tokens that must appear in no log line, /metrics line or response body. A second run with push
+// disabled shows no push line at all and only the disabled state gauge.
 
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test, type Mock } from "bun:test";
 import { createHash, createPrivateKey } from "node:crypto";
@@ -13,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { __resetCapabilityProvidersForTest } from "@pulse/web-data/contract";
+import type { CycleState } from "@pulse/web-data/cycle";
 
 import type { StaticAssets } from "../../src/server/assets.js";
 import { loadServerConfig, type ServerConfig } from "../../src/server/config.js";
@@ -25,6 +28,8 @@ import { createServerRuntime, type ServerRuntime } from "../../src/server/refres
 import { dispatch, dispatchMutation, type RequestServices } from "../../src/server/router.js";
 import {
   __resetMetricsForTest,
+  LIVE_ACTIVITY_EVENTS,
+  LIVE_ACTIVITY_OUTCOMES,
   PUSH_NOTIFICATION_KINDS,
   PUSH_NOTIFICATION_OUTCOMES,
   PUSH_PAIRING_EVENTS,
@@ -44,6 +49,20 @@ import { createTestTls } from "./helpers/tls.js";
 const WEBHOOK_CANARY = "wh-canary-" + "A".repeat(40);
 const OPERATOR_CANARY = "op-canary-" + "B".repeat(40);
 const APNS_CANARY = "c0ffee".repeat(11) + "ab";
+/** Live Activity marker tokens: all-zero hex with a distinctive suffix, one per scripted follow path. */
+const marker = (n: number): string => "0".repeat(58) + "f0110" + n.toString(16);
+const LA = {
+  sent: marker(1),
+  endDead: marker(2),
+  endFailed: marker(3),
+  unfollowed: marker(4),
+  updateFailed: marker(5),
+  updateDead: marker(6),
+  writeFailed: marker(7),
+  pruned: marker(8),
+  corrupt: marker(9),
+} as const;
+const LA_TOKENS: readonly string[] = Object.values(LA);
 const START = Date.parse("2026-11-20T12:00:00.000Z");
 /** Wall-clock bound of one pump wait. */
 const PUMP_MS = 8_000;
@@ -85,6 +104,13 @@ const PUSH_EVENT_KEYS: Readonly<Record<string, readonly string[]>> = {
   push_registry_recovered: [],
   push_webhook_received: ["alerts", "truncatedAlerts", "devices"],
   push_internal_error: ["route"],
+  push_follow_set: ["deviceId", "fingerprint", "kind"],
+  push_follow_removed: ["deviceId", "fingerprint", "reason"],
+  push_follows_corrupt: ["quarantined", "code"],
+  push_follows_pruned: ["count"],
+  push_follows_write_failed: ["step", "code"],
+  push_follows_recovered: [],
+  push_live_activity_failed: ["deviceId", "fingerprint", "activityEvent", "classification", "status", "reason"],
 };
 const ENVELOPE_KEYS = ["ts", "event", "ok"];
 
@@ -149,12 +175,69 @@ function baseEnv(dir: string, extra: Record<string, string> = {}): Record<string
 interface Caller {
   (method: string, path: string, headers?: Record<string, string>, body?: unknown): Promise<Response>;
 }
-function caller(push: PushRuntime, runtime: ServerRuntime): Caller {
-  return (method, path, headers = {}, body) => {
+/** A router caller; with `bodies`, every response body is also captured there. */
+function caller(push: PushRuntime, runtime: ServerRuntime, bodies?: string[]): Caller {
+  return async (method, path, headers = {}, body) => {
     const init: RequestInit = { method, headers };
     if (body !== undefined) init.body = typeof body === "string" ? body : JSON.stringify(body);
     const req = new Request(`${ORIGIN}${path}`, init);
-    return dispatch(req, path, runtime, STUB_ASSETS, SERVICES, dispatchMutation, push.dispatcher);
+    const res = await dispatch(req, path, runtime, STUB_ASSETS, SERVICES, dispatchMutation, push.dispatcher);
+    if (bodies !== undefined) bodies.push(await res.clone().text());
+    return res;
+  };
+}
+
+/** A firing alert as it appears in the published alerts list, starting ten minutes before `nowMs`. */
+function liveAlert(fingerprint: string, nowMs: number): unknown {
+  return {
+    fingerprint,
+    state: "firing",
+    severity: "critical",
+    name: "DiskFull",
+    target: null,
+    startsAt: new Date(nowMs - 600_000).toISOString(),
+    labels: {},
+    annotations: {},
+    receivers: [],
+    silencedBy: [],
+    inhibitedBy: [],
+    group: null,
+    historyRef: { queryId: "alerts.firing", target: null },
+  };
+}
+
+/** A current published cycle at `nowMs` whose alerts list holds `alerts`. */
+function cycleOf(alerts: readonly unknown[], seq: number, nowMs: number): CycleState {
+  const observedAt = new Date(nowMs).toISOString();
+  const source = (name: string) => ({ state: "current", source: name, lastGoodAt: observedAt, message: null });
+  return {
+    observation: { generation: "g-logsafety", seq, observedAt, appVersion: "test", sources: { "alertmanager-alerts": { state: "current" } } },
+    overview: { value: { alerts: [] } },
+    alerts: {
+      value: {
+        generatedAt: observedAt,
+        alertmanager: source("alertmanager"),
+        vmalert: source("vmalert"),
+        alerts: [...alerts],
+        rules: [],
+        silences: [],
+      },
+    },
+  } as unknown as CycleState;
+}
+
+/** A follow record for a seeded follows.json. */
+function followRecord(deviceId: string, fingerprint: string, activityToken: string, nowMs: number): unknown {
+  return {
+    deviceId,
+    fingerprint,
+    activityToken,
+    environment: "sandbox",
+    startedAt: new Date(nowMs).toISOString(),
+    endsAt: new Date(nowMs + 3_600_000).toISOString(),
+    lastSentHash: null,
+    lastSentAt: null,
+    lastState: null,
   };
 }
 
@@ -193,6 +276,9 @@ interface RunResult {
   readonly limitedElapsedMs: number;
   readonly limitedItems: number;
   readonly failDevice: string;
+  readonly bodies: readonly string[];
+  /** The follow whose Live Activity update failed more than once (one rate-limited line expected). */
+  readonly updateFailedFollow: { readonly deviceId: string; readonly fingerprint: string };
 }
 
 /** Fake timers that also report how many APNs request timeouts are armed (requests in flight). */
@@ -221,6 +307,7 @@ function trackingTimers(inner: FakeTimers): Timers & { inFlight(): number } {
 async function driveConfigured(): Promise<RunResult> {
   const dir = mkdtempSync(join(tmpdir(), "pulse-push-logsafety-"));
   const secrets = new Set<string>([WEBHOOK_CANARY, OPERATOR_CANARY, APNS_CANARY]);
+  const bodies: string[] = [];
   const opened: { push: PushRuntime | null; runtime: ServerRuntime | null; apns: FakeApns | null } = {
     push: null,
     runtime: null,
@@ -233,7 +320,8 @@ async function driveConfigured(): Promise<RunResult> {
     secrets.add(der.toString("base64url"));
     secrets.add(key.pem);
     for (const s of [WEBHOOK_CANARY, OPERATOR_CANARY]) secrets.add(hex(secretOf(s).sha256()));
-    for (const t of [APNS_CANARY]) {
+    for (const t of [APNS_CANARY, ...LA_TOKENS]) {
+      secrets.add(t);
       secrets.add(t.toUpperCase());
       secrets.add(t.slice(-6));
     }
@@ -273,6 +361,27 @@ async function driveConfigured(): Promise<RunResult> {
       expect(push.state).toBe("misconfigured");
       await push.close();
     }
+    // A corrupt follows.json quoting a Live Activity token: quarantined, push stays configured.
+    {
+      const env = configuredEnv();
+      const pushDir = join(env[PUSH_ENV.dataDir]!, "push");
+      mkdirSync(pushDir, { recursive: true, mode: 0o700 });
+      writeFileSync(join(pushDir, "follows.json"), `{"formatVersion":1,"follows":[{"activityToken":"${LA.corrupt}"`, { mode: 0o600 });
+      const push = await buildPushRuntime(loadServerConfig(env), { apns: apnsDeps });
+      expect(push.state).toBe("configured");
+      await push.close();
+    }
+    // A follows.json whose follow belongs to no registered device: pruned at load.
+    {
+      const env = configuredEnv();
+      const pushDir = join(env[PUSH_ENV.dataDir]!, "push");
+      mkdirSync(pushDir, { recursive: true, mode: 0o700 });
+      const file = { formatVersion: 1, follows: [followRecord("dev_examplePrn1", "ab12cd34ef56ab1f", LA.pruned, Date.now())] };
+      writeFileSync(join(pushDir, "follows.json"), JSON.stringify(file), { mode: 0o600 });
+      const push = await buildPushRuntime(loadServerConfig(env), { apns: apnsDeps });
+      expect(push.state).toBe("configured");
+      await push.close();
+    }
 
     // ── The main runtime: fake clock and timers, seeded randomness, 14 devices at most ───────────────────────────
     const clock: FakeClock = createFakeClock(START);
@@ -290,7 +399,7 @@ async function driveConfigured(): Promise<RunResult> {
     expect(push.state).toBe("configured");
     const runtime = (opened.runtime = createServerRuntime(cfg, { fetchImpl: DOWN_FETCH }));
     push.attachRuntime(runtime);
-    const call = caller(push, runtime);
+    const call = caller(push, runtime, bodies);
     const operator = { authorization: `Bearer ${OPERATOR_CANARY}` };
     const webhookAuth = { ...JSON_TYPE, authorization: `Bearer ${WEBHOOK_CANARY}` };
 
@@ -550,6 +659,74 @@ async function driveConfigured(): Promise<RunResult> {
       expect(res.status).toBe(500);
     }
 
+    // 11. Follows: every route outcome, cycle-driven updates and ends, Live Activity failures, a failed follow write.
+    const fp = (n: number): string => `ab12cd34ef56ab1${n}`;
+    const FP_MISSING = fp(9);
+    let followCycle = cycleOf([1, 2, 3, 4, 5].map((n) => liveAlert(fp(n), clock.nowMs())), 1, clock.nowMs());
+    const cycleRuntime = {
+      getContext: () => ({ cycle: followCycle }),
+      getStatus: () => ({ model: { loaded: true, formatVersion: 2, error: null } }),
+    } as unknown as ServerRuntime;
+    push.attachRuntime(cycleRuntime);
+    const follow = (dev: Dev, fingerprint: string, activityToken: string): Promise<Response> =>
+      call("PUT", PUSH_PATHS.follows.replace(":fingerprint", fingerprint), { ...JSON_TYPE, authorization: `Bearer ${dev.credential}` }, {
+        activityToken,
+        startedAt: new Date(clock.nowMs()).toISOString(),
+      });
+    const la = async (event: string, outcome: string): Promise<number> =>
+      metric(`pulse_web_push_live_activity_total{event="${event}",outcome="${outcome}"}`);
+    const sentTo = (token: string): number => apns.requests.filter((r) => r.path === `/3/device/${token}`).length;
+
+    apns.script(LA.endDead, ok, status(410, "Unregistered"));
+    apns.script(LA.endFailed, ok, ...Array.from({ length: 3 }, () => status(500, "InternalServerError")));
+    apns.script(LA.updateFailed, status(500, "InternalServerError"), status(500, "InternalServerError"));
+    apns.script(LA.updateDead, status(410, "Unregistered"));
+
+    // Created, then replaced (the same follow again); its first update is sent.
+    expect((await follow(dOk, fp(1), LA.sent)).status).toBe(200);
+    await pump(() => sentTo(LA.sent) >= 1, "follow update sent");
+    expect((await follow(dOk, fp(1), LA.sent.toUpperCase())).status).toBe(200);
+    expect((await follow(dOk, fp(2), LA.endDead)).status).toBe(200);
+    await pump(() => sentTo(LA.endDead) === 1, "follow update before end dead-token");
+    expect((await follow(dOk, fp(3), LA.unfollowed)).status).toBe(200);
+    // The fourth follow of one device is refused; an alert missing from the latest cycle is not found.
+    expect((await follow(dOk, fp(4), LA.unfollowed)).status).toBe(409);
+    expect((await follow(devs.supB, FP_MISSING, LA.updateFailed)).status).toBe(404);
+    // Unfollow.
+    expect((await call("DELETE", PUSH_PATHS.follows.replace(":fingerprint", fp(3)), { authorization: `Bearer ${dOk.credential}` })).status).toBe(204);
+    // A failing update, twice (one rate-limited line), and a dead-token update (the follow, not the device, removed).
+    expect((await follow(devs.supB, fp(4), LA.updateFailed)).status).toBe(200);
+    await pump(async () => (await la("update", "failed")) === 1, "follow update failed");
+    push.onCycle(followCycle);
+    await pump(async () => (await la("update", "failed")) === 2, "follow update failed again");
+    expect((await follow(devs.supB, fp(3), LA.updateDead)).status).toBe(200);
+    await pump(async () => (await la("update", "dead_token")) === 1, "follow update dead token");
+    expect((await follow(devs.fail, fp(1), LA.endFailed)).status).toBe(200);
+    await pump(() => sentTo(LA.endFailed) === 1, "follow update before end failure");
+    // A failed follow write (the push directory made read-only), then the recovery.
+    chmodSync(pushDir, 0o500);
+    try {
+      expect((await follow(devs.fail, fp(2), LA.writeFailed)).status).toBe(503);
+    } finally {
+      chmodSync(pushDir, 0o700);
+    }
+    expect((await follow(devs.fail, fp(2), LA.writeFailed)).status).toBe(200);
+    await pump(() => sentTo(LA.writeFailed) === 1, "follow update after recovery");
+    // fp(1) and fp(2) resolve: their follows end (sent, dead token, failed).
+    clock.advance(60_000);
+    followCycle = cycleOf([3, 4, 5].map((n) => liveAlert(fp(n), clock.nowMs())), 2, clock.nowMs());
+    push.onCycle(followCycle);
+    await pump(
+      async () =>
+        (await la("end", "sent")) === 2 &&
+        (await la("end", "dead_token")) === 1 &&
+        (await la("end", "failed")) === 1 &&
+        // unfollow, update dead token, two resolved ends and one end dead token
+        lines.filter((l) => l.includes('"event":"push_follow_removed"')).length === 5,
+      "follow ends",
+    );
+    push.attachRuntime(runtime);
+
     // The JWTs the fake received are secrets too.
     for (const r of apns.requests) {
       const auth = r.headers.authorization;
@@ -566,6 +743,8 @@ async function driveConfigured(): Promise<RunResult> {
       limitedElapsedMs,
       limitedItems: 5,
       failDevice: devs.fail.id,
+      bodies,
+      updateFailedFollow: { deviceId: devs.supB.id, fingerprint: fp(4) },
     };
   } finally {
     opened.runtime?.close();
@@ -625,6 +804,34 @@ describe.skipIf(tls === null)(`push log safety: configured run${tls === null ? "
     }
   });
 
+  test("no response body contains a Live Activity token, its uppercase form or any 8-character slice of one", () => {
+    const needles = new Set<string>();
+    for (const t of LA_TOKENS) {
+      for (const s of [t, t.toUpperCase()]) for (let i = 0; i + 8 <= s.length; i++) needles.add(s.slice(i, i + 8));
+    }
+    const hits: string[] = [];
+    for (const body of run.bodies) for (const n of needles) if (body.includes(n)) hits.push(`${n} in ${body.slice(0, 200)}`);
+    expect(hits).toEqual([]);
+    expect(run.bodies.length).toBeGreaterThan(50);
+  });
+
+  test("follow paths log what they did, and a repeated Live Activity failure logs once", () => {
+    const parsed = run.lines.map((l) => JSON.parse(l) as Parsed);
+    const named = (e: string): Parsed[] => parsed.filter((p) => p.event === e);
+    expect(named("push_follow_set").map((p) => p.kind)).toEqual(expect.arrayContaining(["created", "replaced"]));
+    expect(named("push_follow_removed").map((p) => p.reason)).toEqual(
+      expect.arrayContaining(["unfollow", "dead-token", "resolved"]),
+    );
+    expect(named("push_follows_corrupt")).toEqual([expect.objectContaining({ quarantined: true })]);
+    expect(named("push_follows_pruned")).toEqual([expect.objectContaining({ count: 1 })]);
+    const failed = named("push_live_activity_failed").filter(
+      (p) => p.deviceId === run.updateFailedFollow.deviceId && p.fingerprint === run.updateFailedFollow.fingerprint,
+    );
+    expect(failed).toHaveLength(1);
+    expect(failed[0]!.activityEvent).toBe("update");
+    expect(named("push_live_activity_failed").map((p) => p.activityEvent)).toContain("end");
+  });
+
   test("push_internal_error lines carry exactly {ts, event, ok, route}", () => {
     const errors = run.lines.map((l) => JSON.parse(l) as Parsed).filter((p) => p.event === "push_internal_error");
     expect(errors.length).toBeGreaterThanOrEqual(1);
@@ -679,6 +886,9 @@ describe.skipIf(tls === null)(`push log safety: configured run${tls === null ? "
         PUSH_NOTIFICATION_OUTCOMES.map((o) => `pulse_web_push_notifications_total{kind="${k}",outcome="${o}"}`),
       ),
       "pulse_web_push_admin_refusals_total",
+      ...LIVE_ACTIVITY_EVENTS.flatMap((e) =>
+        LIVE_ACTIVITY_OUTCOMES.map((o) => `pulse_web_push_live_activity_total{event="${e}",outcome="${o}"}`),
+      ),
     ];
     for (const ex of UNION_EXCLUSIONS) expect(expected).toContain(ex);
     const missing = expected.filter((series) => !UNION_EXCLUSIONS.has(series) && !((s.get(series) ?? 0) > 0));
