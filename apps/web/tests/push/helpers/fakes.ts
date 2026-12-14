@@ -146,7 +146,7 @@ export function createSeededRandom(seed: number): RandomSource {
 }
 
 /** The operations of {@link memoryPushFs} that can be told to fail. `storeWrite` is the atomic store writer. */
-export type MemoryFsOp = "mkdir" | "writeFile" | "unlink" | "readFile" | "storeWrite";
+export type MemoryFsOp = "mkdir" | "writeFile" | "unlink" | "readFile" | "storeWrite" | "rename";
 
 /** How an operation fails: an errno code, and for `storeWrite` the atomic-write step reported. */
 export interface MemoryFsFailure {
@@ -174,6 +174,8 @@ export interface MemoryPushFs extends PushFs {
   readonly calls: string[];
   /** Store reader (same as `readFile`): `DeviceStoreDeps.readFile`. */
   storeReadFile(path: string): Promise<Uint8Array>;
+  /** Rename a file (the follow store's quarantine seam). ENOENT when `from` is missing. */
+  rename(from: string, to: string): Promise<void>;
   /** Store writer with the atomic-write contract: never rejects, resolves `{ok:false, kind:"io"}` on failure. */
   storeWriteFile(path: string, bytes: Uint8Array, options: AtomicWriteOptions): Promise<AtomicWriteResult>;
   /** Fail the next call of `op` (queued; each queued failure is used once, before any `failAlways`). */
@@ -252,6 +254,15 @@ export function memoryPushFs(): MemoryPushFs {
     },
     readFile,
     storeReadFile: readFile,
+    rename: async (from, to) => {
+      calls.push(`rename ${from} ${to}`);
+      const failure = takeFailure("rename");
+      if (failure !== undefined) throw fsError(failure.code);
+      const file = files.get(from);
+      if (file === undefined) throw fsError("ENOENT");
+      putFile(to, file.bytes, file.mode);
+      files.delete(from);
+    },
     storeWriteFile: async (path, bytes, options) => {
       calls.push(`storeWrite ${path}`);
       const failure = takeFailure("storeWrite");

@@ -102,9 +102,25 @@ export interface LogEvent {
     | "push_registry_recovered"
     /** A valid webhook call was accepted: `{ ok: true, alerts, truncatedAlerts, devices }`. Counts only, no labels. */
     | "push_webhook_received"
+    /** A follow was created or replaced: `{ ok: true, deviceId, fingerprint, kind: "created"|"replaced" }`. Never the token. */
+    | "push_follow_set"
+    /** A follow was removed: `{ ok: true, deviceId, fingerprint, reason }`. Never the token. */
+    | "push_follow_removed"
+    /** follows.json could not be loaded and the store started empty: `{ ok: false, quarantined: boolean, code? }`.
+     *  `quarantined: false` carries the rename's errno `code`. No content and no path. */
+    | "push_follows_corrupt"
+    /** Follows of devices no longer registered were dropped at load: `{ ok: true, count }`. */
+    | "push_follows_pruned"
+    /** An atomic follows write failed: `{ ok: false, step, code }` from AtomicWriteResult. */
+    | "push_follows_write_failed"
+    /** Follows writes recovered after a failure: `{ ok: true }`. Edge. */
+    | "push_follows_recovered"
+    /** A Live Activity push failed: `{ ok: false, deviceId, fingerprint, event, classification, status, reason }`.
+     *  Rate-limited per follow. Never the activity token. */
+    | "push_live_activity_failed"
     /** An unexpected exception in push code: `{ ok: false, route }`. On a request path `route` is the template
      *  label (pushRouteLabel). On a background path it is one of "bootstrap" | "intake" | "dispatch" | "apns" |
-     *  "sweep" | "registry.onRemoved". No message and no stack: a push error text could contain request data. */
+     *  "sweep" | "registry.onRemoved" | "follows.onRemoved". No message and no stack: a push error text could contain request data. */
     | "push_internal_error";
   /** True for success/steady events, false for failures/warnings. */
   ok?: boolean;
