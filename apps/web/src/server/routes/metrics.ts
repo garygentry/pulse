@@ -23,6 +23,7 @@ import type { HistoryStats } from "@pulse/web-data/history";
 import type { MutationAction } from "../mutations/registry.js";
 import type { RefusalReason } from "../mutations/refusal.js";
 import type { WritePathSnapshot } from "../mutations/write-path.js";
+import type { DeviceMutationAction } from "../mutations/client-auth.js";
 import { WRITE_PATH_STORES } from "../mutations/write-path.js";
 import type { HandshakeLabels } from "@pulse/web-data/contract";
 import type { PushState } from "@pulse/web-data/wire";
@@ -152,6 +153,65 @@ export function recordAckAutoClears(count: number): void {
   if (Number.isInteger(count) && count > 0) ackAutoClearsTotal += count;
 }
 
+// ── Device (phone) mutation telemetry ───────────────────────────────────────────────────────────────
+
+/** `action` label values of pulse_web_device_mutations_total, in render order. */
+export const DEVICE_MUTATION_ACTIONS_METRIC = Object.freeze([
+  "ack.set",
+  "ack.remove",
+  "silence.create",
+  "silence.expire",
+] as const satisfies readonly DeviceMutationAction[]);
+
+/** `outcome` label values of pulse_web_device_mutations_total, in render order. */
+export const DEVICE_MUTATION_OUTCOMES = Object.freeze([
+  "succeeded",
+  "failed",
+  "replayed",
+] as const satisfies readonly MutationMetricOutcome[]);
+
+/** `reason` label values of pulse_web_device_mutation_refusals_total, in render order. */
+export const DEVICE_MUTATION_REFUSAL_REASONS = Object.freeze([
+  "untrusted-identity",
+  "cross-origin",
+  "capability-false",
+  "write-path-degraded",
+  "invalid-body",
+  "missing-idempotency-key",
+  "body-too-large",
+  "idempotency-conflict",
+  "audit-unavailable",
+  "internal",
+  "device-unauthorized",
+  "client-not-permitted",
+] as const satisfies readonly RefusalReason[]);
+
+const DEVICE_MUTATION_ACTION_SET: ReadonlySet<string> = new Set(DEVICE_MUTATION_ACTIONS_METRIC);
+const DEVICE_MUTATION_OUTCOME_SET: ReadonlySet<string> = new Set(DEVICE_MUTATION_OUTCOMES);
+const DEVICE_MUTATION_REFUSAL_REASON_SET: ReadonlySet<string> = new Set(DEVICE_MUTATION_REFUSAL_REASONS);
+
+const deviceMutationsTotal = new Map<string, number>(); // key: `${action}|${outcome}`
+const deviceMutationRefusalsTotal = new Map<string, number>(); // key: reason
+
+/**
+ * +1 pulse_web_device_mutations_total{action,outcome} for a request from a phone. A value outside the
+ * closed sets is dropped silently, so the series set never grows beyond 4 × 3.
+ */
+export function recordDeviceMutation(action: DeviceMutationAction, outcome: MutationMetricOutcome): void {
+  if (!DEVICE_MUTATION_ACTION_SET.has(action) || !DEVICE_MUTATION_OUTCOME_SET.has(outcome)) return;
+  const key = `${action}|${outcome}`;
+  deviceMutationsTotal.set(key, (deviceMutationsTotal.get(key) ?? 0) + 1);
+}
+
+/**
+ * +1 pulse_web_device_mutation_refusals_total{reason} for a refused request carrying X-Pulse-Device.
+ * A reason outside the closed set is dropped silently.
+ */
+export function recordDeviceMutationRefusal(reason: RefusalReason): void {
+  if (!DEVICE_MUTATION_REFUSAL_REASON_SET.has(reason)) return;
+  deviceMutationRefusalsTotal.set(reason, (deviceMutationRefusalsTotal.get(reason) ?? 0) + 1);
+}
+
 /** Install (proxy-header, by bootstrap) or clear (null) the gauge source. Null → the gauge family is omitted. */
 export function setWritePathStatusProvider(provider: (() => WritePathSnapshot) | null): void {
   writePathStatusProvider = provider;
@@ -255,6 +315,12 @@ const _pushVocabComplete: [
   _AssertAll<PushPairingEvent, typeof PUSH_PAIRING_EVENTS>,
 ] = [true, true, true, true, true];
 void _pushVocabComplete;
+const _deviceVocabComplete: [
+  _AssertAll<DeviceMutationAction, typeof DEVICE_MUTATION_ACTIONS_METRIC>,
+  _AssertAll<MutationMetricOutcome, typeof DEVICE_MUTATION_OUTCOMES>,
+  _AssertAll<RefusalReason, typeof DEVICE_MUTATION_REFUSAL_REASONS>,
+] = [true, true, true];
+void _deviceVocabComplete;
 
 const pushWebhookTotal = new Map<PushWebhookOutcome, number>(); // key: outcome
 const pushNotificationsTotal = new Map<string, number>(); // key: `${kind}|${outcome}`
@@ -410,6 +476,8 @@ export function __resetMetricsForTest(): void {
   historyCacheHitsTotal.clear();
   mutationsTotal.clear();
   mutationRefusalsTotal.clear();
+  deviceMutationsTotal.clear();
+  deviceMutationRefusalsTotal.clear();
   auditWriteFailuresTotal.clear();
   ackAutoClearsTotal = 0;
   writePathStatusProvider = null;
@@ -582,6 +650,20 @@ export function renderMetrics(
     lines.push(`# TYPE pulse_web_write_path_status gauge`);
     for (const store of WRITE_PATH_STORES) {
       lines.push(`pulse_web_write_path_status{store="${store}",reason="${wp[store].reason ?? "ok"}"} 1`);
+    }
+    // Device families: full zero-initialised closed label space, only alongside the write-path gauge.
+    lines.push(`# HELP pulse_web_device_mutations_total Phone mutation outcomes by action.`);
+    lines.push(`# TYPE pulse_web_device_mutations_total counter`);
+    for (const action of DEVICE_MUTATION_ACTIONS_METRIC) {
+      for (const outcome of DEVICE_MUTATION_OUTCOMES) {
+        const value = deviceMutationsTotal.get(`${action}|${outcome}`) ?? 0;
+        lines.push(`pulse_web_device_mutations_total{action="${action}",outcome="${outcome}"} ${value}`);
+      }
+    }
+    lines.push(`# HELP pulse_web_device_mutation_refusals_total Mutation refusals of requests carrying X-Pulse-Device.`);
+    lines.push(`# TYPE pulse_web_device_mutation_refusals_total counter`);
+    for (const reason of DEVICE_MUTATION_REFUSAL_REASONS) {
+      lines.push(`pulse_web_device_mutation_refusals_total{reason="${reason}"} ${deviceMutationRefusalsTotal.get(reason) ?? 0}`);
     }
   }
   renderPushMetrics(lines);

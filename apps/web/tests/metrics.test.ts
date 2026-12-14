@@ -21,10 +21,16 @@ import {
   recordAckAutoClears,
   setWritePathStatusProvider,
   recordClientHandshake,
+  recordDeviceMutation,
+  recordDeviceMutationRefusal,
+  DEVICE_MUTATION_ACTIONS_METRIC,
+  DEVICE_MUTATION_OUTCOMES,
+  DEVICE_MUTATION_REFUSAL_REASONS,
   __resetMetricsForTest,
   type MetricsRuntimeView,
 } from "../src/server/routes/metrics.js";
 import type { RuntimeStatus } from "../src/server/refresh.js";
+import { emitRefusal } from "../src/server/mutations/refusal.js";
 import type { SourceHealth } from "../src/shared/snapshot.js";
 import type {
   AvailabilityState,
@@ -365,6 +371,118 @@ describe("renderMetrics — mutation & write-path families (REQ-OBS-01, REQ-OBS-
     expect(text).not.toContain("pulse_web_mutations_total{");
     expect(text).toContain("\npulse_web_ack_auto_clears_total 0\n");
     expect(text).not.toContain("pulse_web_write_path_status");
+  });
+});
+
+describe("renderMetrics — device mutation families (03 §12, W-4, W-11)", () => {
+  afterEach(() => __resetMetricsForTest());
+
+  const HEALTHY: WritePathSnapshot = {
+    audit: { ok: true, reason: null },
+    acks: { ok: true, reason: null },
+    proposals: { ok: true, reason: null },
+    secret: { ok: true, reason: null },
+    alertmanager: { ok: true, reason: null },
+  };
+  const FIXED_NOW = 1_700_000_000_000;
+  const deviceLines = (text: string, family: string): string[] =>
+    text.split("\n").filter((l) => l.startsWith(`${family}{`));
+
+  test("proxy-header mode renders exactly 12 + 12 zero series with HELP/TYPE, right after write_path_status", () => {
+    setWritePathStatusProvider(() => HEALTHY);
+    const text = renderMetrics(status(), FIXED_NOW, view());
+    const mutations = deviceLines(text, "pulse_web_device_mutations_total");
+    const refusals = deviceLines(text, "pulse_web_device_mutation_refusals_total");
+    expect(mutations).toHaveLength(12);
+    expect(refusals).toHaveLength(12);
+    for (const line of [...mutations, ...refusals]) expect(line.endsWith(" 0")).toBe(true);
+    const expectedMutations: string[] = [];
+    for (const a of DEVICE_MUTATION_ACTIONS_METRIC) {
+      for (const o of DEVICE_MUTATION_OUTCOMES) {
+        expectedMutations.push(`pulse_web_device_mutations_total{action="${a}",outcome="${o}"} 0`);
+      }
+    }
+    expect(mutations).toEqual(expectedMutations);
+    expect(refusals).toEqual(
+      DEVICE_MUTATION_REFUSAL_REASONS.map((r) => `pulse_web_device_mutation_refusals_total{reason="${r}"} 0`),
+    );
+    expect(text).toContain("# HELP pulse_web_device_mutations_total Phone mutation outcomes by action.\n");
+    expect(text).toContain("# TYPE pulse_web_device_mutations_total counter\n");
+    expect(text).toContain(
+      "# HELP pulse_web_device_mutation_refusals_total Mutation refusals of requests carrying X-Pulse-Device.\n",
+    );
+    expect(text).toContain("# TYPE pulse_web_device_mutation_refusals_total counter\n");
+    const lines = text.split("\n");
+    const lastWp = lines.map((l) => l.startsWith("pulse_web_write_path_status{")).lastIndexOf(true);
+    expect(lines[lastWp + 1]).toBe("# HELP pulse_web_device_mutations_total Phone mutation outcomes by action.");
+  });
+
+  test("none mode (no write-path provider) renders no device family, and device counters do not change its bytes", () => {
+    const before = renderMetrics(status(), FIXED_NOW, view());
+    expect(before).not.toContain("pulse_web_device_");
+    recordDeviceMutation("ack.set", "succeeded");
+    recordDeviceMutationRefusal("cross-origin");
+    const after = renderMetrics(status(), FIXED_NOW, view());
+    expect(after).toBe(before);
+  });
+
+  test("none-mode output equals the proxy-header output minus write-path and device families", () => {
+    const none = renderMetrics(status(), FIXED_NOW, view());
+    setWritePathStatusProvider(() => HEALTHY);
+    const proxy = renderMetrics(status(), FIXED_NOW, view());
+    const stripped = proxy
+      .split("\n")
+      .filter((l) => !/pulse_web_(write_path_status|device_mutations_total|device_mutation_refusals_total)\b/.test(l))
+      .join("\n");
+    expect(stripped).toBe(none);
+  });
+
+  test("recordDeviceMutation / recordDeviceMutationRefusal increment; out-of-set values are dropped", () => {
+    setWritePathStatusProvider(() => HEALTHY);
+    recordDeviceMutation("silence.create", "succeeded");
+    recordDeviceMutation("silence.create", "succeeded");
+    recordDeviceMutation("ack.remove", "replayed");
+    recordDeviceMutationRefusal("device-unauthorized");
+    // Out-of-set values bypassing the types are dropped silently.
+    (recordDeviceMutation as (a: string, o: string) => void)("proposal.create", "succeeded");
+    (recordDeviceMutation as (a: string, o: string) => void)("ack.set", "bogus");
+    (recordDeviceMutationRefusal as (r: string) => void)("bogus");
+    const text = renderMetrics(status(), FIXED_NOW, view());
+    expect(text).toContain('pulse_web_device_mutations_total{action="silence.create",outcome="succeeded"} 2\n');
+    expect(text).toContain('pulse_web_device_mutations_total{action="ack.remove",outcome="replayed"} 1\n');
+    expect(text).toContain('pulse_web_device_mutation_refusals_total{reason="device-unauthorized"} 1\n');
+    expect(deviceLines(text, "pulse_web_device_mutations_total")).toHaveLength(12);
+    expect(deviceLines(text, "pulse_web_device_mutation_refusals_total")).toHaveLength(12);
+    expect(text).not.toContain("proposal.create");
+    expect(text).not.toContain("bogus");
+  });
+
+  test("emitRefusal counts device refusals only when viaDevice === true; the generic family always", () => {
+    setWritePathStatusProvider(() => HEALTHY);
+    emitRefusal("cross-origin", { action: "ack.set", requestId: "00000000-0000-4000-8000-000000000001", viaDevice: true });
+    let text = renderMetrics(status(), FIXED_NOW, view());
+    expect(text).toContain('pulse_web_mutation_refusals_total{action="ack.set",reason="cross-origin"} 1\n');
+    expect(text).toContain('pulse_web_device_mutation_refusals_total{reason="cross-origin"} 1\n');
+
+    emitRefusal("cross-origin", { action: "ack.set", requestId: "00000000-0000-4000-8000-000000000002" });
+    emitRefusal("cross-origin", { action: "ack.set", requestId: "00000000-0000-4000-8000-000000000003", viaDevice: false });
+    text = renderMetrics(status(), FIXED_NOW, view());
+    expect(text).toContain('pulse_web_mutation_refusals_total{action="ack.set",reason="cross-origin"} 3\n');
+    expect(text).toContain('pulse_web_device_mutation_refusals_total{reason="cross-origin"} 1\n');
+  });
+
+  test("__resetMetricsForTest clears both device maps", () => {
+    recordDeviceMutation("ack.set", "failed");
+    recordDeviceMutationRefusal("internal");
+    __resetMetricsForTest();
+    setWritePathStatusProvider(() => HEALTHY);
+    const text = renderMetrics(status(), FIXED_NOW, view());
+    for (const line of [
+      ...deviceLines(text, "pulse_web_device_mutations_total"),
+      ...deviceLines(text, "pulse_web_device_mutation_refusals_total"),
+    ]) {
+      expect(line.endsWith(" 0")).toBe(true);
+    }
   });
 });
 

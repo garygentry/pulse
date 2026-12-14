@@ -7,7 +7,7 @@ import type { ApiErrorCode } from "@pulse/web-data/wire";
 import type { MutationReason, MutationRefusal, MutationSuccess, UpstreamReason } from "../../shared/mutations.js";
 import { apiError } from "../routes/respond.js";
 import { log } from "../log.js";
-import { recordMutationRefusal } from "../routes/metrics.js";
+import { recordDeviceMutationRefusal, recordMutationRefusal } from "../routes/metrics.js";
 import { IDEMPOTENCY_REPLAYED_HEADER, MUTATION_CACHE_CONTROL, REQUEST_ID_HEADER } from "./constants.js";
 import type { AuditDetails, MutationAction } from "./registry.js";
 import type { StoredOutcome } from "./idempotency.js";
@@ -129,6 +129,7 @@ export function refusalResponse(reason: RefusalReason, rc: ResponseContext, fiel
 /** Emit the refusal metric + `mutation_refused` log for one refused HTTP response. */
 export function emitRefusal(reason: RefusalReason, rc: ResponseContext): void {
   recordMutationRefusal(rc.action, reason);
+  if (rc.viaDevice === true) recordDeviceMutationRefusal(reason);
   log({
     event: "mutation_refused", ok: false, requestId: rc.requestId, action: rc.action, reason,
     ...(rc.viaDevice === true ? { client: "ios" } : {}),
