@@ -1583,7 +1583,7 @@ Each index entry has these fields:
 A decoder is correct when it gives the result the index records for every fixture.
 
 <!-- generated:fixtures -->
-Index format 1, contract 1.2, 305 fixtures.
+Index format 1, contract 1.2, 308 fixtures.
 
 | Fixture | Operation | Scenario | Kind | Status | Expect | Expected result |
 |---|---|---|---|---|---|---|
@@ -1859,6 +1859,9 @@ Index format 1, contract 1.2, 305 fixtures.
 | [`fixtures/push-pairing/typical.json`](fixtures/push-pairing/typical.json) | `POST /api/push/pairings/redeem` | `typical` | request | — | accept | — |
 | [`fixtures/push-payload/firing-critical.json`](fixtures/push-payload/firing-critical.json) | `push-payload` | `firing-critical` | payload | — | accept | — |
 | [`fixtures/push-payload/firing-info.json`](fixtures/push-payload/firing-info.json) | `push-payload` | `firing-info` | payload | — | accept | — |
+| [`fixtures/push-payload/firing-scope-all-labels.json`](fixtures/push-payload/firing-scope-all-labels.json) | `push-payload` | `firing-scope-all-labels` | payload | — | accept | — |
+| [`fixtures/push-payload/firing-scope-host.json`](fixtures/push-payload/firing-scope-host.json) | `push-payload` | `firing-scope-host` | payload | — | accept | — |
+| [`fixtures/push-payload/firing-scope-omitted-bounds.json`](fixtures/push-payload/firing-scope-omitted-bounds.json) | `push-payload` | `firing-scope-omitted-bounds` | payload | — | accept | — |
 | [`fixtures/push-payload/firing-unknown-severity.json`](fixtures/push-payload/firing-unknown-severity.json) | `push-payload` | `firing-unknown-severity` | payload | — | accept | — |
 | [`fixtures/push-payload/firing-warning.json`](fixtures/push-payload/firing-warning.json) | `push-payload` | `firing-warning` | payload | — | accept | — |
 | [`fixtures/push-payload/no-badge.json`](fixtures/push-payload/no-badge.json) | `push-payload` | `no-badge` | payload | — | accept | — |

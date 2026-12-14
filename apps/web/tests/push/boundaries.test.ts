@@ -100,6 +100,10 @@ const DEVICE_PROVIDER_MUTATION_EDGES: readonly string[] = [
   "mutations/client-auth.ts",
 ];
 
+/** The payload builder derives the default silence scope (`pulse.alert.scope`) from the same rule the app uses. */
+const PAYLOAD = `${PUSH_REL}payload.ts`;
+const PAYLOAD_SCOPE_NAMES: readonly string[] = ["defaultSilenceScope", "scopeWithinBounds"];
+
 /** Type-only bindings any push file may take from mutations/ (the follow runtime's seams). */
 const TYPE_ONLY_MUTATION_EDGES: Readonly<Record<string, readonly string[]>> = {
   "mutations/stores/ack-store.ts": ["AckRecord"],
@@ -148,6 +152,14 @@ function pushFileViolations(file: string, source: string): string[] {
         continue;
       } else if (file === DEVICE_PROVIDER && DEVICE_PROVIDER_MUTATION_EDGES.includes(rel)) {
         // The session device block reuses the web's capability rule, the write-path snapshot and the header name.
+        continue;
+      } else if (
+        file === PAYLOAD &&
+        rel === "mutations/scope.ts" &&
+        edge.names.length > 0 &&
+        edge.names.every((n) => PAYLOAD_SCOPE_NAMES.includes(n))
+      ) {
+        // pulse.alert.scope is the default silence scope, built and bounds-checked by the mutation module.
         continue;
       } else if (rel !== "mutations/guards.ts" && rel !== "mutations/stores/atomic-file.ts") {
         out.push(`${where}: push/** may import only guards.ts, stores/atomic-file.ts and refusal.ts from mutations/`);
@@ -311,6 +323,8 @@ describe("push boundaries: the rules reject forbidden imports (fixture strings)"
     ["the entry point", FILE, 'import { main } from "../index.js";'],
     ["a value from mutations/refusal.ts", FILE, 'import { refuse } from "../mutations/refusal.js";'],
     ["another mutations module", FILE, 'import { createAuditLog } from "../mutations/audit.js";'],
+    ["mutations/scope.ts outside payload.ts", FILE, 'import { defaultSilenceScope } from "../mutations/scope.js";'],
+    ["another binding of mutations/scope.ts", `${PUSH_REL}payload.ts`, 'import { scopeMatches } from "../mutations/scope.js";'],
     ["a value from refresh.ts", FILE, 'import { createServerRuntime } from "../refresh.js";'],
     ["a non-canonicalJson cycle export", FILE, 'import { canonicalJson, buildCycle } from "@pulse/web-data/cycle";'],
     ["a cycle namespace import", FILE, 'import * as cycle from "@pulse/web-data/cycle";'],
@@ -331,6 +345,11 @@ describe("push boundaries: the rules reject forbidden imports (fixture strings)"
       'import { PUSH_LIMITS } from "./constants.js";',
     ].join("\n");
     expect(pushFileViolations(FILE, source)).toEqual([]);
+  });
+
+  test("payload.ts may take the default silence scope from mutations/scope.ts", () => {
+    const source = 'import { defaultSilenceScope, scopeWithinBounds } from "../mutations/scope.js";';
+    expect(pushFileViolations(`${PUSH_REL}payload.ts`, source)).toEqual([]);
   });
 
   test.each([

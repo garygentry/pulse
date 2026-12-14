@@ -1,6 +1,7 @@
 // APNs payload construction: notification text, sanitising, size capping and the fixed-order payload object.
 
 import type {
+  PushAlertInfo,
   PushCategory,
   PushInterruptionLevel,
   PushPayload,
@@ -8,6 +9,7 @@ import type {
   PushTarget,
 } from "@pulse/web-data/wire";
 import { CONTRACT_LIMITS, truncateUtf8 } from "@pulse/web-data/contract";
+import { defaultSilenceScope, scopeWithinBounds } from "../mutations/scope.js";
 import type { ApnsRequest } from "./apns/client.js";
 import { PUSH_LIMITS } from "./constants.js";
 import { AUDIBLE_LEVEL, alertCollapseId, type PlannedNotification } from "./plan.js";
@@ -55,6 +57,10 @@ const TARGET_LABELS = ["target", "instance", "host"] as const;
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
+/** Non-global copy of {@link LONE_SURROGATE} for `.test` (a global regex keeps `lastIndex`). */
+const HAS_LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+/** Largest `pulse.alert.name`, UTF-8 bytes. */
+const NAME_MAX_BYTES = 128;
 
 function utf8Length(value: string): number {
   return UTF8.encode(value).length;
@@ -155,11 +161,27 @@ export function fitPayload(
   return payload;
 }
 
+/**
+ * True when an alertname may be carried as `pulse.alert.name`: non-empty, at most 128 UTF-8 bytes and well-formed
+ * UTF-16. The name is never sanitised; one that fails is omitted.
+ */
+function nameOk(name: string | undefined): name is string {
+  return (
+    name !== undefined &&
+    name !== "" &&
+    name.length <= NAME_MAX_BYTES &&
+    utf8Length(name) <= NAME_MAX_BYTES &&
+    !HAS_LONE_SURROGATE.test(name)
+  );
+}
+
 interface Presentation {
   readonly category: PushCategory;
   readonly level: PushInterruptionLevel;
   readonly audible: boolean;
   readonly badge: number | null;
+  /** Adds `aps["mutable-content"]: 1` (alert payloads, firing and resolved). */
+  readonly mutable: boolean;
   readonly pulse: PushPayload["pulse"];
 }
 
@@ -170,6 +192,7 @@ function assemblePayload(title: string, body: string, p: Presentation): PushPayl
     "interruption-level": PushInterruptionLevel;
     sound?: "default";
     badge?: number;
+    "mutable-content"?: 1;
   } = {
     alert: Object.freeze({ title, body }),
     category: p.category,
@@ -177,7 +200,21 @@ function assemblePayload(title: string, body: string, p: Presentation): PushPayl
   };
   if (p.audible) aps.sound = "default";
   if (p.badge !== null) aps.badge = p.badge;
+  if (p.mutable) aps["mutable-content"] = 1;
   return Object.freeze({ aps: Object.freeze(aps), pulse: p.pulse });
+}
+
+function alertInfo(alert: AmAlert, severity: PushSeverity): PushAlertInfo {
+  const info: { fingerprint: string; status: AmAlert["status"]; severity: PushSeverity; name?: string } = {
+    fingerprint: alert.fingerprint,
+    status: alert.status,
+    severity,
+  };
+  if (alert.status === "firing") {
+    const name = ownLabel(alert.labels, "alertname");
+    if (nameOk(name)) info.name = name;
+  }
+  return info;
 }
 
 function pulseFor(draft: PayloadDraft): PushPayload["pulse"] {
@@ -189,7 +226,7 @@ function pulseFor(draft: PayloadDraft): PushPayload["pulse"] {
       kind: "alert",
       collapseId: alertCollapseId(fingerprint),
       target,
-      alert: Object.freeze({ fingerprint, status: draft.alert.status, severity: draft.severity }),
+      alert: Object.freeze(alertInfo(draft.alert, draft.severity)),
     });
   }
   const target: PushTarget = Object.freeze({ screen: "alerts" });
@@ -216,6 +253,7 @@ function presentationOf(draft: PayloadDraft): Presentation {
       level: audible ? AUDIBLE_LEVEL[draft.severity] : "passive",
       audible,
       badge: draft.badge,
+      mutable: true,
       pulse,
     };
   }
@@ -225,6 +263,7 @@ function presentationOf(draft: PayloadDraft): Presentation {
     level: severity === null ? "passive" : AUDIBLE_LEVEL[severity],
     audible: severity !== null,
     badge: draft.badge,
+    mutable: false,
     pulse,
   };
 }
@@ -232,9 +271,11 @@ function presentationOf(draft: PayloadDraft): Presentation {
 /**
  * Build the size-capped, deeply frozen payload for an alert or summary.
  *
- * Member order is fixed: `aps {alert {title, body}, category, interruption-level, sound?, badge?}` then
- * `pulse {v, kind, collapseId, target, alert? | summary?}`. `sound` is present only when audible and `badge` only
- * when the draft's badge is non-null.
+ * Member order is fixed: `aps {alert {title, body}, category, interruption-level, sound?, badge?, mutable-content?}`
+ * then `pulse {v, kind, collapseId, target, alert? | summary?}`, with `alert {fingerprint, status, severity, name?,
+ * scope?}`. `sound` is present only when audible, `badge` only when the draft's badge is non-null, and
+ * `mutable-content` (1) on every alert payload. `name` and `scope` are on firing alerts only; `scope` is dropped
+ * silently when it breaks a silence bound or would push the payload over the byte cap.
  *
  * @param draft - The alert or summary draft.
  * @returns The payload, within `CONTRACT_LIMITS.push.payloadBytes`.
@@ -244,11 +285,29 @@ export function buildPayload(draft: PayloadDraft): PushPayload {
   const text = notificationText(draft);
   const title = fitText(sanitizeText(text.title), CONTRACT_LIMITS.push.titleBytes);
   const presentation = presentationOf(draft);
-  return fitPayload(
+  const base = fitPayload(
     (body) => assemblePayload(title, body, presentation),
     sanitizeText(text.body),
     CONTRACT_LIMITS.push.payloadBytes,
   );
+  return withScope(draft, base, title, presentation) ?? base;
+}
+
+/**
+ * The scoped variant of a firing alert payload: `base` with `pulse.alert.scope` (the alert's default silence scope)
+ * appended, same title and body. Null (so `base` is sent) when the alert is not firing, has no `name`, has no
+ * default scope, any matcher breaks a silence bound, or the scoped payload would exceed the payload byte cap.
+ * Omission is silent; scope values are never sanitised.
+ */
+function withScope(draft: PayloadDraft, base: PushPayload, title: string, p: Presentation): PushPayload | null {
+  if (draft.kind !== "alert") return null;
+  const info = base.pulse.alert;
+  if (info === undefined || info.status !== "firing" || info.name === undefined) return null;
+  const scope = defaultSilenceScope(draft.alert.labels);
+  if (scope === null || !scopeWithinBounds(scope)) return null;
+  const pulse = Object.freeze({ ...base.pulse, alert: Object.freeze({ ...info, scope }) });
+  const candidate = assemblePayload(title, base.aps.alert.body, { ...p, pulse });
+  return serializePayload(candidate).length <= CONTRACT_LIMITS.push.payloadBytes ? candidate : null;
 }
 
 /** A payload and the APNs request that carries it. */
@@ -343,6 +402,7 @@ export function buildTestPayload(badge: number | null, nowMs: number, topic: str
     level: "active",
     audible: true,
     badge,
+    mutable: false,
     pulse,
   });
   const expiration = Math.floor(nowMs / 1000) + PUSH_LIMITS.testExpirationSeconds;

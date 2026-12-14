@@ -53,17 +53,33 @@ const PAYLOAD_SCENARIOS = [
   "test",
   "no-badge",
   "truncated-max-length",
+  "firing-scope-host",
+  "firing-scope-all-labels",
+  "firing-scope-omitted-bounds",
   "unknown-field",
 ] as const;
 
 /** Loose view of a decoded payload for the rule checks. */
 interface LoosePayload {
-  aps: { alert: { title: string; body: string }; category: string; "interruption-level": string; sound?: unknown; badge?: unknown };
+  aps: {
+    alert: { title: string; body: string };
+    category: string;
+    "interruption-level": string;
+    sound?: unknown;
+    badge?: unknown;
+    "mutable-content"?: unknown;
+  };
   pulse: {
     v: unknown;
     kind: string;
     collapseId: string | null;
-    alert?: { status: string; fingerprint: string; severity: string };
+    alert?: {
+      status: string;
+      fingerprint: string;
+      severity: string;
+      name?: string;
+      scope?: readonly { name: string; value: string }[];
+    };
     summary?: { severity: string | null };
     target: { screen: string; fingerprint?: string };
   };
@@ -142,6 +158,22 @@ describe("push fixtures", () => {
         expect(bytes(aps.alert.title)).toBeLessThanOrEqual(CONTRACT_LIMITS.push.titleBytes);
         expect(bytes(aps.alert.body)).toBeLessThanOrEqual(CONTRACT_LIMITS.push.bodyBytes);
         if ("badge" in aps) expect(Number.isSafeInteger(aps.badge) && (aps.badge as number) >= 0).toBe(true);
+        expect(`${where} mutable ${aps["mutable-content"] ?? "absent"}`).toBe(
+          `${where} mutable ${pulse.kind === "alert" ? 1 : "absent"}`,
+        );
+        const info = pulse.alert;
+        if (info === undefined) continue;
+        if (info.status !== "firing") {
+          expect(`${where} ${"name" in info} ${"scope" in info}`).toBe(`${where} false false`);
+          continue;
+        }
+        if (info.name !== undefined) expect(bytes(info.name)).toBeLessThanOrEqual(128);
+        if (info.scope !== undefined) {
+          expect(info.name).toBeDefined();
+          expect(info.scope.length).toBeGreaterThanOrEqual(1);
+          expect(info.scope.length).toBeLessThanOrEqual(CONTRACT_LIMITS.mutation.matchersMax);
+          expect(info.scope).toContainEqual({ name: "alertname", value: info.name! });
+        }
       }
     },
     GENERATION_TIMEOUT,
@@ -162,6 +194,38 @@ describe("push fixtures", () => {
       for (const severity of ["critical", "warning", "info", "unknown"]) expect(severities.has(severity)).toBe(true);
       const noBadge = payloads.find((e) => e.scenario === "no-badge")!;
       expect("badge" in ((await body(noBadge)) as LoosePayload).aps).toBe(false);
+    },
+    GENERATION_TIMEOUT,
+  );
+
+  test(
+    "5b. firing payloads carry name, scope and mutable-content; the scope rows pin their matchers",
+    async () => {
+      const payloads = (await entries()).filter((e) => e.group === "push-payload");
+      const load = async (scenario: string): Promise<LoosePayload> =>
+        (await body(payloads.find((e) => e.scenario === scenario)!)) as LoosePayload;
+      for (const scenario of ["firing-critical", "firing-warning", "firing-info", "firing-unknown-severity", "repeat"]) {
+        const { aps, pulse } = await load(scenario);
+        expect(aps["mutable-content"]).toBe(1);
+        expect(pulse.alert?.name).toBeString();
+        expect(pulse.alert?.scope).toContainEqual({ name: "alertname", value: pulse.alert!.name! });
+      }
+      const resolved = await load("resolved");
+      expect(resolved.aps["mutable-content"]).toBe(1);
+      expect(resolved.pulse.alert?.name).toBeUndefined();
+      const names = (p: LoosePayload): string[] => (p.pulse.alert?.scope ?? []).map((m) => m.name);
+      const host = await load("firing-scope-host");
+      expect(host.pulse.alert?.name).toBe("ExampleHostDown");
+      expect(names(host)).toEqual(["alertname", "host", "service"]);
+      const allLabels = await load("firing-scope-all-labels");
+      expect(names(allLabels)).toEqual(["alertname", ...names(allLabels).slice(1).sort()]);
+      expect(names(allLabels)).toContain("target");
+      const omitted = await load("firing-scope-omitted-bounds");
+      expect(omitted.pulse.alert?.name).toBeString();
+      expect(omitted.pulse.alert?.scope).toBeUndefined();
+      const truncated = await load("truncated-max-length");
+      expect(truncated.pulse.alert?.scope).toBeUndefined();
+      if (truncated.pulse.alert?.name !== undefined) expect(bytes(truncated.pulse.alert.name)).toBeLessThanOrEqual(128);
     },
     GENERATION_TIMEOUT,
   );
@@ -207,7 +271,7 @@ describe("push fixtures", () => {
     "7. every push entry has no web validator",
     async () => {
       const all = await entries();
-      expect(all.length).toBe(42);
+      expect(all.length).toBe(45);
       for (const entry of all) expect(`${entry.path} ${entry.webValidator}`).toBe(`${entry.path} null`);
     },
     GENERATION_TIMEOUT,

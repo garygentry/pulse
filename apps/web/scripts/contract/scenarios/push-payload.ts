@@ -74,6 +74,30 @@ const LONG = alert(
   "critical",
 );
 
+/** A host alert: the default scope is `[alertname, host, service]`. */
+const HOST: AmAlert = {
+  status: "firing",
+  labels: {
+    alertname: "ExampleHostDown",
+    host: PLACEHOLDER.hostName(6),
+    service: "example-service",
+    severity: "critical",
+  },
+  annotations: {},
+  startsAt: new Date(NOW_MS).toISOString(),
+  fingerprint: FINGERPRINT(6),
+};
+/** A label value one byte over the silence matcher value cap: `name` stays, `scope` is omitted. */
+const OVER_BOUNDS: AmAlert = {
+  ...alert(7, "ExampleDiskFull", PLACEHOLDER.hostName(7), "firing", "warning"),
+  labels: {
+    alertname: "ExampleDiskFull",
+    target: PLACEHOLDER.hostName(7),
+    severity: "warning",
+    detail: "x".repeat(CONTRACT_LIMITS.mutation.matcherValueMaxBytes + 1),
+  },
+};
+
 const MIXED: readonly AmAlert[] = [
   ...Array.from({ length: 9 }, (_, i) =>
     alert(10 + i, "ExampleHostDown", PLACEHOLDER.hostName(10 + i), "firing", i === 0 ? "critical" : "warning"),
@@ -87,6 +111,12 @@ const RESOLVED_ONLY: readonly AmAlert[] = Array.from({ length: 6 }, (_, i) =>
 );
 
 const ALERT_CATEGORY = { firing: "PULSE_ALERT_FIRING", resolved: "PULSE_ALERT_RESOLVED" } as const;
+const LABEL_NAME_RE = new RegExp(CONTRACT_LIMITS.mutation.labelNamePattern);
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+/** Largest `pulse.alert.name`, UTF-8 bytes. */
+const NAME_MAX_BYTES = 128;
+
+const bytes = (s: string): number => UTF8.encode(s).length;
 
 /**
  * Check the per-kind payload rules a client relies on before a fixture is emitted.
@@ -108,10 +138,13 @@ function assertPushPayload(value: PushPayload, subject: string): void {
   if (("alert" in pulse) !== (pulse.kind === "alert")) fail("alert present iff kind alert");
   if (("summary" in pulse) !== (pulse.kind === "summary")) fail("summary present iff kind summary");
   if ((pulse.collapseId === null) !== (pulse.kind === "test")) fail("collapseId null iff kind test");
+  if ((aps["mutable-content"] !== undefined) !== (pulse.kind === "alert")) fail("mutable-content present iff kind alert");
+  if (aps["mutable-content"] !== undefined && aps["mutable-content"] !== 1) fail("mutable-content is 1");
   switch (pulse.kind) {
     case "alert":
       if (pulse.alert === undefined || aps.category !== ALERT_CATEGORY[pulse.alert.status]) fail("alert category");
       if (pulse.target.screen !== "alert" || pulse.target.fingerprint !== pulse.alert?.fingerprint) fail("alert target");
+      if (pulse.alert !== undefined) assertNameAndScope(pulse.alert, fail);
       break;
     case "summary":
       if (aps.category !== "PULSE_ALERT_SUMMARY" || pulse.target.screen !== "alerts") fail("summary category and target");
@@ -121,6 +154,28 @@ function assertPushPayload(value: PushPayload, subject: string): void {
       if (aps["interruption-level"] !== "active") fail("test is active");
       break;
   }
+}
+
+/**
+ * `pulse.alert.name` and `.scope`: firing only; `name` non-empty, ≤ 128 B and well-formed; `scope` requires `name`,
+ * has 1..matchersMax matchers within the silence matcher bounds, unique names, and contains `alertname = name`.
+ */
+function assertNameAndScope(info: NonNullable<PushPayload["pulse"]["alert"]>, fail: (rule: string) => never): void {
+  const { name, scope } = info;
+  if (info.status !== "firing" && (name !== undefined || scope !== undefined)) fail("name and scope on firing only");
+  if (name !== undefined && (name === "" || bytes(name) > NAME_MAX_BYTES || LONE_SURROGATE.test(name))) fail("name");
+  if (scope === undefined) return;
+  if (name === undefined) fail("scope requires name");
+  const { matchersMin, matchersMax, matcherNameMaxBytes, matcherValueMaxBytes } = CONTRACT_LIMITS.mutation;
+  if (scope.length < matchersMin || scope.length > matchersMax) fail("scope matcher count");
+  for (const m of scope) {
+    if (!LABEL_NAME_RE.test(m.name) || bytes(m.name) > matcherNameMaxBytes) fail("scope matcher name");
+    if (bytes(m.value) < 1 || bytes(m.value) > matcherValueMaxBytes || LONE_SURROGATE.test(m.value)) {
+      fail("scope matcher value");
+    }
+  }
+  if (new Set(scope.map((m) => m.name)).size !== scope.length) fail("scope matcher names are unique");
+  if (!scope.some((m) => m.name === "alertname" && m.value === name)) fail("scope contains alertname = name");
 }
 
 /** Every payload row, in table order. */
@@ -136,7 +191,13 @@ const ROWS: readonly (readonly [scenario: string, payload: () => PushPayload])[]
   ["test", () => buildTestPayload(BADGE, NOW_MS, TOPIC).payload],
   ["no-badge", () => build(alertDraft(WARNING, true, null))],
   ["truncated-max-length", () => build(alertDraft(LONG, true, BADGE))],
+  ["firing-scope-host", () => build(alertDraft(HOST, true, BADGE))],
+  ["firing-scope-all-labels", () => build(alertDraft(CRITICAL, true, BADGE))],
+  ["firing-scope-omitted-bounds", () => build(alertDraft(OVER_BOUNDS, true, BADGE))],
 ];
+
+/** The scope's matcher names, in order ("" when absent). */
+const scopeNames = (payload: PushPayload): string => payload.pulse.alert?.scope?.map((m) => m.name).join(",") ?? "";
 
 /** Row-specific pins on top of the per-kind rules. */
 function assertRowPins(scenario: string, payload: PushPayload): void {
@@ -162,6 +223,23 @@ function assertRowPins(scenario: string, payload: PushPayload): void {
       break;
     case "no-badge":
       if ("badge" in aps) fail("no badge");
+      break;
+    case "resolved":
+      if (pulse.alert?.name !== undefined || pulse.alert?.scope !== undefined) fail("no name or scope when resolved");
+      break;
+    case "truncated-max-length":
+      if (pulse.alert?.scope !== undefined) fail("no scope");
+      if (pulse.alert?.name !== undefined && bytes(pulse.alert.name) > NAME_MAX_BYTES) fail("name within 128 B");
+      break;
+    case "firing-scope-host":
+      if (pulse.alert?.name !== "ExampleHostDown") fail("name is the alertname");
+      if (scopeNames(payload) !== "alertname,host,service") fail("scope is [alertname, host, service]");
+      break;
+    case "firing-scope-all-labels":
+      if (scopeNames(payload) !== "alertname,severity,target") fail("scope is alertname, then names in code-unit order");
+      break;
+    case "firing-scope-omitted-bounds":
+      if (pulse.alert?.name !== "ExampleDiskFull" || pulse.alert.scope !== undefined) fail("name without scope");
       break;
   }
 }

@@ -61,30 +61,33 @@ function utf8Length(value: string): number {
 }
 
 describe("example payloads (byte-for-byte)", () => {
+  const SCOPE =
+    `"name":"HostDown","scope":[{"name":"alertname","value":"HostDown"},{"name":"severity","value":"critical"},` +
+    `{"name":"target","value":"web-01.example.com"}]`;
   const alertPulse = (status: string): string =>
     `"pulse":{"v":1,"kind":"alert","collapseId":"a-${FP}","target":{"screen":"alert","fingerprint":"${FP}"},` +
-    `"alert":{"fingerprint":"${FP}","status":"${status}","severity":"critical"}}}`;
+    `"alert":{"fingerprint":"${FP}","status":"${status}","severity":"critical"${status === "firing" ? `,${SCOPE}` : ""}}}}`;
 
   const cases: readonly (readonly [string, PayloadDraft, string, "10" | "5"])[] = [
     [
       "firing, audible, badge 3",
       alertDraft(hostDown(), true, 3),
       `{"aps":{"alert":{"title":"HostDown","body":"Firing on web-01.example.com"},"category":"PULSE_ALERT_FIRING",` +
-        `"interruption-level":"time-sensitive","sound":"default","badge":3},${alertPulse("firing")}`,
+        `"interruption-level":"time-sensitive","sound":"default","badge":3,"mutable-content":1},${alertPulse("firing")}`,
       "10",
     ],
     [
       "repeat, quiet, badge 3",
       alertDraft(hostDown(), false, 3),
       `{"aps":{"alert":{"title":"HostDown","body":"Firing on web-01.example.com"},"category":"PULSE_ALERT_FIRING",` +
-        `"interruption-level":"passive","badge":3},${alertPulse("firing")}`,
+        `"interruption-level":"passive","badge":3,"mutable-content":1},${alertPulse("firing")}`,
       "5",
     ],
     [
       "resolved, quiet, no badge",
       alertDraft(hostDown("resolved"), false, null),
       `{"aps":{"alert":{"title":"HostDown","body":"Resolved on web-01.example.com"},"category":"PULSE_ALERT_RESOLVED",` +
-        `"interruption-level":"passive"},${alertPulse("resolved")}`,
+        `"interruption-level":"passive","mutable-content":1},${alertPulse("resolved")}`,
       "5",
     ],
     [
@@ -230,16 +233,21 @@ describe("presentation table", () => {
 });
 
 describe("text sourcing", () => {
-  test("annotations and other labels never reach the bytes", () => {
+  test("annotations never reach the bytes; other labels only through pulse.alert.scope", () => {
     const sentinel = "SENTINEL-c0ffee";
     const alert = amAlert({
       fingerprint: FP,
       labels: { job: sentinel, severity: "critical" },
       annotations: { summary: sentinel, description: sentinel, runbook_url: `https://${sentinel}.example.com` },
     });
-    for (const audible of [true, false]) {
-      const bytes = text(serializePayload(buildPayload(alertDraft(alert, audible, 2))));
-      expect(bytes).not.toContain(sentinel);
+    for (const status of ["firing", "resolved"] as const) {
+      for (const audible of [true, false]) {
+        const payload = buildPayload(alertDraft({ ...alert, status }, audible, 2));
+        const { scope, ...rest } = payload.pulse.alert!;
+        const withoutScope = text(serializePayload({ ...payload, pulse: { ...payload.pulse, alert: rest } }));
+        expect(withoutScope).not.toContain(sentinel);
+        expect(scope === undefined || scope.some((m) => m.name === "job" && m.value === sentinel)).toBe(true);
+      }
     }
   });
 
@@ -406,5 +414,79 @@ describe("toApnsRequest", () => {
       TOPIC,
     );
     expect("apns-collapse-id" in request.headers).toBe(false);
+  });
+});
+
+describe("name, scope and mutable-content", () => {
+  const firing = (labels: Record<string, string>, name = "HostDown"): AmAlertFixture =>
+    amAlert({ fingerprint: FP, name, target: null, labels });
+
+  test("name is on firing alerts only", () => {
+    expect(buildPayload(alertDraft(hostDown(), true, 3)).pulse.alert?.name).toBe("HostDown");
+    expect(buildPayload(alertDraft(hostDown(), false, 3)).pulse.alert?.name).toBe("HostDown");
+    const resolved = buildPayload(alertDraft(hostDown("resolved"), false, 3)).pulse.alert!;
+    expect("name" in resolved).toBe(false);
+    expect("scope" in resolved).toBe(false);
+  });
+
+  test("name is omitted when over 128 bytes or not well-formed, and never sanitised", () => {
+    const at128 = "é".repeat(64);
+    expect(buildPayload(alertDraft(firing({}, at128), true, 3)).pulse.alert?.name).toBe(at128);
+    for (const bad of ["a".repeat(129), "é".repeat(64) + "a", "Host\uD800Down", "Host\uDC00Down"]) {
+      const info = buildPayload(alertDraft(firing({}, bad), true, 3)).pulse.alert!;
+      expect("name" in info).toBe(false);
+      expect("scope" in info).toBe(false);
+    }
+    const controls = "Host\u0007Down";
+    expect(buildPayload(alertDraft(firing({}, controls), true, 3)).pulse.alert?.name).toBe(controls);
+  });
+
+  test("member order is fingerprint, status, severity, name, scope", () => {
+    const info = buildPayload(alertDraft(hostDown(), true, 3)).pulse.alert!;
+    expect(Object.keys(info)).toEqual(["fingerprint", "status", "severity", "name", "scope"]);
+  });
+
+  test("a host alert's scope is [alertname, host, service]", () => {
+    const alert = firing({ host: "web-01.example.com", service: "example-service", zone: "a" });
+    expect(buildPayload(alertDraft(alert, true, 3)).pulse.alert?.scope).toEqual([
+      { name: "alertname", value: "HostDown" },
+      { name: "host", value: "web-01.example.com" },
+      { name: "service", value: "example-service" },
+    ]);
+  });
+
+  test("scope is omitted when any matcher breaks a bound; name stays", () => {
+    const over = "x".repeat(CONTRACT_LIMITS.mutation.matcherValueMaxBytes + 1);
+    for (const labels of [{ detail: over }, { detail: "" }, { "bad-name": "x" }, { detail: "\uD800" }]) {
+      const info = buildPayload(alertDraft(firing(labels), true, 3)).pulse.alert!;
+      expect(info.name).toBe("HostDown");
+      expect("scope" in info).toBe(false);
+    }
+  });
+
+  test("scope is omitted when it would pass the payload cap; title and body are unchanged", () => {
+    // 15 labels of 250-byte values: every matcher is within bounds, but the scope alone is about 4 KB.
+    const labels = Object.fromEntries(
+      Array.from({ length: 15 }, (_, i) => [`label_${String(i).padStart(2, "0")}`, "v".repeat(250)]),
+    );
+    const alert = firing(labels);
+    const payload = buildPayload(alertDraft(alert, true, 3));
+    expect(payload.pulse.alert?.name).toBe("HostDown");
+    expect("scope" in payload.pulse.alert!).toBe(false);
+    expect(serializePayload(payload).length).toBeLessThanOrEqual(CONTRACT_LIMITS.push.payloadBytes);
+    // The same alert with fewer labels keeps its scope, and the title/body match the no-scope build.
+    const fewer = firing(Object.fromEntries(Object.entries(labels).slice(0, 2)));
+    expect(buildPayload(alertDraft(fewer, true, 3)).pulse.alert?.scope).toHaveLength(4);
+    const noScope = buildPayload(alertDraft({ ...alert, labels: { ...alert.labels, alertname: "" } }, true, 3));
+    expect(payload.aps.alert.body).toBe(noScope.aps.alert.body);
+    expect(payload.aps.alert.title).toBe("HostDown");
+  });
+
+  test("mutable-content is 1 on firing and resolved alerts, absent on summaries and tests", () => {
+    expect(buildPayload(alertDraft(hostDown(), true, 3)).aps["mutable-content"]).toBe(1);
+    expect(buildPayload(alertDraft(hostDown(), false, null)).aps["mutable-content"]).toBe(1);
+    expect(buildPayload(alertDraft(hostDown("resolved"), false, 3)).aps["mutable-content"]).toBe(1);
+    expect("mutable-content" in buildPayload(summaryDraft()).aps).toBe(false);
+    expect("mutable-content" in buildTestPayload(3, NOW_MS, TOPIC).payload.aps).toBe(false);
   });
 });

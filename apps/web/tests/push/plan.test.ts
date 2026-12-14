@@ -505,10 +505,12 @@ describe("buildPayload (core)", () => {
     const p = buildPayload({ kind: "alert", alert: ALERT, severity: "critical", audible: true, badge: 3 });
     expect(new TextDecoder().decode(serializePayload(p))).toBe(
       '{"aps":{"alert":{"title":"HostDown","body":"Firing on web-01.example.com"},"category":"PULSE_ALERT_FIRING",' +
-        '"interruption-level":"time-sensitive","sound":"default","badge":3},' +
+        '"interruption-level":"time-sensitive","sound":"default","badge":3,"mutable-content":1},' +
         '"pulse":{"v":1,"kind":"alert","collapseId":"a-3f9a1c2b4d5e6f70",' +
         '"target":{"screen":"alert","fingerprint":"3f9a1c2b4d5e6f70"},' +
-        '"alert":{"fingerprint":"3f9a1c2b4d5e6f70","status":"firing","severity":"critical"}}}',
+        '"alert":{"fingerprint":"3f9a1c2b4d5e6f70","status":"firing","severity":"critical","name":"HostDown",' +
+        '"scope":[{"name":"alertname","value":"HostDown"},{"name":"severity","value":"critical"},' +
+        '{"name":"target","value":"web-01.example.com"}]}}}',
     );
   });
 
