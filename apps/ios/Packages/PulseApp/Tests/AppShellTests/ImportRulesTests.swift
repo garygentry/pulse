@@ -80,6 +80,12 @@ struct ImportRulesTests {
           forbidden: Set<String>(["SwiftUI", "UIKit", "WidgetKit", "ActivityKit", "AppIntents", "UserNotifications",
                                   "NotificationsCore", "OSLog", "PulseMock", "GlanceWidgetsUI", "Glance"])
             .union(pulseAppModules).union(testOnly)),
+    // Widget and Live Activity UI shared by the widget extension and the app: SwiftUI, WidgetKit, ActivityKit,
+    // AppIntents, StatusUI, GlanceCore, MonitoringCore and PulseKit only.
+    .init(module: "GlanceWidgetsUI", sources: "Packages/PulseApp/Sources/GlanceWidgetsUI",
+          forbidden: Set<String>(["UIKit", "ConnectionStore", "AppShell", "Monitoring", "Notifications",
+                                  "NotificationsCore", "Glance", "Onboarding", "Settings", "Diagnostics",
+                                  "DebugSupport"]).union(testOnly)),
     .init(module: "Pulse (app)", sources: "Pulse", forbidden: testOnly),
     // The app-extension targets. Their sources sit outside the packages, so `everyModuleHasARule` does not see them.
     .init(module: "PulseWidgets", sources: "PulseWidgets",
@@ -242,6 +248,15 @@ struct ImportRulesTests {
     #expect(byModule["GlanceCore"]?.isSuperset(of: Self.testOnly) == true)
     #expect(byModule["GlanceCore"]?.contains("PulseKit") == false)
     #expect(byModule["GlanceCore"]?.contains("MonitoringCore") == false)
+    #expect(byModule["GlanceWidgetsUI"]?.isSuperset(of: ["UIKit", "ConnectionStore", "AppShell", "Monitoring",
+                                                         "Notifications", "NotificationsCore", "Glance", "Onboarding",
+                                                         "Settings", "Diagnostics", "DebugSupport"]) == true)
+    #expect(byModule["GlanceWidgetsUI"]?.isSuperset(of: Self.testOnly) == true)
+    for allowed in ["SwiftUI", "WidgetKit", "ActivityKit", "AppIntents", "StatusUI", "GlanceCore", "MonitoringCore",
+                    "PulseKit"] {
+      #expect(byModule["GlanceWidgetsUI"]?.contains(allowed) == false,
+              "GlanceWidgetsUI must be able to import \(allowed)")
+    }
     #expect(byModule["Pulse (app)"]?.contains("Glance") == false, "the app must be able to import Glance")
     #expect(byModule["PulseWidgets"]?.contains("GlanceCore") == false, "the widgets must be able to import GlanceCore")
     #expect(byModule["PulseWidgets"]?.contains("GlanceWidgetsUI") == false,
