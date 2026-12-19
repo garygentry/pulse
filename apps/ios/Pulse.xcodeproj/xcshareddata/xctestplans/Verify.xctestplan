@@ -74,6 +74,13 @@
     {
       "target" : {
         "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "StatusUITests",
+        "name" : "StatusUITests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
         "identifier" : "OnboardingTests",
         "name" : "OnboardingTests"
       }

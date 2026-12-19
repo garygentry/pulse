@@ -82,21 +82,21 @@ public enum StatusTables {
 
   static func entry(_ status: TargetStatus) -> StatusTableEntry {
     switch status {
-    case .ok: StatusTableEntry(tone: .ok, label: ShellStrings.targetOK, icon: .circleCheck)
-    case .warning: StatusTableEntry(tone: .warn, label: ShellStrings.targetWarning, icon: .triangleAlert)
-    case .critical: StatusTableEntry(tone: .danger, label: ShellStrings.targetCritical, icon: .octagonAlert)
-    case .unknown: StatusTableEntry(tone: .neutral, label: ShellStrings.targetUnknown, icon: .circleHelp)
+    case .ok: StatusTableEntry(tone: .ok, label: StatusUIStrings.targetOK, icon: .circleCheck)
+    case .warning: StatusTableEntry(tone: .warn, label: StatusUIStrings.targetWarning, icon: .triangleAlert)
+    case .critical: StatusTableEntry(tone: .danger, label: StatusUIStrings.targetCritical, icon: .octagonAlert)
+    case .unknown: StatusTableEntry(tone: .neutral, label: StatusUIStrings.targetUnknown, icon: .circleHelp)
     case .suppressed:
-      StatusTableEntry(tone: .neutral, label: ShellStrings.targetSuppressed, icon: .circleMinus, variant: .outline)
+      StatusTableEntry(tone: .neutral, label: StatusUIStrings.targetSuppressed, icon: .circleMinus, variant: .outline)
     }
   }
 
   static func entry(_ key: AlertSeverityKey) -> StatusTableEntry {
     switch key {
-    case .critical: StatusTableEntry(tone: .danger, label: ShellStrings.severityCritical, icon: .octagonAlert)
-    case .warning: StatusTableEntry(tone: .warn, label: ShellStrings.severityWarning, icon: .triangleAlert)
-    case .info: StatusTableEntry(tone: .info, label: ShellStrings.severityInfo, icon: .info)
-    case .unknown: StatusTableEntry(tone: .neutral, label: ShellStrings.severityUnknown, icon: .circleHelp)
+    case .critical: StatusTableEntry(tone: .danger, label: StatusUIStrings.severityCritical, icon: .octagonAlert)
+    case .warning: StatusTableEntry(tone: .warn, label: StatusUIStrings.severityWarning, icon: .triangleAlert)
+    case .info: StatusTableEntry(tone: .info, label: StatusUIStrings.severityInfo, icon: .info)
+    case .unknown: StatusTableEntry(tone: .neutral, label: StatusUIStrings.severityUnknown, icon: .circleHelp)
     }
   }
 
@@ -108,7 +108,7 @@ public enum StatusTables {
     case .info: entry(AlertSeverityKey.info)
     case .unknown: entry(AlertSeverityKey.unknown)
     case .suppressed:
-      StatusTableEntry(tone: .neutral, label: ShellStrings.alertSuppressed, icon: .bell, variant: .outline)
+      StatusTableEntry(tone: .neutral, label: StatusUIStrings.alertSuppressed, icon: .bell, variant: .outline)
     }
   }
 }
@@ -240,27 +240,27 @@ extension StatusTables {
     case .info: entry(AlertSeverityKey.info)
     case .unknown: entry(AlertSeverityKey.unknown)
     case .failed:
-      StatusTableEntry(tone: .neutral, label: ShellStrings.intervalFailed, icon: .circleX, variant: .outline)
+      StatusTableEntry(tone: .neutral, label: StatusUIStrings.intervalFailed, icon: .circleX, variant: .outline)
     }
   }
 
   static func entry(_ state: AvailabilityState) -> StatusTableEntry {
     switch state {
-    case .current: StatusTableEntry(tone: .ok, label: ShellStrings.availabilityCurrent, icon: .circleCheck)
-    case .stale: StatusTableEntry(tone: .warn, label: ShellStrings.availabilityStale, icon: .clock)
-    case .unavailable: StatusTableEntry(tone: .danger, label: ShellStrings.availabilityUnavailable, icon: .circleX)
+    case .current: StatusTableEntry(tone: .ok, label: StatusUIStrings.availabilityCurrent, icon: .circleCheck)
+    case .stale: StatusTableEntry(tone: .warn, label: StatusUIStrings.availabilityStale, icon: .clock)
+    case .unavailable: StatusTableEntry(tone: .danger, label: StatusUIStrings.availabilityUnavailable, icon: .circleX)
     case .notConfigured:
-      StatusTableEntry(tone: .neutral, label: ShellStrings.availabilityNotConfigured, icon: .circleMinus,
+      StatusTableEntry(tone: .neutral, label: StatusUIStrings.availabilityNotConfigured, icon: .circleMinus,
                        variant: .outline)
     }
   }
 
   static func entry(_ state: SilenceState) -> StatusTableEntry {
     switch state {
-    case .active: StatusTableEntry(tone: .info, label: ShellStrings.silenceActive, icon: .bell)
-    case .pending: StatusTableEntry(tone: .pending, label: ShellStrings.silencePending, icon: .clock)
+    case .active: StatusTableEntry(tone: .info, label: StatusUIStrings.silenceActive, icon: .bell)
+    case .pending: StatusTableEntry(tone: .pending, label: StatusUIStrings.silencePending, icon: .clock)
     case .expired:
-      StatusTableEntry(tone: .neutral, label: ShellStrings.silenceExpired, icon: .circleMinus, variant: .outline)
+      StatusTableEntry(tone: .neutral, label: StatusUIStrings.silenceExpired, icon: .circleMinus, variant: .outline)
     }
   }
 }

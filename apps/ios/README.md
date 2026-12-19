@@ -8,7 +8,7 @@ The code is split into two local Swift packages and one Xcode project:
 | Path | What it holds |
 |---|---|
 | `Packages/PulseKit` | `PulseKit` (wire models, client, live event stream, connect-link parsing), `NotificationsCore` (pure notification logic), `PulseMock` (an in-process loopback mock server), the `pulse-mock` executable, and `PulseTestSupport` (test clock, stub URL protocol) |
-| `Packages/PulseApp` | `ConnectionStore`, `AppShell` (root, router, status presentation), `Onboarding`, `Settings`, `Diagnostics`, `Notifications`, `DebugSupport` |
+| `Packages/PulseApp` | `ConnectionStore`, `StatusUI` (tones, status tables, `StatusLabel`), `AppShell` (root, router; re-exports `StatusUI`), `Onboarding`, `Settings`, `Diagnostics`, `Notifications`, `DebugSupport` |
 | `Pulse.xcodeproj` | The app target `Pulse`, the UI-test targets `PulseUITests` and `PulseReleaseUITests`, the shared scheme `Pulse` and the test plans `Verify`, `ReleaseGuards` and `Screenshots` |
 | `Config/` | The xcconfig files. `Local.xcconfig` (yours, gitignored) holds your signing values |
 | `scripts/` | `verify` (the gate), `screenshots` (review set), `simulate-push` (manual push helper) and the shared `lib.sh` |
@@ -305,7 +305,7 @@ Status is always a **tone** (`ok`, `warn`, `danger`, `info`, `pending`, `neutral
 never by colour alone. Views use `Tone` accessors (`Tone.ok.foreground` and so on) and never write colour literals;
 `ToneUsageTests` enforces that.
 
-The colours live in `Packages/PulseApp/Sources/AppShell/Resources/Tone.xcassets` as `Tone/<tone>/{fg,bg,border}`,
+The colours live in `Packages/PulseApp/Sources/StatusUI/Resources/Tone.xcassets` as `Tone/<tone>/{fg,bg,border}`,
 each with an Any (light) and a Dark appearance, in Display P3. They are converted by hand from the web UI's
 `--status-<tone>-{fg,bg,border}` tokens in `apps/web/src/client/styles/theme.css` (`:root` for light, `.dark` for
 dark):
@@ -347,7 +347,7 @@ The conversion is not automated. When `theme.css` changes a status token, update
 in `Tone.xcassets`, and the expected value in `ToneAssetTests`. Nothing on Linux CI notices a colour-only web change.
 
 Which tone, label, icon and variant each target status, alert severity and alert state uses is pinned to the web
-tables instead. `Packages/PulseApp/Sources/AppShell/Resources/web-status-tables.json` is generated from the web's
+tables instead. `Packages/PulseApp/Sources/StatusUI/Resources/web-status-tables.json` is generated from the web's
 status maps; regenerate it with `bun run ios:status-tables` after a web status-map change (`bun test` fails while it
 is stale), and `StatusTableParityTests` checks the Swift `StatusTables` against it.
 

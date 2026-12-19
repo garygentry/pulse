@@ -1,6 +1,6 @@
 /**
  * Generates the iOS pin of the web status maps:
- * apps/ios/Packages/PulseApp/Sources/AppShell/Resources/web-status-tables.json.
+ * apps/ios/Packages/PulseApp/Sources/StatusUI/Resources/web-status-tables.json.
  *
  *   bun run ios:status-tables           write the file
  *   bun run ios:status-tables --check   exit 1 when the committed file differs
@@ -23,7 +23,7 @@ import {
 import { ALERT_INTERVAL, ALERT_SEVERITY, ALERT_STATE, TARGET_STATUS } from "../../apps/web/src/client/ui/status/index";
 
 /** Repository-relative output path. */
-export const OUTPUT_PATH = "apps/ios/Packages/PulseApp/Sources/AppShell/Resources/web-status-tables.json";
+export const OUTPUT_PATH = "apps/ios/Packages/PulseApp/Sources/StatusUI/Resources/web-status-tables.json";
 
 /** Bumped only if the JSON shape changes; `StatusTableParityTests` asserts it. */
 export const FORMAT_VERSION = 2 as const;

@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import AppShell
+@testable import StatusUI
 
 @Suite("Tone.xcassets matches the web theme conversion table")
 struct ToneAssetTests {
@@ -32,7 +32,7 @@ struct ToneAssetTests {
   /// The asset resolved for one appearance. `UIColor(named:)` returns a dynamic colour, so it is resolved explicitly.
   static func resolved(_ name: String, _ style: UIUserInterfaceStyle) throws -> UIColor {
     let traits = UITraitCollection(userInterfaceStyle: style)
-    let color = try #require(UIColor(named: name, in: AppShellResources.bundle, compatibleWith: traits),
+    let color = try #require(UIColor(named: name, in: StatusUIResources.bundle, compatibleWith: traits),
                              "missing \(name)")
     return color.resolvedColor(with: traits)
   }

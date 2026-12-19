@@ -7,7 +7,7 @@ public enum Tone: String, CaseIterable, Sendable, Hashable, Codable {
 
 extension Tone {
   /// Text and icon colour for this tone. It meets AA (4.5:1) on `background`, like the web's `--status-<tone>-fg`.
-  /// Resolves the asset `Tone/<tone>/fg` from AppShell's resource bundle, with light and dark variants.
+  /// Resolves the asset `Tone/<tone>/fg` from StatusUI's resource bundle, with light and dark variants.
   public var foreground: Color { Color(ToneColorRole.fg.assetName(for: self), bundle: .module) }
 
   /// Tinted surface for chips and banners (`--status-<tone>-bg`). Asset `Tone/<tone>/bg`.

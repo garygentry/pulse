@@ -6,12 +6,12 @@ import PulseTestSupport
 struct ToneUsageTests {
   /// Directories scanned (relative to apps/ios): every UI module and the app target.
   static let scanned = [
-    "Packages/PulseApp/Sources/AppShell", "Packages/PulseApp/Sources/Onboarding",
+    "Packages/PulseApp/Sources/StatusUI", "Packages/PulseApp/Sources/AppShell", "Packages/PulseApp/Sources/Onboarding",
     "Packages/PulseApp/Sources/Diagnostics", "Packages/PulseApp/Sources/Settings",
     "Packages/PulseApp/Sources/DebugSupport", "Packages/PulseApp/Sources/Monitoring", "Pulse",
   ]
   /// The only place colour literals and asset colour lookups may appear.
-  static let exempt = "Packages/PulseApp/Sources/AppShell/Status/"
+  static let exempt = "Packages/PulseApp/Sources/StatusUI/"
 
   static let palette = "red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|gray|grey|black|white"
   static let rules: [(name: String, pattern: String)] = [
@@ -19,7 +19,7 @@ struct ToneUsageTests {
     ("colour-space initialiser", #"\bColor\s*\(\s*\.(sRGB|sRGBLinear|displayP3)\b"#),
     ("colour literal", #"#colorLiteral"#),
     ("hex colour helper", #"\b(UI)?Color\s*\(\s*hex\s*:"#),
-    ("asset colour lookup outside Status/", #"\b(UI)?Color\s*\(\s*"[^"]*"\s*(,|\))"#),
+    ("asset colour lookup outside StatusUI", #"\b(UI)?Color\s*\(\s*"[^"]*"\s*(,|\))"#),
     ("fixed palette colour", #"\b(UI)?Color\.(system)?(?i:\#(palette))\b"#),
     ("fixed palette colour in a style modifier",
      #"\.(foregroundStyle|foregroundColor|tint|background|fill|stroke|border|shadow)\s*\(\s*\.(\#(palette))\b"#),
@@ -48,9 +48,11 @@ struct ToneUsageTests {
   }
 
   @Test func scanReachesComponents() throws {
-    let files = try SourceTree.swiftFiles(under: "Packages/PulseApp/Sources/AppShell").map(\.path)
-    #expect(files.contains("Packages/PulseApp/Sources/AppShell/Components/StatusLabel.swift"))
+    let files = try Self.scanned.flatMap { try SourceTree.swiftFiles(under: $0) }.map(\.path)
+    #expect(files.contains("Packages/PulseApp/Sources/StatusUI/StatusLabel.swift"))
     #expect(files.contains { $0.hasPrefix(Self.exempt) })
+    #expect(files.contains("Packages/PulseApp/Sources/AppShell/Status/ConnectionStatePresentation.swift"),
+            "the scan no longer reaches AppShell's own status files")
   }
 
   @Test func scansMonitoring() throws {

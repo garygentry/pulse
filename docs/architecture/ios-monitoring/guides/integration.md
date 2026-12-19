@@ -125,7 +125,7 @@ struct AlertSheet: View {
 | A new ordering, filter, status rule or text derived from wire data | `MonitoringCore/<area>/` | Pure static function or value type; no SwiftUI, `OSLog` or `Observation` (`MonitoringCoreImportTests`) |
 | A new section on an existing screen | `Monitoring/<Section>/` | Derive with MonitoringCore; memoise with `DerivationMemo`/`HeldDerivation` if the derivation is non-trivial |
 | A user-visible string | `Monitoring/Strings/MonitoringStrings.swift` + `Resources/Localizable.xcstrings` | `MonitoringStringsCatalogTests` keeps them in sync |
-| A status shown on screen | `AppShell/Status/StatusTables.swift` | Monitoring may not choose colours (`MonitoringToneSourceTests`, `ToneUsageTests`) |
+| A status shown on screen | `StatusUI/StatusTables.swift` | Monitoring may not choose colours (`MonitoringToneSourceTests`, `ToneUsageTests`) |
 | A new link | `MonitoringCore/Links/` + `Monitoring/Routes/` | See below |
 
 ### Adding a derivation that mirrors the web

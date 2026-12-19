@@ -20,6 +20,7 @@ struct DisplayLiteralTests {
 
   static let modules = [
     Module(name: "AppShell", exempt: "Status/ShellStrings.swift", minimumFiles: 11),
+    Module(name: "StatusUI", exempt: "StatusUIStrings.swift", minimumFiles: 5),
     Module(name: "Settings", exempt: "SettingsStrings.swift", minimumFiles: 1),
     Module(name: "Diagnostics", exempt: "DiagnosticsModel.swift", minimumFiles: 1),
     Module(name: "Monitoring", exempt: "Strings/MonitoringStrings.swift", minimumFiles: 20),
@@ -101,7 +102,7 @@ struct StringCatalogTests {
 
   static let modules = [
     Module(name: "Settings"), Module(name: "Diagnostics"), Module(name: "AppShell"), Module(name: "Onboarding"),
-    Module(name: "Notifications"),
+    Module(name: "Notifications"), Module(name: "StatusUI"),
   ]
 
   /// Keys named by literal-key initialisers: `LocalizedStringResource("key", …)`, `String(localized: "key", …)` and

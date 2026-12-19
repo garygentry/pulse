@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import UIKit
 import PulseKit
-@testable import AppShell
+@testable import StatusUI
 
 /// Decoded `web-status-tables.json`, format version 2.
 struct WebStatusTables: Decodable {
@@ -42,7 +42,7 @@ enum IndirectionCase: String, CaseIterable, Sendable, CustomTestStringConvertibl
 @Suite("Status tables equal the web pin")
 struct StatusTableParityTests {
   static func load() throws -> WebStatusTables {
-    let url = try #require(AppShellResources.webStatusTablesURL, "web-status-tables.json missing from AppShell bundle")
+    let url = try #require(StatusUIResources.webStatusTablesURL, "web-status-tables.json missing from StatusUI bundle")
     return try JSONDecoder().decode(WebStatusTables.self, from: Data(contentsOf: url))
   }
 

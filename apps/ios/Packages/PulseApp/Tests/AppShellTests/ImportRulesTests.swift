@@ -17,7 +17,7 @@ struct ImportRule: Sendable, CustomStringConvertible {
 @Suite("Module import rules", .tags(.sourceScan))
 struct ImportRulesTests {
   static let pulseAppModules: Set<String> = [
-    "ConnectionStore", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport", "Monitoring",
+    "StatusUI", "ConnectionStore", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport", "Monitoring",
     "Notifications",
   ]
   /// The monitoring modules: no foundation module may depend on them.
@@ -49,6 +49,9 @@ struct ImportRulesTests {
                                   "BackgroundTasks", "AppShell", "ConnectionStore", "Onboarding", "PulseMock",
                                   "Monitoring", "MonitoringCore", "Notifications"]).union(testOnly)
             .union(glanceModules)),
+    // Shared status presentation, used by the app modules and (later) the widget extension: SwiftUI and PulseKit only.
+    .init(module: "StatusUI", sources: "Packages/PulseApp/Sources/StatusUI",
+          forbidden: Set<String>(["UIKit"]).union(pulseAppModules).union(glanceModules).union(testOnly)),
     .init(module: "ConnectionStore", sources: "Packages/PulseApp/Sources/ConnectionStore",
           forbidden: Set<String>(["SwiftUI", "UIKit", "AppShell", "Onboarding", "Diagnostics", "Settings", "DebugSupport"])
             .union(monitoringModules).union(notificationsModules).union(testOnly).union(glanceModules)),
@@ -192,6 +195,12 @@ struct ImportRulesTests {
     let byModule = Dictionary(uniqueKeysWithValues: Self.rules.map { ($0.module, $0.forbidden) })
     #expect(byModule["AppShell"]?.isSuperset(of: ["Onboarding", "Diagnostics", "Settings", "DebugSupport"]) == true)
     #expect(byModule["PulseKit"]?.isSuperset(of: ["SwiftUI", "UIKit", "Network"]) == true)
+    #expect(byModule["StatusUI"]?.isSuperset(of: Self.pulseAppModules.subtracting(["StatusUI"])) == true,
+            "StatusUI may import an app module")
+    #expect(byModule["StatusUI"]?.isSuperset(of: ["UIKit", "GlanceCore"]) == true)
+    #expect(byModule["StatusUI"]?.contains("SwiftUI") == false)
+    #expect(byModule["StatusUI"]?.contains("PulseKit") == false)
+    #expect(byModule["AppShell"]?.contains("StatusUI") == false, "AppShell re-exports StatusUI")
     #expect(byModule["ConnectionStore"]?.isSuperset(of: ["SwiftUI", "UIKit", "AppShell"]) == true)
     #expect(byModule["Diagnostics"]?.isSuperset(of: Self.monitoringModules) == true)
     #expect(byModule["MonitoringCore"]?.isSuperset(of: ["SwiftUI", "OSLog", "AppShell", "ConnectionStore"]) == true)
