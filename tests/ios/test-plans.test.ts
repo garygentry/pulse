@@ -1,5 +1,5 @@
 /**
- * The iOS test plans: Verify runs every unit and UI target (15), skipping only the Screenshots and the
+ * The iOS test plans: Verify runs every unit and UI target (16), skipping only the Screenshots and the
  * on-device scroll-performance classes; Performance runs only the scroll-performance class.
  */
 import { describe, expect, test } from "bun:test";
@@ -22,7 +22,7 @@ async function plan(name: string): Promise<TestPlan> {
 }
 
 describe("ios test plans", () => {
-  test("Verify lists the 15 test targets and skips only Screenshots and scroll performance", async () => {
+  test("Verify lists the 16 test targets and skips only Screenshots and scroll performance", async () => {
     const verify = await plan("Verify");
     expect(verify.testTargets.map((t) => t.target.name)).toEqual([
       "PulseKitTests",
@@ -39,6 +39,7 @@ describe("ios test plans", () => {
       "DebugSupportTests",
       "MonitoringTests",
       "NotificationsTests",
+      "GlanceTests",
       "PulseUITests",
     ]);
     const skipped = verify.testTargets.flatMap((t) => (t.skippedTests ?? []).map((s) => `${t.target.name}/${s}`));

@@ -7,9 +7,9 @@ import PulseKit
   func categories() {
     #expect(LogCategory.allCases.map(\.rawValue) == [
       "connection", "handshake", "stream", "client", "store", "onboarding", "routing", "monitoring",
-      "notifications",
+      "notifications", "glance",
     ])
-    #expect(LogCategory.allCases.last == .notifications)
+    #expect(LogCategory.allCases.last == .glance)
   }
 
   @Test("A logger is available for every category")

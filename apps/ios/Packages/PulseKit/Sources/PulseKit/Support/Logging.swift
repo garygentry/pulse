@@ -31,6 +31,8 @@ public enum LogCategory: String, Sendable, CaseIterable {
   case monitoring
   /// Notifications: push registration, pairing and delivery.
   case notifications
+  /// Glance: widgets, app-group storage, phone writes and Live Activities.
+  case glance
 }
 
 extension Logger {

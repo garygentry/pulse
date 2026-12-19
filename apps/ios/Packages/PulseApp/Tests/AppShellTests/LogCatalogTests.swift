@@ -119,13 +119,15 @@ struct LogCatalogTests {
     "Packages/PulseApp/Sources/Settings",
     "Packages/PulseApp/Sources/Monitoring",
     "Packages/PulseApp/Sources/Notifications",
+    "Packages/PulseApp/Sources/Glance",
+    "Packages/PulseApp/Sources/GlanceWidgetsUI",
     "PulseWidgets",
     "PulseNotificationService",
   ]
 
   static let categories: Set<String> = [
     "connection", "handshake", "stream", "client", "store", "onboarding", "routing", "monitoring",
-    "notifications",
+    "notifications", "glance",
   ]
 
   // MARK: Scanner

@@ -121,6 +121,13 @@
       }
     },
     {
+      "target" : {
+        "containerPath" : "container:Packages/PulseApp",
+        "identifier" : "GlanceTests",
+        "name" : "GlanceTests"
+      }
+    },
+    {
       "skippedTests" : [
         "ScreenshotTests",
         "MonitoringScrollPerformanceTests"

@@ -86,6 +86,10 @@ struct ImportRulesTests {
           forbidden: Set<String>(["UIKit", "ConnectionStore", "AppShell", "Monitoring", "Notifications",
                                   "NotificationsCore", "Glance", "Onboarding", "Settings", "Diagnostics",
                                   "DebugSupport"]).union(testOnly)),
+    // The app-side glance module: everything GlanceWidgetsUI may import plus ConnectionStore, AppShell, Monitoring,
+    // Notifications, NotificationsCore and UserNotifications. UIKit only in `glanceUIKitFiles`.
+    .init(module: "Glance", sources: "Packages/PulseApp/Sources/Glance",
+          forbidden: Set<String>(["Onboarding", "Settings", "Diagnostics", "DebugSupport"]).union(testOnly)),
     .init(module: "Pulse (app)", sources: "Pulse", forbidden: testOnly),
     // The app-extension targets. Their sources sit outside the packages, so `everyModuleHasARule` does not see them.
     .init(module: "PulseWidgets", sources: "PulseWidgets",
@@ -106,6 +110,10 @@ struct ImportRulesTests {
   /// The files allowed to import UIKit in Notifications: the platform adapters for remote registration and device
   /// information.
   static let notificationsUIKitFiles: Set<String> = ["RemoteRegistrar.swift", "DeviceInfo.swift"]
+
+  /// The files allowed to import UIKit in Glance: the background-task assertion for notification actions and the
+  /// Live Activity controller.
+  static let glanceUIKitFiles: Set<String> = ["ActionResponder.swift", "LiveActivityController.swift"]
 
   /// "path:line: module must not import X" for every forbidden import in `text`.
   static func violations(in text: String, path: String, rule: ImportRule) -> [String] {
@@ -142,6 +150,16 @@ struct ImportRulesTests {
     for file in files where SourceTree.imports(in: file.text).contains(where: { $0.module == "UIKit" }) {
       let name = String(file.path.split(separator: "/").last ?? "")
       #expect(Self.notificationsUIKitFiles.contains(name), "\(file.path) imports UIKit")
+    }
+  }
+
+  @Test("UIKit in Glance is limited to the action responder and the Live Activity controller")
+  func glanceUIKitScope() throws {
+    let files = try SourceTree.swiftFiles(under: "Packages/PulseApp/Sources/Glance")
+    #expect(!files.isEmpty, "no Swift files under Packages/PulseApp/Sources/Glance")
+    for file in files where SourceTree.imports(in: file.text).contains(where: { $0.module == "UIKit" }) {
+      let name = String(file.path.split(separator: "/").last ?? "")
+      #expect(Self.glanceUIKitFiles.contains(name), "\(file.path) imports UIKit")
     }
   }
 
@@ -256,6 +274,14 @@ struct ImportRulesTests {
                     "PulseKit"] {
       #expect(byModule["GlanceWidgetsUI"]?.contains(allowed) == false,
               "GlanceWidgetsUI must be able to import \(allowed)")
+    }
+    #expect(Self.glanceModules.contains("Glance"))
+    #expect(byModule["Glance"]?.isSuperset(of: ["Onboarding", "Settings", "Diagnostics", "DebugSupport"]) == true)
+    #expect(byModule["Glance"]?.isSuperset(of: Self.testOnly) == true)
+    for allowed in ["SwiftUI", "WidgetKit", "ActivityKit", "AppIntents", "StatusUI", "GlanceCore", "GlanceWidgetsUI",
+                    "MonitoringCore", "PulseKit", "ConnectionStore", "AppShell", "Monitoring", "Notifications",
+                    "NotificationsCore", "UserNotifications", "UIKit"] {
+      #expect(byModule["Glance"]?.contains(allowed) == false, "Glance must be able to import \(allowed)")
     }
     #expect(byModule["Pulse (app)"]?.contains("Glance") == false, "the app must be able to import Glance")
     #expect(byModule["PulseWidgets"]?.contains("GlanceCore") == false, "the widgets must be able to import GlanceCore")

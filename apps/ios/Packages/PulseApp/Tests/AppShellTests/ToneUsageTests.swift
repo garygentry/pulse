@@ -9,7 +9,7 @@ struct ToneUsageTests {
     "Packages/PulseApp/Sources/StatusUI", "Packages/PulseApp/Sources/AppShell", "Packages/PulseApp/Sources/Onboarding",
     "Packages/PulseApp/Sources/Diagnostics", "Packages/PulseApp/Sources/Settings",
     "Packages/PulseApp/Sources/DebugSupport", "Packages/PulseApp/Sources/Monitoring",
-    "Packages/PulseApp/Sources/GlanceWidgetsUI", "Pulse",
+    "Packages/PulseApp/Sources/GlanceWidgetsUI", "Packages/PulseApp/Sources/Glance", "Pulse",
   ]
   /// The only place colour literals and asset colour lookups may appear.
   static let exempt = "Packages/PulseApp/Sources/StatusUI/"
