@@ -134,7 +134,10 @@ final class SettingsUITests: XCTestCase {
     XCTAssertTrue(app.element(Identifiers.diagnosticsRequiredContract).label.contains("1.0"),
                   "required contract: \(app.element(Identifiers.diagnosticsRequiredContract).label)")
     let serverContract = app.element(Identifiers.diagnosticsServerContract)
-    XCTAssertTrue(serverContract.label.contains("1.1"), "server contract: \(serverContract.label)")
+    // The mock serves the fixtures' contract version, so the row follows `contract/index.json` across bumps.
+    let served = try FixtureCatalog.locate().index().contract
+    XCTAssertTrue(serverContract.label.contains("\(served.major).\(served.minor)"),
+                  "server contract: \(serverContract.label)")
     // The session fixture advertises no contract capabilities, which Diagnostics shows as "None".
     XCTAssertEqual(rowValue(app.element(Identifiers.diagnosticsCapabilities).label), "None",
                    "Diagnostics disagrees with the session fixture's capabilities")
