@@ -570,4 +570,39 @@ enum GlanceStrings {
                               comment: "Why following an alert as a Live Activity failed: The server refused the follow for another reason. The argument is the server nickname, or “the server” when it has none.")
     }
   }
+
+  // MARK: Notification actions
+
+  /// Acknowledge
+  static var actionAcknowledge: LocalizedStringResource {
+    LocalizedStringResource("notification.action.acknowledge", defaultValue: "Acknowledge",
+                            bundle: bundle, comment: "Notification action button that acknowledges a firing alert.")
+  }
+
+  /// Silence 1 h / 4 h / 24 h. `.ack` has no silence title and falls back to the 1 h text (never shown).
+  static func actionSilence(_ id: GlanceActionID) -> LocalizedStringResource {
+    switch id {
+    case .ack, .silence1h:
+      LocalizedStringResource("notification.action.silence1h", defaultValue: "Silence 1 h",
+                              bundle: bundle, comment: "Notification action that silences a firing alert for one hour.")
+    case .silence4h:
+      LocalizedStringResource("notification.action.silence4h", defaultValue: "Silence 4 h",
+                              bundle: bundle, comment: "Notification action that silences a firing alert for four hours.")
+    case .silence24h:
+      LocalizedStringResource("notification.action.silence24h", defaultValue: "Silence 24 h",
+                              bundle: bundle, comment: "Notification action that silences a firing alert for twenty-four hours.")
+    }
+  }
+
+  /// Silence
+  static var actionSilenceButton: LocalizedStringResource {
+    LocalizedStringResource("notification.action.silenceButton", defaultValue: "Silence",
+                            bundle: bundle, comment: "Send button of the reason field shown by a notification Silence action.")
+  }
+
+  /// Reason (10–500 characters)
+  static var rationalePlaceholder: LocalizedStringResource {
+    LocalizedStringResource("notification.action.rationalePlaceholder", defaultValue: "Reason (10–500 characters)",
+                            bundle: bundle, comment: "Placeholder of the reason field shown by a notification Silence action.")
+  }
 }

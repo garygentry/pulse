@@ -1248,6 +1248,78 @@
           }
         }
       }
+    },
+    "notification.action.acknowledge" : {
+      "comment" : "Notification action button that acknowledges a firing alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge"
+          }
+        }
+      }
+    },
+    "notification.action.rationalePlaceholder" : {
+      "comment" : "Placeholder of the reason field shown by a notification Silence action.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason (10–500 characters)"
+          }
+        }
+      }
+    },
+    "notification.action.silence1h" : {
+      "comment" : "Notification action that silences a firing alert for one hour.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence 1 h"
+          }
+        }
+      }
+    },
+    "notification.action.silence24h" : {
+      "comment" : "Notification action that silences a firing alert for twenty-four hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence 24 h"
+          }
+        }
+      }
+    },
+    "notification.action.silence4h" : {
+      "comment" : "Notification action that silences a firing alert for four hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence 4 h"
+          }
+        }
+      }
+    },
+    "notification.action.silenceButton" : {
+      "comment" : "Send button of the reason field shown by a notification Silence action.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
