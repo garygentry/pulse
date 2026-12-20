@@ -1320,6 +1320,138 @@
           }
         }
       }
+    },
+    "notification.notice.alertFallback" : {
+      "comment" : "Stands in for the alert name in a notice title when the notification carried none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "an alert"
+          }
+        }
+      }
+    },
+    "notification.notice.appliedAcknowledged" : {
+      "comment" : "Body of a notification after its Acknowledge action was applied.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledged by you"
+          }
+        }
+      }
+    },
+    "notification.notice.appliedSilenced %@" : {
+      "comment" : "Body of a notification after its Silence action was applied. The argument is when the silence ends.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenced until %@"
+          }
+        }
+      }
+    },
+    "notification.notice.reasonInvalidNotification" : {
+      "comment" : "Why a notification action failed: the notification's alert details were not valid.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This notification was invalid, so nothing was sent."
+          }
+        }
+      }
+    },
+    "notification.notice.reasonNoScope" : {
+      "comment" : "Why a notification Silence action failed: the notification did not say what to silence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the alert to silence it"
+          }
+        }
+      }
+    },
+    "notification.notice.reasonNotReady" : {
+      "comment" : "Why a notification action failed: the app had not finished starting.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse was still starting, so nothing was sent. Open the alert to try again."
+          }
+        }
+      }
+    },
+    "notification.notice.serverFallback" : {
+      "comment" : "Stands in for a server nickname in a notice when the server has none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the server"
+          }
+        }
+      }
+    },
+    "notification.notice.title.ack %@" : {
+      "comment" : "Title of a notice reporting that a notification Acknowledge action failed. The argument is the alert name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge — %@"
+          }
+        }
+      }
+    },
+    "notification.notice.title.silence1h %@" : {
+      "comment" : "Title of a notice reporting that a notification Silence 1 h action failed. The argument is the alert name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence 1 h — %@"
+          }
+        }
+      }
+    },
+    "notification.notice.title.silence24h %@" : {
+      "comment" : "Title of a notice reporting that a notification Silence 24 h action failed. The argument is the alert name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence 24 h — %@"
+          }
+        }
+      }
+    },
+    "notification.notice.title.silence4h %@" : {
+      "comment" : "Title of a notice reporting that a notification Silence 4 h action failed. The argument is the alert name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence 4 h — %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

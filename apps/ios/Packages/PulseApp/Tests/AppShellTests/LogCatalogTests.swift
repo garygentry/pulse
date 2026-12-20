@@ -98,6 +98,9 @@ struct LogCatalogTests {
     .init("glance.group.container", "glance"),
     .init("glance.write.outcome", "glance"),
     .init("glance.write.reread.failed", "glance"),
+    .init("glance.notice.posted", "glance"),
+    .init("glance.notice.postFailed", "glance"),
+    .init("glance.notice.repostSkipped", "glance"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same

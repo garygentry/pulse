@@ -605,4 +605,66 @@ enum GlanceStrings {
     LocalizedStringResource("notification.action.rationalePlaceholder", defaultValue: "Reason (10–500 characters)",
                             bundle: bundle, comment: "Placeholder of the reason field shown by a notification Silence action.")
   }
+
+  // MARK: Notification action notices
+
+  /// "Acknowledge — {alert}" / "Silence 1 h — {alert}": the title of a failure notice.
+  static func noticeTitle(_ action: GlanceActionID, alert: String) -> LocalizedStringResource {
+    switch action {
+    case .ack:
+      LocalizedStringResource("notification.notice.title.ack %@", defaultValue: "Acknowledge — \(alert)",
+                              bundle: bundle, comment: "Title of a notice reporting that a notification Acknowledge action failed. The argument is the alert name.")
+    case .silence1h:
+      LocalizedStringResource("notification.notice.title.silence1h %@", defaultValue: "Silence 1 h — \(alert)",
+                              bundle: bundle, comment: "Title of a notice reporting that a notification Silence 1 h action failed. The argument is the alert name.")
+    case .silence4h:
+      LocalizedStringResource("notification.notice.title.silence4h %@", defaultValue: "Silence 4 h — \(alert)",
+                              bundle: bundle, comment: "Title of a notice reporting that a notification Silence 4 h action failed. The argument is the alert name.")
+    case .silence24h:
+      LocalizedStringResource("notification.notice.title.silence24h %@", defaultValue: "Silence 24 h — \(alert)",
+                              bundle: bundle, comment: "Title of a notice reporting that a notification Silence 24 h action failed. The argument is the alert name.")
+    }
+  }
+
+  /// an alert
+  static var noticeAlertFallback: LocalizedStringResource {
+    LocalizedStringResource("notification.notice.alertFallback", defaultValue: "an alert",
+                            bundle: bundle, comment: "Stands in for the alert name in a notice title when the notification carried none.")
+  }
+
+  /// the server
+  static var noticeServerFallback: LocalizedStringResource {
+    LocalizedStringResource("notification.notice.serverFallback", defaultValue: "the server",
+                            bundle: bundle, comment: "Stands in for a server nickname in a notice when the server has none.")
+  }
+
+  /// Acknowledged by you
+  static var appliedAcknowledged: LocalizedStringResource {
+    LocalizedStringResource("notification.notice.appliedAcknowledged", defaultValue: "Acknowledged by you",
+                            bundle: bundle, comment: "Body of a notification after its Acknowledge action was applied.")
+  }
+
+  /// Silenced until {time}
+  static func appliedSilenced(until time: String) -> LocalizedStringResource {
+    LocalizedStringResource("notification.notice.appliedSilenced %@", defaultValue: "Silenced until \(time)",
+                            bundle: bundle, comment: "Body of a notification after its Silence action was applied. The argument is when the silence ends.")
+  }
+
+  /// Pulse was still starting, so nothing was sent. Open the alert to try again.
+  static var reasonNotReady: LocalizedStringResource {
+    LocalizedStringResource("notification.notice.reasonNotReady", defaultValue: "Pulse was still starting, so nothing was sent. Open the alert to try again.",
+                            bundle: bundle, comment: "Why a notification action failed: the app had not finished starting.")
+  }
+
+  /// This notification was invalid, so nothing was sent.
+  static var reasonInvalidNotification: LocalizedStringResource {
+    LocalizedStringResource("notification.notice.reasonInvalidNotification", defaultValue: "This notification was invalid, so nothing was sent.",
+                            bundle: bundle, comment: "Why a notification action failed: the notification's alert details were not valid.")
+  }
+
+  /// Open the alert to silence it
+  static var reasonNoScope: LocalizedStringResource {
+    LocalizedStringResource("notification.notice.reasonNoScope", defaultValue: "Open the alert to silence it",
+                            bundle: bundle, comment: "Why a notification Silence action failed: the notification did not say what to silence.")
+  }
 }
