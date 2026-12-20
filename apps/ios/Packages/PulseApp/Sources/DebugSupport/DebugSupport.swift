@@ -37,12 +37,14 @@ public struct DebugBootstrap {
   /// 1. Logs ignored arguments.
   /// 2. If `resetState`: wipes the store before the first load (a failure is logged; the launch continues).
   /// 3. `await start()` — the store's normal initial load.
-  /// 4. For each mock server URL, in order: `await addMock(url)` (save, handshake, activate).
+  /// 4. For each mock server URL, in order: `await prepareMock(url)` (configure the mock before it is contacted), then
+  ///    `await addMock(url)` (save, handshake, activate).
   /// 5. If the last URL is saved but not active (it was a duplicate), switches to it.
   /// 6. If a state override is set and a server is active, pins the store's published state.
   public func run(
     store: ConnectionStore,
     start: @MainActor () async -> Void,
+    prepareMock: @MainActor (URL) async -> Void = { _ in },
     addMock: @MainActor (URL) async -> Void
   ) async {
     DebugStickyArguments.save(rawArguments, for: arguments)
@@ -68,6 +70,7 @@ public struct DebugBootstrap {
     await start()
 
     for url in arguments.mockServers {
+      await prepareMock(url)
       await addMock(url)
     }
 

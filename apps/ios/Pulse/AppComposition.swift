@@ -182,6 +182,9 @@ final class AppEnvironment {
     await DebugBootstrap(arguments: debug, rawArguments: debugRawArguments).run(
       store: store,
       start: { [store] in await store.start() },
+      prepareMock: { [debug] url in
+        if !debug.writesMode.isEmpty { await DebugGlanceWiring.configureWrites(debug.writesMode, mock: url) }
+      },
       addMock: { [onboarding] url in
         let result = await onboarding.pipeline.add(.debugMock(url))
         switch result {

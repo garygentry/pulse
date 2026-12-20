@@ -77,6 +77,42 @@ import PulseTestSupport
     #expect(store.active?.baseURL == Self.second)
   }
 
+  @Test("prepareMock runs before addMock for each URL, in argument order")
+  func prepareBeforeEachAdd() async {
+    let arguments = args("-PulseResetState",
+                         "-PulseDebugMockServer", Self.first.absoluteString,
+                         "-PulseDebugMockServer", Self.second.absoluteString)
+    let store = makeStore(seeded: false, arguments: arguments)
+    let journal = Journal()
+    await DebugBootstrap(arguments: arguments).run(
+      store: store,
+      start: {
+        journal.events.append("start")
+        await store.start()
+      },
+      prepareMock: { url in journal.events.append("prepare \(url.absoluteString)") },
+      addMock: { url in
+        journal.events.append("add \(url.absoluteString)")
+        _ = try? await store.add(baseURL: url, handshake: nil, activate: true)
+      })
+    #expect(journal.events == [
+      "start",
+      "prepare \(Self.first.absoluteString)", "add \(Self.first.absoluteString)",
+      "prepare \(Self.second.absoluteString)", "add \(Self.second.absoluteString)",
+    ])
+    #expect(store.active?.baseURL == Self.second)
+  }
+
+  @Test("The default prepareMock is a no-op: adds still run in order and nothing else is recorded")
+  func defaultPrepareIsNoOp() async {
+    let arguments = args("-PulseResetState", "-PulseDebugMockServer", Self.first.absoluteString)
+    let store = makeStore(seeded: false, arguments: arguments)
+    let journal = Journal()
+    await run(arguments, store: store, journal: journal)   // the helper omits prepareMock
+    #expect(journal.events == ["start", "add \(Self.first.absoluteString)"])
+    #expect(store.servers.map(\.baseURL) == [Self.first])
+  }
+
   @Test("The last URL ends active even when it was already saved")
   func lastAlreadySavedBecomesActive() async throws {
     let arguments = args("-PulseDebugMockServer", Self.first.absoluteString,
