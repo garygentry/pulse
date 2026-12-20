@@ -342,6 +342,19 @@ public final class LiveActivityController {
   /// Fingerprints whose DELETE failed; retried later.
   @ObservationIgnored private(set) var failedDeletes: Set<String> = []
 
+  /// A follow suspended on the stop-following prompt.
+  struct PendingFollow {
+    let alert: ActiveAlert
+    let silences: [ActiveSilence]
+    let server: ServerID
+    /// The requested activity and its first token; nil on the pre-check path (nothing requested yet).
+    let activity: (any FollowedActivity)?
+    let token: String?
+  }
+
+  /// The flow waiting on `limitPrompt`.
+  @ObservationIgnored private(set) var pending: PendingFollow?
+
   private static let log = Logger.pulse(.glance)
 
   /// A controller over `dependencies`.
@@ -388,7 +401,19 @@ public final class LiveActivityController {
     case .activitiesDisabled: return fail(.activitiesDisabled, fingerprint: fp)
     case .alertNotActive: return fail(.alertGone, fingerprint: fp)
     }
+    // Already at the per-device limit: ask which follow to stop before requesting an activity.
+    let local = follows.filter { $0.server == server }
+    if local.count >= LiveActivityLimits.maxFollowsPerDevice {
+      return prompt(PendingFollow(alert: alert, silences: silences, server: server, activity: nil, token: nil),
+                    candidates: local)
+    }
+    return await requestAndRegister(alert, silences: silences, on: server)
+  }
 
+  /// Steps 3–5 (request an activity, await its first token), then registration.
+  private func requestAndRegister(_ alert: ActiveAlert, silences: [ActiveSilence],
+                                  on server: ServerID) async -> FollowStartResult {
+    let fp = alert.fingerprint
     // 3. Attributes and the first local content (goes stale on its own if no push ever arrives).
     let attributes = AlertActivityAttributes(server: GlanceServerKey(server), fingerprint: fp)
     let content = ActivityContent(state: AlertActivityStateBuilder.state(for: alert, silences: silences),
@@ -410,6 +435,15 @@ public final class LiveActivityController {
       await activity.end(nil, dismissalPolicy: .immediate)
       return fail(.noToken, fingerprint: fp)
     }
+    return await register(PendingFollow(alert: alert, silences: silences, server: server, activity: activity,
+                                        token: token))
+  }
+
+  /// Steps 6–9: register the requested activity (with its token) with the server.
+  private func register(_ pending: PendingFollow) async -> FollowStartResult {
+    let fp = pending.alert.fingerprint
+    let server = pending.server
+    guard let activity = pending.activity, let token = pending.token else { return fail(.noToken, fingerprint: fp) }
 
     // 6. Register with the server.
     let startedAt = deps.now()
@@ -417,31 +451,105 @@ public final class LiveActivityController {
       await activity.end(nil, dismissalPolicy: .immediate)
       return fail(.notPushServer, fingerprint: fp)
     }
+    var failure = await put(fp, token: token, startedAt: startedAt, credential: credential, transport: transport)
+
+    // 8. The server's per-device limit.
+    if failure == .followLimit {
+      let candidates = follows.filter { $0.server == server }
+      if !candidates.isEmpty { return prompt(pending, candidates: candidates) }
+      // The server holds follows this app does not know: retry the DELETEs that failed earlier, then the PUT, once.
+      for remembered in failedDeletes.sorted() {
+        await bestEffortDelete(fingerprint: remembered, transport: transport, credential: credential)
+      }
+      failure = await put(fp, token: token, startedAt: startedAt, credential: credential, transport: transport)
+    }
+
+    guard let failure else {
+      // 7. Track and publish.
+      track(activity, fingerprint: fp, server: server, startedAt: startedAt, token: token, lastUpdateAt: nil)
+      await publishMirror()
+      Self.log.info("""
+        glance.la.follow.started fp=\(fp, privacy: .public) server=\(GlanceServerKey(server).description, privacy: .public)
+        """)
+      return .following
+    }
+
+    // 9. End the requested activity; a PUT that may have reached the server gets a best-effort DELETE.
+    await activity.end(nil, dismissalPolicy: .immediate)
+    switch failure {
+    case .timedOut, .server, .unreachable:
+      await bestEffortDelete(fingerprint: fp, transport: transport, credential: credential)
+    case .activitiesDisabled, .systemLimit, .notForeground, .systemError, .noToken, .notPushServer, .followLimit,
+         .alertGone, .unpaired, .unavailable:
+      break
+    }
+    return fail(failure, fingerprint: fp)
+  }
+
+  /// One PUT; nil on success, else its classified failure.
+  private func put(_ fp: String, token: String, startedAt: Date, credential: DeviceCredential,
+                   transport: any FollowTransport) async -> FollowFailure? {
     do {
       _ = try await transport.follow(fingerprint: fp, activityToken: token, startedAt: startedAt,
                                      credential: credential)
+      return nil
     } catch {
-      let failure = FollowFailure(error)
-      // step 8 (limit prompt): a `.followLimit` refusal currently ends the activity like any other failure.
-      // 9. End the requested activity; a PUT that may have reached the server gets a best-effort DELETE.
-      await activity.end(nil, dismissalPolicy: .immediate)
-      switch failure {
-      case .timedOut, .server, .unreachable:
-        await bestEffortDelete(fingerprint: fp, transport: transport, credential: credential)
-      case .activitiesDisabled, .systemLimit, .notForeground, .systemError, .noToken, .notPushServer, .followLimit,
-           .alertGone, .unpaired, .unavailable:
-        break
-      }
-      return fail(failure, fingerprint: fp)
+      return FollowFailure(error)
     }
+  }
 
-    // 7. Track and publish.
-    track(activity, fingerprint: fp, server: server, startedAt: startedAt, token: token, lastUpdateAt: nil)
-    await publishMirror()
-    Self.log.info("""
-      glance.la.follow.started fp=\(fp, privacy: .public) server=\(GlanceServerKey(server).description, privacy: .public)
-      """)
-    return .following
+  /// Suspends `pending` on the stop-following prompt.
+  private func prompt(_ pending: PendingFollow, candidates: [FollowEntry]) -> FollowStartResult {
+    self.pending = pending
+    limitPrompt = FollowLimitPrompt(pendingFingerprint: pending.alert.fingerprint, pendingName: pending.alert.name,
+                                    candidates: candidates)
+    Self.log.notice("glance.la.follow.limit-prompt count=\(candidates.count, privacy: .public)")
+    return .needsChoice
+  }
+
+  // MARK: Limit prompt
+
+  /// Continue or abandon the flow waiting on `limitPrompt`.
+  public func resolveLimitPrompt(_ choice: FollowLimitChoice) async -> FollowStartResult {
+    guard limitPrompt != nil, let pending else { return .busy }
+    limitPrompt = nil
+    self.pending = nil
+    switch choice {
+    case .cancel:
+      // The PUT was refused (or never sent), so there is nothing to DELETE. A cancel is not an error to show.
+      if let activity = pending.activity { await activity.end(nil, dismissalPolicy: .immediate) }
+      return .failed(.followLimit)
+    case .replace(let victim):
+      let fp = pending.alert.fingerprint
+      let inserted = inProgress.insert(fp).inserted
+      defer { if inserted { inProgress.remove(fp) } }
+      await unfollow(fingerprint: victim, on: pending.server)
+      if pending.activity != nil { return await register(pending) }
+      return await requestAndRegister(pending.alert, silences: pending.silences, on: pending.server)
+    }
+  }
+
+  // MARK: Unfollow
+
+  /// Unfollow from detail or from the activity: end it now, drop it, then DELETE. Never throws; a DELETE failure is
+  /// logged, remembered and retried later.
+  public func unfollow(fingerprint fp: String, on server: ServerID) async {
+    let inserted = inProgress.insert(fp).inserted
+    defer { if inserted { inProgress.remove(fp) } }
+    Self.log.info("glance.la.unfollow fp=\(fp, privacy: .public)")
+    if let entry = tracked[fp] {
+      // Marked first, so the phase observer does not treat this end as external and DELETE again.
+      entry.endHandled = true
+      await entry.activity.end(ActivityContent(state: entry.activity.content.state, staleDate: deps.now()),
+                               dismissalPolicy: .immediate)
+      drop(fp)
+      await publishMirror()
+    }
+    guard let credential = deps.credential(server), let transport = deps.transport(server) else {
+      Self.log.notice("glance.la.unfollow.no-credential fp=\(fp, privacy: .public)")
+      return
+    }
+    await bestEffortDelete(fingerprint: fp, transport: transport, credential: credential)
   }
 
   /// Records a failure for detail, logs it, and returns it.
@@ -479,6 +587,9 @@ public final class LiveActivityController {
       try await transport.unfollow(fingerprint: fingerprint, credential: credential)
       failedDeletes.remove(fingerprint)
     } catch {
+      Self.log.error("""
+        glance.la.unfollow.delete-failed fp=\(fingerprint, privacy: .public) error=\(error.logName, privacy: .public)
+        """)
       failedDeletes.insert(fingerprint)
     }
   }
@@ -557,7 +668,7 @@ public final class LiveActivityController {
     await publishMirror()
   }
 
-  /// A phase change: stale marks the entry; an end outside the app drops the follow.
+  /// A phase change: stale marks the entry; an end outside the app drops the follow and DELETEs it.
   private func phaseArrived(_ phase: FollowedActivityPhase, fingerprint fp: String, entry: TrackedActivity) async {
     guard tracked[fp] === entry else { return }
     switch phase {
@@ -566,8 +677,14 @@ public final class LiveActivityController {
     case .ended, .dismissed:
       guard !entry.endHandled else { return }
       entry.endHandled = true
+      let resolved = entry.activity.content.state.status == .known(.resolved)
+      Self.log.info("glance.la.ended-externally fp=\(fp, privacy: .public) phase=\(String(describing: phase), privacy: .public)")
       drop(fp)
       await publishMirror()
+      // A resolved alert's follow is already gone on the server; anything else gets an idempotent DELETE.
+      guard !resolved, let credential = deps.credential(entry.server), let transport = deps.transport(entry.server)
+      else { return }
+      await bestEffortDelete(fingerprint: fp, transport: transport, credential: credential)
     }
   }
 

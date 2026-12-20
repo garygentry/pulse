@@ -151,16 +151,6 @@ import Testing
     #expect(rig.sink.published.isEmpty)
   }
 
-  /// Until the picker lands, a limit refusal ends the activity like any other failure.
-  @Test func followLimitCurrentlyFails() async {
-    let rig = LiveActivityRig()
-    rig.activities.immediateToken = LiveActivityRig.token
-    rig.transport.scriptFollow(.failure(Self.pulseServer(409, .invalidRequest, reason: "follow-limit")))
-    let result = await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server)
-    #expect(result == .failed(.followLimit))
-    #expect(rig.activities.requested[0].ends.map(\.policy) == [.immediate])
-  }
-
   @Test func requestErrorFails() async {
     let rig = LiveActivityRig()
     rig.activities.requestError = ActivityAuthorizationError.denied
@@ -280,6 +270,234 @@ import Testing
     rig.activities.requested[0].emitPhase(.stale)
     await rig.settle()
     #expect(rig.controller.follows.first?.isStale == true)
+  }
+
+  // MARK: Limit prompt
+
+  nonisolated static let limitRefusal = pulseServer(409, .invalidRequest, reason: "follow-limit")
+  nonisolated static let fps = ["000000000000000a", "000000000000000b", "000000000000000c"]
+  nonisolated static let fourth = "000000000000000d"
+
+  /// Follows `fps` one after another, advancing the wall clock so they are ordered.
+  static func followThree(_ rig: LiveActivityRig, fingerprints: [String] = fps) async {
+    rig.activities.immediateToken = LiveActivityRig.token
+    for fp in fingerprints {
+      #expect(await rig.controller.follow(WriteFixtures.alert(fp), silences: [], on: LiveActivityRig.server)
+        == .following)
+      rig.advanceWall(by: 10)
+    }
+  }
+
+  @Test func followLimitRefusalPromptsWithLocalCandidatesOldestFirst() async throws {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig, fingerprints: Array(Self.fps.prefix(2)))
+    rig.activities.immediateToken = Data(repeating: 0x0E, count: 32)
+    rig.transport.scriptFollow(.failure(Self.limitRefusal))
+    #expect(await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+      == .needsChoice)
+    let prompt = try #require(rig.controller.limitPrompt)
+    #expect(prompt.pendingFingerprint == Self.fourth)
+    #expect(prompt.pendingName == "ExampleHostDown")
+    #expect(prompt.candidates.map(\.fingerprint) == Array(Self.fps.prefix(2)))
+    // The requested activity stays alive while the operator chooses; nothing is recorded as a failure.
+    let pending = try #require(rig.activities.requested.last)
+    #expect(pending.ends.isEmpty)
+    #expect(rig.controller.failures.isEmpty)
+    // Another follow is busy while the prompt is up.
+    #expect(await rig.controller.follow(WriteFixtures.alert("000000000000000f"), silences: [],
+                                        on: LiveActivityRig.server) == .busy)
+  }
+
+  @Test func replaceEndsAndDeletesTheChosenFollowAndRetriesWithTheSameToken() async throws {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig, fingerprints: Array(Self.fps.prefix(2)))
+    let victim = try #require(rig.activities.requested.first)
+    rig.activities.immediateToken = Data(repeating: 0x0E, count: 32)
+    rig.transport.scriptFollow(.failure(Self.limitRefusal))
+    _ = await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+    let requestsBefore = rig.activities.requests.count
+    let pending = try #require(rig.activities.requested.last)
+
+    let result = await rig.controller.resolveLimitPrompt(.replace(fingerprint: Self.fps[0]))
+    #expect(result == .following)
+    #expect(rig.controller.limitPrompt == nil)
+    #expect(victim.ends.map(\.policy) == [.immediate])
+    let victimEnd = try #require(victim.ends.first?.content)
+    #expect(victimEnd.staleDate.map { $0 <= rig.now } == true)
+    #expect(rig.transport.unfollowCalls == [Self.fps[0]])
+    // No new activity: the pending one is registered with the SAME token.
+    #expect(rig.activities.requests.count == requestsBefore)
+    let calls = rig.transport.followCalls.filter { $0.fingerprint == Self.fourth }
+    #expect(calls.count == 2)
+    #expect(Set(calls.map(\.token)) == [String(repeating: "0e", count: 32)])
+    #expect(pending.ends.isEmpty)
+    #expect(rig.controller.follows.map(\.fingerprint) == [Self.fps[1], Self.fourth])
+    #expect(rig.controller.inProgress.isEmpty)
+  }
+
+  @Test func secondRefusalAfterReplaceRePrompts() async throws {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig, fingerprints: Array(Self.fps.prefix(2)))
+    rig.transport.scriptFollow(.failure(Self.limitRefusal), .failure(Self.limitRefusal))
+    _ = await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+    #expect(await rig.controller.resolveLimitPrompt(.replace(fingerprint: Self.fps[0])) == .needsChoice)
+    let prompt = try #require(rig.controller.limitPrompt)
+    #expect(prompt.candidates.map(\.fingerprint) == [Self.fps[1]])
+  }
+
+  @Test func cancelEndsThePendingActivityWithoutDeleteOrFailure() async throws {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig, fingerprints: Array(Self.fps.prefix(2)))
+    rig.transport.scriptFollow(.failure(Self.limitRefusal))
+    _ = await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+    let pending = try #require(rig.activities.requested.last)
+
+    #expect(await rig.controller.resolveLimitPrompt(.cancel) == .failed(.followLimit))
+    #expect(pending.ends.map(\.policy) == [.immediate])
+    #expect(rig.transport.unfollowCalls.isEmpty)
+    #expect(rig.controller.failures.isEmpty)
+    #expect(rig.controller.limitPrompt == nil)
+    #expect(rig.controller.follows.map(\.fingerprint) == Array(Self.fps.prefix(2)))
+    #expect(await rig.controller.resolveLimitPrompt(.cancel) == .busy)
+  }
+
+  @Test func threeLocalFollowsPromptBeforeAnyRequest() async throws {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig)
+    let requests = rig.activities.requests.count
+    let puts = rig.transport.followCalls.count
+
+    #expect(await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+      == .needsChoice)
+    #expect(rig.activities.requests.count == requests)
+    #expect(rig.transport.followCalls.count == puts)
+    let prompt = try #require(rig.controller.limitPrompt)
+    #expect(prompt.candidates.map(\.fingerprint) == Self.fps)
+
+    // Replacing runs the flow from the request.
+    #expect(await rig.controller.resolveLimitPrompt(.replace(fingerprint: Self.fps[1])) == .following)
+    #expect(rig.activities.requests.count == requests + 1)
+    #expect(rig.transport.unfollowCalls == [Self.fps[1]])
+    #expect(rig.controller.follows.map(\.fingerprint) == [Self.fps[0], Self.fps[2], Self.fourth])
+  }
+
+  @Test func threeLocalFollowsCancelEndsNothing() async {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig)
+    _ = await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+    #expect(await rig.controller.resolveLimitPrompt(.cancel) == .failed(.followLimit))
+    #expect(rig.activities.requested.allSatisfy { $0.ends.isEmpty })
+    #expect(rig.transport.unfollowCalls.isEmpty)
+  }
+
+  @Test func emptyCandidatesRetryFailedDeletesThenThePutOnceThenFail() async throws {
+    let rig = LiveActivityRig()
+    // A follow whose DELETE fails is remembered.
+    await Self.followThree(rig, fingerprints: [Self.fps[0]])
+    rig.transport.scriptUnfollow(.failure(.timeout))
+    await rig.controller.unfollow(fingerprint: Self.fps[0], on: LiveActivityRig.server)
+    #expect(rig.controller.follows.isEmpty)
+    #expect(rig.controller.failedDeletes == [Self.fps[0]])
+
+    rig.transport.scriptFollow(.failure(Self.limitRefusal), .failure(Self.limitRefusal))
+    let result = await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+    #expect(result == .failed(.followLimit))
+    #expect(rig.controller.limitPrompt == nil)
+    #expect(rig.transport.unfollowCalls == [Self.fps[0], Self.fps[0]])
+    #expect(rig.transport.followCalls.filter { $0.fingerprint == Self.fourth }.count == 2)
+    #expect(rig.controller.failedDeletes.isEmpty)
+    #expect(rig.activities.requested.last?.ends.map(\.policy) == [.immediate])
+    #expect(rig.controller.failures[Self.fourth] == .followLimit)
+  }
+
+  @Test func emptyCandidatesRetrySucceeds() async {
+    let rig = LiveActivityRig()
+    rig.activities.immediateToken = LiveActivityRig.token
+    rig.transport.scriptFollow(.failure(Self.limitRefusal))
+    #expect(await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server) == .following)
+    #expect(rig.transport.followCalls.count == 2)
+  }
+
+  // MARK: Unfollow
+
+  @Test func unfollowEndsImmediatelyAndDeletes() async throws {
+    let rig = LiveActivityRig()
+    rig.activities.immediateToken = LiveActivityRig.token
+    _ = await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server)
+    let activity = rig.activities.requested[0]
+    rig.advanceWall(by: 30)
+
+    await rig.controller.unfollow(fingerprint: Self.fp, on: LiveActivityRig.server)
+    #expect(activity.ends.map(\.policy) == [.immediate])
+    let content = try #require(activity.ends.first?.content)
+    #expect(content.staleDate == rig.now)
+    #expect(rig.transport.unfollowCalls == [Self.fp])
+    #expect(rig.controller.follows.isEmpty)
+    #expect(rig.sink.published.last == [])
+    #expect(rig.controller.inProgress.isEmpty)
+
+    // The system then reports the end: already handled, so no second DELETE.
+    activity.emitPhase(.ended)
+    await rig.settle()
+    #expect(rig.transport.unfollowCalls == [Self.fp])
+  }
+
+  @Test func unfollowDeleteFailureIsToleratedAndRemembered() async {
+    let rig = LiveActivityRig()
+    rig.activities.immediateToken = LiveActivityRig.token
+    _ = await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server)
+    rig.transport.scriptUnfollow(.failure(.unreachable(.refused)))
+    await rig.controller.unfollow(fingerprint: Self.fp, on: LiveActivityRig.server)
+    #expect(rig.controller.follows.isEmpty)
+    #expect(rig.sink.published.last == [])
+    #expect(rig.controller.failedDeletes == [Self.fp])
+    #expect(rig.controller.availability(for: WriteFixtures.alert(), on: LiveActivityRig.server) == .available)
+  }
+
+  @Test func unfollowWithoutCredentialSkipsDelete() async {
+    let rig = LiveActivityRig()
+    rig.activities.immediateToken = LiveActivityRig.token
+    _ = await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server)
+    rig.credentialValue = nil
+    await rig.controller.unfollow(fingerprint: Self.fp, on: LiveActivityRig.server)
+    #expect(rig.controller.follows.isEmpty)
+    #expect(rig.transport.unfollowCalls.isEmpty)
+    #expect(rig.activities.requested[0].ends.map(\.policy) == [.immediate])
+  }
+
+  // MARK: External end
+
+  @Test func externalEndWithResolvedContentSendsNoDelete() async {
+    let rig = LiveActivityRig()
+    rig.activities.immediateToken = LiveActivityRig.token
+    _ = await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server)
+    let activity = rig.activities.requested[0]
+    var resolved = activity.content.state
+    resolved.status = .known(.resolved)
+    activity.emitContent(ActivityContent(state: resolved, staleDate: nil))
+    await rig.settle()
+    activity.emitPhase(.ended)
+    await rig.settle()
+    #expect(rig.controller.follows.isEmpty)
+    #expect(rig.sink.published.last == [])
+    #expect(rig.transport.unfollowCalls.isEmpty)
+    #expect(activity.ends.isEmpty)
+  }
+
+  @Test func externalDismissSendsDelete() async {
+    let rig = LiveActivityRig()
+    rig.activities.immediateToken = LiveActivityRig.token
+    _ = await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server)
+    let activity = rig.activities.requested[0]
+    activity.emitPhase(.dismissed)
+    await rig.settle()
+    #expect(rig.controller.follows.isEmpty)
+    #expect(rig.sink.published.last == [])
+    #expect(rig.transport.unfollowCalls == [Self.fp])
+    // A second end report does nothing.
+    activity.emitPhase(.ended)
+    await rig.settle()
+    #expect(rig.transport.unfollowCalls == [Self.fp])
   }
 
   // MARK: Hex

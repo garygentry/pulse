@@ -115,6 +115,11 @@ struct LogCatalogTests {
     .init("glance.la.follow.failed", "glance"),
     .init("glance.la.follow.request-failed", "glance"),
     .init("glance.la.token.reput-failed", "glance"),
+    .init("glance.la.follow.limit-prompt", "glance"),
+    .init("glance.la.unfollow", "glance"),
+    .init("glance.la.unfollow.delete-failed", "glance"),
+    .init("glance.la.unfollow.no-credential", "glance"),
+    .init("glance.la.ended-externally", "glance"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
