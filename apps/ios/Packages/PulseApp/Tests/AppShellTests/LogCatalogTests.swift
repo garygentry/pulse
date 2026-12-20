@@ -84,6 +84,9 @@ struct LogCatalogTests {
     .init("push.apns.token", "notifications"),
     .init("push.apns.failed", "notifications"),
     .init("push.entry.refill", "notifications"),
+    .init("glance.group.unavailable", "glance"),
+    .init("glance.group.read.ignored", "glance"),
+    .init("glance.group.delete.failed", "glance"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
