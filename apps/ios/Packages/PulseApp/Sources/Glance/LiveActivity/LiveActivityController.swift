@@ -703,6 +703,43 @@ public final class LiveActivityController {
   }
 
   /// Records a failure for detail, logs it, and returns it.
+  // MARK: Acknowledge
+
+  /// Acknowledges the alert of a Live Activity (the `AcknowledgeAlertIntent` handler). The write gets the standard
+  /// write budget measured from `receivedAt`, when the intent started. Every outcome but `.alreadyInFlight` posts a
+  /// notice; an applied write updates the activity from the server's re-read. Never throws.
+  public func acknowledgeFromActivity(_ ref: LiveActivityAlertRef, receivedAt: ContinuousClock.Instant) async {
+    let elapsed = receivedAt.duration(to: ContinuousClock.now)
+    let deadline = deps.writes.deadline(after: GlanceTiming.writeDeadline - elapsed)
+    let server = ServerID(ref.server)
+    let fp = ref.fingerprint
+    let name = tracked[fp]?.activity.content.state.name ?? fp
+    let target = AlertWriteTarget(server: server, fingerprint: fp, alertName: name)
+    let key = IdempotencyKey.make()
+    let outcome = await deps.writes.perform(.ack(note: nil), on: target, key: key, deadline: deadline,
+                                            origin: .liveActivity)
+    if case .alreadyInFlight = outcome {
+      // Another write for this alert is running; it reports its own outcome.
+    } else {
+      await deps.notices.postLiveActivityOutcome(outcome, server: server, fingerprint: fp, alertName: name,
+                                                 retryKey: key)
+    }
+    if case .applied(let snapshot) = outcome, let alert = snapshot?.alert, let entry = tracked[fp],
+       entry.server == server {
+      let current = entry.activity.content
+      let state = AlertActivityStateBuilder.state(for: alert, silences: snapshot?.silences ?? [],
+                                                  fallbackSilencedUntil: current.state.silencedUntil)
+      let staleDate = deps.now().addingTimeInterval(Self.seconds(GlanceTiming.liveActivityStaleAfter))
+      await entry.activity.update(ActivityContent(state: state, staleDate: staleDate,
+                                                  relevanceScore: current.relevanceScore))
+    }
+    let durationMs = Self.milliseconds(receivedAt.duration(to: ContinuousClock.now))
+    Self.log.notice("""
+      glance.la.ack fp=\(fp, privacy: .public) outcome=\(WriteCoordinator.outcomeName(outcome), privacy: .public) \
+      durationMs=\(durationMs, privacy: .public)
+      """)
+  }
+
   private func fail(_ failure: FollowFailure, fingerprint: String) -> FollowStartResult {
     failures[fingerprint] = failure
     Self.log.notice("""
@@ -884,6 +921,11 @@ public final class LiveActivityController {
   static func relevance(_ severity: String) -> Double {
     let level = severity.lowercased()
     return level == "critical" ? 100 : level == "warning" ? 50 : 10
+  }
+
+  static func milliseconds(_ duration: Duration) -> Int {
+    let parts = duration.components
+    return Int(parts.seconds) * 1000 + Int(parts.attoseconds / 1_000_000_000_000_000)
   }
 
   static func seconds(_ duration: Duration) -> TimeInterval {

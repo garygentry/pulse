@@ -122,6 +122,9 @@ struct LogCatalogTests {
     .init("glance.la.ended-externally", "glance"),
     .init("glance.la.end-all", "glance"),
     .init("glance.la.reconcile", "glance"),
+    .init("glance.la.ack", "glance"),
+    .init("glance.la.intent.invalid", "glance"),
+    .init("glance.la.intent.no-handler", "glance"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
