@@ -39,4 +39,203 @@ public enum GlanceWidgetsStrings {
                             bundle: .atURL(Bundle.module.bundleURL),
                             comment: "Widget editor option: the widget follows whichever server is active in the app.")
   }
+
+  /// No servers are saved.
+  public static var stateNotSetUp: LocalizedStringResource {
+    LocalizedStringResource("widget.state.notSetUp", defaultValue: "Set up Pulse",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when no server is saved in the app.")
+  }
+
+  /// The pinned server was removed.
+  public static var stateServerRemoved: LocalizedStringResource {
+    LocalizedStringResource("widget.state.serverRemoved", defaultValue: "Server removed — edit widget",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the widget's pinned server was removed from the app.")
+  }
+
+  /// No data yet.
+  public static var stateLoading: LocalizedStringResource {
+    LocalizedStringResource("widget.state.loading", defaultValue: "Loading",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state before the first data arrives.")
+  }
+
+  /// Client and server versions do not match.
+  public static var stateIncompatible: LocalizedStringResource {
+    LocalizedStringResource("widget.state.incompatible", defaultValue: "Update needed",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the app and server contract versions are incompatible.")
+  }
+
+  /// The server could not be reached.
+  public static var stateUnreachable: LocalizedStringResource {
+    LocalizedStringResource("widget.state.unreachable", defaultValue: "Unreachable",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the server could not be reached.")
+  }
+
+  /// The last fetch timed out.
+  public static var stateTimeout: LocalizedStringResource {
+    LocalizedStringResource("widget.state.timeout", defaultValue: "Timed out",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the last fetch timed out.")
+  }
+
+  /// The server's certificate is not trusted.
+  public static var stateCertificate: LocalizedStringResource {
+    LocalizedStringResource("widget.state.certificate", defaultValue: "Certificate not trusted",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the server's TLS certificate is not trusted.")
+  }
+
+  /// The address is not a Pulse server.
+  public static var stateNonPulse: LocalizedStringResource {
+    LocalizedStringResource("widget.state.nonPulse", defaultValue: "Not a Pulse server",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the address did not answer as a Pulse server.")
+  }
+
+  /// The server answered with an error.
+  public static var stateServerError: LocalizedStringResource {
+    LocalizedStringResource("widget.state.serverError", defaultValue: "Server error",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the server answered with an error.")
+  }
+
+  /// The alert source is not current.
+  public static var stateAlertDataNotCurrent: LocalizedStringResource {
+    LocalizedStringResource("widget.state.alertDataNotCurrent", defaultValue: "Alert data not current",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the server's alert source is not current, so the count may be out of date.")
+  }
+
+  /// The alert source never succeeded.
+  public static var stateAlertDataUnavailable: LocalizedStringResource {
+    LocalizedStringResource("widget.state.alertDataUnavailable", defaultValue: "Alert data unavailable",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the server's alert source has never succeeded.")
+  }
+
+  /// The data is older than the stale limit.
+  public static var stateStale: LocalizedStringResource {
+    LocalizedStringResource("widget.state.stale", defaultValue: "Stale",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the shown data is older than 30 minutes.")
+  }
+
+  /// Current data with no firing alerts.
+  public static var stateAllClear: LocalizedStringResource {
+    LocalizedStringResource("widget.state.allClear", defaultValue: "All clear",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget state when the alert data is current and no alert is firing.")
+  }
+
+  /// Spoken marker for a widget pinned to a non-active server.
+  public static var pinned: LocalizedStringResource {
+    LocalizedStringResource("widget.pinned", defaultValue: "pinned",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Spoken after the server name when the widget is pinned to a server that is not the active one.")
+  }
+
+  /// VoiceOver: no data yet.
+  public static var accessibilityNoData: LocalizedStringResource {
+    LocalizedStringResource("widget.a11y.noData", defaultValue: "No data yet.",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver sentence when the widget has never had data from its server.")
+  }
+
+  /// "{n} firing".
+  public static func stateFiring(_ count: Int) -> LocalizedStringResource {
+    let text = String(count)
+    return LocalizedStringResource("widget.state.firing %@", defaultValue: "\(text) firing",
+                                   bundle: .atURL(Bundle.module.bundleURL),
+                                   comment: "Widget state: number of firing alerts. The argument is the count.")
+  }
+
+  /// "+{n} more": firing alerts not shown in the list.
+  public static func moreAlerts(_ count: Int) -> LocalizedStringResource {
+    let text = String(count)
+    return LocalizedStringResource("widget.list.more %@", defaultValue: "+\(text) more",
+                                   bundle: .atURL(Bundle.module.bundleURL),
+                                   comment: "Widget list footer: how many firing alerts are not shown. The argument is the count.")
+  }
+
+  /// "As of {time}".
+  public static func asOf(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("widget.asOf %@", defaultValue: "As of \(time)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Widget footer: when the shown data was fetched. The argument is a time, or a date and time.")
+  }
+
+  /// VoiceOver: the server nickname.
+  public static func accessibilityNickname(_ nickname: String) -> LocalizedStringResource {
+    LocalizedStringResource("widget.a11y.nickname %@", defaultValue: "\(nickname).",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver sentence naming the widget's server. The argument is the server nickname.")
+  }
+
+  /// VoiceOver: the server nickname, pinned.
+  public static func accessibilityNicknamePinned(_ nickname: String) -> LocalizedStringResource {
+    LocalizedStringResource("widget.a11y.nicknamePinned %@", defaultValue: "\(nickname), pinned.",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver sentence naming the widget's server when it is pinned to a non-active server. The argument is the server nickname.")
+  }
+
+  /// VoiceOver: the last known firing count.
+  public static func accessibilityCount(_ count: Int) -> LocalizedStringResource {
+    let text = String(count)
+    return LocalizedStringResource("widget.a11y.count %@", defaultValue: "\(text) firing.",
+                                   bundle: .atURL(Bundle.module.bundleURL),
+                                   comment: "VoiceOver sentence: the last known number of firing alerts. The argument is the count.")
+  }
+
+  /// VoiceOver: the state text as a sentence.
+  public static func accessibilityState(_ state: String) -> LocalizedStringResource {
+    LocalizedStringResource("widget.a11y.state %@", defaultValue: "\(state).",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver sentence: the widget state text. The argument is the state text.")
+  }
+
+  /// VoiceOver: the data age.
+  public static func accessibilityAge(_ age: String) -> LocalizedStringResource {
+    LocalizedStringResource("widget.a11y.age %@", defaultValue: "Data from \(age).",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver sentence: how old the shown data is. The argument is a relative time such as 42 minutes ago.")
+  }
+
+  /// VoiceOver: an alert row without a target.
+  public static func accessibilityRow(_ first: String, _ second: String) -> LocalizedStringResource {
+    LocalizedStringResource("widget.a11y.row %@ %@", defaultValue: "\(first), \(second)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver label of an alert row without a target. Arguments: severity, alert name.")
+  }
+
+  /// VoiceOver label of an alert row with a target. Arguments: severity, alert name, target.
+  public static func accessibilityRowTarget(_ first: String, _ second: String, _ third: String)
+    -> LocalizedStringResource {
+    LocalizedStringResource("widget.a11y.rowTarget %@ %@ %@",
+                            defaultValue: "\(first), \(second), \(third)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver label of an alert row with a target. Arguments: severity, alert name, target.")
+  }
+
+  /// The combined VoiceOver label of a widget: "{nickname}, pinned. 3 firing. Stale. Data from 42 minutes ago."
+  /// - Parameters:
+  ///   - nickname: the server nickname; nil when the widget has no server.
+  ///   - pinned: true when the widget is pinned to a server that is not the active one.
+  ///   - state: the state text (the badge label).
+  ///   - count: a last known firing count the state text does not already say; nil otherwise.
+  ///   - age: the relative age of the shown data; nil when there is none.
+  public static func accessibilitySummary(nickname: String?, pinned: Bool, state: String, count: Int?,
+                                          age: String?) -> String {
+    var parts: [String] = []
+    if let nickname {
+      parts.append(String(localized: pinned ? accessibilityNicknamePinned(nickname) : accessibilityNickname(nickname)))
+    }
+    if let count { parts.append(String(localized: accessibilityCount(count))) }
+    parts.append(String(localized: accessibilityState(state)))
+    if let age { parts.append(String(localized: accessibilityAge(age))) }
+    return parts.joined(separator: " ")
+  }
 }

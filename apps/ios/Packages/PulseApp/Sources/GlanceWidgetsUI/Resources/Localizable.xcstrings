@@ -1,6 +1,114 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "widget.a11y.age %@" : {
+      "comment" : "VoiceOver sentence: how old the shown data is. The argument is a relative time such as 42 minutes ago.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data from %@."
+          }
+        }
+      }
+    },
+    "widget.a11y.count %@" : {
+      "comment" : "VoiceOver sentence: the last known number of firing alerts. The argument is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ firing."
+          }
+        }
+      }
+    },
+    "widget.a11y.nickname %@" : {
+      "comment" : "VoiceOver sentence naming the widget's server. The argument is the server nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@."
+          }
+        }
+      }
+    },
+    "widget.a11y.nicknamePinned %@" : {
+      "comment" : "VoiceOver sentence naming the widget's server when it is pinned to a non-active server. The argument is the server nickname.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, pinned."
+          }
+        }
+      }
+    },
+    "widget.a11y.noData" : {
+      "comment" : "VoiceOver sentence when the widget has never had data from its server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data yet."
+          }
+        }
+      }
+    },
+    "widget.a11y.row %@ %@" : {
+      "comment" : "VoiceOver label of an alert row without a target. Arguments: severity, alert name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "widget.a11y.rowTarget %@ %@ %@" : {
+      "comment" : "VoiceOver label of an alert row with a target. Arguments: severity, alert name, target.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "widget.a11y.state %@" : {
+      "comment" : "VoiceOver sentence: the widget state text. The argument is the state text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@."
+          }
+        }
+      }
+    },
+    "widget.asOf %@" : {
+      "comment" : "Widget footer: when the shown data was fetched. The argument is a time, or a date and time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As of %@"
+          }
+        }
+      }
+    },
     "widget.config.activeServer" : {
       "comment" : "Widget editor option: the widget follows whichever server is active in the app.",
       "extractionState" : "manual",
@@ -57,6 +165,198 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Server"
+          }
+        }
+      }
+    },
+    "widget.list.more %@" : {
+      "comment" : "Widget list footer: how many firing alerts are not shown. The argument is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%@ more"
+          }
+        }
+      }
+    },
+    "widget.pinned" : {
+      "comment" : "Spoken after the server name when the widget is pinned to a server that is not the active one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pinned"
+          }
+        }
+      }
+    },
+    "widget.state.alertDataNotCurrent" : {
+      "comment" : "Widget state when the server's alert source is not current, so the count may be out of date.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert data not current"
+          }
+        }
+      }
+    },
+    "widget.state.alertDataUnavailable" : {
+      "comment" : "Widget state when the server's alert source has never succeeded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert data unavailable"
+          }
+        }
+      }
+    },
+    "widget.state.allClear" : {
+      "comment" : "Widget state when the alert data is current and no alert is firing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All clear"
+          }
+        }
+      }
+    },
+    "widget.state.certificate" : {
+      "comment" : "Widget state when the server's TLS certificate is not trusted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificate not trusted"
+          }
+        }
+      }
+    },
+    "widget.state.firing %@" : {
+      "comment" : "Widget state: number of firing alerts. The argument is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ firing"
+          }
+        }
+      }
+    },
+    "widget.state.incompatible" : {
+      "comment" : "Widget state when the app and server contract versions are incompatible.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update needed"
+          }
+        }
+      }
+    },
+    "widget.state.loading" : {
+      "comment" : "Widget state before the first data arrives.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        }
+      }
+    },
+    "widget.state.nonPulse" : {
+      "comment" : "Widget state when the address did not answer as a Pulse server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not a Pulse server"
+          }
+        }
+      }
+    },
+    "widget.state.notSetUp" : {
+      "comment" : "Widget state when no server is saved in the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up Pulse"
+          }
+        }
+      }
+    },
+    "widget.state.serverError" : {
+      "comment" : "Widget state when the server answered with an error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server error"
+          }
+        }
+      }
+    },
+    "widget.state.serverRemoved" : {
+      "comment" : "Widget state when the widget's pinned server was removed from the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server removed — edit widget"
+          }
+        }
+      }
+    },
+    "widget.state.stale" : {
+      "comment" : "Widget state when the shown data is older than 30 minutes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stale"
+          }
+        }
+      }
+    },
+    "widget.state.timeout" : {
+      "comment" : "Widget state when the last fetch timed out.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timed out"
+          }
+        }
+      }
+    },
+    "widget.state.unreachable" : {
+      "comment" : "Widget state when the server could not be reached.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreachable"
           }
         }
       }
