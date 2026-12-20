@@ -4,6 +4,34 @@ import Foundation
 /// default value and comment, so string extraction fills this module's `Localizable.xcstrings`. The bundle is given
 /// by URL because the strings are resolved in the widget extension and in the widget editor, outside this module.
 public enum GlanceWidgetsStrings {
+  /// Widget gallery name of the Home Screen widget.
+  public static var homeDisplayName: LocalizedStringResource {
+    LocalizedStringResource("widget.home.displayName", defaultValue: "Pulse",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Name of the Home Screen widget in the widget gallery.")
+  }
+
+  /// Widget gallery description of the Home Screen widget.
+  public static var homeDescription: LocalizedStringResource {
+    LocalizedStringResource("widget.home.description", defaultValue: "Firing alerts and health for one server.",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Description of the Home Screen widget in the widget gallery.")
+  }
+
+  /// Widget gallery name of the Lock Screen widget.
+  public static var lockDisplayName: LocalizedStringResource {
+    LocalizedStringResource("widget.lock.displayName", defaultValue: "Pulse",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Name of the Lock Screen widget in the widget gallery.")
+  }
+
+  /// Widget gallery description of the Lock Screen widget.
+  public static var lockDescription: LocalizedStringResource {
+    LocalizedStringResource("widget.lock.description", defaultValue: "Firing alert count for one server.",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Description of the Lock Screen widget in the widget gallery.")
+  }
+
   /// Title of the widget configuration intent.
   public static var selectServerTitle: LocalizedStringResource {
     LocalizedStringResource("widget.config.selectServer.title", defaultValue: "Select Server",

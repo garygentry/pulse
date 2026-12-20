@@ -23,6 +23,11 @@
 		0A00000000000000000000B8 /* Notifications in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000BA /* Notifications */; };
 		0A00000000000000000000B9 /* NotificationsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000BB /* NotificationsCore */; };
 		0A00000000000000000000E0 /* Glance in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000E1 /* Glance */; };
+		0A00000000000000000000E4 /* GlanceWidgetsUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000E5 /* GlanceWidgetsUI */; };
+		0A00000000000000000000E6 /* GlanceCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000E7 /* GlanceCore */; };
+		0A00000000000000000000E8 /* MonitoringCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000E9 /* MonitoringCore */; };
+		0A00000000000000000000EA /* PulseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000EB /* PulseKit */; };
+		0A00000000000000000000EC /* StatusUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000ED /* StatusUI */; };
 		0A00000000000000000000DD /* PulseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000DE /* PulseKit */; };
 		0A00000000000000000000D7 /* PulseWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000000C2 /* PulseWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		0A00000000000000000000D8 /* PulseNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000000C3 /* PulseNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -194,6 +199,11 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0A00000000000000000000E4 /* GlanceWidgetsUI in Frameworks */,
+				0A00000000000000000000E6 /* GlanceCore in Frameworks */,
+				0A00000000000000000000E8 /* MonitoringCore in Frameworks */,
+				0A00000000000000000000EA /* PulseKit in Frameworks */,
+				0A00000000000000000000EC /* StatusUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -355,6 +365,11 @@
 			);
 			name = PulseWidgets;
 			packageProductDependencies = (
+				0A00000000000000000000E5 /* GlanceWidgetsUI */,
+				0A00000000000000000000E7 /* GlanceCore */,
+				0A00000000000000000000E9 /* MonitoringCore */,
+				0A00000000000000000000EB /* PulseKit */,
+				0A00000000000000000000ED /* StatusUI */,
 			);
 			productName = PulseWidgets;
 			productReference = 0A00000000000000000000C2 /* PulseWidgets.appex */;
@@ -886,6 +901,31 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
 			productName = PulseKit;
+		};
+		0A00000000000000000000E5 /* GlanceWidgetsUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000061 /* XCLocalSwiftPackageReference "Packages/PulseApp" */;
+			productName = GlanceWidgetsUI;
+		};
+		0A00000000000000000000E7 /* GlanceCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
+			productName = GlanceCore;
+		};
+		0A00000000000000000000E9 /* MonitoringCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
+			productName = MonitoringCore;
+		};
+		0A00000000000000000000EB /* PulseKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
+			productName = PulseKit;
+		};
+		0A00000000000000000000ED /* StatusUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000061 /* XCLocalSwiftPackageReference "Packages/PulseApp" */;
+			productName = StatusUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

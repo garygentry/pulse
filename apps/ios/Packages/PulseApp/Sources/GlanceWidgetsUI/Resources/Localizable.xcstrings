@@ -181,6 +181,30 @@
         }
       }
     },
+    "widget.home.description" : {
+      "comment" : "Description of the Home Screen widget in the widget gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing alerts and health for one server."
+          }
+        }
+      }
+    },
+    "widget.home.displayName" : {
+      "comment" : "Name of the Home Screen widget in the widget gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse"
+          }
+        }
+      }
+    },
     "widget.list.more %@" : {
       "comment" : "Widget list footer: how many firing alerts are not shown. The argument is the count.",
       "extractionState" : "manual",
@@ -189,6 +213,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+%@ more"
+          }
+        }
+      }
+    },
+    "widget.lock.description" : {
+      "comment" : "Description of the Lock Screen widget in the widget gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing alert count for one server."
+          }
+        }
+      }
+    },
+    "widget.lock.displayName" : {
+      "comment" : "Name of the Lock Screen widget in the widget gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse"
           }
         }
       }

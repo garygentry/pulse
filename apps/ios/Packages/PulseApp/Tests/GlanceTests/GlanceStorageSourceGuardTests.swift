@@ -8,7 +8,8 @@ import Testing
 /// `writeAppSnapshot(` only from `SnapshotPublisher.swift`, and `GroupFiles.write(` only from `GroupStore.swift`; the
 /// widget-owned paths are named only by `GroupStore.swift`; Glance calls no `ConnectionStore` mutation except
 /// `recordHandshake`, `setHandshakeCredentialProvider` and `register(removalParticipant:)`; the notification service
-/// extension never writes a group file; the widget extension never writes an app-owned file.
+/// extension never writes a group file; the widget extension never writes an app-owned file; `writeRefreshRecord(` is
+/// called only from `PulseWidgets/WidgetRefreshRecorder.swift` (its declaration in `GlanceGroupFiles` excepted).
 ///
 /// Non-goals: indirect calls through renamed variables or reflection; comment lines are ignored.
 @Suite("Glance storage source guards")
@@ -92,5 +93,14 @@ struct GlanceStorageSourceGuardTests {
                    "writeMirror(", "writeFollows(", "writeAppSnapshot("] {
       #expect(!lines.contains { $0.line.contains(needle) }, "PulseWidgets names \(needle)")
     }
+  }
+
+  @Test("Only the widget extension's recorder writes refresh records")
+  func refreshRecordWriter() throws {
+    var callers = Set(try Self.callers(of: "writeRefreshRecord(", under: "PulseWidgets").map { "PulseWidgets/\($0)" })
+    for sources in ["Packages/PulseApp/Sources", "Packages/PulseKit/Sources"] {
+      callers.formUnion(try Self.callers(of: "writeRefreshRecord(", under: sources).map { "\(sources)/\($0)" })
+    }
+    #expect(callers == ["PulseWidgets/WidgetRefreshRecorder.swift"])
   }
 }
