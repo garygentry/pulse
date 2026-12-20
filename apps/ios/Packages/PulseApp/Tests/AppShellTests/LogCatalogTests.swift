@@ -89,11 +89,13 @@ struct LogCatalogTests {
     .init("glance.group.delete.failed", "glance"),
     .init("glance.hint.updated", "glance"),
     .init("glance.hint.persist.failed", "glance"),
+    .init("glance.group.write.failed", "glance"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
   /// rules; listed so a new name is a deliberate decision.
   static let supplementary: [Event] = [
+    .init("glance.snapshot.written", "glance"),
     .init("client.cancelled", "client"),
     .init("client.transport_refused", "client"),
     .init("stream.connect", "stream"),
