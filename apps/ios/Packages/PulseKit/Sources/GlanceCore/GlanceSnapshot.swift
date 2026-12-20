@@ -2,7 +2,7 @@ import Foundation
 import PulseKit
 
 /// Why a widget fetch failed. Persisted.
-public enum GlanceFetchError: String, Codable, Sendable, Equatable {
+public enum GlanceFetchError: String, Codable, Sendable, Equatable, Error {
   case unreachable, timeout, certificate, nonPulse, incompatible, server
 }
 

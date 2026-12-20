@@ -104,6 +104,8 @@ struct LogCatalogTests {
     .init("glance.action.received", "glance"),
     .init("glance.action.outcome", "glance"),
     .init("glance.notice.route", "glance"),
+    .init("glance.widget.timeline.built", "glance"),
+    .init("glance.widget.cache.writeFailed", "glance"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same
@@ -111,6 +113,7 @@ struct LogCatalogTests {
   static let supplementary: [Event] = [
     .init("glance.snapshot.written", "glance"),
     .init("glance.nse.received", "glance"),
+    .init("glance.widget.fetch.throttled", "glance"),
     .init("client.cancelled", "client"),
     .init("client.transport_refused", "client"),
     .init("stream.connect", "stream"),
