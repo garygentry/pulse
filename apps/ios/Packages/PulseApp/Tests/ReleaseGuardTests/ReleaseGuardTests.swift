@@ -1,6 +1,7 @@
 import ConnectionStore
 import DebugSupport
 import Foundation
+import Glance
 import Onboarding
 import PulseKit
 import PulseTestSupport
@@ -59,6 +60,11 @@ struct ReleaseGuardTests {
   @Test("Release builds have no debug mechanism")
   func debugSupportUnavailable() {
     #expect(DebugSupport.isAvailable == false)
+  }
+
+  @Test("Release builds have no Glance debug mechanism")
+  func glanceDebugUnavailable() {
+    #expect(GlanceDebug.isAvailable == false)
   }
 
   @Test("Manual entry refuses http and loopback addresses", arguments: manualEntryRows)

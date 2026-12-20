@@ -27,6 +27,8 @@ final class DebugArgumentsInertTests: XCTestCase {
     static let notificationsHeader = "notifications.header"
     /// The `aps.alert.title` of the `firing-critical` push-payload fixture.
     static let firingCriticalTitle = "ExampleHostDown"
+    /// GlanceWidgetsUI, `WidgetGalleryView.swift`: the DEBUG widget gallery root.
+    static let galleryRoot = "gallery.root"
   }
 
   /// Springboard, which draws banners, Notification Center and the permission alert.
@@ -65,6 +67,10 @@ final class DebugArgumentsInertTests: XCTestCase {
       "-PulseDebugStickyArguments",
       "-PulseDebugSeedPushStatus", "on",
       "-PulseDebugDelayNotificationsStart", "2000",
+      "-PulseDebugWrites", "denied:capability-false",
+      "-PulseDebugInjectAction", "firing-critical", "PULSE_ACK",
+      "-PulseDebugWidgetGallery",
+      "-PulseDebugLiveActivityUpdate", "update-firing",
     ]
     app.launch()
 
@@ -78,7 +84,10 @@ final class DebugArgumentsInertTests: XCTestCase {
       .matching(NSPredicate(format: "label CONTAINS %@", ID.certificateStateText))
     XCTAssertEqual(forced.count, 0, "the state override took effect")
 
-    // 4. After a settle, the mock was never contacted.
+    // 3a. The DEBUG widget gallery did not replace the root.
+    XCTAssertFalse(app.descendants(matching: .any)[ID.galleryRoot].exists, "the widget gallery is shown")
+
+    // 4. After a settle, the mock was never contacted (no session, no /__mock/writes, no mutation route).
     try await Task.sleep(for: .seconds(3))
     let requests = try await mock.recordedRequests()
     XCTAssertTrue(requests.isEmpty, "the Release app contacted the loopback mock: \(requests.map(\.target))")

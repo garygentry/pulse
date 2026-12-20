@@ -269,7 +269,8 @@ DEBUG_ONLY_ATS_KEYS=(NSAppTransportSecurity.NSAllowsLocalNetworking)
 DEBUG_FLAG_STRINGS=(PulseDebugMockServer PulseDebugStateOverride PulseStubScanner PulseStubCameraPermission PulseResetState
   PulseDebugTimelinePausedOffset PulseStubAPNsToken PulseStubNotificationPermission PulseDebugInjectNotification
   PulseDebugBGRefreshNow PulseDebugStickyArguments PulseDebugSeedPushStatus PulseDebugDelayNotificationsStart
-  PULSE_SIM_GROUP_PATH)
+  PulseDebugWrites PulseDebugInjectAction PulseDebugWidgetGallery PulseDebugLiveActivityUpdate
+  PULSE_SIM_GROUP_PATH __mock/writes)
 # App extensions the app embeds under PlugIns/<name>.appex (executable <name>), each with its extension point.
 EXPECTED_APPEX=(PulseWidgets PulseNotificationService)
 # appex_extension_point NAME — the NSExtensionPointIdentifier the named extension must declare.
@@ -457,6 +458,23 @@ check_debug_strings() {
   Debug-only argument handling must stay under #if DEBUG in DebugSupport." ;;
     *) pulse_die 2 "grep could not scan apps/ios/$release_app (exit $rc)" ;;
   esac
+  local name appex
+  for name in "${EXPECTED_APPEX[@]}"; do
+    appex="$release_app/PlugIns/$name.appex"
+    if [ ! -d "$appex" ]; then
+      pulse_die 1 "the Release app does not embed $name.appex (apps/ios/$appex missing), so its debug-string scan cannot run."
+    fi
+    rc=0
+    hits="$(grep -r -a -l "${patterns[@]}" "$appex")" || rc=$?
+    case "$rc" in
+      1) pulse_info "debug launch-argument strings: absent in Release $name.appex" ;;
+      0)
+        printf '%s\n' "$hits" >&2
+        pulse_die 1 "the Release $name.appex contains debug launch-argument strings (files above).
+  Debug-only code must stay under #if DEBUG." ;;
+      *) pulse_die 2 "grep could not scan apps/ios/$appex (exit $rc)" ;;
+    esac
+  done
   if ! grep -r -a -q "${patterns[@]}" "$debug_app"; then
     pulse_die 1 "binary scan negative control failed: no debug launch-argument string in the Debug app (apps/ios/$debug_app),
   so the Release scan above proves nothing."
