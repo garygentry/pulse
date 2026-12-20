@@ -99,6 +99,7 @@ public final class ConnectionStore {
   @ObservationIgnored private var identitySubscribers: [ViewKind: [UUID: AsyncStream<Void>.Continuation]] = [:]
   @ObservationIgnored private var handshakeOverlay: [ServerID: HandshakeRecord] = [:]
   @ObservationIgnored private var participants: [any ServerRemovalParticipant] = []
+  @ObservationIgnored private var credentialProvider: (any HandshakeCredentialProvider)?
 
   // MARK: Lifecycle state
 
@@ -296,6 +297,12 @@ public final class ConnectionStore {
   public func reportReadFailure(_ error: PulseError, view: ViewKind, server: ServerID) {
     guard server == connectedID, machine != nil, error != .cancelled else { return }
     dispatch(.readCompleted(generation, view, .failed(error)))
+  }
+
+  /// Installs (or clears) the provider of the device credential sent on the active server's handshake. Call at
+  /// composition, before `start()`. Held strongly; the provider must not retain the store.
+  public func setHandshakeCredentialProvider(_ provider: (any HandshakeCredentialProvider)?) {
+    credentialProvider = provider
   }
 
   /// Registers a removal participant. Register at app start; participants are never unregistered.
@@ -612,13 +619,15 @@ extension ConnectionStore {
       handshakeTask?.cancel()
       handshakeStartedAt = time.now()
       let server = connectedID
+      // Resolved on the main actor, once per handshake, for the active server only. Non-nil only for the push server.
+      let credential = server.flatMap { credentialProvider?.credential(for: $0) }
       handshakeTask = Task { @MainActor [weak self] in
-        let (result, raw) = await connection.handshake()
+        let (result, raw) = await connection.handshake(credential: credential)
         guard let self, g == self.generation else { return }
         if let started = self.handshakeStartedAt { self.lastHandshakeDuration = started.duration(to: self.time.now()) }
         self.lastHandshakeRaw = raw
         self.dispatch(.handshakeCompleted(g, result))
-        if let server { self.persistHandshake(raw, for: server) }
+        if let server { self.persistHandshake(raw, sentCredential: credential != nil, for: server) }
       }
 
     case .cancelHandshake:
@@ -708,8 +717,13 @@ extension ConnectionStore {
   }
 
   /// Records a non-cancelled handshake: in memory at once, then on the lane.
-  private func persistHandshake(_ raw: Result<SessionPayload, PulseError>, for id: ServerID) {
-    guard let record = HandshakeRecord(session: raw, at: dependencies.wallClock()) else { return }
+  /// When no credential was sent, the previous write hint is carried forward.
+  private func persistHandshake(_ raw: Result<SessionPayload, PulseError>, sentCredential: Bool, for id: ServerID) {
+    guard var record = HandshakeRecord(session: raw, sentCredential: sentCredential, at: dependencies.wallClock())
+    else { return }
+    if !sentCredential, record.device == nil {
+      record.device = server(id)?.lastHandshake?.device
+    }
     handshakeOverlay[id] = record
     if let index = servers.firstIndex(where: { $0.id == id }) {
       servers[index].lastHandshake = record
@@ -817,8 +831,12 @@ extension HandshakeRecord {
   }
 
   /// The record for a session result, or `nil` for `.cancelled` (nothing to record).
+  /// - Parameter sentCredential: whether `X-Pulse-Device` was sent on this request. When it was, a success records
+  ///   the device write hint: the session's `device` block, or, without one, `credential-not-received` (the server
+  ///   advertises `writes`, so something dropped the header) or `unsupported` (it does not).
   public init?(
     session result: Result<SessionPayload, PulseError>,
+    sentCredential: Bool = false,
     requirement: ContractRequirement = .current,
     at: Date
   ) {
@@ -830,8 +848,20 @@ extension HandshakeRecord {
       case .serverTooOld: outcome = .serverTooOld
       case .clientTooOld: outcome = .clientTooOld
       }
-      self.init(outcome: outcome, contract: session.contract?.version,
-                capabilities: session.contract?.capabilities ?? [], at: at)
+      let capabilities = session.contract?.capabilities ?? []
+      let device: DeviceWriteHintRecord?
+      if let block = session.device {
+        device = DeviceWriteHintRecord(block, at: at)
+      } else if sentCredential {
+        let denial = capabilities.contains(KnownCapability.writes)
+          ? DeviceWriteHintRecord.Denial.credentialNotReceived
+          : DeviceWriteHintRecord.Denial.unsupported
+        device = DeviceWriteHintRecord(ack: false, silence: false, denial: denial, at: at)
+      } else {
+        device = nil
+      }
+      self.init(outcome: .known(outcome), contract: session.contract?.version,
+                capabilities: capabilities, at: at, device: device)
     case .failure(let error):
       let outcome: Outcome
       switch error {
@@ -850,14 +880,23 @@ extension HandshakeRecord {
   }
 }
 
+// MARK: - HandshakeCredentialProvider
+
+/// Supplies the device credential to send on a server's handshake. Only the push server returns non-nil.
+public protocol HandshakeCredentialProvider: Sendable {
+  /// The credential for `server`, or nil to send none.
+  @MainActor func credential(for server: ServerID) -> DeviceCredential?
+}
+
 // MARK: - ServerConnection
 
 /// The I/O the executor needs for one server. Tests substitute a scripted fake.
 protocol ServerConnection: Sendable {
   /// The underlying client, exposed as `ConnectionStore.client`.
   var client: PulseClient { get }
-  /// Session request, classified. Also returns the raw result so the store can build the `HandshakeRecord`.
-  func handshake() async -> (result: HandshakeResult, raw: Result<SessionPayload, PulseError>)
+  /// Session request, classified. Sends `X-Pulse-Device` when `credential` is non-nil. Also returns the raw result so
+  /// the store can build the `HandshakeRecord`.
+  func handshake(credential: DeviceCredential?) async -> (result: HandshakeResult, raw: Result<SessionPayload, PulseError>)
   /// One current-view read. Inherits cancellation.
   func read(_ view: ViewKind) async -> ReadOutcome
   /// Creates a fresh `EventStream`, holds it, starts it and returns its `signals`. Called only when no instance is
@@ -880,9 +919,10 @@ final class PulseServerConnection: ServerConnection, @unchecked Sendable {
     self.client = PulseClient(baseURL: server.baseURL, transport: transport)
   }
 
-  func handshake() async -> (result: HandshakeResult, raw: Result<SessionPayload, PulseError>) {
+  func handshake(credential: DeviceCredential?) async
+    -> (result: HandshakeResult, raw: Result<SessionPayload, PulseError>) {
     do throws(PulseError) {
-      let session = try await client.session(announcing: .current)
+      let session = try await client.session(announcing: .current, credential: credential)
       if let side = Compatibility.decide(client: .current, session: session).sideToUpdate {
         return (.incompatible(side), .success(session))
       }

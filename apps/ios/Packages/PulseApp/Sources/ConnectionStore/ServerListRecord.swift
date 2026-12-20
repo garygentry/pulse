@@ -66,11 +66,60 @@ public struct HandshakeRecord: Hashable, Codable, Sendable {
   /// When the handshake completed.
   public let at: Date
 
-  public init(outcome: OpenEnum<Outcome>, contract: ContractVersion?, capabilities: [ServerCapability], at: Date) {
+  /// This device's write hint for the server. Present only when learned from a handshake that carried
+  /// `X-Pulse-Device`, carried forward from an earlier one, or set after a refused write. Decoded with
+  /// `decodeIfPresent` and encoded only when non-nil, so a record without it is byte-identical to the original format
+  /// and `servers.v1` keeps `formatVersion = 1`.
+  public var device: DeviceWriteHintRecord?
+
+  public init(outcome: OpenEnum<Outcome>, contract: ContractVersion?, capabilities: [ServerCapability], at: Date,
+              device: DeviceWriteHintRecord? = nil) {
     self.outcome = outcome
     self.contract = contract
     self.capabilities = capabilities
     self.at = at
+    self.device = device
+  }
+}
+
+/// ConnectionStore's copy of the device write hint. ConnectionStore cannot import GlanceCore; Glance converts.
+public struct DeviceWriteHintRecord: Hashable, Codable, Sendable {
+  /// Acknowledge and remove acknowledgement are offered.
+  public var ack: Bool
+  /// Create and expire silence are offered.
+  public var silence: Bool
+  /// The denial as its stable string; nil when both writes are true.
+  public var denial: String?
+  /// When the hint was learned.
+  public var at: Date
+
+  public init(ack: Bool, silence: Bool, denial: String?, at: Date) {
+    self.ack = ack
+    self.silence = silence
+    self.denial = denial
+    self.at = at
+  }
+
+  /// The stable strings ConnectionStore itself writes. Glance owns the full set.
+  public enum Denial {
+    /// `X-Pulse-Device` was sent but the session had no `device` block, on a server that advertises `writes`.
+    public static let credentialNotReceived = "credential-not-received"
+    /// The credential was sent to a server that does not advertise `writes`.
+    public static let unsupported = "unsupported"
+    /// The server's own denial code, prefixed.
+    public static func server(_ rawValue: String) -> String { "server:" + rawValue }
+  }
+
+  /// From the session's `device` block. A missing denial while a write is false becomes `server:capability-false`,
+  /// so "denial is nil exactly when both writes are true" holds even for a malformed block.
+  public init(_ device: SessionDevice, at: Date) {
+    let ack = device.writes.ack
+    let silence = device.writes.silence
+    var denial = device.denial.map { Denial.server($0.rawValue) }
+    if denial == nil, !(ack && silence) {
+      denial = Denial.server(DeviceWriteDenialCode.capabilityFalse.rawValue)
+    }
+    self.init(ack: ack, silence: silence, denial: denial, at: at)
   }
 }
 

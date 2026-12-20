@@ -17,6 +17,8 @@ enum ConnectionCall: Sendable, Equatable {
 /// State shared by every fake connection of one harness.
 final class ConnectionLedger: Sendable {
   let calls = Recorder<ConnectionCall>()
+  /// The credential sent on each handshake, in order (`nil` when none was sent), with the address.
+  let sentCredentials = Recorder<(url: URL, credential: String?)>()
   private let streams = Mutex<(open: Int, maxOpen: Int, openCalls: Int, maxOpenCalls: Int)>((0, 0, 0, 0))
 
   /// Streams currently open across every server.
@@ -47,6 +49,8 @@ final class FakeConnection: ServerConnection, Sendable {
     var readGate: Gate?
     /// Held handshakes wait for this gate.
     var handshakeGate: Gate?
+    /// The session's `device` block on a compatible handshake.
+    var device: SessionDevice?
   }
 
   let client: PulseClient
@@ -75,14 +79,16 @@ final class FakeConnection: ServerConnection, Sendable {
     return true
   }
 
-  func handshake() async -> (result: HandshakeResult, raw: Result<SessionPayload, PulseError>) {
+  func handshake(credential: DeviceCredential?) async
+    -> (result: HandshakeResult, raw: Result<SessionPayload, PulseError>) {
     ledger.calls.append(.handshake(baseURL))
+    ledger.sentCredentials.append((baseURL, credential?.revealForAuthorization()))
     let script = state.withLock { $0.script }
     await script.handshakeGate?.wait()
     if Task.isCancelled { return (.failed(.cancelled), .failure(.cancelled)) }
     switch script.handshake {
     case .compatible(let caps):
-      return (script.handshake, .success(Self.session(major: 1, minor: 0, capabilities: caps)))
+      return (script.handshake, .success(Self.session(major: 1, minor: 0, capabilities: caps, device: script.device)))
     case .incompatible(.updateApp):
       return (script.handshake, .success(Self.session(major: 2, minor: 0, capabilities: [])))
     case .incompatible(.updateServer):
@@ -132,12 +138,13 @@ final class FakeConnection: ServerConnection, Sendable {
     ledger.calls.append(.bringForward(baseURL))
   }
 
-  static func session(major: Int, minor: Int, capabilities: [String]) -> SessionPayload {
+  static func session(major: Int, minor: Int, capabilities: [String], device: SessionDevice? = nil) -> SessionPayload {
     SessionPayload(
       authMode: .known(.none),
       capabilities: SessionCapabilities(ack: false, proposeEstateEdit: false, silence: false),
       contract: SessionContract(major: major, minor: minor, capabilities: capabilities),
-      identity: nil)
+      identity: nil,
+      device: device)
   }
 }
 
@@ -159,8 +166,13 @@ final class StoreHarness {
   /// - Parameters:
   ///   - servers: seeded `https://pulse<n>.example.com` servers; the first is active.
   ///   - scripts: per-server scripts by seed number.
-  init(servers: [Int] = [1], scripts: [Int: FakeConnection.Script] = [:]) {
-    secure = InMemorySecureStore.seeded(servers: servers.map { (RegistryFixtures.url($0), nil) })
+  ///   - record: when set, the saved list is exactly this record (its servers must use the seed addresses).
+  init(servers: [Int] = [1], scripts: [Int: FakeConnection.Script] = [:], record: ServerListRecord? = nil) {
+    if let record, let bytes = try? record.encoded() {
+      secure = InMemorySecureStore(items: [ServerListRecord.account: bytes])
+    } else {
+      secure = InMemorySecureStore.seeded(servers: servers.map { (RegistryFixtures.url($0), nil) })
+    }
     let scriptsByURL = Dictionary(uniqueKeysWithValues: scripts.map { (RegistryFixtures.url($0.key), $0.value) })
     self.scripts = scriptsByURL
     let fakes = self.fakes

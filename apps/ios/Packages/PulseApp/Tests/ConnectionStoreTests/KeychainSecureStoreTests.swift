@@ -103,6 +103,21 @@ private let thisDeviceOnly = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as
     #expect(throws: StoreError.keychain(errSecIO)) { try store.accounts(withPrefix: "") }
   }
 
+  @Test("no query or attribute dictionary of any operation carries kSecAttrAccessGroup")
+  func noAccessGroupInAnyQueryShape() throws {
+    try store.write(Data("one".utf8), account: "a")
+    try store.write(Data("two".utf8), account: "a")
+    _ = try store.read(account: "a")
+    _ = try store.accounts(withPrefix: "")
+    try store.delete(account: "a")
+    let calls = fake.calls
+    #expect(Set(calls.map(\.op)) == [.copyMatching, .add, .update, .delete])
+    for call in calls {
+      #expect(call.query[kSecAttrAccessGroup as String] == nil)
+      #expect(call.attributes?[kSecAttrAccessGroup as String] == nil)
+    }
+  }
+
   @Test("defaultService is the bundle id plus .servers")
   func defaultService() {
     #expect(KeychainSecureStore.defaultService.hasSuffix(".servers"))
