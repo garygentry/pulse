@@ -7,25 +7,147 @@ import Synchronization
 import Testing
 @testable import Glance
 
-/// A client that counts calls and never answers successfully. No test may reach it.
-final class CountingWriteClient: GlanceWriteClient {
-  private let count = Mutex(0)
-  var calls: Int { count.withLock { $0 } }
+/// A scripted client. Write calls follow `behavior`; `alerts()` follows `alertsBehavior`.
+final class ScriptedWriteClient: GlanceWriteClient {
+  enum Behavior: Sendable {
+    /// Answer at once.
+    case answer(PulseError?)
+    /// Wait on `clock` for the duration, then answer. Cancellation throws `.cancelled`.
+    case after(Duration, TestClock, PulseError?)
+    /// Never answer until cancelled (real-time sleep, so it registers no test-clock sleeper).
+    case hang
+  }
+  enum AlertsBehavior: Sendable {
+    case answer(Result<AlertsPayload, PulseError>)
+    case after(Duration, TestClock, Result<AlertsPayload, PulseError>)
+  }
+  struct Call: Sendable {
+    let kind: AlertWriteKind
+    let key: IdempotencyKey
+    let timeout: Duration
+    let note: String?
+    let silence: CreateSilenceBody?
+  }
+  private struct State {
+    var behavior: Behavior = .hang
+    var alertsBehavior: AlertsBehavior = .answer(.success(WriteFixtures.payload()))
+    var calls: [Call] = []
+    var cancelled = 0
+    var alertsCalls = 0
+  }
+  private let state = Mutex(State())
 
-  private func hit() -> PulseError {
-    count.withLock { $0 += 1 }
+  var behavior: Behavior {
+    get { state.withLock { $0.behavior } }
+    set { state.withLock { $0.behavior = newValue } }
+  }
+  var alertsBehavior: AlertsBehavior {
+    get { state.withLock { $0.alertsBehavior } }
+    set { state.withLock { $0.alertsBehavior = newValue } }
+  }
+  /// Write calls received.
+  var calls: Int { state.withLock { $0.calls.count } }
+  var recorded: [Call] { state.withLock { $0.calls } }
+  /// Write requests that saw cancellation.
+  var cancelled: Int { state.withLock { $0.cancelled } }
+  var alertsCalls: Int { state.withLock { $0.alertsCalls } }
+
+  private func run(_ call: Call) async throws(PulseError) {
+    let behavior = state.withLock { s -> Behavior in
+      s.calls.append(call)
+      return s.behavior
+    }
+    switch behavior {
+    case .answer(let error?): throw error
+    case .answer(nil): return
+    case .after(let delay, let clock, let error):
+      do { try await clock.sleep(until: clock.now.advanced(by: delay)) } catch { throw cancel() }
+      if let error { throw error }
+    case .hang:
+      do { try await Task.sleep(for: .seconds(3600)) } catch { throw cancel() }
+      throw .cancelled
+    }
+  }
+
+  private func cancel() -> PulseError {
+    state.withLock { $0.cancelled += 1 }
     return .cancelled
   }
 
   func acknowledge(fingerprint: String, note: String?, key: IdempotencyKey, credential: DeviceCredential,
-                   timeout: Duration) async throws(PulseError) -> SetAckResult { throw hit() }
+                   timeout: Duration) async throws(PulseError) -> SetAckResult {
+    try await run(Call(kind: .ack, key: key, timeout: timeout, note: note, silence: nil))
+    return SetAckResult(fingerprint: fingerprint, at: "2026-01-01T00:00:00.000Z")
+  }
   func removeAcknowledgement(fingerprint: String, key: IdempotencyKey, credential: DeviceCredential,
-                             timeout: Duration) async throws(PulseError) -> RemoveAckResult { throw hit() }
+                             timeout: Duration) async throws(PulseError) -> RemoveAckResult {
+    try await run(Call(kind: .removeAck, key: key, timeout: timeout, note: nil, silence: nil))
+    return RemoveAckResult(fingerprint: fingerprint, removed: true)
+  }
   func createSilence(_ body: CreateSilenceBody, key: IdempotencyKey, credential: DeviceCredential,
-                     timeout: Duration) async throws(PulseError) -> CreateSilenceResult { throw hit() }
+                     timeout: Duration) async throws(PulseError) -> CreateSilenceResult {
+    try await run(Call(kind: .silence, key: key, timeout: timeout, note: nil, silence: body))
+    return CreateSilenceResult(silenceId: "s1", endsAt: body.endsAt)
+  }
   func expireSilence(id: String, rationale: String?, key: IdempotencyKey, credential: DeviceCredential,
-                     timeout: Duration) async throws(PulseError) -> ExpireSilenceResult { throw hit() }
-  func alerts() async throws(PulseError) -> AlertsPayload { throw hit() }
+                     timeout: Duration) async throws(PulseError) -> ExpireSilenceResult {
+    try await run(Call(kind: .expireSilence, key: key, timeout: timeout, note: rationale, silence: nil))
+    return ExpireSilenceResult(silenceId: id)
+  }
+  func alerts() async throws(PulseError) -> AlertsPayload {
+    let behavior = state.withLock { s -> AlertsBehavior in
+      s.alertsCalls += 1
+      return s.alertsBehavior
+    }
+    switch behavior {
+    case .answer(let result): return try result.get()
+    case .after(let delay, let clock, let result):
+      do { try await clock.sleep(until: clock.now.advanced(by: delay)) } catch { throw .cancelled }
+      return try result.get()
+    }
+  }
+}
+
+/// Alerts payload builders. Placeholder values only.
+enum WriteFixtures {
+  static let fingerprint = "0000000000000001"
+
+  static func alert(_ fingerprint: String = fingerprint, silencedBy: [String] = [], ackBy: String? = nil) -> ActiveAlert {
+    ActiveAlert(ack: ackBy.map { AlertAck(at: "2026-01-01T00:00:00.000Z", by: $0, note: nil) }, annotations: [:],
+                fingerprint: fingerprint, group: nil, historyRef: nil, inhibitedBy: [],
+                labels: ["alertname": "ExampleHostDown"], name: "ExampleHostDown", receivers: [],
+                severity: "critical", silencedBy: silencedBy, startsAt: "2026-01-01T00:00:00.000Z",
+                state: .known(.firing), target: nil)
+  }
+
+  static func silence(_ id: String) -> ActiveSilence {
+    ActiveSilence(comment: "[pulse] maintenance", createdBy: "user-0001", endsAt: "2026-01-01T01:00:00.000Z",
+                  id: id, matchers: [SilenceMatcher(isEqual: true, isRegex: false, name: "alertname",
+                                                    value: "ExampleHostDown")],
+                  startsAt: "2026-01-01T00:00:00.000Z", state: .known(.active))
+  }
+
+  static func payload(alerts: [ActiveAlert] = [alert()], silences: [ActiveSilence] = []) -> AlertsPayload {
+    let ok = DataAvailability(lastGoodAt: nil, message: nil, source: .known(.alertmanagerAlerts),
+                              state: .known(.current))
+    return AlertsPayload(alertmanager: ok, alerts: alerts, generatedAt: "2026-01-01T00:00:00.000Z", rules: [],
+                         silences: silences, vmalert: ok)
+  }
+}
+
+/// The active session's alerts store, scripted.
+@MainActor
+final class FakeAlertsSession: ActiveAlertsRefreshing {
+  let serverID: ServerID
+  var alertsValue: (payload: AlertsPayload, receivedAt: Date)?
+  var refreshes = 0
+  /// Applied by `refreshAlerts()` when set.
+  var onRefresh: (payload: AlertsPayload, receivedAt: Date)?
+  init(serverID: ServerID) { self.serverID = serverID }
+  func refreshAlerts() async {
+    refreshes += 1
+    if let onRefresh { alertsValue = onRefresh }
+  }
 }
 
 @MainActor
@@ -44,7 +166,9 @@ final class FakeHints: WriteHintAccess {
   func hint(for server: ServerID) -> DeviceWriteHint? { hints[server] }
   func record(_ outcome: WriteOutcome, on server: ServerID) async -> Bool {
     recorded.append((outcome, server))
-    return false
+    guard let denial = outcome.hintEffect else { return false }
+    hints[server] = DeviceWriteHint(ack: false, silence: false, denial: denial, at: Date(timeIntervalSince1970: 0))
+    return true
   }
 }
 
@@ -62,7 +186,8 @@ final class CoordinatorRig {
   let unsaved = ServerID.make()
   let clock = TestClock()
   let wall = WallBox(Date(timeIntervalSince1970: 1_800_000_000))
-  let client = CountingWriteClient()
+  let client = ScriptedWriteClient()
+  var session: FakeAlertsSession?
   let credentials = FakeCredentials()
   let hints = FakeHints()
   var capabilities: [ServerCapability] = [KnownCapability.push, KnownCapability.writes]
@@ -72,7 +197,7 @@ final class CoordinatorRig {
       credentials: credentials, hints: hints,
       capabilities: { [unowned self] _ in self.capabilities },
       client: { [unowned self] id in id == self.unsaved ? nil : self.client },
-      activeAlerts: { nil },
+      activeAlerts: { [unowned self] in self.session },
       nickname: { _ in "Example" },
       clock: WriteClock(clock),
       wallNow: { wall.now })
@@ -112,7 +237,7 @@ struct WriteCoordinatorTests {
     await rig.clock.advance(by: .seconds(5))
     #expect(await first.value == .timedOut)
     #expect(!c.isInFlight(target, kind: .ack))
-    #expect(rig.client.calls == 0)
+    #expect(rig.client.calls == 1)
   }
 
   @Test func differentKindProceeds() async {
@@ -128,7 +253,7 @@ struct WriteCoordinatorTests {
     #expect(await ack.value == .timedOut)
     #expect(await remove.value == .timedOut)
     #expect(c.inFlight.isEmpty)
-    #expect(rig.client.calls == 0)
+    #expect(rig.client.calls == 2)
   }
 
   @Test func slotClearsOnEveryEarlyReturn() async {
@@ -200,7 +325,7 @@ struct WriteCoordinatorTests {
                                              origin: .detail)
     #expect(none == .notPermitted(.unavailable(.unsupported)))
     #expect(rig.client.calls == 0)
-    #expect(rig.hints.recorded.isEmpty)
+    #expect(rig.hints.recorded.map(\.0) == [ack, silence, none])
   }
 
   @Test func invalidSilenceIsInvalidRuleAndSendsNothing() async {

@@ -68,7 +68,7 @@ extension DecodingDiagnostics {
 
 extension PulseError {
   /// A stable, value-free name for log entries. Holds no address, message or body content.
-  var logName: String {
+  public var logName: String {
     switch self {
     case .unreachable(let cause): "unreachable.\(cause.rawValue)"
     case .timeout: "timeout"

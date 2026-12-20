@@ -106,6 +106,18 @@ public enum JSONScalar: Codable, Sendable, Hashable {
 public typealias WireTimestamp = String
 
 extension WireTimestamp {
+  /// Formats `date` as ISO-8601 UTC with exactly three fractional digits, truncated (never rounded) to the whole
+  /// millisecond, e.g. `"2026-01-01T00:00:00.123Z"`. What a client sends for request timestamps such as `endsAt`.
+  public init(_ date: Date) {
+    let millis = Int64((date.timeIntervalSince1970 * 1000).rounded(.down))
+    let (seconds, fraction) = millis.quotientAndRemainder(dividingBy: 1000)
+    let wholeSeconds = fraction < 0 ? seconds - 1 : seconds
+    let ms = fraction < 0 ? fraction + 1000 : fraction
+    let base = Date(timeIntervalSince1970: TimeInterval(wholeSeconds)).formatted(Date.ISO8601FormatStyle())
+    let digits = String(ms)
+    self = String(base.dropLast()) + "." + String(repeating: "0", count: 3 - digits.count) + digits + "Z"
+  }
+
   /// Parses ISO-8601 with or without fractional seconds. `nil` when the format is not recognised.
   /// Used for display only; decoding never depends on it.
   public var date: Date? {

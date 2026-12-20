@@ -5,6 +5,7 @@ import Monitoring
 import MonitoringCore
 import Notifications
 import Observation
+import OSLog
 import PulseKit
 
 // MARK: - Targets, keys and records
@@ -107,6 +108,33 @@ public struct LastWriteRecord: Sendable, Equatable {
   }
 }
 
+/// The last finished write, kept in memory only (not persisted, not secret). Read by diagnostics.
+public struct GlanceWriteRecord: Sendable, Equatable {
+  /// The server written to.
+  public var server: GlanceServerKey
+  /// The alert fingerprint.
+  public var fingerprint: String
+  /// The write's kind.
+  public var kind: AlertWriteKind
+  /// Where the write came from.
+  public var origin: WriteOrigin
+  /// The outcome, including the post-write read for `.applied`.
+  public var outcome: WriteOutcome
+  /// Wall-clock time the outcome was decided.
+  public var at: Date
+
+  /// A record from its parts.
+  public init(server: GlanceServerKey, fingerprint: String, kind: AlertWriteKind, origin: WriteOrigin,
+              outcome: WriteOutcome, at: Date) {
+    self.server = server
+    self.fingerprint = fingerprint
+    self.kind = kind
+    self.origin = origin
+    self.outcome = outcome
+    self.at = at
+  }
+}
+
 // MARK: - Clock and deadline
 
 /// A clock erased to offsets from a fixed origin, so production uses `ContinuousClock` and tests use a test clock.
@@ -175,7 +203,7 @@ public protocol GlanceWriteClient: Sendable {
 extension PulseClient: GlanceWriteClient {}
 
 /// The active server's alerts store, as the coordinator needs it.
-@MainActor public protocol ActiveAlertsRefreshing: AnyObject {
+@MainActor public protocol ActiveAlertsRefreshing: AnyObject, Sendable {
   /// The server the store belongs to.
   var serverID: ServerID { get }
   /// Fetch now; returns when applied or dropped (or at once when nothing may be issued).
@@ -282,10 +310,14 @@ public final class WriteCoordinator {
   public private(set) var lastWriteByServer: [ServerID: LastWriteRecord] = [:]
   /// The newest post-write read per alert.
   public private(set) var readAfterWrite: [AlertKey: AlertSnapshotAfterWrite] = [:]
+  /// The newest finished write anywhere, with its full outcome (diagnostics seam). `alreadyInFlight` is not recorded.
+  public private(set) var lastRecord: GlanceWriteRecord?
 
   @ObservationIgnored private let deps: WriteCoordinatorDependencies
   /// Exact bodies sent per key. FIFO, at most `attemptedWritesLimit` entries; memory only.
   @ObservationIgnored private var attemptedWrites: [(key: IdempotencyKey, write: AlertWrite)] = []
+  /// The newest unawaited re-read (after a non-applied sent outcome). Tests await it.
+  @ObservationIgnored private(set) var backgroundReRead: Task<Void, Never>?
 
   /// A coordinator over `dependencies`.
   public init(dependencies: WriteCoordinatorDependencies) {
@@ -318,39 +350,39 @@ public final class WriteCoordinator {
     guard !inFlight.contains(slot) else { return .alreadyInFlight }
     inFlight.insert(slot)
     defer { inFlight.remove(slot) }
+    let started = deps.clock.now()
 
-    // 2. Push server.
-    guard let push = deps.credentials.pushServer else { return .notPermitted(.pushOff) }
-    guard push == target.server else { return .notPermitted(.notPushServer) }
-
-    // 3. Client (nil when the server is no longer saved).
-    guard deps.client(target.server) != nil else { return .notPermitted(.notPushServer) }
-
-    // 4. Availability.
-    let available = availability(for: target)
-    let offered: Bool = switch write.kind {
-    case .ack, .removeAck: available.ack
-    case .silence, .expireSilence: available.silence
+    // 2–9.
+    var outcome: WriteOutcome
+    var sent: (client: any GlanceWriteClient, finishedAt: Date)?
+    switch await attempt(write, on: target, key: key, deadline: deadline) {
+    case .early(let early):
+      outcome = early
+    case .sent(let mapped, let client, let finishedAt):
+      outcome = mapped
+      sent = (client, finishedAt)
     }
-    guard offered else { return .notPermitted(.unavailable(available.reason ?? .unsupported)) }
 
-    // 5. Validation.
-    let rules = MutationValidator.validate(write, fingerprint: target.fingerprint, alertName: target.alertName,
-                                           now: deps.wallNow())
-    if let first = rules.first { return .invalid(first) }
+    // 10. Hint effect: the store ignores outcomes without one.
+    await deps.hints.record(outcome, on: target.server)
 
-    // 6. Credential.
-    guard deps.credentials.credential(for: target.server) != nil else { return .notPermitted(.noDevice) }
-
-    // 7. Remember the body.
-    remember(write, under: key)
-
-    // 061: send, map, hint effect, re-read and record replace this placeholder. Nothing is sent: it waits for the
-    // deadline (returning at once when it is already spent) and reports a timeout.
-    if deadline.offset > deps.clock.now() {
-      try? await deps.clock.sleep(deadline.offset)
+    // 11. Re-read after every sent request, success or failure.
+    if let sent {
+      if case .applied = outcome {
+        let until = WriteDeadline(offset: deadline.offset + Self.reReadGrace)
+        outcome = .applied(await reRead(target, client: sent.client, writeFinishedAt: sent.finishedAt, until: until))
+      } else {
+        let finishedAt = sent.finishedAt
+        let client = sent.client
+        backgroundReRead = Task { @MainActor [weak self] in
+          _ = await self?.reRead(target, client: client, writeFinishedAt: finishedAt, until: nil)
+        }
+      }
     }
-    return .timedOut
+
+    // 12. Record and log.
+    record(outcome, write: write, target: target, origin: origin, elapsed: deps.clock.now() - started)
+    return outcome
   }
 
   /// Store a pending retry. Latest wins per alert.
@@ -379,6 +411,210 @@ public final class WriteCoordinator {
 
   // MARK: Private
 
+  private enum Attempt {
+    case early(WriteOutcome)
+    case sent(WriteOutcome, client: any GlanceWriteClient, finishedAt: Date)
+  }
+
+  private enum RaceResult: Sendable { case response(PulseError?), deadline }
+
+  /// Steps 2–9: checks, then the deadline race and the outcome mapping.
+  private func attempt(_ write: AlertWrite, on target: AlertWriteTarget, key: IdempotencyKey,
+                       deadline: WriteDeadline) async -> Attempt {
+    // 2. Push server.
+    guard let push = deps.credentials.pushServer else { return .early(.notPermitted(.pushOff)) }
+    guard push == target.server else { return .early(.notPermitted(.notPushServer)) }
+
+    // 3. Client (nil when the server is no longer saved).
+    guard let client = deps.client(target.server) else { return .early(.notPermitted(.notPushServer)) }
+
+    // 4. Availability.
+    let available = availability(for: target)
+    let offered: Bool = switch write.kind {
+    case .ack, .removeAck: available.ack
+    case .silence, .expireSilence: available.silence
+    }
+    guard offered else { return .early(.notPermitted(.unavailable(available.reason ?? .unsupported))) }
+
+    // 5. Validation.
+    let rules = MutationValidator.validate(write, fingerprint: target.fingerprint, alertName: target.alertName,
+                                           now: deps.wallNow())
+    if let first = rules.first { return .early(.invalid(first)) }
+
+    // 6. Credential.
+    guard let credential = deps.credentials.credential(for: target.server) else {
+      return .early(.notPermitted(.noDevice))
+    }
+
+    // 7. Remember the body.
+    remember(write, under: key)
+
+    // 8. Deadline race. A spent deadline sends nothing.
+    let remaining = deadline.offset - deps.clock.now()
+    guard remaining > .zero else { return .early(.timedOut) }
+    let timeout = max(GlanceTiming.writeMinimumTimeout, remaining)
+    let clock = deps.clock
+    let fingerprint = target.fingerprint
+    let result: RaceResult = await withTaskGroup(of: RaceResult?.self) { group in
+      group.addTask {
+        // Untyped closure, converted inside: a typed-throws task closure crashes the compiler.
+        do throws(PulseError) {
+          try await Self.send(write, fingerprint: fingerprint, client: client, key: key, credential: credential,
+                              timeout: timeout)
+          return .response(nil)
+        } catch {
+          return .response(error)
+        }
+      }
+      group.addTask {
+        do {
+          try await clock.sleep(deadline.offset)
+          return .deadline
+        } catch {
+          return nil  // the cancelled loser
+        }
+      }
+      var winner: RaceResult = .deadline
+      for await next in group {
+        if let next {
+          winner = next
+          break
+        }
+      }
+      group.cancelAll()
+      return winner
+    }
+
+    // 9. Map. `.cancelled` means the request may have left: report it as a timeout.
+    let outcome: WriteOutcome = switch result {
+    case .deadline: .timedOut
+    case .response(nil): .applied(nil)
+    case .response(.cancelled?): .timedOut
+    case .response(let error?): WriteOutcome(error)
+    }
+    return .sent(outcome, client: client, finishedAt: deps.wallNow())
+  }
+
+  /// Sends `write` with the matching client call. Results are discarded: the re-read is the authority.
+  nonisolated static func send(_ write: AlertWrite, fingerprint: String, client: any GlanceWriteClient,
+                               key: IdempotencyKey, credential: DeviceCredential,
+                               timeout: Duration) async throws(PulseError) {
+    switch MutationValidator.normalized(write) {
+    case .ack(let note):
+      _ = try await client.acknowledge(fingerprint: fingerprint, note: note, key: key, credential: credential,
+                                       timeout: timeout)
+    case .removeAck:
+      _ = try await client.removeAcknowledgement(fingerprint: fingerprint, key: key, credential: credential,
+                                                 timeout: timeout)
+    case .silence(let matchers, let endsAt, let rationale):
+      let body = CreateSilenceBody(fingerprint: fingerprint, matchers: matchers, endsAt: WireTimestamp(endsAt),
+                                   rationale: rationale)
+      _ = try await client.createSilence(body, key: key, credential: credential, timeout: timeout)
+    case .expireSilence(let id, let reason):
+      _ = try await client.expireSilence(id: id, rationale: reason, key: key, credential: credential,
+                                         timeout: timeout)
+    }
+  }
+
+  /// Read the alert after a write. Never throws; nil when no read finished before `until` (nil = no limit).
+  private func reRead(_ target: AlertWriteTarget, client: any GlanceWriteClient, writeFinishedAt: Date,
+                      until: WriteDeadline?) async -> AlertSnapshotAfterWrite? {
+    // 1. The active session's store, when it serves this server and refreshes after the write.
+    if let session = deps.activeAlerts(), session.serverID == target.server {
+      _ = await race(until: until) { await session.refreshAlerts() }
+      if let value = session.alertsValue, value.receivedAt >= writeFinishedAt {
+        return snapshot(target, from: value.payload)
+      }
+    }
+    // 2. A one-shot read, if time remains.
+    if let until, until.offset <= deps.clock.now() { return nil }
+    let read: Result<AlertsPayload, PulseError>? = await race(until: until) {
+      do throws(PulseError) {
+        return .success(try await client.alerts())
+      } catch {
+        return .failure(error)
+      }
+    }
+    switch read {
+    case .success(let payload)?:
+      return snapshot(target, from: payload)
+    case .failure(let error)?:
+      Self.log.error("glance.write.reread.failed error=\(error.logName, privacy: .public)")
+      return nil
+    case nil:
+      return nil
+    }
+  }
+
+  /// Runs `operation`, giving up (nil) at `until`. With no limit it simply awaits the operation.
+  private func race<T: Sendable>(until: WriteDeadline?,
+                                 _ operation: @escaping @Sendable () async -> T) async -> T? {
+    guard let until else { return await operation() }
+    let clock = deps.clock
+    return await withTaskGroup(of: T?.self) { group in
+      group.addTask { await operation() }
+      group.addTask {
+        try? await clock.sleep(until.offset)
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      return first
+    }
+  }
+
+  /// Step 3 of the re-read: the alert plus the silences it names, in `silencedBy` order.
+  private func snapshot(_ target: AlertWriteTarget, from payload: AlertsPayload) -> AlertSnapshotAfterWrite {
+    let alert = payload.alerts.first { $0.fingerprint == target.fingerprint }
+    let silences: [ActiveSilence] = alert.map { alert in
+      alert.silencedBy.compactMap { id in payload.silences.first { $0.id == id } }
+    } ?? []
+    let result = AlertSnapshotAfterWrite(alert: alert, silences: silences, readAt: deps.wallNow())
+    readAfterWrite[AlertKey(server: target.server, fingerprint: target.fingerprint)] = result
+    return result
+  }
+
+  /// Step 12: the diagnostics records and the outcome log line. Never logs keys or written values.
+  private func record(_ outcome: WriteOutcome, write: AlertWrite, target: AlertWriteTarget, origin: WriteOrigin,
+                      elapsed: Duration) {
+    if case .alreadyInFlight = outcome { return }
+    let name = Self.outcomeName(outcome)
+    let at = deps.wallNow()
+    let last = LastWriteRecord(server: target.server, kind: write.kind, origin: origin, outcome: name, at: at,
+                               elapsed: elapsed)
+    lastWrite = last
+    lastWriteByServer[target.server] = last
+    lastRecord = GlanceWriteRecord(server: GlanceServerKey(target.server), fingerprint: target.fingerprint,
+                                   kind: write.kind, origin: origin, outcome: outcome, at: at)
+    let (seconds, attoseconds) = elapsed.components
+    let ms = seconds * 1000 + attoseconds / 1_000_000_000_000_000
+    Self.log.notice(
+      "glance.write.outcome kind=\(write.kind.rawValue, privacy: .public) origin=\(origin.rawValue, privacy: .public) outcome=\(name, privacy: .public) ms=\(ms, privacy: .public)")
+  }
+
+  /// A stable, value-free outcome name for records and logs.
+  static func outcomeName(_ outcome: WriteOutcome) -> String {
+    switch outcome {
+    case .applied: "applied"
+    case .alreadyInFlight: "alreadyInFlight"
+    case .timedOut: "timedOut"
+    case .unreachable: "unreachable"
+    case .refused(.server(let reason)): "refused.\(reason.rawValue)"
+    case .refused(.crossOrigin): "refused.crossOrigin"
+    case .refused(.proxy): "refused.proxy"
+    case .notPermitted(.noDevice): "notPermitted.noDevice"
+    case .notPermitted(.pushOff): "notPermitted.pushOff"
+    case .notPermitted(.notPushServer): "notPermitted.notPushServer"
+    case .notPermitted(.unavailable): "notPermitted.unavailable"
+    case .failed(.alertNotFiring): "failed.alertNotFiring"
+    case .failed(.silenceGone): "failed.silenceGone"
+    case .failed(.conflict): "failed.conflict"
+    case .failed(.invalidRequest): "failed.invalidRequest"
+    case .failed(.server): "failed.server"
+    case .invalid(let rule): "invalid.\(rule)"
+    }
+  }
+
   private func remember(_ write: AlertWrite, under key: IdempotencyKey) {
     attemptedWrites.append((key, write))
     if attemptedWrites.count > Self.attemptedWritesLimit {
@@ -398,6 +634,7 @@ public final class WriteCoordinator {
 }
 
 extension WriteCoordinator {
+  private static let log = Logger.pulse(.glance)
   /// Extra time after the write deadline for the re-read: 4.5 s + 0.5 s = the 5 s write budget.
   static let reReadGrace: Duration = .milliseconds(500)
   /// `attemptedWrites` bound.
