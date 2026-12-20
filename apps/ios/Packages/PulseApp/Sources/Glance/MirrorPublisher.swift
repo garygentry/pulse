@@ -141,6 +141,11 @@ public final class MirrorPublisher {
     followsWriteCount += 1
   }
 
+  /// The persisted follows, or `[]` when absent, undecodable or of an unknown format version.
+  public func loadFollows() async -> [MirroredFollow] {
+    await groupStore?.readFollows()?.follows ?? []
+  }
+
   /// Pure derivation. Never reads a secret; the handshake's device hint is not copied (hints travel only in
   /// `writeHints`).
   static func derive(servers: [SavedServer], pendingRemovals: Set<ServerID>, activeID: ServerID?,

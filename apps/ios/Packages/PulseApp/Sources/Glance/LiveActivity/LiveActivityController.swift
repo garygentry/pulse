@@ -2,6 +2,10 @@ import ActivityKit
 import ConnectionStore
 import Foundation
 import GlanceCore
+import GlanceWidgetsUI
+import Notifications
+import Observation
+import OSLog
 import PulseKit
 
 // MARK: - Notice seam
@@ -86,5 +90,532 @@ public enum FollowFailure: Sendable, Equatable, Hashable {
       self = .systemError
     @unknown default: self = .systemError
     }
+  }
+}
+
+// MARK: - Availability and view state
+
+/// Whether Follow is offered for one alert in detail. Pure.
+public enum FollowAvailability: Sendable, Equatable {
+  /// Offer "Follow".
+  case available
+  /// Already followed: offer "Unfollow".
+  case following
+  /// A follow flow for this alert is running: show progress, disabled.
+  case inProgress
+  /// Hidden: not the push server, or push is off.
+  case notPushServer
+  /// Hidden: the server does not advertise `live-activity`.
+  case unsupported
+  /// Shown disabled with "Live Activities are off in Settings".
+  case activitiesDisabled
+  /// Hidden: the alert is not active.
+  case alertNotActive
+
+  /// Rows evaluated top-down; first match wins: following, in progress, not the push server, no `live-activity`
+  /// capability, activities disabled, alert not active, else available. The 3-follow limit does not hide Follow: a
+  /// 4th tap opens the picker.
+  public static func decide(server: ServerID, pushServer: ServerID?, capabilities: [ServerCapability],
+                            activitiesEnabled: Bool, isFollowing: Bool, inProgress: Bool,
+                            alertActive: Bool) -> FollowAvailability {
+    if isFollowing { return .following }
+    if inProgress { return .inProgress }
+    guard let pushServer, pushServer == server else { return .notPushServer }
+    guard capabilities.contains(KnownCapability.liveActivity) else { return .unsupported }
+    guard activitiesEnabled else { return .activitiesDisabled }
+    guard alertActive else { return .alertNotActive }
+    return .available
+  }
+}
+
+/// One followed alert as the app tracks it (detail, picker, diagnostics). Holds no push token.
+public struct FollowEntry: Sendable, Equatable, Identifiable {
+  /// The fingerprint.
+  public var id: String { fingerprint }
+  /// The push server the follow is registered on.
+  public var server: ServerID
+  /// The followed alert's fingerprint.
+  public var fingerprint: String
+  /// ActivityKit's activity id.
+  public var activityID: String
+  /// When the activity started on the phone (the `startedAt` sent to the server).
+  public var startedAt: Date
+  /// Last time the app saw a content update (push or local); nil if none since start.
+  public var lastUpdateAt: Date?
+  /// The latest content.
+  public var state: AlertActivityState
+  /// The latest content's stale date has passed.
+  public var isStale: Bool
+
+  /// An entry.
+  public init(server: ServerID, fingerprint: String, activityID: String, startedAt: Date, lastUpdateAt: Date?,
+              state: AlertActivityState, isStale: Bool) {
+    self.server = server
+    self.fingerprint = fingerprint
+    self.activityID = activityID
+    self.startedAt = startedAt
+    self.lastUpdateAt = lastUpdateAt
+    self.state = state
+    self.isStale = isStale
+  }
+}
+
+/// The "Stop following which?" prompt. Present while `LiveActivityController.limitPrompt != nil`.
+public struct FollowLimitPrompt: Sendable, Equatable, Identifiable {
+  public let id: UUID
+  /// The alert the operator is trying to follow.
+  public let pendingFingerprint: String
+  /// Its name, for the prompt.
+  public let pendingName: String
+  /// The current follows on this server, oldest first; at most `LiveActivityLimits.maxFollowsPerDevice`.
+  public let candidates: [FollowEntry]
+
+  /// A prompt.
+  public init(id: UUID = UUID(), pendingFingerprint: String, pendingName: String, candidates: [FollowEntry]) {
+    self.id = id
+    self.pendingFingerprint = pendingFingerprint
+    self.pendingName = pendingName
+    self.candidates = candidates
+  }
+}
+
+/// The operator's answer to the prompt.
+public enum FollowLimitChoice: Sendable, Equatable {
+  /// Stop following this fingerprint, then retry the pending follow.
+  case replace(fingerprint: String)
+  /// Abandon the pending follow.
+  case cancel
+}
+
+/// Result of a follow request, for the detail button.
+public enum FollowStartResult: Sendable, Equatable {
+  case following
+  /// The picker is shown; the flow continues in `resolveLimitPrompt(_:)`.
+  case needsChoice
+  /// Ignored: a flow for this alert (or a pending prompt) is already running.
+  case busy
+  case failed(FollowFailure)
+}
+
+// MARK: - Seams
+
+/// The two follow calls. `PulseClient` conforms.
+public protocol FollowTransport: Sendable {
+  func follow(fingerprint: String, activityToken: String, startedAt: Date,
+              credential: DeviceCredential) async throws(PulseError) -> FollowResult
+  func unfollow(fingerprint: String, credential: DeviceCredential) async throws(PulseError)
+}
+
+extension PulseClient: FollowTransport {}
+
+/// The acknowledge write. `WriteCoordinator` conforms.
+@MainActor public protocol AcknowledgeWriting: AnyObject {
+  /// A deadline `budget` from now on the coordinator's clock.
+  func deadline(after budget: Duration) -> WriteDeadline
+  /// Performs one write; never throws.
+  func perform(_ write: AlertWrite, on target: AlertWriteTarget, key: IdempotencyKey,
+               deadline: WriteDeadline, origin: WriteOrigin) async -> WriteOutcome
+}
+
+extension WriteCoordinator: AcknowledgeWriting {}
+
+/// Persists `glance/follows.json`. The controller supplies data; `MirrorPublisher` is the only writer.
+@MainActor public protocol FollowsMirrorSink: AnyObject {
+  /// Replace the persisted follows. Errors are logged by the publisher and never thrown here.
+  func publishFollows(_ follows: [MirroredFollow]) async
+  /// The persisted follows, or `[]` when absent or of an unknown format version.
+  func loadFollows() async -> [MirroredFollow]
+}
+
+extension MirrorPublisher: FollowsMirrorSink {}
+
+/// Everything the controller reads from the rest of the app. Built by `GlanceModule.install`.
+@MainActor public struct LiveActivityDependencies {
+  /// The push server (`DeviceIdentityProvider.identity?.server`).
+  public var pushServer: @MainActor () -> ServerID?
+  /// `DeviceIdentityProvider.credential(for:)`; read per call, never cached.
+  public var credential: @MainActor (ServerID) -> DeviceCredential?
+  /// `DeviceIdentityProvider.changes()`.
+  public var identityChanges: @MainActor () -> AsyncStream<DeviceIdentityChange>
+  /// `ConnectionStore.capabilities(of:)`.
+  public var capabilities: @MainActor (ServerID) -> [ServerCapability]
+  /// A client for the saved server, or nil if not saved.
+  public var transport: @MainActor (ServerID) -> (any FollowTransport)?
+  public var activities: any ActivityProviding
+  public var mirror: any FollowsMirrorSink
+  public var notices: any LiveActivityNoticePosting
+  public var writes: any AcknowledgeWriting
+  public var clock: any Clock<Duration>
+  public var now: @Sendable () -> Date
+
+  /// Dependencies, in declaration order.
+  public init(pushServer: @escaping @MainActor () -> ServerID?,
+              credential: @escaping @MainActor (ServerID) -> DeviceCredential?,
+              identityChanges: @escaping @MainActor () -> AsyncStream<DeviceIdentityChange>,
+              capabilities: @escaping @MainActor (ServerID) -> [ServerCapability],
+              transport: @escaping @MainActor (ServerID) -> (any FollowTransport)?,
+              activities: any ActivityProviding, mirror: any FollowsMirrorSink,
+              notices: any LiveActivityNoticePosting, writes: any AcknowledgeWriting,
+              clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { Date() }) {
+    self.pushServer = pushServer
+    self.credential = credential
+    self.identityChanges = identityChanges
+    self.capabilities = capabilities
+    self.transport = transport
+    self.activities = activities
+    self.mirror = mirror
+    self.notices = notices
+    self.writes = writes
+    self.clock = clock
+    self.now = now
+  }
+}
+
+/// Timing local to Live Activities.
+public enum LiveActivityTiming {
+  /// Wait for the first push token after requesting an activity.
+  public static let tokenWait: Duration = .seconds(10)
+  /// Wait for `GlanceIntentHandlers` to be filled before an intent gives up.
+  public static let handlerInstallWait: Duration = .seconds(1)
+}
+
+/// DEBUG configuration. Release ignores it.
+public struct LiveActivityConfiguration: Sendable {
+  /// When set (DEBUG only), the system adapter yields an all-zero token if none arrived in this time.
+  public var debugSyntheticTokenAfter: Duration?
+  /// No debug behaviour.
+  public static let standard = LiveActivityConfiguration(debugSyntheticTokenAfter: nil)
+
+  /// A configuration.
+  public init(debugSyntheticTokenAfter: Duration?) {
+    self.debugSyntheticTokenAfter = debugSyntheticTokenAfter
+  }
+}
+
+/// Why activities are being ended.
+public enum LiveActivityEndCause: String, Sendable {
+  case turnedOff, moved, revoked, serverRemoved, capabilityLost, pushServerMismatch
+}
+
+// MARK: - Controller
+
+/// Owns every Live Activity this app starts. One per process, created by `GlanceModule.install`.
+///
+/// Concurrency: `@MainActor`. Activity tokens live only in memory, in the tracked activity; they are never logged,
+/// persisted or shown.
+@MainActor @Observable
+public final class LiveActivityController {
+  /// Current follows, oldest first.
+  public private(set) var follows: [FollowEntry] = []
+  /// Fingerprints with a follow or unfollow flow running.
+  public private(set) var inProgress: Set<String> = []
+  /// Shown by the stop-following picker while non-nil.
+  public private(set) var limitPrompt: FollowLimitPrompt?
+  /// The last follow failure per fingerprint, shown under the Follow button; cleared on the next attempt.
+  public private(set) var failures: [String: FollowFailure] = [:]
+  /// Mirrors `ActivityProviding.areActivitiesEnabled`.
+  public private(set) var activitiesEnabled: Bool
+
+  /// One activity the controller tracks. The token is held only here.
+  final class TrackedActivity {
+    let activity: any FollowedActivity
+    let server: ServerID
+    let startedAt: Date
+    var lastToken: String?
+    var lastUpdateAt: Date?
+    var observers: [Task<Void, Never>] = []
+    var endHandled = false
+
+    init(activity: any FollowedActivity, server: ServerID, startedAt: Date, lastToken: String?, lastUpdateAt: Date?) {
+      self.activity = activity
+      self.server = server
+      self.startedAt = startedAt
+      self.lastToken = lastToken
+      self.lastUpdateAt = lastUpdateAt
+    }
+  }
+
+  @ObservationIgnored let deps: LiveActivityDependencies
+  @ObservationIgnored let configuration: LiveActivityConfiguration
+  /// Tracked activities by fingerprint.
+  @ObservationIgnored private(set) var tracked: [String: TrackedActivity] = [:]
+  /// Fingerprints whose DELETE failed; retried later.
+  @ObservationIgnored private(set) var failedDeletes: Set<String> = []
+
+  private static let log = Logger.pulse(.glance)
+
+  /// A controller over `dependencies`.
+  public init(dependencies: LiveActivityDependencies, configuration: LiveActivityConfiguration = .standard) {
+    self.deps = dependencies
+    self.configuration = configuration
+    self.activitiesEnabled = dependencies.activities.areActivitiesEnabled
+  }
+
+  isolated deinit {
+    for entry in tracked.values { entry.observers.forEach { $0.cancel() } }
+  }
+
+  /// `FollowAvailability.decide` with this controller's state.
+  public func availability(for alert: ActiveAlert, on server: ServerID) -> FollowAvailability {
+    decideAvailability(fingerprint: alert.fingerprint, server: server, inProgress: inProgress.contains(alert.fingerprint))
+  }
+
+  private func decideAvailability(fingerprint: String, server: ServerID, inProgress: Bool) -> FollowAvailability {
+    // An `ActiveAlert` comes from the server's active list, so it is active by definition.
+    FollowAvailability.decide(server: server, pushServer: deps.pushServer(), capabilities: deps.capabilities(server),
+                              activitiesEnabled: activitiesEnabled, isFollowing: tracked[fingerprint] != nil,
+                              inProgress: inProgress, alertActive: true)
+  }
+
+  // MARK: Follow
+
+  /// The follow flow: request an activity, wait for its push token, register it with the server, then track it.
+  public func follow(_ alert: ActiveAlert, silences: [ActiveSilence], on server: ServerID) async -> FollowStartResult {
+    let fp = alert.fingerprint
+    // 1. One flow per alert, and none while the picker is up.
+    guard !inProgress.contains(fp), limitPrompt == nil else { return .busy }
+    inProgress.insert(fp)
+    failures[fp] = nil
+    defer { inProgress.remove(fp) }
+
+    // 2. Availability.
+    switch decideAvailability(fingerprint: fp, server: server, inProgress: false) {
+    case .available: break
+    case .following: return .following
+    case .inProgress: return .busy
+    case .notPushServer: return fail(.notPushServer, fingerprint: fp)
+    case .unsupported: return fail(.unavailable, fingerprint: fp)
+    case .activitiesDisabled: return fail(.activitiesDisabled, fingerprint: fp)
+    case .alertNotActive: return fail(.alertGone, fingerprint: fp)
+    }
+
+    // 3. Attributes and the first local content (goes stale on its own if no push ever arrives).
+    let attributes = AlertActivityAttributes(server: GlanceServerKey(server), fingerprint: fp)
+    let content = ActivityContent(state: AlertActivityStateBuilder.state(for: alert, silences: silences),
+                                  staleDate: deps.now().addingTimeInterval(Self.seconds(GlanceTiming.liveActivityStaleAfter)),
+                                  relevanceScore: Self.relevance(alert.severity))
+
+    // 4. Request.
+    let activity: any FollowedActivity
+    do {
+      activity = try deps.activities.request(attributes: attributes, content: content)
+    } catch {
+      let failure = FollowFailure(activityError: error)
+      Self.log.error("glance.la.follow.request-failed reason=\(String(describing: failure), privacy: .public)")
+      return fail(failure, fingerprint: fp)
+    }
+
+    // 5. First token.
+    guard let data = await firstToken(of: activity), let token = Self.hex(data) else {
+      await activity.end(nil, dismissalPolicy: .immediate)
+      return fail(.noToken, fingerprint: fp)
+    }
+
+    // 6. Register with the server.
+    let startedAt = deps.now()
+    guard let credential = deps.credential(server), let transport = deps.transport(server) else {
+      await activity.end(nil, dismissalPolicy: .immediate)
+      return fail(.notPushServer, fingerprint: fp)
+    }
+    do {
+      _ = try await transport.follow(fingerprint: fp, activityToken: token, startedAt: startedAt,
+                                     credential: credential)
+    } catch {
+      let failure = FollowFailure(error)
+      // step 8 (limit prompt): a `.followLimit` refusal currently ends the activity like any other failure.
+      // 9. End the requested activity; a PUT that may have reached the server gets a best-effort DELETE.
+      await activity.end(nil, dismissalPolicy: .immediate)
+      switch failure {
+      case .timedOut, .server, .unreachable:
+        await bestEffortDelete(fingerprint: fp, transport: transport, credential: credential)
+      case .activitiesDisabled, .systemLimit, .notForeground, .systemError, .noToken, .notPushServer, .followLimit,
+           .alertGone, .unpaired, .unavailable:
+        break
+      }
+      return fail(failure, fingerprint: fp)
+    }
+
+    // 7. Track and publish.
+    track(activity, fingerprint: fp, server: server, startedAt: startedAt, token: token, lastUpdateAt: nil)
+    await publishMirror()
+    Self.log.info("""
+      glance.la.follow.started fp=\(fp, privacy: .public) server=\(GlanceServerKey(server).description, privacy: .public)
+      """)
+    return .following
+  }
+
+  /// Records a failure for detail, logs it, and returns it.
+  private func fail(_ failure: FollowFailure, fingerprint: String) -> FollowStartResult {
+    failures[fingerprint] = failure
+    Self.log.notice("""
+      glance.la.follow.failed fp=\(fingerprint, privacy: .public) reason=\(String(describing: failure), privacy: .public)
+      """)
+    return .failed(failure)
+  }
+
+  /// The current token, or the first one ActivityKit delivers within `LiveActivityTiming.tokenWait`.
+  private func firstToken(of activity: any FollowedActivity) async -> Data? {
+    if let token = activity.pushToken { return token }
+    let stream = activity.pushTokenUpdates()
+    let clock = deps.clock
+    return await withTaskGroup(of: Data?.self) { group in
+      group.addTask {
+        var iterator = stream.makeAsyncIterator()
+        return await iterator.next()
+      }
+      group.addTask {
+        try? await clock.sleep(for: LiveActivityTiming.tokenWait)
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      return first
+    }
+  }
+
+  private func bestEffortDelete(fingerprint: String, transport: any FollowTransport,
+                                credential: DeviceCredential) async {
+    do {
+      try await transport.unfollow(fingerprint: fingerprint, credential: credential)
+      failedDeletes.remove(fingerprint)
+    } catch {
+      failedDeletes.insert(fingerprint)
+    }
+  }
+
+  // MARK: Tracking
+
+  /// Starts tracking `activity`: token rotations, content and phase.
+  private func track(_ activity: any FollowedActivity, fingerprint fp: String, server: ServerID, startedAt: Date,
+                     token: String?, lastUpdateAt: Date?) {
+    let entry = TrackedActivity(activity: activity, server: server, startedAt: startedAt, lastToken: token,
+                                lastUpdateAt: lastUpdateAt)
+    tracked[fp] = entry
+    follows.removeAll { $0.fingerprint == fp }
+    follows.append(FollowEntry(server: server, fingerprint: fp, activityID: activity.id, startedAt: startedAt,
+                               lastUpdateAt: lastUpdateAt, state: activity.content.state,
+                               isStale: activity.phase == .stale))
+    follows.sort { $0.startedAt < $1.startedAt }
+
+    let tokens = activity.pushTokenUpdates()
+    let contents = activity.contentUpdates()
+    let phases = activity.phaseUpdates()
+    entry.observers = [
+      Task { @MainActor [weak self] in
+        for await data in tokens { await self?.tokenArrived(data, fingerprint: fp, entry: entry) }
+      },
+      Task { @MainActor [weak self] in
+        for await content in contents { await self?.contentArrived(content, fingerprint: fp, entry: entry) }
+      },
+      Task { @MainActor [weak self] in
+        for await phase in phases { await self?.phaseArrived(phase, fingerprint: fp, entry: entry) }
+      },
+    ]
+  }
+
+  /// A token (possibly a rotation): re-PUT with the original `startedAt` when it differs from the one sent.
+  private func tokenArrived(_ data: Data, fingerprint fp: String, entry: TrackedActivity) async {
+    guard tracked[fp] === entry, let token = Self.hex(data), token != entry.lastToken else { return }
+    guard let credential = deps.credential(entry.server), let transport = deps.transport(entry.server) else {
+      Self.log.error("glance.la.token.reput-failed fp=\(fp, privacy: .public) error=\("noCredential", privacy: .public)")
+      return
+    }
+    do {
+      _ = try await transport.follow(fingerprint: fp, activityToken: token, startedAt: entry.startedAt,
+                                     credential: credential)
+      entry.lastToken = token
+    } catch {
+      let failure = FollowFailure(error)
+      switch failure {
+      case .unpaired, .alertGone:
+        let name = entry.activity.content.state.name
+        entry.endHandled = true
+        await entry.activity.end(nil, dismissalPolicy: .immediate)
+        drop(fp)
+        await publishMirror()
+        await deps.notices.postFollowProblem(failure, server: entry.server, fingerprint: fp, alertName: name)
+      case .activitiesDisabled, .systemLimit, .notForeground, .systemError, .noToken, .notPushServer, .followLimit,
+           .unavailable, .unreachable, .timedOut, .server:
+        Self.log.error("""
+          glance.la.token.reput-failed fp=\(fp, privacy: .public) error=\(error.logName, privacy: .public)
+          """)
+      }
+    }
+  }
+
+  /// A content change: record it and republish.
+  private func contentArrived(_ content: ActivityContent<AlertActivityState>, fingerprint fp: String,
+                              entry: TrackedActivity) async {
+    guard tracked[fp] === entry else { return }
+    let now = deps.now()
+    entry.lastUpdateAt = now
+    if let index = follows.firstIndex(where: { $0.fingerprint == fp }) {
+      follows[index].state = content.state
+      follows[index].lastUpdateAt = now
+      follows[index].isStale = content.staleDate.map { $0 <= now } ?? false
+    }
+    await publishMirror()
+  }
+
+  /// A phase change: stale marks the entry; an end outside the app drops the follow.
+  private func phaseArrived(_ phase: FollowedActivityPhase, fingerprint fp: String, entry: TrackedActivity) async {
+    guard tracked[fp] === entry else { return }
+    switch phase {
+    case .active, .stale:
+      if let index = follows.firstIndex(where: { $0.fingerprint == fp }) { follows[index].isStale = phase == .stale }
+    case .ended, .dismissed:
+      guard !entry.endHandled else { return }
+      entry.endHandled = true
+      drop(fp)
+      await publishMirror()
+    }
+  }
+
+  /// Stops tracking `fp` and cancels its observers.
+  private func drop(_ fp: String) {
+    guard let entry = tracked.removeValue(forKey: fp) else { return }
+    entry.observers.forEach { $0.cancel() }
+    follows.removeAll { $0.fingerprint == fp }
+  }
+
+  /// Publishes the follows (no tokens) through the mirror sink.
+  private func publishMirror() async {
+    await deps.mirror.publishFollows(follows.map {
+      MirroredFollow(server: GlanceServerKey($0.server), fingerprint: $0.fingerprint, activityID: $0.activityID,
+                     startedAt: $0.startedAt, lastUpdateAt: $0.lastUpdateAt)
+    })
+  }
+
+  // MARK: Helpers
+
+  private static let nibbles: [Character] = Array("0123456789abcdef")
+
+  /// Lowercase hex of every byte, or nil when the result is empty, of odd length, or longer than
+  /// `LiveActivityLimits.tokenMaxChars`. Never logged.
+  public static func hex(_ token: Data) -> String? {
+    var characters: [Character] = []
+    characters.reserveCapacity(token.count * 2)
+    for byte in token {
+      characters.append(nibbles[Int(byte >> 4)])
+      characters.append(nibbles[Int(byte & 0x0F)])
+    }
+    return checkedToken(String(characters))
+  }
+
+  /// `hex` when it is non-empty, of even length and at most `LiveActivityLimits.tokenMaxChars`; else nil.
+  static func checkedToken(_ hex: String) -> String? {
+    guard !hex.isEmpty, hex.count.isMultiple(of: 2), hex.count <= LiveActivityLimits.tokenMaxChars else { return nil }
+    return hex
+  }
+
+  /// Relevance for the system's ordering: critical 100, warning 50, anything else 10.
+  static func relevance(_ severity: String) -> Double {
+    let level = severity.lowercased()
+    return level == "critical" ? 100 : level == "warning" ? 50 : 10
+  }
+
+  static func seconds(_ duration: Duration) -> TimeInterval {
+    let parts = duration.components
+    return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
   }
 }
