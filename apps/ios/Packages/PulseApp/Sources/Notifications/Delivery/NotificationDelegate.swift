@@ -14,11 +14,42 @@ public struct CapturedResponse: Sendable, Equatable {
   /// After fallbacks and validation. `deliveredAt` is `UNNotification.date`.
   public let notification: InterpretedNotification
   public let action: ResponseAction
+  /// Sorted-key JSON of the delivered `userInfo`, for local-notice routers. Nil when not valid JSON.
+  public let userInfoJSON: Data?
 
-  public init(sequence: UInt64, notification: InterpretedNotification, action: ResponseAction) {
+  public init(sequence: UInt64, notification: InterpretedNotification, action: ResponseAction,
+              userInfoJSON: Data? = nil) {
     self.sequence = sequence
     self.notification = notification
     self.action = action
+    self.userInfoJSON = userInfoJSON
+  }
+}
+
+/// An action response on its way to the action gate; its completion handler travels beside it.
+struct PendingAction: Sendable {
+  let sequence: UInt64
+  let actionIdentifier: String
+  let userText: String?
+  let requestIdentifier: String
+  let threadIdentifier: String
+  let deliveredAt: Date
+  let receivedAt: ContinuousClock.Instant
+  let notification: InterpretedNotification
+  let userInfoJSON: Data?
+
+  /// The response handed to a responder.
+  func captured(attribution: PushAttribution?) -> CapturedActionResponse {
+    CapturedActionResponse(actionIdentifier: actionIdentifier, userText: userText,
+                           requestIdentifier: requestIdentifier, threadIdentifier: threadIdentifier,
+                           deliveredAt: deliveredAt, receivedAt: receivedAt, notification: notification,
+                           userInfoJSON: userInfoJSON, attribution: attribution)
+  }
+
+  /// Today's path for an action no responder claims: routed like a tap, as `.custom`.
+  var tapResponse: CapturedResponse {
+    CapturedResponse(sequence: sequence, notification: notification, action: .custom(actionIdentifier),
+                     userInfoJSON: userInfoJSON)
   }
 }
 
@@ -49,10 +80,20 @@ public enum ResponseAction: Sendable, Equatable {
 /// `CapturedResponse` leaves.
 public final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
   private let sink: @Sendable (CapturedResponse) -> Void
+  /// Nil keeps the plain behaviour: every response completes at once.
+  private let actionSink: (@Sendable (PendingAction, _ completion: @escaping @Sendable () -> Void) -> Void)?
   private let sequence = Mutex<UInt64>(0)
 
-  public init(sink: @escaping @Sendable (CapturedResponse) -> Void) {
+  /// No action deferral: every response, custom actions included, completes at once.
+  public convenience init(sink: @escaping @Sendable (CapturedResponse) -> Void) {
+    self.init(sink: sink, actionSink: nil)
+  }
+
+  /// With an action sink: a custom action's completion handler is handed to `actionSink`, which owns it.
+  init(sink: @escaping @Sendable (CapturedResponse) -> Void,
+       actionSink: (@Sendable (PendingAction, _ completion: @escaping @Sendable () -> Void) -> Void)?) {
     self.sink = sink
+    self.actionSink = actionSink
   }
 
   /// Foreground presentation, the same for any server or screen. Never interprets the payload.
@@ -65,35 +106,65 @@ public final class NotificationDelegate: NSObject, UNUserNotificationCenterDeleg
                                                                        userInfo: content.userInfo)))
   }
 
-  /// A tap: copy, complete at once, interpret, forward. Never holds the completion handler.
+  /// A tap or an action: copy, then either complete at once and forward, or hand a custom action and its completion
+  /// handler to the action sink.
   public nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping @Sendable () -> Void
   ) {
-    capture(userInfo: response.notification.request.content.userInfo,
+    let request = response.notification.request
+    capture(userInfo: request.content.userInfo,
             deliveredAt: response.notification.date,
             actionIdentifier: response.actionIdentifier,
+            requestIdentifier: request.identifier,
+            threadIdentifier: request.content.threadIdentifier,
+            userText: (response as? UNTextInputNotificationResponse)?.userText,
+            receivedAt: .now,
             completion: completionHandler)
   }
 
   /// The body of `didReceive`, testable without a `UNNotificationResponse`.
-  /// Order: copy → `completion()` → interpret → log → `sink`.
-  func capture(userInfo: [AnyHashable: Any], deliveredAt: Date, actionIdentifier: String, completion: () -> Void) {
+  /// - Open / dismiss, or no action sink: copy → `completion()` → interpret → log → `sink`.
+  /// - Custom action with an action sink: copy → interpret → log → `actionSink(pending, completion)`; the completion
+  ///   handler is not called here, the action sink owns it.
+  /// `userText` is never logged and never put in a `CapturedResponse`.
+  func capture(userInfo: [AnyHashable: Any], deliveredAt: Date, actionIdentifier: String,
+               requestIdentifier: String = "", threadIdentifier: String = "", userText: String? = nil,
+               receivedAt: ContinuousClock.Instant = .now,
+               completion: @escaping @Sendable () -> Void) {
     #if DEBUG
     DebugTapTiming.recordDidReceive()
     #endif
     let info = userInfo
     let action = ResponseAction(identifier: actionIdentifier)
+    let json = UserInfoJSON.encode(info)
+    if case .custom(let identifier) = action, let actionSink {
+      let interpreted = interpretAndLog(info, deliveredAt: deliveredAt)
+      let pending = PendingAction(sequence: nextSequence(), actionIdentifier: identifier, userText: userText,
+                                  requestIdentifier: requestIdentifier, threadIdentifier: threadIdentifier,
+                                  deliveredAt: deliveredAt, receivedAt: receivedAt, notification: interpreted,
+                                  userInfoJSON: json)
+      actionSink(pending, completion)
+      return
+    }
     completion()
+    let interpreted = interpretAndLog(info, deliveredAt: deliveredAt)
+    sink(CapturedResponse(sequence: nextSequence(), notification: interpreted, action: action, userInfoJSON: json))
+  }
+
+  private func interpretAndLog(_ info: [AnyHashable: Any], deliveredAt: Date) -> InterpretedNotification {
     let interpreted = PayloadInterpreter.interpret(userInfo: info, deliveredAt: deliveredAt)
     let kind = Self.logName(interpreted.kind)
     let outcome = interpreted.decodeOutcome.rawValue
     PushLog.logger.info("push.payload.decode kind=\(kind, privacy: .public) outcome=\(outcome, privacy: .public)")
-    let next = sequence.withLock { value -> UInt64 in
+    return interpreted
+  }
+
+  private func nextSequence() -> UInt64 {
+    sequence.withLock { value -> UInt64 in
       value &+= 1
       return value
     }
-    sink(CapturedResponse(sequence: next, notification: interpreted, action: action))
   }
 
   static func logName(_ kind: InterpretedKind) -> String {

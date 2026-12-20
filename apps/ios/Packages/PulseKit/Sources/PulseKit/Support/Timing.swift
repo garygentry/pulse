@@ -33,6 +33,11 @@ public enum Timing {
   public static let pushActivationRefresh: Duration = .seconds(24 * 60 * 60)
   /// Earliest-begin floor for the background push-registration refresh.
   public static let pushBackgroundRefresh: Duration = .seconds(24 * 60 * 60)
+  /// A claimed notification action's completion handler is called by this long after receipt at the latest.
+  public static let actionCompletionCap: Duration = .seconds(5)
+  /// How long an action response that arrived before start-up waits for readiness. Leaves at least 1.5 s of the
+  /// 4.5 s write deadline.
+  public static let actionReadinessHold: Duration = .seconds(3)
 }
 
 extension Duration {

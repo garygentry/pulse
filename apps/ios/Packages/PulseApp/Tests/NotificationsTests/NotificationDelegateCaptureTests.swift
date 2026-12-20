@@ -92,4 +92,109 @@ struct NotificationDelegateCaptureTests {
     #expect(response.notification.kind == .undecodable)
     #expect(response.notification.decodeOutcome == .undecodable)
   }
+
+  // MARK: Action sink
+
+  /// Records pending actions handed to the action sink, and keeps their completion handlers.
+  final class ActionRecorder: Sendable {
+    private let state = Mutex<(pending: [PendingAction], completions: [@Sendable () -> Void])>(([], []))
+    var pending: [PendingAction] { state.withLock { $0.pending } }
+    var completions: [@Sendable () -> Void] { state.withLock { $0.completions } }
+    func receive(_ action: PendingAction, _ completion: @escaping @Sendable () -> Void) {
+      state.withLock {
+        $0.pending.append(action)
+        $0.completions.append(completion)
+      }
+    }
+  }
+
+  func makeWithActions() -> (NotificationDelegate, CaptureRecorder, ActionRecorder) {
+    let recorder = CaptureRecorder()
+    let actions = ActionRecorder()
+    let delegate = NotificationDelegate(sink: { recorder.record($0) },
+                                        actionSink: { actions.receive($0, $1) })
+    return (delegate, recorder, actions)
+  }
+
+  @Test("With an action sink, a custom action does not complete in capture")
+  func customActionWithActionSinkDoesNotCompleteInCapture() throws {
+    let (delegate, recorder, actions) = makeWithActions()
+    delegate.capture(userInfo: Self.alert, deliveredAt: Self.deliveredAt,
+                     actionIdentifier: "PULSE_ACK") { recorder.note("completion") }
+    #expect(recorder.events.isEmpty)
+    #expect(recorder.responses.isEmpty)
+    let pending = try #require(actions.pending.first)
+    #expect(actions.pending.count == 1)
+    #expect(pending.actionIdentifier == "PULSE_ACK")
+    #expect(pending.notification == PayloadInterpreter.interpret(userInfo: Self.alert, deliveredAt: Self.deliveredAt))
+    #expect(pending.tapResponse.action == .custom("PULSE_ACK"))
+    #expect(pending.tapResponse.sequence == pending.sequence)
+    actions.completions.first?()
+    #expect(recorder.events == ["completion"])
+  }
+
+  @Test("Open and dismiss still complete before the sink when an action sink is set",
+        arguments: [UNNotificationDefaultActionIdentifier, UNNotificationDismissActionIdentifier])
+  func openAndDismissStillCompleteFirstWithActionSink(_ identifier: String) {
+    let (delegate, recorder, actions) = makeWithActions()
+    delegate.capture(userInfo: Self.alert, deliveredAt: Self.deliveredAt,
+                     actionIdentifier: identifier) { recorder.note("completion") }
+    #expect(recorder.events == ["completion", "sink"])
+    #expect(actions.pending.isEmpty)
+  }
+
+  @Test("userText, request and thread identifiers are copied into the pending action")
+  func userTextRequestAndThreadIdentifiersCopied() throws {
+    let (delegate, _, actions) = makeWithActions()
+    let received = ContinuousClock.now
+    delegate.capture(userInfo: Self.alert, deliveredAt: Self.deliveredAt, actionIdentifier: "PULSE_SILENCE_1H",
+                     requestIdentifier: "request-1", threadIdentifier: "thread-1",
+                     userText: "Planned maintenance window", receivedAt: received) {}
+    let pending = try #require(actions.pending.first)
+    #expect(pending.userText == "Planned maintenance window")
+    #expect(pending.requestIdentifier == "request-1")
+    #expect(pending.threadIdentifier == "thread-1")
+    #expect(pending.receivedAt == received)
+    #expect(pending.deliveredAt == Self.deliveredAt)
+    let captured = pending.captured(attribution: .pushOff)
+    #expect(captured.userText == "Planned maintenance window")
+    #expect(captured.requestIdentifier == "request-1")
+    #expect(captured.threadIdentifier == "thread-1")
+    #expect(captured.attribution == .pushOff)
+  }
+
+  @Test("userInfoJSON is nil for malformed inputs 2–4, without trapping", arguments: 2...4)
+  func userInfoJSONNilForMalformedInputs2to4WithoutTrapping(_ index: Int) throws {
+    let userInfo = Self.malformedInput(index)
+    let (delegate, recorder, actions) = makeWithActions()
+    delegate.capture(userInfo: userInfo, deliveredAt: Self.deliveredAt,
+                     actionIdentifier: UNNotificationDefaultActionIdentifier) {}
+    #expect(try #require(recorder.responses.first).userInfoJSON == nil)
+    delegate.capture(userInfo: userInfo, deliveredAt: Self.deliveredAt, actionIdentifier: "PULSE_ACK") {}
+    let pending = try #require(actions.pending.first)
+    #expect(pending.userInfoJSON == nil)
+    #expect(pending.captured(attribution: nil).userInfo().isEmpty)
+  }
+
+  @Test("userInfo round-trips through CapturedActionResponse")
+  func userInfoRoundTripsThroughCapturedActionResponse() throws {
+    let (delegate, recorder, actions) = makeWithActions()
+    delegate.capture(userInfo: Self.alert, deliveredAt: Self.deliveredAt, actionIdentifier: "PULSE_ACK") {}
+    let pending = try #require(actions.pending.first)
+    let json = try #require(pending.userInfoJSON)
+    let userInfo = pending.captured(attribution: nil).userInfo()
+    let original = Self.alert as NSDictionary
+    #expect((userInfo as NSDictionary).isEqual(original))
+    // The same bytes are carried on a plain tap.
+    delegate.capture(userInfo: Self.alert, deliveredAt: Self.deliveredAt,
+                     actionIdentifier: UNNotificationDefaultActionIdentifier) {}
+    #expect(try #require(recorder.responses.first).userInfoJSON == json)
+    // Keys are sorted.
+    let text = try #require(String(data: json, encoding: .utf8))
+    let aps = try #require(text.range(of: "\"aps\""))
+    let pulse = try #require(text.range(of: "\"pulse\""))
+    #expect(aps.lowerBound < pulse.lowerBound)
+    #expect(UserInfoJSON.decode(nil).isEmpty)
+    #expect(UserInfoJSON.decode(Data("not json".utf8)).isEmpty)
+  }
 }
