@@ -153,6 +153,21 @@ public enum GlanceWidgetsStrings {
                                    comment: "Widget state: number of firing alerts. The argument is the count.")
   }
 
+  /// Drawn in place of a count when the state has none (circular).
+  public static var noCount: LocalizedStringResource {
+    LocalizedStringResource("widget.count.none", defaultValue: "–",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Drawn in place of the firing count when the widget has no count to show (loading, unreachable with no data).")
+  }
+
+  /// "{n} firing · stale": the inline and rectangular text when the count is older than the stale limit.
+  public static func firingStale(_ count: Int) -> LocalizedStringResource {
+    let text = String(count)
+    return LocalizedStringResource("widget.state.firingStale %@", defaultValue: "\(text) firing · stale",
+                                   bundle: .atURL(Bundle.module.bundleURL),
+                                   comment: "Lock Screen widget text: the last known firing count, marked stale. The argument is the count.")
+  }
+
   /// "+{n} more": firing alerts not shown in the list.
   public static func moreAlerts(_ count: Int) -> LocalizedStringResource {
     let text = String(count)

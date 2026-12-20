@@ -169,6 +169,18 @@
         }
       }
     },
+    "widget.count.none" : {
+      "comment" : "Drawn in place of the firing count when the widget has no count to show (loading, unreachable with no data).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "–"
+          }
+        }
+      }
+    },
     "widget.list.more %@" : {
       "comment" : "Widget list footer: how many firing alerts are not shown. The argument is the count.",
       "extractionState" : "manual",
@@ -249,6 +261,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ firing"
+          }
+        }
+      }
+    },
+    "widget.state.firingStale %@" : {
+      "comment" : "Lock Screen widget text: the last known firing count, marked stale. The argument is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ firing · stale"
           }
         }
       }
