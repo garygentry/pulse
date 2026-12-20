@@ -325,6 +325,8 @@ public final class LiveActivityController {
     var lastUpdateAt: Date?
     var observers: [Task<Void, Never>] = []
     var endHandled = false
+    /// Content re-issued by `refreshRenderedActivities()`; its echo on the content stream is not an update.
+    var rerendered: ActivityContent<AlertActivityState>?
 
     init(activity: any FollowedActivity, server: ServerID, startedAt: Date, lastToken: String?, lastUpdateAt: Date?) {
       self.activity = activity
@@ -354,6 +356,8 @@ public final class LiveActivityController {
 
   /// The flow waiting on `limitPrompt`.
   @ObservationIgnored private(set) var pending: PendingFollow?
+  /// The enablement and identity observers started by `start()`; nil before.
+  @ObservationIgnored private var lifecycle: [Task<Void, Never>]?
 
   private static let log = Logger.pulse(.glance)
 
@@ -366,6 +370,152 @@ public final class LiveActivityController {
 
   isolated deinit {
     for entry in tracked.values { entry.observers.forEach { $0.cancel() } }
+    lifecycle?.forEach { $0.cancel() }
+  }
+
+  // MARK: Start
+
+  /// Starts observing enablement and push identity changes, then reconciles running activities with the persisted
+  /// follows. Idempotent: later calls return at once.
+  public func start() async {
+    guard lifecycle == nil else { return }
+    let enablement = deps.activities.enablementUpdates()
+    let changes = deps.identityChanges()
+    lifecycle = [
+      Task { @MainActor [weak self] in
+        for await enabled in enablement { self?.activitiesEnabled = enabled }
+      },
+      Task { @MainActor [weak self] in
+        for await change in changes { await self?.identityChanged(change) }
+      },
+    ]
+    activitiesEnabled = deps.activities.areActivitiesEnabled
+    await reconcile()
+  }
+
+  /// Ends the activities a push-identity change leaves without a server registration.
+  private func identityChanged(_ change: DeviceIdentityChange) async {
+    switch change {
+    case .turnedOff(let server): await endAll(on: server, cause: .turnedOff)
+    case .revoked(let server): await endAll(on: server, cause: .revoked)
+    case .serverRemoved(let server): await endAll(on: server, cause: .serverRemoved)
+    case .moved(let from, _): await endAll(on: from, cause: .moved)
+    case .enabled, .statusChanged: break
+    }
+  }
+
+  /// Relaunch reconciliation: adopt running activities the mirror knows, end the rest, and DELETE follows that have no
+  /// activity any more.
+  private func reconcile() async {
+    let mirrored = await deps.mirror.loadFollows()
+    let push = deps.pushServer()
+    var adopted = 0, ended = 0, dropped = 0
+    var running: Set<String> = []
+
+    for activity in deps.activities.current() where activity.phase == .active || activity.phase == .stale {
+      let fp = activity.attributes.fingerprint
+      if tracked[fp]?.activity.id == activity.id {
+        running.insert(activity.id)
+        continue
+      }
+      guard let push, activity.attributes.serverKey.map({ ServerID($0) }) == push else {
+        await activity.end(ActivityContent(state: activity.content.state, staleDate: deps.now()),
+                           dismissalPolicy: .immediate)
+        ended += 1
+        continue
+      }
+      if let follow = mirrored.first(where: { $0.activityID == activity.id }) {
+        running.insert(activity.id)
+        track(activity, fingerprint: fp, server: push, startedAt: follow.startedAt, token: nil,
+              lastUpdateAt: follow.lastUpdateAt)
+        adopted += 1
+        // Re-PUT the current token: restores the server's copy after a rotation the app missed.
+        if let data = activity.pushToken, let entry = tracked[fp] {
+          await tokenArrived(data, fingerprint: fp, entry: entry)
+        }
+      } else {
+        // An orphan (e.g. the app died between request and publish).
+        await activity.end(nil, dismissalPolicy: .immediate)
+        ended += 1
+        await deleteIfPossible(fingerprint: fp, on: push)
+      }
+    }
+
+    for follow in mirrored where !running.contains(follow.activityID) {
+      dropped += 1
+      await deleteIfPossible(fingerprint: follow.fingerprint, on: ServerID(follow.server))
+    }
+    if let push {
+      for remembered in failedDeletes.sorted() { await deleteIfPossible(fingerprint: remembered, on: push) }
+    }
+    await publishMirror()
+    Self.log.info("""
+      glance.la.reconcile adopted=\(adopted, privacy: .public) ended=\(ended, privacy: .public) \
+      dropped=\(dropped, privacy: .public)
+      """)
+  }
+
+  /// A best-effort DELETE when `server` still has a credential and a client.
+  private func deleteIfPossible(fingerprint: String, on server: ServerID) async {
+    guard let credential = deps.credential(server), let transport = deps.transport(server) else { return }
+    await bestEffortDelete(fingerprint: fingerprint, transport: transport, credential: credential)
+  }
+
+  // MARK: End-all
+
+  /// Ends every activity on `server` for `cause`: the final content is the current state, stale now. Only a capability
+  /// loss sends a (best-effort) DELETE. Idempotent.
+  public func endAll(on server: ServerID, cause: LiveActivityEndCause) async {
+    let now = deps.now()
+    let dismissal: ActivityUIDismissalPolicy = switch cause {
+    case .turnedOff, .moved, .revoked, .capabilityLost:
+      .after(now.addingTimeInterval(Self.seconds(GlanceTiming.liveActivityDismissAfter)))
+    case .serverRemoved, .pushServerMismatch:
+      .immediate
+    }
+    if let pending, pending.server == server {
+      self.pending = nil
+      limitPrompt = nil
+      if let activity = pending.activity { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+    let victims = follows.filter { $0.server == server }.map(\.fingerprint)
+    for fp in victims {
+      guard let entry = tracked[fp] else { continue }
+      entry.endHandled = true
+      await entry.activity.end(ActivityContent(state: entry.activity.content.state, staleDate: now),
+                               dismissalPolicy: dismissal)
+      drop(fp)
+      if cause == .capabilityLost { await deleteIfPossible(fingerprint: fp, on: server) }
+    }
+    if !victims.isEmpty { await publishMirror() }
+    Self.log.notice("""
+      glance.la.end-all cause=\(cause.rawValue, privacy: .public) count=\(victims.count, privacy: .public)
+      """)
+  }
+
+  /// The push server's handshake changed: end its activities when it no longer advertises Live Activities. An empty
+  /// capability list (never handshaken) is not a loss.
+  public func capabilitiesChanged() async {
+    guard let push = deps.pushServer() else { return }
+    let capabilities = deps.capabilities(push)
+    guard !capabilities.isEmpty, !capabilities.contains(KnownCapability.liveActivity),
+          follows.contains(where: { $0.server == push }) else { return }
+    await endAll(on: push, cause: .capabilityLost)
+  }
+
+  // MARK: Re-render
+
+  /// Re-issues the current content of every active or stale activity so the widget extension re-renders with the
+  /// current write hint. Not an update: `lastUpdateAt` is unchanged.
+  public func refreshRenderedActivities() async {
+    for fp in follows.map(\.fingerprint) {
+      guard let entry = tracked[fp], entry.activity.phase == .active || entry.activity.phase == .stale else { continue }
+      let current = entry.activity.content
+      let content = ActivityContent(state: current.state, staleDate: current.staleDate,
+                                    relevanceScore: current.relevanceScore)
+      entry.rerendered = content
+      await entry.activity.update(content)
+    }
   }
 
   /// `FollowAvailability.decide` with this controller's state.
@@ -658,6 +808,11 @@ public final class LiveActivityController {
   private func contentArrived(_ content: ActivityContent<AlertActivityState>, fingerprint fp: String,
                               entry: TrackedActivity) async {
     guard tracked[fp] === entry else { return }
+    if let echo = entry.rerendered {
+      entry.rerendered = nil
+      if echo.state == content.state, echo.staleDate == content.staleDate,
+         echo.relevanceScore == content.relevanceScore { return }
+    }
     let now = deps.now()
     entry.lastUpdateAt = now
     if let index = follows.firstIndex(where: { $0.fingerprint == fp }) {
