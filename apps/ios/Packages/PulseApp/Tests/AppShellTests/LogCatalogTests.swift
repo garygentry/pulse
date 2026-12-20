@@ -110,6 +110,7 @@ struct LogCatalogTests {
   /// rules; listed so a new name is a deliberate decision.
   static let supplementary: [Event] = [
     .init("glance.snapshot.written", "glance"),
+    .init("glance.nse.received", "glance"),
     .init("client.cancelled", "client"),
     .init("client.transport_refused", "client"),
     .init("stream.connect", "stream"),

@@ -23,6 +23,7 @@
 		0A00000000000000000000B8 /* Notifications in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000BA /* Notifications */; };
 		0A00000000000000000000B9 /* NotificationsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000BB /* NotificationsCore */; };
 		0A00000000000000000000E0 /* Glance in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000E1 /* Glance */; };
+		0A00000000000000000000DD /* PulseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A00000000000000000000DE /* PulseKit */; };
 		0A00000000000000000000D7 /* PulseWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000000C2 /* PulseWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		0A00000000000000000000D8 /* PulseNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000000C3 /* PulseNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -200,6 +201,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0A00000000000000000000DD /* PulseKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -375,6 +377,7 @@
 			);
 			name = PulseNotificationService;
 			packageProductDependencies = (
+				0A00000000000000000000DE /* PulseKit */,
 			);
 			productName = PulseNotificationService;
 			productReference = 0A00000000000000000000C3 /* PulseNotificationService.appex */;
@@ -878,6 +881,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0A0000000000000000000061 /* XCLocalSwiftPackageReference "Packages/PulseApp" */;
 			productName = Glance;
+		};
+		0A00000000000000000000DE /* PulseKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/PulseKit" */;
+			productName = PulseKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
