@@ -74,6 +74,7 @@ let package = Package(
                            .product(name: "MonitoringCore", package: "PulseKit"),
                            .product(name: "NotificationsCore", package: "PulseKit"),
                            .product(name: "GlanceCore", package: "PulseKit")],
+            resources: [.process("Resources")],
             swiftSettings: swift6),
     .testTarget(name: "ConnectionStoreTests", dependencies: ["ConnectionStore", testSupport]),
     .testTarget(name: "AppShellTests", dependencies: ["AppShell", testSupport]),
