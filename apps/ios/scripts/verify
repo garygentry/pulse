@@ -263,11 +263,13 @@ RELEASE_ARCHIVE_PLIST="$RELEASE_ARCHIVE/Products/Applications/Pulse.app/Info.pli
 DEBUG_PLIST="$PULSE_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Pulse.app/Info.plist"
 # Keys that must be absent from the Release app and present in the Debug app.
 DEBUG_ONLY_ATS_KEYS=(NSAppTransportSecurity.NSAllowsLocalNetworking)
-# Debug launch-argument names. They exist only as literals in #if DEBUG code, so they must be absent from the
-# Release app (the debug argument parser is not compiled in) and present in the Debug app (the scan can see them).
+# Debug launch-argument names and DEBUG-only environment keys. They exist only as literals in #if DEBUG code, so they
+# must be absent from the Release app (the debug code is not compiled in). The Debug app is the control: at least one
+# of them must be present there.
 DEBUG_FLAG_STRINGS=(PulseDebugMockServer PulseDebugStateOverride PulseStubScanner PulseStubCameraPermission PulseResetState
   PulseDebugTimelinePausedOffset PulseStubAPNsToken PulseStubNotificationPermission PulseDebugInjectNotification
-  PulseDebugBGRefreshNow PulseDebugStickyArguments PulseDebugSeedPushStatus PulseDebugDelayNotificationsStart)
+  PulseDebugBGRefreshNow PulseDebugStickyArguments PulseDebugSeedPushStatus PulseDebugDelayNotificationsStart
+  PULSE_SIM_GROUP_PATH)
 # App extensions the app embeds under PlugIns/<name>.appex (executable <name>), each with its extension point.
 EXPECTED_APPEX=(PulseWidgets PulseNotificationService)
 # appex_extension_point NAME — the NSExtensionPointIdentifier the named extension must declare.
