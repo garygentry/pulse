@@ -281,4 +281,50 @@ public enum GlanceWidgetsStrings {
     if let age { parts.append(String(localized: accessibilityAge(age))) }
     return parts.joined(separator: " ")
   }
+
+  // MARK: Control Center
+
+  /// Name of the Control Center control that shows the active server's firing alert count.
+  public static var controlDisplayName: LocalizedStringResource {
+    LocalizedStringResource("control.firing.displayName", defaultValue: "Firing alerts",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Name of the Control Center control that shows the active server's firing alert count.")
+  }
+
+  /// Description of the firing control in the Control Center gallery.
+  public static var controlDescription: LocalizedStringResource {
+    LocalizedStringResource("control.firing.description", defaultValue: "Firing alert count for the active server.",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Description of the firing control in the Control Center gallery.")
+  }
+
+  /// Control Center label: the current firing alert count. The argument is the count.
+  public static func controlFiring(_ count: Int) -> LocalizedStringResource {
+    let text = String(count)
+    return LocalizedStringResource("control.firing.count %@", defaultValue: "\(text) firing",
+                                   bundle: .atURL(Bundle.module.bundleURL),
+                                   comment: "Control Center label: the current firing alert count. The argument is the count.")
+  }
+
+  /// Control Center label: the last known firing alert count, marked stale. The argument is the count.
+  public static func controlStale(_ count: Int) -> LocalizedStringResource {
+    let text = String(count)
+    return LocalizedStringResource("control.firing.stale %@", defaultValue: "Stale · \(text)",
+                                   bundle: .atURL(Bundle.module.bundleURL),
+                                   comment: "Control Center label: the last known firing alert count, marked stale. The argument is the count.")
+  }
+
+  /// Control Center label when no firing count is available.
+  public static var controlUnavailable: LocalizedStringResource {
+    LocalizedStringResource("control.firing.unavailable", defaultValue: "Unavailable",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Control Center label when no firing count is available.")
+  }
+
+  /// Control Center label when no server is saved; tapping opens set-up.
+  public static var controlSetUp: LocalizedStringResource {
+    LocalizedStringResource("control.firing.setUp", defaultValue: "Set up Pulse",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Control Center label when no server is saved; tapping opens set-up.")
+  }
 }

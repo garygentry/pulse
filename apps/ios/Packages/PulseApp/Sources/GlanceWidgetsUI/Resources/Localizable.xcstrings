@@ -1,6 +1,78 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "control.firing.count %@" : {
+      "comment" : "Control Center label: the current firing alert count. The argument is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ firing"
+          }
+        }
+      }
+    },
+    "control.firing.description" : {
+      "comment" : "Description of the firing control in the Control Center gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing alert count for the active server."
+          }
+        }
+      }
+    },
+    "control.firing.displayName" : {
+      "comment" : "Name of the Control Center control that shows the active server's firing alert count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing alerts"
+          }
+        }
+      }
+    },
+    "control.firing.setUp" : {
+      "comment" : "Control Center label when no server is saved; tapping opens set-up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up Pulse"
+          }
+        }
+      }
+    },
+    "control.firing.stale %@" : {
+      "comment" : "Control Center label: the last known firing alert count, marked stale. The argument is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stale · %@"
+          }
+        }
+      }
+    },
+    "control.firing.unavailable" : {
+      "comment" : "Control Center label when no firing count is available.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        }
+      }
+    },
     "widget.a11y.age %@" : {
       "comment" : "VoiceOver sentence: how old the shown data is. The argument is a relative time such as 42 minutes ago.",
       "extractionState" : "manual",
