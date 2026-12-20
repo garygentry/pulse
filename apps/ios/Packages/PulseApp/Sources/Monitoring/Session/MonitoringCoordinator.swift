@@ -15,6 +15,8 @@ public final class MonitoringCoordinator {
   public private(set) var session: MonitoringSession?
   /// The view preferences, shared by every session (grouping and sort apply to all servers).
   public let preferences: ViewPreferences
+  /// Adds controls to alert detail. Set once by the app's composition; nil means alert detail is read-only.
+  public var alertDetailAccessory: (any AlertDetailAccessoryProvider)? = nil
 
   @ObservationIgnored let context: any MonitoringStoreContext
   @ObservationIgnored let readerResolver: ReaderResolver

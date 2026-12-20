@@ -1,26 +1,44 @@
 import AppShell
+import ConnectionStore
 import MonitoringCore
 import PulseKit
 import SwiftUI
 
-/// The alert detail sections, in the order `AlertDetailScreen.sections(for:model:)` gives. Read-only: there is no
-/// acknowledge, silence or edit control, and annotation values (including runbook URLs) are plain text.
+/// The alert detail sections, in the order `AlertDetailScreen.sections(for:model:)` gives. Read-only unless an
+/// `AlertDetailAccessoryProvider` adds controls; annotation values (including runbook URLs) are plain text.
 struct AlertDetailSections: View {
   let alert: ActiveAlert
   let model: AlertDetailModel
   let sections: [AlertDetailSection]
   let session: MonitoringSession
+  /// Adds controls after the acknowledgement section and under each silence row; nil renders exactly as read-only.
+  var accessory: (any AlertDetailAccessoryProvider)? = nil
 
   var body: some View {
     ForEach(sections, id: \.self) { section in
       switch section {
       case .identity: AlertIdentitySection(alert: alert, clock: session.clock)
-      case .acknowledgement: AlertAckSection(ack: alert.ack, clock: session.clock)
+      case .acknowledgement:
+        AlertAckSection(ack: alert.ack, clock: session.clock)
+        if let accessory {
+          VStack(alignment: .leading, spacing: 8) {
+            accessory.accessory(for: alert, server: session.server.id)
+            if let note = accessory.footnote(for: alert, server: session.server.id) {
+              Text(note).font(.footnote).foregroundStyle(Tone.supportingText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("alertDetail.accessory.footnote")
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("alertDetail.accessory")
+        }
       case .labels: AlertLabelsSection(alert: alert)
       case .routing:
         if let routing = model.routing { AlertRoutingSection(routing: routing, clock: session.clock) }
       case .silences:
-        AlertSilencesSection(silences: model.silences, missingCount: model.missingSilenceCount, clock: session.clock)
+        AlertSilencesSection(silences: model.silences, missingCount: model.missingSilenceCount, clock: session.clock,
+                             alert: alert, server: session.server.id, accessory: accessory)
       case .history:
         if model.historyKey != nil {
           VStack(alignment: .leading, spacing: 8) {
@@ -301,15 +319,27 @@ private struct AlertSilencesSection: View {
   let silences: [ActiveSilence]
   let missingCount: Int
   let clock: EstateClock
+  let alert: ActiveAlert
+  let server: ServerID
+  let accessory: (any AlertDetailAccessoryProvider)?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       SectionTitle(text: MonitoringStrings.silencesHeader)
       ForEach(Array(silences.enumerated()), id: \.offset) { index, silence in
-        SilenceRowView(silence: silence, clock: clock)
-          .padding(8)
-          .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Tone.supportingText))
-          .accessibilityIdentifier("alertDetail.silence.\(index)")
+        Group {
+          if let accessory {
+            VStack(alignment: .leading, spacing: 8) {
+              SilenceRowView(silence: silence, clock: clock)
+              accessory.silenceAccessory(for: silence, alert: alert, server: server)
+            }
+          } else {
+            SilenceRowView(silence: silence, clock: clock)
+          }
+        }
+        .padding(8)
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Tone.supportingText))
+        .accessibilityIdentifier("alertDetail.silence.\(index)")
       }
       if missingCount > 0 {
         Text(MonitoringStrings.silencesMissing(missingCount)).font(.footnote).foregroundStyle(Tone.supportingText)

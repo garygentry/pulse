@@ -126,7 +126,7 @@ struct AlertDetailScreenTests {
   func noLinksInSources() throws {
     let files = try SourceTree.swiftFiles(under: "Packages/PulseApp/Sources/Monitoring/Alerts")
       .filter { $0.path.contains("AlertDetail") }
-    #expect(files.count == 2)
+    #expect(files.count == 3)
     for file in files {
       for banned in ["Link(", "openURL", "swipeActions", "dismiss()"] {
         #expect(!file.text.contains(banned), "\(file.path) contains \(banned)")

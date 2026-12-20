@@ -39,6 +39,7 @@ struct AlertDetailScreen: View {
   let fingerprint: String
   let session: MonitoringSession
   @Environment(Router.self) private var router
+  @Environment(MonitoringCoordinator.self) private var coordinator
 
   var body: some View {
     ViewValueGate(store: session.alerts) { payload, receivedAt in
@@ -51,7 +52,9 @@ struct AlertDetailScreen: View {
           switch Self.layout(model) {
           case .sections(let alert, let isActive, let sections):
             if !isActive { NoLongerActiveBanner(onOpenFiring: nil) }
-            AlertDetailSections(alert: alert, model: model, sections: sections, session: session)
+            AlertDetailSections(alert: alert, model: model, sections: sections, session: session,
+                                accessory: Self.accessory(isActive: isActive,
+                                                          provider: coordinator.alertDetailAccessory))
           case .absent:
             NoLongerActiveBanner(onOpenFiring: openFiringList)
           }
@@ -76,6 +79,12 @@ struct AlertDetailScreen: View {
   }
 
   // MARK: Derivations
+
+  /// The accessory provider to consult: the installed one for an active presence, never for last-seen content.
+  static func accessory(isActive: Bool,
+                        provider: (any AlertDetailAccessoryProvider)?) -> (any AlertDetailAccessoryProvider)? {
+    isActive ? provider : nil
+  }
 
   /// The detail model from the current alerts value, the session's estate (unavailable with no value) and the
   /// last-seen memory.
