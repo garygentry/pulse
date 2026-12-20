@@ -8,6 +8,7 @@ import Settings
 import Monitoring
 import Notifications
 import NotificationsCore
+import Glance
 #if DEBUG
 import DebugSupport
 @preconcurrency import UserNotifications
@@ -36,6 +37,8 @@ final class AppEnvironment {
   /// Notifications' coordinator: push registration, pairing, delivery, taps and the badge. Injected with
   /// `.environment`.
   let notifications: NotificationsCoordinator
+  /// Glance's coordinator: the app-group mirror and snapshot cache, write hints and the credentialled handshake.
+  let glance: GlanceCoordinator
 
   /// Drives the add-server sheet opened from the server switcher or Settings.
   var isAddFlowPresented = false
@@ -53,7 +56,7 @@ final class AppEnvironment {
 
   private init(store: ConnectionStore, routes: RouteRegistry, sections: SectionRegistry,
                router: Router, onboarding: OnboardingCoordinator, monitoring: MonitoringCoordinator,
-               notices: NoticeCenter, notifications: NotificationsCoordinator) {
+               notices: NoticeCenter, notifications: NotificationsCoordinator, glance: GlanceCoordinator) {
     self.store = store
     self.routes = routes
     self.sections = sections
@@ -62,6 +65,7 @@ final class AppEnvironment {
     self.monitoring = monitoring
     self.notices = notices
     self.notifications = notifications
+    self.glance = glance
   }
 
   /// Builds and wires the graph. Never performs I/O; `start()` does.
@@ -129,6 +133,14 @@ final class AppEnvironment {
     // The app delegate may already hold an APNs token, a tap or a background task; hand them over now.
     NotificationsEntryPoint.shared.fill(notifications)
 
+    // 3c. Glance. Installs the handshake credential provider before the store's first handshake; no I/O until start().
+    var glanceDeps = GlanceDependencies(store: store, router: router, monitoring: monitoring,
+                                        notifications: notifications, notices: notices)
+    #if DEBUG
+    glanceDeps.debugMockBaseURLs = debug.mockServers
+    #endif
+    let glance = GlanceModule.install(glanceDeps)
+
     sections.register(.settings, indicator: { [notifications] in notifications.settingsIndicator }) {
       SettingsRoot(contributions: [notifications.settingsContribution],
                    diagnostics: [notifications.diagnosticsContribution],
@@ -148,7 +160,7 @@ final class AppEnvironment {
 
     let env = AppEnvironment(store: store, routes: routes, sections: sections, router: router,
                              onboarding: onboarding, monitoring: monitoring, notices: notices,
-                             notifications: notifications)
+                             notifications: notifications, glance: glance)
     envRef.value = env
     // Notification sheets wait while another app modal is up.
     notifications.setPresentationGate { [unowned env] in
@@ -163,7 +175,7 @@ final class AppEnvironment {
     return env
   }
 
-  /// Loads saved servers, then starts Notifications. In Debug, runs the debug launch sequence around that load:
+  /// Loads saved servers, then starts Notifications, then Glance. In Debug, runs the debug launch sequence around that load:
   /// optional reset, then the load, then the mock servers named on the command line, then the state override.
   func start() async {
     #if DEBUG
@@ -188,6 +200,7 @@ final class AppEnvironment {
     await store.start()
     #endif
     await notifications.start()
+    await glance.start()
     #if DEBUG
     // After start-up, so the delegate and categories are in place, as for a real push to a running app.
     if !debug.injectNotificationScenarios.isEmpty {
@@ -199,13 +212,14 @@ final class AppEnvironment {
     #endif
   }
 
-  /// Forwards scene phase changes to the store, then to Monitoring, then to Notifications.
+  /// Forwards scene phase changes to the store, then to Monitoring, then to Notifications (then Glance when active).
   func scenePhaseChanged(to phase: ScenePhase) {
     switch phase {
     case .active:
       store.sceneDidBecomeActive()
       monitoring.sceneBecameActive()
       notifications.sceneBecameActive()
+      glance.sceneBecameActive()
     case .background:
       store.sceneDidEnterBackground()
       monitoring.sceneEnteredBackground()
