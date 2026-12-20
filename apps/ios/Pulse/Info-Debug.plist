@@ -23,6 +23,8 @@
 	<string>Pulse uses the camera to scan the connect code your Pulse server shows.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Pulse connects to Pulse servers on your local network.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>PulseAppGroup</key>
 	<string>$(PULSE_APP_GROUP)</string>
 	<key>PulsePushEnvironment</key>

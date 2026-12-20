@@ -428,6 +428,11 @@ check_plists() {
     fi
     pulse_info "$key: absent in Release, true in Debug"
   done
+  if ! value="$(plutil -extract NSSupportsLiveActivities raw -o - "$release" 2>/dev/null)" || [ "$value" != true ]; then
+    pulse_die 1 "the Release app's Info.plist lacks NSSupportsLiveActivities = true (apps/ios/$release),
+  so the app cannot start Live Activities. Add the key to Pulse/Info.plist."
+  fi
+  pulse_info "NSSupportsLiveActivities: true in Release"
   local name plist expected
   for name in "${EXPECTED_APPEX[@]}"; do
     plist="$(dirname "$release")/PlugIns/$name.appex/Info.plist"
