@@ -91,7 +91,7 @@ let package = Package(
                                .product(name: "PulseMock", package: "PulseKit"), testSupport]),
     .testTarget(name: "GlanceTests",
                 dependencies: ["Glance", "GlanceWidgetsUI", "Notifications", "ConnectionStore", "AppShell", "Monitoring",
-                               "DebugSupport",
+                               "DebugSupport", "Onboarding",
                                .product(name: "GlanceCore", package: "PulseKit"),
                                .product(name: "PulseMock", package: "PulseKit"), testSupport]),
     .testTarget(name: "ReleaseGuardTests",

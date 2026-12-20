@@ -92,6 +92,7 @@ struct LogCatalogTests {
     .init("glance.group.write.failed", "glance"),
     .init("glance.mirror.published", "glance"),
     .init("glance.handshake.oneshot", "glance"),
+    .init("glance.group.container", "glance"),
   ]
 
   /// Implementation-detail events beyond the catalog: invariant faults, cleanup failures and stream internals. Same

@@ -1,0 +1,168 @@
+import AppShell
+import ConnectionStore
+import Foundation
+import GlanceCore
+import Monitoring
+import Notifications
+import OSLog
+import PulseKit
+
+/// Everything Glance needs from the app's composition root.
+@MainActor
+public struct GlanceDependencies {
+  /// The saved servers, the active server and their handshakes.
+  public var store: ConnectionStore
+  /// The app router.
+  public var router: Router
+  /// The monitoring module; its active session's overview feeds the app snapshot cache.
+  public var monitoring: MonitoringCoordinator
+  /// The notifications module; its identity provider names the push server and holds the device credential.
+  public var notifications: NotificationsCoordinator
+  /// In-app notices.
+  public var notices: NoticeCenter
+  /// The bundle whose Info.plist holds `PulseAppGroup`.
+  public var bundle: Bundle
+  /// WidgetKit reloads; `LiveWidgetReloader()` in production.
+  public var reloader: any WidgetReloading
+  /// Sleeps (debounce, coalescing). `ContinuousClock()` in production.
+  public var clock: any Clock<Duration>
+  /// Wall clock for hint and snapshot dates.
+  public var wallClock: @Sendable () -> Date
+  #if DEBUG
+  /// Every `-PulseDebugMockServer` URL, published in the mirror's debug transport so the widget may reach them.
+  public var debugMockBaseURLs: [URL] = []
+  #endif
+
+  /// Creates the dependencies; the defaults are the production collaborators.
+  public init(store: ConnectionStore, router: Router, monitoring: MonitoringCoordinator,
+              notifications: NotificationsCoordinator, notices: NoticeCenter, bundle: Bundle = .main,
+              reloader: any WidgetReloading = LiveWidgetReloader(), clock: any Clock<Duration> = ContinuousClock(),
+              wallClock: @escaping @Sendable () -> Date = { Date() }) {
+    self.store = store
+    self.router = router
+    self.monitoring = monitoring
+    self.notifications = notifications
+    self.notices = notices
+    self.bundle = bundle
+    self.reloader = reloader
+    self.clock = clock
+    self.wallClock = wallClock
+  }
+}
+
+/// Glance's app-wide owner, held by the app environment.
+///
+/// Concurrency: `@MainActor`.
+@MainActor
+public final class GlanceCoordinator {
+  /// The only writer of the mirror and follows files.
+  public let mirror: MirrorPublisher
+  /// The only writer of the app snapshot cache.
+  public let snapshots: SnapshotPublisher
+  /// Per-server write hints, persisted on the handshake records.
+  public let hints: WriteHintStore
+  /// The credentialled one-shot handshake for the push server.
+  public let refresher: HandshakeRefresher
+
+  /// The app-group state, for diagnostics.
+  public var storage: GlanceStorageStatus {
+    guard let groupStore else { return .unavailable }
+    return .ok(resolution: groupStore.resolution.kind, lastMirrorError: mirror.lastError,
+               lastSnapshotError: snapshots.lastError)
+  }
+
+  let groupStore: GroupStore?
+  let coalescer: WidgetReloadCoalescer
+  private let store: ConnectionStore
+  private var startTask: Task<Void, Never>?
+
+  init(store: ConnectionStore, groupStore: GroupStore?, coalescer: WidgetReloadCoalescer, mirror: MirrorPublisher,
+       snapshots: SnapshotPublisher, hints: WriteHintStore, refresher: HandshakeRefresher) {
+    self.store = store
+    self.groupStore = groupStore
+    self.coalescer = coalescer
+    self.mirror = mirror
+    self.snapshots = snapshots
+    self.hints = hints
+    self.refresher = refresher
+  }
+
+  /// Call after `notifications.start()`. Arms every publisher's observation, publishes the mirror once when the
+  /// store is loaded, then asks for the `launch` one-shot handshake. Idempotent: later calls await the first.
+  ///
+  /// Nothing observes or touches files before this runs, so install itself performs no file I/O.
+  public func start() async {
+    if let startTask { return await startTask.value }
+    let task = Task { @MainActor [self] in
+      hints.start()
+      mirror.start()
+      snapshots.start()
+      refresher.start()
+      if store.isLoaded { await mirror.publishNow() }
+      refresher.request(.launch)
+    }
+    startTask = task
+    await task.value
+  }
+
+  /// The scene became active: the `foreground` one-shot check.
+  public func sceneBecameActive() {
+    refresher.sceneBecameActive()
+  }
+}
+
+/// Builds and wires Glance.
+public enum GlanceModule {
+  private static let log = Logger.pulse(.glance)
+
+  /// Builds and wires Glance. No network and no file I/O: container resolution only reads Info.plist and the
+  /// environment, and nothing observes or touches files until `GlanceCoordinator.start()`. Call once, after the
+  /// notifications module is installed and filled, and before the app calls `store.start()`.
+  @MainActor
+  public static func install(_ deps: GlanceDependencies) -> GlanceCoordinator {
+    install(deps, groupStore: GroupStore.live(bundle: deps.bundle))
+  }
+
+  /// Test seam: `groupStore` replaces the resolved app-group container.
+  @MainActor
+  static func install(_ deps: GlanceDependencies, groupStore: GroupStore?) -> GlanceCoordinator {
+    let kind = groupStore?.resolution.kind ?? "unavailable"
+    log.info("glance.group.container kind=\(kind, privacy: .public)")
+
+    let identity = deps.notifications.identity
+    let bridge = HandshakeCredentialBridge(identity: identity)
+    // Before the store's first handshake, so the active push server's handshake carries the credential.
+    deps.store.setHandshakeCredentialProvider(bridge)
+
+    let coalescer = WidgetReloadCoalescer(reloader: deps.reloader, clock: deps.clock)
+    let hints = WriteHintStore(store: deps.store, identity: identity, wallClock: deps.wallClock)
+    #if DEBUG
+    let debugTransport = deps.debugMockBaseURLs.isEmpty
+      ? nil : GroupMirror.DebugTransport(mockBaseURLs: deps.debugMockBaseURLs)
+    #else
+    let debugTransport: GroupMirror.DebugTransport? = nil
+    #endif
+    let mirror = MirrorPublisher(store: deps.store, identity: identity, hints: hints, groupStore: groupStore,
+                                 reloader: coalescer, clock: deps.clock, wallClock: deps.wallClock,
+                                 debugTransport: debugTransport)
+    let snapshots = SnapshotPublisher(monitoring: deps.monitoring, store: deps.store, groupStore: groupStore,
+                                      reloader: coalescer)
+    let refresher = HandshakeRefresher(store: deps.store, identity: identity, credentials: bridge,
+                                       wallClock: deps.wallClock)
+
+    // The single hint-change slot, assigned once here. Later collaborators (notification category refresh, the
+    // notification action contributor, Live Activity re-render) compose into this closure; never assign it again.
+    hints.onChange = { [weak mirror] in
+      mirror?.setNeedsPublish()
+    }
+    hints.onServerRefusal = { [weak refresher] server in
+      refresher?.request(.serverRefusal, for: server)
+    }
+
+    deps.store.register(removalParticipant: GlanceRemovalParticipant(mirror: mirror, groupStore: groupStore,
+                                                                     reloader: coalescer))
+
+    return GlanceCoordinator(store: deps.store, groupStore: groupStore, coalescer: coalescer, mirror: mirror,
+                             snapshots: snapshots, hints: hints, refresher: refresher)
+  }
+}

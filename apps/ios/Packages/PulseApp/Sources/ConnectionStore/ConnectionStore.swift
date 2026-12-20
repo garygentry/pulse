@@ -98,8 +98,10 @@ public final class ConnectionStore {
   @ObservationIgnored private var streamOps: Task<Void, Never>?
   @ObservationIgnored private var identitySubscribers: [ViewKind: [UUID: AsyncStream<Void>.Continuation]] = [:]
   @ObservationIgnored private var handshakeOverlay: [ServerID: HandshakeRecord] = [:]
-  @ObservationIgnored private var participants: [any ServerRemovalParticipant] = []
-  @ObservationIgnored private var credentialProvider: (any HandshakeCredentialProvider)?
+  /// Registered removal participants (readable by tests through `@testable`).
+  @ObservationIgnored private(set) var participants: [any ServerRemovalParticipant] = []
+  /// The installed handshake credential provider (readable by tests through `@testable`).
+  @ObservationIgnored private(set) var credentialProvider: (any HandshakeCredentialProvider)?
 
   // MARK: Lifecycle state
 
