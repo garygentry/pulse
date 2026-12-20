@@ -67,6 +67,7 @@ let package = Package(
                            .product(name: "PulseKit", package: "PulseKit"),
                            .product(name: "MonitoringCore", package: "PulseKit"),
                            .product(name: "GlanceCore", package: "PulseKit")],
+            resources: [.process("Resources")],
             swiftSettings: swift6),
     .target(name: "Glance",
             dependencies: ["GlanceWidgetsUI", "StatusUI", "AppShell", "ConnectionStore", "Monitoring", "Notifications",
