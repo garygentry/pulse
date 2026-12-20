@@ -159,6 +159,8 @@ final class AppEnvironment {
       let message = RejectionMessages.message(for: rejection, context: .external)
       return LinkRejectionText(id: message.id, cause: message.cause, fix: message.fix)
     }
+    // A widget or control tap on "Set up Pulse" (the onboarding route) lands on Settings, then opens the add flow.
+    router.addServerPresenter = { [envRef] in envRef.value?.presentAddFlow() }
 
     let env = AppEnvironment(store: store, routes: routes, sections: sections, router: router,
                              onboarding: onboarding, monitoring: monitoring, notices: notices,

@@ -30,6 +30,12 @@ public final class Router {
   @ObservationIgnored
   public var linkRejectionMessage: (@MainActor (LinkRejection) -> LinkRejectionText)?
 
+  /// Set by the composition root to present the add-server flow. Called on the next main-actor turn after an
+  /// `onboarding` route lands on Settings, so the tab switch commits before the sheet presents.
+  /// `nil` lands on Settings only.
+  @ObservationIgnored
+  public var addServerPresenter: (@MainActor () -> Void)?
+
   /// Set by the composition root while one of its own sheets is up (connect confirmation, add flow). App routes are
   /// held while `true` and delivered when it turns `false`.
   public var isAppModalPresented: Bool = false {
@@ -109,6 +115,36 @@ public final class Router {
     }
   }
 
+  /// Opens a URL delivered by the system (`onOpenURL`). Never throws, never traps.
+  ///
+  /// - `pulse://open/…?via=glance&server=<saved id>` (a widget or control tap): the marker is removed and the route
+  ///   opens with `.inApp(operatorInitiated: true)`, so a different server is switched to at once, with the visible
+  ///   "Switched to {nickname}" banner.
+  /// - Any other URL, including `via=glance` without a saved `server=`: exactly `open(url, origin: .external)`,
+  ///   which asks before switching.
+  ///
+  /// The "saved" check runs at arrival. A server removed before a held route delivers fails as `.unknownServer`.
+  public func openSystemURL(_ url: URL) {
+    guard case .success(.open(let route)) = RouteParser.parse(url),
+          route.params[Router.viaKey] == Router.glanceMarker
+    else {
+      open(url, origin: .external)
+      return
+    }
+    var params = route.params
+    params[Router.viaKey] = nil
+    let saved: Bool
+    if case .id(let id) = route.selector, directory.isLoaded, directory.servers.contains(where: { $0.id == id }) {
+      saved = true
+    } else {
+      saved = false
+    }
+    let origin: RouteOrigin = saved ? .inApp(operatorInitiated: true) : .external
+    logReceived(kind: "open", path: route.path, origin: origin)
+    Logger.pulse(.glance).info("glance.route.glance saved=\(saved, privacy: .public)")
+    receive(ParsedAppRoute(path: route.path, selector: route.selector, params: params), origin: origin)
+  }
+
   /// Opens an app route without building a URL (for example from a notification tap).
   /// - Parameters:
   ///   - path: a registered path, normalised as the route parser does; an invalid one fails as `.malformed`.
@@ -165,7 +201,8 @@ public final class Router {
     switchConfirmation = nil
     track {
       await self.performSwitch(to: confirmation.server.id, then: confirmation.destination,
-                               origin: confirmation.origin, generation: confirmation.generation)
+                               routePath: confirmation.routePath, origin: confirmation.origin,
+                               generation: confirmation.generation)
     }
   }
 
@@ -237,6 +274,10 @@ public final class Router {
   // MARK: App routes
 
   private func receive(_ route: ParsedAppRoute, origin: RouteOrigin) {
+    if route.path == Router.onboardingPath, readiness == .onboarding {
+      logOnboardingShowing()  // onboarding is already the screen
+      return
+    }
     guard readiness == .ready, !isAppModalPresented else {
       hold(.app(route, origin))
       return
@@ -291,7 +332,7 @@ public final class Router {
     // 4. Same server.
     if target == directory.active?.id {
       switchConfirmation = nil
-      navigate(destination, server: target)
+      navigate(destination, server: target, routePath: route.path)
       return
     }
 
@@ -302,15 +343,18 @@ public final class Router {
     }
     if origin.isOperatorInitiated {
       switchConfirmation = nil
-      track { await self.performSwitch(to: target, then: destination, origin: origin, generation: generation) }
+      track {
+        await self.performSwitch(to: target, then: destination, routePath: route.path, origin: origin,
+                                 generation: generation)
+      }
     } else {
       switchConfirmation = SwitchConfirmation(id: UUID(), server: server, destination: destination,
-                                              origin: origin, generation: generation)
+                                              routePath: route.path, origin: origin, generation: generation)
     }
   }
 
-  private func performSwitch(to id: ServerID, then destination: RouteDestination, origin: RouteOrigin,
-                             generation: Int) async {
+  private func performSwitch(to id: ServerID, then destination: RouteDestination, routePath: String,
+                             origin: RouteOrigin, generation: Int) async {
     await directory.switchTo(id)
     guard directory.active?.id == id, let server = directory.servers.first(where: { $0.id == id }) else {
       fail(.switchFailed, path: nil, landOnOverview: true)  // removed meanwhile, or the switch did not take
@@ -320,11 +364,12 @@ public final class Router {
       "route.switch server=\(id, privacy: .public) origin=\(origin.logName, privacy: .public) confirmed=true")
     showSwitchBanner(nickname: server.nickname)  // a switch is always visible
     guard generation == routeGeneration else { return }  // a later route arrived; it wins
-    navigate(destination, server: id)
+    navigate(destination, server: id, routePath: routePath)
   }
 
-  /// Selects the destination's tab and replaces its path. Other tabs are untouched.
-  private func navigate(_ destination: RouteDestination, server: ServerID) {
+  /// Selects the destination's tab and replaces its path. Other tabs are untouched. An `onboarding` route that
+  /// lands on Settings then presents the add-server flow on the next main-actor turn.
+  private func navigate(_ destination: RouteDestination, server: ServerID, routePath: String) {
     isSwitcherPresented = false
     pathsServer = server
     selectedSection = destination.section
@@ -333,6 +378,12 @@ public final class Router {
       paths[destination.section] = NavigationPath()
     } else {
       paths[destination.section] = Router.makePath(destination.path)
+    }
+    if routePath == Router.onboardingPath, destination.section == .settings, let presenter = addServerPresenter {
+      track {
+        await Task.yield()  // let the tab switch commit before the sheet presents
+        presenter()
+      }
     }
   }
 
@@ -373,6 +424,12 @@ public final class Router {
         }
       }
     case .app(let route, let origin):
+      if route.path == Router.onboardingPath, readiness == .onboarding {
+        // Onboarding is already the screen; delivering it later would open Add after the first server is saved.
+        pending = nil
+        logOnboardingShowing()
+        return
+      }
       guard readiness == .ready, !isAppModalPresented else { return }
       pending = nil
       track {
@@ -433,6 +490,16 @@ public final class Router {
     log.info(
       "route.received kind=\(kind, privacy: .public) path=\(path ?? "none", privacy: .public) origin=\(origin.logName, privacy: .public) operatorInitiated=\(origin.isOperatorInitiated, privacy: .public)")
   }
+
+  private func logOnboardingShowing() {
+    Logger.pulse(.glance).info("glance.route.onboarding.showing")
+  }
+
+  /// The query key a widget or control tap carries, and its value.
+  static let viaKey = "via"
+  static let glanceMarker = "glance"
+  /// The built-in route that opens the add-server flow.
+  static let onboardingPath = "onboarding"
 
   private func track(_ operation: @escaping @MainActor () async -> Void) {
     work.removeAll { $0.isCancelled }
@@ -564,6 +631,8 @@ struct SwitchConfirmation: Identifiable {
   /// The saved server the route names; its nickname and address are shown.
   let server: SavedServer
   let destination: RouteDestination
+  /// The route's normalised path; `onboarding` presents the add-server flow after the switch.
+  let routePath: String
   /// The route's origin, for the `route.switch` log entry.
   let origin: RouteOrigin
   let generation: Int

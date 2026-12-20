@@ -46,7 +46,7 @@ struct PulseApp: App {
           return   // a debug link never reaches the router in Debug
         }
         #endif
-        env.router.open(url, origin: .external)
+        env.router.openSystemURL(url)
       }
       .task { await env.startOnce().value }
       // Environment last (outermost), so every sheet attached above inherits it.

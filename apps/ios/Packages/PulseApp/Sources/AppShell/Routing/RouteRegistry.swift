@@ -11,8 +11,9 @@ public typealias RouteHandler = @MainActor (RouteRequest) throws(RouteError) -> 
 /// Concurrency: `@MainActor`.
 @MainActor
 public final class RouteRegistry {
-  /// The paths the foundation registers itself: `home` → `(.overview, [])`, `settings` → `(.settings, [])`.
-  public static let builtInPaths: Set<String> = ["home", "settings"]
+  /// The paths the foundation registers itself: `home` → `(.overview, [])`, `settings` → `(.settings, [])`,
+  /// `onboarding` → `(.settings, [])` (the router then presents the add-server flow).
+  public static let builtInPaths: Set<String> = ["home", "settings", "onboarding"]
 
   private var handlers: [String: RouteHandler] = [:]
   private let onProgrammerError: @MainActor (String) -> Void
@@ -27,6 +28,7 @@ public final class RouteRegistry {
     self.onProgrammerError = onProgrammerError
     handlers["home"] = BuiltInRoutes.overviewRoute
     handlers["settings"] = BuiltInRoutes.settingsRoute
+    handlers["onboarding"] = BuiltInRoutes.onboardingRoute
   }
 
   /// Registers `handler` for `path` (trimmed of slashes and lower-cased, as the route parser does).
@@ -74,6 +76,11 @@ enum BuiltInRoutes {
   }
 
   static func settingsRoute(_ request: RouteRequest) throws(RouteError) -> RouteDestination {
+    RouteDestination(section: .settings)
+  }
+
+  /// Settings root. `Router` then runs `addServerPresenter` (servers exist whenever an app route is delivered).
+  static func onboardingRoute(_ request: RouteRequest) throws(RouteError) -> RouteDestination {
     RouteDestination(section: .settings)
   }
 }

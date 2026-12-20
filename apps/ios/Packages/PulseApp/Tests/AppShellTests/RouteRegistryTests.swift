@@ -14,13 +14,16 @@ struct RouteRegistryTests {
 
   @Test func builtInsRegisteredByInit() throws {
     let registry = RouteRegistry(onProgrammerError: { _ in Issue.record("unexpected programmer error") })
-    #expect(RouteRegistry.builtInPaths == ["home", "settings"])
+    #expect(RouteRegistry.builtInPaths == ["home", "settings", "onboarding"])
     #expect(registry.isRegistered("home"))
     #expect(registry.isRegistered("settings"))
+    #expect(registry.isRegistered("onboarding"))
     let home = try #require(registry.handler(for: "home"))
     let settings = try #require(registry.handler(for: "settings"))
+    let onboarding = try #require(registry.handler(for: "onboarding"))
     #expect(try home(request("home")) == RouteDestination(section: .overview))
     #expect(try settings(request("settings")) == RouteDestination(section: .settings))
+    #expect(try onboarding(request("onboarding")) == RouteDestination(section: .settings))
   }
 
   @Test func duplicateIsAProgrammerErrorAndFirstWins() throws {
