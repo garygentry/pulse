@@ -1092,6 +1092,162 @@
           }
         }
       }
+    },
+    "liveActivity.followFailure.activitiesDisabled" : {
+      "comment" : "Why following an alert as a Live Activity failed: Live Activities are turned off for Pulse in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities are off in Settings"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.alertGone" : {
+      "comment" : "Why following an alert as a Live Activity failed: The server no longer has the alert in its latest cycle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The alert is no longer active"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.followLimit" : {
+      "comment" : "Why following an alert as a Live Activity failed: The server refused the follow: the device already follows the maximum number of alerts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can follow up to 3 alerts"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.noToken" : {
+      "comment" : "Why following an alert as a Live Activity failed: iOS gave no push token for the Live Activity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone didn't provide a Live Activity token in time"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.notForeground" : {
+      "comment" : "Why following an alert as a Live Activity failed: A Live Activity can only start while Pulse is on screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Pulse to follow this alert"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.notPushServer" : {
+      "comment" : "Why following an alert as a Live Activity failed: The server is not the one notifications are paired with, or the pairing is missing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow is available on the server notifications are paired with"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.server %@" : {
+      "comment" : "Why following an alert as a Live Activity failed: The server refused the follow for another reason. The argument is the server nickname, or “the server” when it has none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ couldn't start following this alert"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.systemError" : {
+      "comment" : "Why following an alert as a Live Activity failed: iOS failed to start the Live Activity for another reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't start the Live Activity"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.systemLimit" : {
+      "comment" : "Why following an alert as a Live Activity failed: iOS refused the Live Activity because its own limit is reached.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone is already showing as many Live Activities as it allows"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.timedOut %@" : {
+      "comment" : "Why following an alert as a Live Activity failed: The follow request timed out. The argument is the server nickname, or “the server” when it has none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ didn't answer in time"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.unavailable %@" : {
+      "comment" : "Why following an alert as a Live Activity failed: The server no longer serves Live Activity follows. The argument is the server nickname, or “the server” when it has none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities are unavailable on %@"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.unpaired %@" : {
+      "comment" : "Why following an alert as a Live Activity failed: The server no longer accepts this device's pairing. The argument is the server nickname, or “the server” when it has none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone is no longer paired with %@"
+          }
+        }
+      }
+    },
+    "liveActivity.followFailure.unreachable %@" : {
+      "comment" : "Why following an alert as a Live Activity failed: The follow request could not reach the server. The argument is the server nickname, or “the server” when it has none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reach %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

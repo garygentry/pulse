@@ -522,4 +522,52 @@ enum GlanceStrings {
                               comment: "Inline validation message for a write: A silence can last at most 7 days.")
     }
   }
+
+  // MARK: Live Activity follow failures
+
+  /// Copy for a failed follow. `server` is the nickname; nil or empty renders `writeServerFallback`.
+  static func followFailure(_ failure: FollowFailure, server: String?) -> LocalizedStringResource {
+    let server = (server?.isEmpty == false ? server : nil) ?? String(localized: writeServerFallback)
+    return switch failure {
+    case .activitiesDisabled:
+      LocalizedStringResource("liveActivity.followFailure.activitiesDisabled", defaultValue: "Live Activities are off in Settings", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: Live Activities are turned off for Pulse in Settings.")
+    case .systemLimit:
+      LocalizedStringResource("liveActivity.followFailure.systemLimit", defaultValue: "iPhone is already showing as many Live Activities as it allows", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: iOS refused the Live Activity because its own limit is reached.")
+    case .notForeground:
+      LocalizedStringResource("liveActivity.followFailure.notForeground", defaultValue: "Open Pulse to follow this alert", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: A Live Activity can only start while Pulse is on screen.")
+    case .systemError:
+      LocalizedStringResource("liveActivity.followFailure.systemError", defaultValue: "Couldn't start the Live Activity", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: iOS failed to start the Live Activity for another reason.")
+    case .noToken:
+      LocalizedStringResource("liveActivity.followFailure.noToken", defaultValue: "iPhone didn't provide a Live Activity token in time", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: iOS gave no push token for the Live Activity.")
+    case .notPushServer:
+      LocalizedStringResource("liveActivity.followFailure.notPushServer", defaultValue: "Follow is available on the server notifications are paired with", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: The server is not the one notifications are paired with, or the pairing is missing.")
+    case .followLimit:
+      LocalizedStringResource("liveActivity.followFailure.followLimit", defaultValue: "You can follow up to 3 alerts", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: The server refused the follow: the device already follows the maximum number of alerts.")
+    case .alertGone:
+      LocalizedStringResource("liveActivity.followFailure.alertGone", defaultValue: "The alert is no longer active", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: The server no longer has the alert in its latest cycle.")
+    case .unpaired:
+      LocalizedStringResource("liveActivity.followFailure.unpaired %@", defaultValue: "This iPhone is no longer paired with \(server)", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: The server no longer accepts this device's pairing. The argument is the server nickname, or “the server” when it has none.")
+    case .unavailable:
+      LocalizedStringResource("liveActivity.followFailure.unavailable %@", defaultValue: "Live Activities are unavailable on \(server)", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: The server no longer serves Live Activity follows. The argument is the server nickname, or “the server” when it has none.")
+    case .unreachable:
+      LocalizedStringResource("liveActivity.followFailure.unreachable %@", defaultValue: "Couldn't reach \(server)", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: The follow request could not reach the server. The argument is the server nickname, or “the server” when it has none.")
+    case .timedOut:
+      LocalizedStringResource("liveActivity.followFailure.timedOut %@", defaultValue: "\(server) didn't answer in time", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: The follow request timed out. The argument is the server nickname, or “the server” when it has none.")
+    case .server:
+      LocalizedStringResource("liveActivity.followFailure.server %@", defaultValue: "\(server) couldn't start following this alert", bundle: bundle,
+                              comment: "Why following an alert as a Live Activity failed: The server refused the follow for another reason. The argument is the server nickname, or “the server” when it has none.")
+    }
+  }
 }
