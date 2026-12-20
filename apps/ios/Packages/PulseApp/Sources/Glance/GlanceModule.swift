@@ -63,6 +63,10 @@ public final class GlanceCoordinator {
   public let hints: WriteHintStore
   /// The credentialled one-shot handshake for the push server.
   public let refresher: HandshakeRefresher
+  /// The single entry point for every phone write.
+  public let writes: WriteCoordinator
+  /// Alert detail's write controls, installed on the monitoring coordinator.
+  public let detailAccessory: GlanceDetailAccessory
 
   /// The app-group state, for diagnostics.
   public var storage: GlanceStorageStatus {
@@ -77,7 +81,8 @@ public final class GlanceCoordinator {
   private var startTask: Task<Void, Never>?
 
   init(store: ConnectionStore, groupStore: GroupStore?, coalescer: WidgetReloadCoalescer, mirror: MirrorPublisher,
-       snapshots: SnapshotPublisher, hints: WriteHintStore, refresher: HandshakeRefresher) {
+       snapshots: SnapshotPublisher, hints: WriteHintStore, refresher: HandshakeRefresher, writes: WriteCoordinator,
+       detailAccessory: GlanceDetailAccessory) {
     self.store = store
     self.groupStore = groupStore
     self.coalescer = coalescer
@@ -85,6 +90,8 @@ public final class GlanceCoordinator {
     self.snapshots = snapshots
     self.hints = hints
     self.refresher = refresher
+    self.writes = writes
+    self.detailAccessory = detailAccessory
   }
 
   /// Call after `notifications.start()`. Arms every publisher's observation, publishes the mirror once when the
@@ -159,10 +166,25 @@ public enum GlanceModule {
       refresher?.request(.serverRefusal, for: server)
     }
 
+    // Phone writes and alert detail's controls. Live Activities later pass `followContent` to this accessory.
+    let writes = WriteCoordinator(dependencies: .live(store: deps.store, identity: identity, hints: hints,
+                                                      monitoring: deps.monitoring))
+    let detailAccessory = makeDetailAccessory(writes: writes, identity: identity, monitoring: deps.monitoring)
+    deps.monitoring.alertDetailAccessory = detailAccessory
+
     deps.store.register(removalParticipant: GlanceRemovalParticipant(mirror: mirror, groupStore: groupStore,
                                                                      reloader: coalescer))
 
     return GlanceCoordinator(store: deps.store, groupStore: groupStore, coalescer: coalescer, mirror: mirror,
-                             snapshots: snapshots, hints: hints, refresher: refresher)
+                             snapshots: snapshots, hints: hints, refresher: refresher, writes: writes,
+                             detailAccessory: detailAccessory)
+  }
+
+  /// Builds alert detail's write controls. Times use the active session's estate clock, else UTC.
+  @MainActor
+  static func makeDetailAccessory(writes: WriteCoordinator, identity: any WriteCredentialSource,
+                                  monitoring: MonitoringCoordinator) -> GlanceDetailAccessory {
+    GlanceDetailAccessory(coordinator: writes, credentials: identity,
+                          clock: { [weak monitoring] in monitoring?.session?.clock ?? .utc })
   }
 }

@@ -140,15 +140,18 @@ struct AlertWriteControls: View {
   let alert: ActiveAlert
   let clock: EstateClock
   let follow: AnyView?
+  /// False on a server that is not the push server: only the pending-retry banner, earlier write lines and the
+  /// Follow slot render, never a control or the unavailable line (the footnote explains why).
+  var showsControls: Bool = true
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       pendingRetryBanner
-      unavailableLine
-      if model.availability.ack { acknowledgeRow }
+      if showsControls { unavailableLine }
+      if showsControls, model.availability.ack { acknowledgeRow }
       WriteKindStatus(model: model, kind: .ack, clock: clock)
       WriteKindStatus(model: model, kind: .removeAck, clock: clock)
-      if model.availability.silence { silenceRow }
+      if showsControls, model.availability.silence { silenceRow }
       WriteKindStatus(model: model, kind: .silence, clock: clock)
       WriteKindStatus(model: model, kind: .expireSilence, clock: clock)
       if let follow {

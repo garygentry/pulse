@@ -101,4 +101,25 @@ struct GlanceModuleInstallTests {
     #expect(glance.storage == .unavailable)
     #expect(glance.mirror.writeCount == 0)
   }
+
+  @Test("Install sets the monitoring coordinator's alert-detail accessory")
+  func installSetsAlertDetailAccessory() async throws {
+    let h = try GlanceHarness()
+    #expect(h.monitoring.alertDetailAccessory == nil)
+    let glance = h.install()
+    let installed = try #require(h.monitoring.alertDetailAccessory as? GlanceDetailAccessory)
+    #expect(installed === glance.detailAccessory)
+  }
+
+  @Test("Install exposes the write coordinator, which sends nothing before start()")
+  func installExposesWriteCoordinator() async throws {
+    let h = try GlanceHarness()
+    await h.startStore()
+    let glance = h.install()
+    #expect(glance.writes.inFlight.isEmpty)
+    #expect(glance.writes.lastWrite == nil)
+    #expect(glance.writes.lastRecord == nil)
+    await glance.start()
+    #expect(glance.writes.lastWrite == nil)
+  }
 }
