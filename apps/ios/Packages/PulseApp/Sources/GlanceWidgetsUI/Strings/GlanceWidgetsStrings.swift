@@ -327,4 +327,132 @@ public enum GlanceWidgetsStrings {
                             bundle: .atURL(Bundle.module.bundleURL),
                             comment: "Control Center label when no server is saved; tapping opens set-up.")
   }
+
+  // MARK: Live Activity
+
+  /// Acknowledged
+  public static var liveActivityChipAcknowledged: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.chip.acknowledged", defaultValue: "Acknowledged",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity state chip: the alert is acknowledged.")
+  }
+
+  /// Silenced
+  public static var liveActivityChipSilenced: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.chip.silenced", defaultValue: "Silenced",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity state chip: the alert is silenced.")
+  }
+
+  /// Resolved
+  public static var liveActivityChipResolved: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.chip.resolved", defaultValue: "Resolved",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity state chip: the alert has resolved.")
+  }
+
+  /// Not current
+  public static var liveActivityNotCurrent: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.chip.notCurrent", defaultValue: "Not current",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity chip shown when the activity could not be updated recently.")
+  }
+
+  /// Firing for
+  public static var liveActivityFiringFor: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.firingFor", defaultValue: "Firing for",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity label before the running duration since the alert started firing.")
+  }
+
+  /// Not updated in the last 15 minutes
+  public static var liveActivityNotUpdated: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.notUpdated", defaultValue: "Not updated in the last 15 minutes",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity line shown while the activity is stale.")
+  }
+
+  /// Acknowledge
+  public static var liveActivityAcknowledge: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.button.acknowledge", defaultValue: "Acknowledge",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity button that acknowledges the alert.")
+  }
+
+  /// Unfollow
+  public static var liveActivityUnfollow: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.button.unfollow", defaultValue: "Unfollow",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity button that stops following the alert.")
+  }
+
+  /// Acknowledge Alert
+  public static var liveActivityAcknowledgeIntentTitle: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.intent.acknowledge.title", defaultValue: "Acknowledge Alert",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Title of the intent that acknowledges an alert from its Live Activity.")
+  }
+
+  /// Unfollow Alert
+  public static var liveActivityUnfollowIntentTitle: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.intent.unfollow.title", defaultValue: "Unfollow Alert",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Title of the intent that stops following an alert from its Live Activity.")
+  }
+
+  /// Since {time}
+  public static func liveActivitySince(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.since %@", defaultValue: "Since \(time)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity line shown in place of the running duration while stale. The argument is a time.")
+  }
+
+  /// Acknowledged by {name}
+  public static func liveActivityAcknowledgedBy(_ name: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.acknowledgedBy %@", defaultValue: "Acknowledged by \(name)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity line: who acknowledged the alert. The argument is a display name.")
+  }
+
+  /// Silenced until {time}
+  public static func liveActivitySilencedUntil(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.silencedUntil %@", defaultValue: "Silenced until \(time)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity line: when the alert's silence ends. The argument is a time.")
+  }
+
+  /// Resolved {time}
+  public static func liveActivityResolved(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.resolved %@", defaultValue: "Resolved \(time)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Live Activity line: when the alert resolved. The argument is a time.")
+  }
+
+  /// firing since {time}
+  public static func liveActivityFiringSince(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.a11y.firingSince %@", defaultValue: "firing since \(time)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver part of the Live Activity label: when the alert started firing. The argument is a time.")
+  }
+
+  /// Acknowledge {name}
+  public static func liveActivityAcknowledgeLabel(_ name: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.a11y.acknowledge %@", defaultValue: "Acknowledge \(name)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver label of the Live Activity Acknowledge button. The argument is the alert name.")
+  }
+
+  /// Unfollow {name}
+  public static func liveActivityUnfollowLabel(_ name: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.a11y.unfollow %@", defaultValue: "Unfollow \(name)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver label of the Live Activity Unfollow button. The argument is the alert name.")
+  }
+
+  /// {text}
+  public static func liveActivityAccessibilityLabel(_ text: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.a11y.label %@", defaultValue: "\(text)",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "VoiceOver label of a Live Activity banner, already composed from its parts. The argument is the whole label.")
+  }
 }

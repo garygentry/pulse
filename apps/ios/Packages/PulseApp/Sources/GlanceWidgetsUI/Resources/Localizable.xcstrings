@@ -73,6 +73,222 @@
         }
       }
     },
+    "liveActivity.a11y.acknowledge %@" : {
+      "comment" : "VoiceOver label of the Live Activity Acknowledge button. The argument is the alert name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge %@"
+          }
+        }
+      }
+    },
+    "liveActivity.a11y.firingSince %@" : {
+      "comment" : "VoiceOver part of the Live Activity label: when the alert started firing. The argument is a time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "firing since %@"
+          }
+        }
+      }
+    },
+    "liveActivity.a11y.label %@" : {
+      "comment" : "VoiceOver label of a Live Activity banner, already composed from its parts. The argument is the whole label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
+    "liveActivity.a11y.unfollow %@" : {
+      "comment" : "VoiceOver label of the Live Activity Unfollow button. The argument is the alert name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unfollow %@"
+          }
+        }
+      }
+    },
+    "liveActivity.acknowledgedBy %@" : {
+      "comment" : "Live Activity line: who acknowledged the alert. The argument is a display name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledged by %@"
+          }
+        }
+      }
+    },
+    "liveActivity.button.acknowledge" : {
+      "comment" : "Live Activity button that acknowledges the alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge"
+          }
+        }
+      }
+    },
+    "liveActivity.button.unfollow" : {
+      "comment" : "Live Activity button that stops following the alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unfollow"
+          }
+        }
+      }
+    },
+    "liveActivity.chip.acknowledged" : {
+      "comment" : "Live Activity state chip: the alert is acknowledged.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledged"
+          }
+        }
+      }
+    },
+    "liveActivity.chip.notCurrent" : {
+      "comment" : "Live Activity chip shown when the activity could not be updated recently.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not current"
+          }
+        }
+      }
+    },
+    "liveActivity.chip.resolved" : {
+      "comment" : "Live Activity state chip: the alert has resolved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolved"
+          }
+        }
+      }
+    },
+    "liveActivity.chip.silenced" : {
+      "comment" : "Live Activity state chip: the alert is silenced.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenced"
+          }
+        }
+      }
+    },
+    "liveActivity.firingFor" : {
+      "comment" : "Live Activity label before the running duration since the alert started firing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firing for"
+          }
+        }
+      }
+    },
+    "liveActivity.intent.acknowledge.title" : {
+      "comment" : "Title of the intent that acknowledges an alert from its Live Activity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge Alert"
+          }
+        }
+      }
+    },
+    "liveActivity.intent.unfollow.title" : {
+      "comment" : "Title of the intent that stops following an alert from its Live Activity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unfollow Alert"
+          }
+        }
+      }
+    },
+    "liveActivity.notUpdated" : {
+      "comment" : "Live Activity line shown while the activity is stale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not updated in the last 15 minutes"
+          }
+        }
+      }
+    },
+    "liveActivity.resolved %@" : {
+      "comment" : "Live Activity line: when the alert resolved. The argument is a time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolved %@"
+          }
+        }
+      }
+    },
+    "liveActivity.silencedUntil %@" : {
+      "comment" : "Live Activity line: when the alert's silence ends. The argument is a time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenced until %@"
+          }
+        }
+      }
+    },
+    "liveActivity.since %@" : {
+      "comment" : "Live Activity line shown in place of the running duration while stale. The argument is a time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since %@"
+          }
+        }
+      }
+    },
     "widget.a11y.age %@" : {
       "comment" : "VoiceOver sentence: how old the shown data is. The argument is a relative time such as 42 minutes ago.",
       "extractionState" : "manual",
