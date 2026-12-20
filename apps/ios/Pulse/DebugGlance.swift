@@ -4,6 +4,20 @@ import OSLog
 import DebugSupport
 import Notifications
 import PulseKit
+import SwiftUI
+import GlanceWidgetsUI
+
+/// The debug widget gallery as the window root (launched with the widget-gallery flag): the gallery in a navigation
+/// stack titled "Widget gallery".
+struct WidgetGalleryScreen: View {
+  var body: some View {
+    NavigationStack {
+      WidgetGalleryView()
+        .navigationTitle(Text(verbatim: "Widget gallery"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+  }
+}
 
 /// Debug-only bridge from the glance launch arguments to the mock and the Glance module. Covered by the UI suites only.
 @MainActor

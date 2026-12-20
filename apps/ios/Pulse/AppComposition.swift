@@ -54,6 +54,8 @@ final class AppEnvironment {
   })
   /// The resolved launch arguments without argv[0], handed to the bootstrap so it can save them as sticky.
   @ObservationIgnored private var debugRawArguments: [String] = []
+  /// Whether `debug.gallery.shown` was logged.
+  @ObservationIgnored private var didLogWidgetGallery = false
   #endif
 
   private init(store: ConnectionStore, routes: RouteRegistry, sections: SectionRegistry,
@@ -257,6 +259,16 @@ final class AppEnvironment {
   }
 
   #if DEBUG
+  /// True when the Debug app was launched with the widget-gallery flag: the window shows the gallery, not the shell.
+  var showsWidgetGallery: Bool { debug.widgetGallery }
+
+  /// Logs `debug.gallery.shown` the first time the gallery appears.
+  func widgetGalleryShown() {
+    guard !didLogWidgetGallery else { return }
+    didLogWidgetGallery = true
+    Logger.pulse(.glance).notice("debug.gallery.shown")
+  }
+
   /// Handles `pulse://debug/pair?server=<index>&pair=<token>`: hands the token for the saved server at `index` to
   /// the broker's `pair` claimant (the pairing flow). A malformed link or an index with no saved server is logged
   /// and ignored. Never logs the token.
