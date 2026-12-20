@@ -15,4 +15,13 @@ public enum GroupPaths {
   public static func cache(_ writer: GlanceSnapshot.Writer, server: GlanceServerKey) -> String {
     "\(cacheDirectory(writer))/\(server.description).json"
   }
+
+  /// The directory of the per-kind widget refresh records.
+  public static let widgetRefreshDirectory = "glance/widget-refresh"
+
+  /// `glance/widget-refresh/<kind>.json`, or nil unless `WidgetRefreshRecord.isValidKind(kind)`.
+  public static func widgetRefresh(kind: String) -> String? {
+    guard WidgetRefreshRecord.isValidKind(kind) else { return nil }
+    return "\(widgetRefreshDirectory)/\(kind).json"
+  }
 }
