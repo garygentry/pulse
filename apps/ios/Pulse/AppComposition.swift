@@ -42,6 +42,8 @@ final class AppEnvironment {
 
   /// Drives the add-server sheet opened from the server switcher or Settings.
   var isAddFlowPresented = false
+  /// The single start-up run, shared by the scene's `.task` and a notification action that arrives before it.
+  @ObservationIgnored private var startTask: Task<Void, Never>?
 
   #if DEBUG
   /// The parsed debug launch arguments; read once by `start()`.
@@ -162,6 +164,12 @@ final class AppEnvironment {
                              onboarding: onboarding, monitoring: monitoring, notices: notices,
                              notifications: notifications, glance: glance)
     envRef.value = env
+    // Launch categories carry the actions the saved write hint allows; an action arriving before the scene's task
+    // starts the app through the same single-flight start.
+    NotificationsEntryPoint.shared.launchContributors = { [glance] in
+      GlanceLaunch.actionContributors(hints: glance.hints)
+    }
+    NotificationsEntryPoint.shared.requestAppStart = { [weak env] in _ = env?.startOnce() }
     // Notification sheets wait while another app modal is up.
     notifications.setPresentationGate { [unowned env] in
       !(env.isAddFlowPresented || env.onboarding.isPresentingConfirmation)
@@ -173,6 +181,16 @@ final class AppEnvironment {
     assert(AppSection.allCases.allSatisfy(sections.isRegistered), "every AppSection must be registered")
     #endif
     return env
+  }
+
+  /// Runs `start()` once per process: every call returns the same task, so the scene's `.task` and an early
+  /// notification action never start the app twice.
+  @discardableResult
+  func startOnce() -> Task<Void, Never> {
+    if let startTask { return startTask }
+    let task = Task { @MainActor [self] in await start() }
+    startTask = task
+    return task
   }
 
   /// Loads saved servers, then starts Notifications, then Glance. In Debug, runs the debug launch sequence around that load:

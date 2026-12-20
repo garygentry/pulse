@@ -29,4 +29,19 @@ struct GlanceCompositionSourceTests {
     let glance = try offset(of: "await glance.start()", in: text)
     #expect(notifications < glance)
   }
+
+  @Test("startOnce is single-flight and the scene task, launch categories and early actions all go through it")
+  func startOnceWiring() throws {
+    let text = try SourceTree.read(Self.path)
+    let start = try offset(of: "func startOnce() -> Task<Void, Never> {", in: text)
+    let body = text[start...].prefix(260)
+    // Repeated calls return the stored task; only the first creates one.
+    #expect(body.contains("if let startTask { return startTask }"))
+    #expect(body.contains("startTask = task"))
+    #expect(text.contains("requestAppStart = { [weak env] in _ = env?.startOnce() }"))
+    #expect(text.contains("GlanceLaunch.actionContributors(hints: glance.hints)"))
+    let app = try SourceTree.read("Pulse/PulseApp.swift")
+    #expect(app.contains(".task { await env.startOnce().value }"))
+    #expect(!app.contains("await env.start()"))
+  }
 }

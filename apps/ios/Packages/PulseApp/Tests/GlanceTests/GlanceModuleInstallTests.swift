@@ -1,9 +1,12 @@
 @testable import ConnectionStore
 import Foundation
 import GlanceCore
+import NotificationsCore
 import PulseKit
+import PulseTestSupport
 import Testing
 @testable import Glance
+@testable import Notifications
 
 @MainActor
 @Suite("GlanceModule install", .timeLimit(.minutes(1)))
@@ -121,5 +124,80 @@ struct GlanceModuleInstallTests {
     #expect(glance.writes.lastRecord == nil)
     await glance.start()
     #expect(glance.writes.lastWrite == nil)
+  }
+
+  private func categoryCalls(_ h: GlanceHarness) throws -> Int {
+    let center = try #require(h.notifications.platform.center as? StubNotificationCenterClient)
+    return center.calls.categoryIDs.count
+  }
+
+  @Test("Install registers the action contributor, the action responder and the notice router once each")
+  func installRegistersContributorResponderAndRouter() async throws {
+    let h = try GlanceHarness()
+    let before = try categoryCalls(h)
+    let glance = h.install()
+    let contributors = h.notifications.categories.contributors.compactMap { $0 as? GlanceActionContributor }
+    #expect(contributors.count == 1)
+    #expect(contributors.first === glance.actionContributor)
+    #expect(h.notifications.actionResponders.filter { $0 is ActionResponder }.count == 1)
+    #expect(h.notifications.localNoticeRouters.filter { $0 is GlanceNoticeRouter }.count == 1)
+    // Registering the contributor re-sets the categories at once.
+    #expect(try categoryCalls(h) == before + 1)
+    // No push server yet: no actions are offered.
+    #expect(glance.actionContributor.current == .none)
+    #expect(glance.actionContributor.actions(for: .alertFiring).isEmpty)
+  }
+
+  @Test("A hint change updates the offer and re-applies categories only when the offer changed")
+  func hintChangeUpdatesOfferAndReappliesCategoriesOnlyWhenChanged() async throws {
+    let h = try GlanceHarness()
+    await h.startStore()
+    let glance = h.install()
+    await glance.start()
+    let lab = h.lab
+    let base = try categoryCalls(h)
+
+    // Unchanged state: the slot runs, the offer stays .none, nothing is re-applied.
+    glance.hints.onChange?()
+    #expect(glance.actionContributor.current == .none)
+    #expect(try categoryCalls(h) == base)
+
+    // Lab becomes the push server with both writes available.
+    let at = Date(timeIntervalSince1970: 1_767_225_600)
+    await h.store.recordHandshake(
+      HandshakeRecord(outcome: .known(.compatible), contract: ContractVersion(major: 1, minor: 2),
+                      capabilities: ["push", "writes"], at: at,
+                      device: DeviceWriteHintRecord(ack: true, silence: true, denial: nil, at: at)), for: lab)
+    h.notifications.identity.update(DeviceIdentity(
+      server: lab, deviceID: DeviceID(validating: "dev_AAAAAAAAAAA")!, displayName: "iPhone", status: .on,
+      environment: .sandbox, lastRefreshAt: nil))
+    glance.hints.onChange?()
+    #expect(glance.actionContributor.current == GlanceActionContributor.Offer(ack: true, silence: true))
+    #expect(try categoryCalls(h) == base + 1)
+    #expect(glance.actionContributor.actions(for: .alertFiring).map(\.identifier)
+              == GlanceActionID.allCases.map(\.rawValue))
+
+    // Same hint again (the observation may also have fired): no further re-apply.
+    let afterChange = try categoryCalls(h)
+    glance.hints.onChange?()
+    await h.settle()
+    #expect(try categoryCalls(h) == afterChange)
+    #expect(afterChange == base + 1)
+  }
+
+  @Test("The hint-change slot is assigned exactly once in GlanceModule.swift")
+  func onChangeSlotAssignedOnce() throws {
+    let text = try SourceTree.read("Packages/PulseApp/Sources/Glance/GlanceModule.swift")
+    #expect(text.components(separatedBy: "hints.onChange =").count - 1 == 1)
+  }
+
+  @Test("Install exposes the notices shared by notification actions and Live Activities")
+  func installExposesNotices() async throws {
+    let h = try GlanceHarness()
+    let first = h.install()
+    let second = try GlanceHarness().install()
+    #expect(first.notices !== second.notices)
+    #expect(first.notices.skippedReposts == 0)
+    #expect(first.notices.failedPosts == 0)
   }
 }

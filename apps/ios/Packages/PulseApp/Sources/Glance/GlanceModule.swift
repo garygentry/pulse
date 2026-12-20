@@ -2,6 +2,7 @@ import AppShell
 import ConnectionStore
 import Foundation
 import GlanceCore
+import MonitoringCore
 import Monitoring
 import Notifications
 import OSLog
@@ -67,6 +68,10 @@ public final class GlanceCoordinator {
   public let writes: WriteCoordinator
   /// Alert detail's write controls, installed on the monitoring coordinator.
   public let detailAccessory: GlanceDetailAccessory
+  /// The in-place re-posts and failure notices of notification actions (Live Activities post through it too).
+  public let notices: GlanceNotices
+  /// The firing category's Acknowledge and Silence actions, kept in step with the push server's write hint.
+  public let actionContributor: GlanceActionContributor
 
   /// The app-group state, for diagnostics.
   public var storage: GlanceStorageStatus {
@@ -82,7 +87,7 @@ public final class GlanceCoordinator {
 
   init(store: ConnectionStore, groupStore: GroupStore?, coalescer: WidgetReloadCoalescer, mirror: MirrorPublisher,
        snapshots: SnapshotPublisher, hints: WriteHintStore, refresher: HandshakeRefresher, writes: WriteCoordinator,
-       detailAccessory: GlanceDetailAccessory) {
+       detailAccessory: GlanceDetailAccessory, notices: GlanceNotices, actionContributor: GlanceActionContributor) {
     self.store = store
     self.groupStore = groupStore
     self.coalescer = coalescer
@@ -92,6 +97,8 @@ public final class GlanceCoordinator {
     self.refresher = refresher
     self.writes = writes
     self.detailAccessory = detailAccessory
+    self.notices = notices
+    self.actionContributor = actionContributor
   }
 
   /// Call after `notifications.start()`. Arms every publisher's observation, publishes the mirror once when the
@@ -157,11 +164,6 @@ public enum GlanceModule {
     let refresher = HandshakeRefresher(store: deps.store, identity: identity, credentials: bridge,
                                        wallClock: deps.wallClock)
 
-    // The single hint-change slot, assigned once here. Later collaborators (notification category refresh, the
-    // notification action contributor, Live Activity re-render) compose into this closure; never assign it again.
-    hints.onChange = { [weak mirror] in
-      mirror?.setNeedsPublish()
-    }
     hints.onServerRefusal = { [weak refresher] server in
       refresher?.request(.serverRefusal, for: server)
     }
@@ -172,12 +174,51 @@ public enum GlanceModule {
     let detailAccessory = makeDetailAccessory(writes: writes, identity: identity, monitoring: deps.monitoring)
     deps.monitoring.alertDetailAccessory = detailAccessory
 
+    // Notification actions: the firing category's actions, the responder that sends them and the router for taps on
+    // the failure notices it posts.
+    let store = deps.store
+    let monitoring = deps.monitoring
+    let serverName: @MainActor (ServerID) -> String? = { [weak store] id in store?.server(id)?.nickname }
+    let notices = GlanceNotices(serverName: serverName)
+    let contributor = GlanceActionContributor(offer: GlanceActionContributor.offer(hints.pushServerHint()))
+    deps.notifications.register(categoryContributor: contributor)
+    deps.notifications.register(actionResponder: ActionResponder(dependencies: .init(
+      writes: writes, notices: notices, serverName: serverName,
+      estateClock: { [weak monitoring] id in estateClock(for: id, monitoring: monitoring) },
+      background: LiveBackgroundAssertions())))
+    deps.notifications.register(localNoticeRouter: GlanceNoticeRouter(
+      router: deps.router, retries: writes,
+      savedServers: { [weak store] in
+        guard let store, store.isLoaded else { return nil }
+        return Set(store.servers.map(\.id))
+      },
+      now: { Date() }))
+
+    // The single hint-change slot, assigned once here. Later collaborators (Live Activity re-render) compose into
+    // this closure; never assign it again.
+    let notifications = deps.notifications
+    hints.onChange = { [weak mirror, weak hints, weak notifications] in
+      mirror?.setNeedsPublish()
+      guard let hints else { return }
+      if contributor.update(GlanceActionContributor.offer(hints.pushServerHint())) {
+        notifications?.reapplyCategories()
+      }
+    }
+
     deps.store.register(removalParticipant: GlanceRemovalParticipant(mirror: mirror, groupStore: groupStore,
                                                                      reloader: coalescer))
 
     return GlanceCoordinator(store: deps.store, groupStore: groupStore, coalescer: coalescer, mirror: mirror,
                              snapshots: snapshots, hints: hints, refresher: refresher, writes: writes,
-                             detailAccessory: detailAccessory)
+                             detailAccessory: detailAccessory, notices: notices, actionContributor: contributor)
+  }
+
+  /// A server's estate clock for notice copy: the active session's clock when it belongs to that server, else UTC.
+  /// No other per-server estate zone is kept, so a non-active server's times read in UTC.
+  @MainActor
+  static func estateClock(for server: ServerID, monitoring: MonitoringCoordinator?) -> EstateClock {
+    guard let session = monitoring?.session, session.server.id == server else { return .utc }
+    return session.clock
   }
 
   /// Builds alert detail's write controls. Times use the active session's estate clock, else UTC.

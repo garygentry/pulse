@@ -48,7 +48,7 @@ struct PulseApp: App {
         #endif
         env.router.open(url, origin: .external)
       }
-      .task { await env.start() }
+      .task { await env.startOnce().value }
       // Environment last (outermost), so every sheet attached above inherits it.
       .environment(env.onboarding)
       .environment(env.store)
