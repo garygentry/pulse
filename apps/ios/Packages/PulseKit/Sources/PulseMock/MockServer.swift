@@ -198,8 +198,11 @@ extension MockServer {
     public var maxHeaderBytes: Int
     /// Maximum entries kept in `requests`. Default 1 000.
     public var requestLogLimit: Int
-    /// Reserved for remote control routes served by a separate `pulse-mock` process. Default `false`; the
-    /// in-process server serves no control routes.
+    /// Serve the developer control route `POST /__mock/writes` (`MockWritesControl`): it sets write availability
+    /// (`available`, `denied` with a `DeviceWriteDenialCode`, `omit-device`) and mutation latency, answering 204, or
+    /// `400 {"error":"invalid-control"}` for an invalid body. Turned on by `pulse-mock --control` or by a UI test
+    /// that starts the in-process mock with it. Default `false`: every `/__mock/*` path answers 404 like any unknown
+    /// route. Never part of the contract.
     public var controlRoutes: Bool
     /// Scenarios applied by `start` before the listener binds (`pulse-mock --scenario`). Default empty.
     public var scenarios: [MockOperation: String]
@@ -442,6 +445,10 @@ public protocol MockControlling: Sendable {
   /// Delays every mutation response by `latency` (`.zero` turns it off).
   /// - Throws: `.stopped` after `stop()`.
   func setWriteLatency(_ latency: Duration) async throws(MockServerError)
+  /// While `true`, the session response omits its `device` block even when `X-Pulse-Device` was sent (the client
+  /// then reports `credentialNotReceived`). Takes effect for the next request; emits no tick.
+  /// - Throws: `.stopped` after `stop()`.
+  func setDeviceBlockOmitted(_ omitted: Bool) async throws(MockServerError)
   /// Applied (non-replayed, succeeded) writes, oldest first. No credential, key or body text.
   /// - Throws: `.stopped` after `stop()`.
   func recordedWrites() async throws(MockServerError) -> [MockWriteRecord]
@@ -509,11 +516,22 @@ extension MockServer: MockControlling {
     }
   }
 
-  /// Sets the write mode. One locked write; emits no tick; the idempotency store, follows and records are kept.
+  /// Sets the write mode. One locked write; emits no tick; the idempotency store, follows and records are kept. Clears
+  /// a session denial set by the `/__mock/writes` control route.
   /// - Throws: `.stopped` after `stop()`.
   public func setWrites(_ mode: MockWriteMode) async throws(MockServerError) {
     if state.withLock({ $0.stopped }) { throw .stopped }
-    state.withLock { $0.writes.mode = mode }
+    state.withLock { s in
+      s.writes.mode = mode
+      s.writes.sessionDenial = nil
+    }
+  }
+
+  /// Omits (or restores) the session's `device` block. One locked write; emits no tick.
+  /// - Throws: `.stopped` after `stop()`.
+  public func setDeviceBlockOmitted(_ omitted: Bool) async throws(MockServerError) {
+    if state.withLock({ $0.stopped }) { throw .stopped }
+    state.withLock { $0.writes.deviceBlockOmitted = omitted }
   }
 
   /// Sets the delay added before every mutation response. One locked write.
@@ -943,6 +961,10 @@ extension MockServer {
   }
 
   private func serve(_ request: HTTPRequest, on connection: MockConnection) {
+    if let outcome = MockControlRouter.outcome(for: request, enabled: configuration.controlRoutes) {
+      serveControl(request, outcome: outcome, on: connection)
+      return
+    }
     let route = MockRouter.match(request)
     let (condition, ticks, selection, push, before) = state.withLock {
       ($0.condition, $0.ticks, MockSelection(selections: $0.selections, overrides: $0.overrides), $0.push, $0.writes)
@@ -997,6 +1019,26 @@ extension MockServer {
         self.close(connection)
       }
     }
+  }
+
+  /// Answers a `/__mock/*` path. A valid `POST /__mock/writes` applies its plan in one locked write (the effect of
+  /// the setter sequence `MockWritesPlan.apply` documents). Recorded with `operation == nil`.
+  private func serveControl(_ request: HTTPRequest, outcome: MockControlRouter.Outcome, on connection: MockConnection) {
+    let response: HTTPResponse
+    switch outcome {
+    case .notFound:
+      let body = fixtures.apiNotFound
+      response = HTTPResponse(
+        status: body.status,
+        headers: [("Content-Type", MockRouter.jsonContentType), ("Cache-Control", "no-store")], body: body.data)
+    case .apply(let plan):
+      state.withLock { plan.apply(to: &$0.writes) }
+      response = MockControlRouter.response(for: outcome)
+    case .methodNotAllowed, .invalid:
+      response = MockControlRouter.response(for: outcome)
+    }
+    record(request, route: .failure(.unknownPath), status: response.status)
+    send(response, keepAlive: request.keepAlive, on: connection)
   }
 
   /// Sends a complete response; without keep-alive, closes the connection after it.

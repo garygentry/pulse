@@ -6,16 +6,18 @@ import PulseKit
 /// - Push off and no device block: the typical fixture bytes, unchanged.
 /// - Push on: the push-capable session, whose `contract.capabilities` adds `live-activity`, and `writes` unless the
 ///   write mode is `.unsupported`.
-/// - At least one `X-Pulse-Device` field and a mode other than `.denied(.headerDropped)`: a `device` block (`device`).
+/// - At least one `X-Pulse-Device` field, a mode other than `.denied(.headerDropped)` and the device block not omitted
+///   (`setDeviceBlockOmitted`): a `device` block (`device`).
 ///
 /// Any body other than the untouched typical one is re-serialised with sorted keys.
 enum MockSession {
   static func body(
-    request: HTTPRequest, push: PushSwitches, mode: MockWriteMode, fixtures: MockFixtureSet
+    request: HTTPRequest, push: PushSwitches, mode: MockWriteMode, fixtures: MockFixtureSet,
+    deviceBlockOmitted: Bool = false, sessionDenial: DeviceWriteDenialCode? = nil
   ) -> Data {
     let typical = fixtures.typical[.session]?.data ?? Data()
     let header = request.headers.values("x-pulse-device")
-    let addsDevice = !header.isEmpty && mode != .denied(.headerDropped)
+    let addsDevice = !header.isEmpty && mode != .denied(.headerDropped) && !deviceBlockOmitted
     guard push.capability || addsDevice else { return typical }
 
     let base = push.capability ? fixtures.push.pushCapableSession : typical
@@ -28,7 +30,8 @@ enum MockSession {
       object["contract"] = contract
     }
     if addsDevice {
-      object["device"] = device(header: header, push: push, mode: mode, id: fixtures.push.deviceID)
+      object["device"] = device(
+        header: header, push: push, mode: mode, id: fixtures.push.deviceID, sessionDenial: sessionDenial)
     }
     return (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]))
       ?? base
@@ -39,6 +42,7 @@ enum MockSession {
   /// | Condition | recognised | writes | denial |
   /// |---|---|---|---|
   /// | header repeated or malformed, or revoked | false (id null) | false/false | `device-unrecognised` |
+  /// | `sessionDenial` set (control route) | false for `device-unrecognised`/`push-inactive`, else true | false/false | `sessionDenial` |
   /// | push off | false (id null) | false/false | `push-inactive` |
   /// | `.unsupported` | true | false/false | `capability-false` |
   /// | `.denied(.refused(.untrustedIdentity))` | true | false/false | `no-trusted-identity` |
@@ -49,7 +53,10 @@ enum MockSession {
   ///
   /// The "anything else" row advertises writes that the mutation route then refuses, as a proxy or a server fault
   /// would.
-  static func device(header: [String], push: PushSwitches, mode: MockWriteMode, id: String?) -> [String: Any] {
+  static func device(
+    header: [String], push: PushSwitches, mode: MockWriteMode, id: String?,
+    sessionDenial: DeviceWriteDenialCode? = nil
+  ) -> [String: Any] {
     func block(recognised: Bool, writes: Bool, denial: DeviceWriteDenialCode?) -> [String: Any] {
       [
         "recognised": recognised,
@@ -61,6 +68,14 @@ enum MockSession {
     let unrecognised = block(recognised: false, writes: false, denial: .deviceUnrecognised)
     guard header.count == 1, let value = header.first, PushRouter.isCredential(Substring(value)), !push.revoked else {
       return unrecognised
+    }
+    if let code = sessionDenial {
+      switch code {
+      case .deviceUnrecognised: return unrecognised
+      case .pushInactive: return block(recognised: false, writes: false, denial: .pushInactive)
+      case .authModeNone, .noTrustedIdentity, .writePathDegraded, .capabilityFalse:
+        return block(recognised: true, writes: false, denial: code)
+      }
     }
     guard push.capability else { return block(recognised: false, writes: false, denial: .pushInactive) }
     switch mode {

@@ -93,6 +93,11 @@ struct WriteSwitches: Sendable, Hashable {
   var sequence = 0
   /// Applied (non-replayed, 2xx) writes, oldest first.
   var applied: [MockWriteRecord] = []
+  /// The session omits its `device` block even when `X-Pulse-Device` was sent (`setDeviceBlockOmitted`).
+  var deviceBlockOmitted = false
+  /// Set by the `/__mock/writes` control route for `denied`: the denial the session's `device` block reports.
+  /// Cleared by `setWrites` and by an `available` control request.
+  var sessionDenial: DeviceWriteDenialCode? = nil
 }
 
 /// Answers the four mutation routes. Pure, like `MockRouter.reply`: no I/O and no locks; it only advances
