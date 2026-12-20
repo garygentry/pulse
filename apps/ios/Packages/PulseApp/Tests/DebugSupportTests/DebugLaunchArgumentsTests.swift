@@ -17,9 +17,10 @@ import PulseKit
       "-PulseStubCameraPermission", "-PulseResetState", "-PulseDebugTimelinePausedOffset",
       "-PulseStubAPNsToken", "-PulseStubNotificationPermission", "-PulseDebugInjectNotification",
       "-PulseDebugBGRefreshNow", "-PulseDebugStickyArguments", "-PulseDebugSeedPushStatus",
-      "-PulseDebugDelayNotificationsStart",
+      "-PulseDebugDelayNotificationsStart", "-PulseDebugWrites", "-PulseDebugInjectAction",
+      "-PulseDebugWidgetGallery", "-PulseDebugLiveActivityUpdate",
     ])
-    #expect(Args.allFlags.count == 13)
+    #expect(Args.allFlags.count == 17)
   }
 
   @Test("No arguments, or only argv[0], parse to empty defaults")
@@ -350,6 +351,190 @@ import PulseKit
     #expect(!defaults.stickyArguments)
     #expect(defaults.seedPushStatus == nil)
     #expect(defaults.delayNotificationsStartMs == nil)
+    #expect(defaults.writesMode.isEmpty)
+    #expect(defaults.injectAction == nil)
+    #expect(!defaults.widgetGallery)
+    #expect(defaults.liveActivityUpdateScenario == nil)
+  }
+
+  // MARK: -PulseDebugWrites
+
+  static let acceptedWrites: [(String, DebugWritesMode)] =
+    [("available", DebugWritesMode(availability: .available)),
+     ("denied:credential-not-received", DebugWritesMode(availability: .deviceBlockOmitted)),
+     ("latency:0", DebugWritesMode(latency: .milliseconds(0))),
+     ("latency:60000", DebugWritesMode(latency: .milliseconds(60_000)))]
+    + DeviceWriteDenialCode.allCases.map { ("denied:\($0.rawValue)", DebugWritesMode(availability: .denied($0))) }
+
+  @Test("Accepted writes modes", arguments: acceptedWrites)
+  func writesAccepted(raw: String, expected: DebugWritesMode) {
+    let parsed = parse("-PulseDebugWrites", raw)
+    #expect(parsed.writesMode == expected)
+    #expect(!parsed.writesMode.isEmpty)
+    #expect(parsed.ignored.isEmpty)
+  }
+
+  @Test("Every denial code is accepted (iterated)", arguments: DeviceWriteDenialCode.allCases)
+  func writesEveryDenial(code: DeviceWriteDenialCode) {
+    #expect(parse("-PulseDebugWrites", "denied:\(code.rawValue)").writesMode.availability == .denied(code))
+  }
+
+  @Test("Refused writes modes", arguments: [
+    ("latency:60001", Args.IgnoreReason.invalidLatency),
+    ("latency:-1", .invalidLatency),
+    ("latency:abc", .invalidLatency),
+    ("latency:", .invalidLatency),
+    ("latency:000001", .invalidLatency),
+    ("denied:nope", .unknownDenialReason),
+    ("denied:", .unknownDenialReason),
+    ("bogus", .invalidWritesMode),
+    ("Available", .invalidWritesMode),
+  ])
+  func writesRefused(raw: String, reason: Args.IgnoreReason) {
+    let parsed = parse("-PulseDebugWrites", raw)
+    #expect(parsed.writesMode.isEmpty)
+    #expect(parsed.ignored == [Args.IgnoredArgument(flag: "-PulseDebugWrites", value: raw, reason: reason)])
+  }
+
+  @Test("A writes flag with no value is missingValue, last or before another flag")
+  func writesMissing() {
+    let last = parse("-PulseDebugWrites")
+    #expect(last.writesMode.isEmpty)
+    #expect(last.ignored == [Args.IgnoredArgument(flag: "-PulseDebugWrites", value: nil, reason: .missingValue)])
+    let before = parse("-PulseDebugWrites", "-PulseResetState")
+    #expect(before.resetState)
+    #expect(before.ignored == [Args.IgnoredArgument(flag: "-PulseDebugWrites", value: nil, reason: .missingValue)])
+  }
+
+  @Test("Availability and latency merge across occurrences; each is last-valid-wins")
+  func writesMerge() {
+    #expect(parse("-PulseDebugWrites", "denied:no-trusted-identity", "-PulseDebugWrites", "latency:4000").writesMode
+            == DebugWritesMode(availability: .denied(.noTrustedIdentity), latency: .milliseconds(4000)))
+    let last = parse("-PulseDebugWrites", "latency:10", "-PulseDebugWrites", "available",
+                     "-PulseDebugWrites", "latency:20", "-PulseDebugWrites", "denied:push-inactive",
+                     "-PulseDebugWrites", "bogus", "-PulseDebugWrites", "latency:99999")
+    #expect(last.writesMode == DebugWritesMode(availability: .denied(.pushInactive), latency: .milliseconds(20)))
+    #expect(last.ignored.map(\.reason) == [.invalidWritesMode, .invalidLatency])
+  }
+
+  @Test("The spec example parses as documented")
+  func glanceExample() {
+    let args = parse("-PulseDebugMockServer", "http://127.0.0.1:8787",
+                     "-PulseDebugWrites", "denied:no-trusted-identity",
+                     "-PulseDebugWrites", "latency:4000",
+                     "-PulseDebugInjectAction", "firing-critical", "PULSE_SILENCE_1H", "Planned maintenance on host")
+    #expect(args.writesMode == DebugWritesMode(availability: .denied(.noTrustedIdentity), latency: .milliseconds(4000)))
+    #expect(args.injectAction?.text == "Planned maintenance on host")
+    #expect(args.ignored.isEmpty)
+  }
+
+  // MARK: -PulseDebugInjectAction
+
+  @Test("Inject action without text, every known action")
+  func injectActionNoText() {
+    for identifier in DebugActionInjection.knownActions {
+      let parsed = parse("-PulseDebugInjectAction", "firing-critical", identifier, "-PulseResetState")
+      #expect(parsed.injectAction == DebugActionInjection(fixture: "firing-critical", actionIdentifier: identifier,
+                                                          text: nil))
+      #expect(parsed.resetState)
+      #expect(parsed.ignored.isEmpty)
+    }
+    #expect(parse("-PulseDebugInjectAction", "firing-critical", "PULSE_ACK").injectAction?.text == nil)
+  }
+
+  @Test("Inject action with text, including newlines and exactly maxTextBytes")
+  func injectActionText() {
+    let parsed = parse("-PulseDebugInjectAction", "firing-critical", "PULSE_SILENCE_4H", "line one\nline two")
+    #expect(parsed.injectAction == DebugActionInjection(fixture: "firing-critical",
+                                                        actionIdentifier: "PULSE_SILENCE_4H",
+                                                        text: "line one\nline two"))
+    let max = String(repeating: "a", count: DebugActionInjection.maxTextBytes)
+    #expect(parse("-PulseDebugInjectAction", "f", "PULSE_ACK", max).injectAction?.text == max)
+  }
+
+  @Test("A text starting with - is read as no text and stays a separate argument")
+  func injectActionDashText() {
+    let parsed = parse("-PulseDebugInjectAction", "firing-critical", "PULSE_ACK", "-PulseDebugWidgetGallery")
+    #expect(parsed.injectAction?.text == nil)
+    #expect(parsed.injectAction?.actionIdentifier == "PULSE_ACK")
+    #expect(parsed.widgetGallery)
+    let unknown = parse("-PulseDebugInjectAction", "firing-critical", "PULSE_ACK", "-not a flag")
+    #expect(unknown.injectAction?.text == nil)
+    #expect(unknown.ignored.isEmpty)
+  }
+
+  @Test("An unknown or missing action identifier is unknownActionIdentifier")
+  func injectActionUnknown() {
+    let unknown = parse("-PulseDebugInjectAction", "firing-critical", "PULSE_NOPE")
+    #expect(unknown.injectAction == nil)
+    #expect(unknown.ignored == [Args.IgnoredArgument(flag: "-PulseDebugInjectAction", value: "PULSE_NOPE",
+                                                     reason: .unknownActionIdentifier)])
+    let missing = parse("-PulseDebugInjectAction", "firing-critical")
+    #expect(missing.injectAction == nil)
+    #expect(missing.ignored == [Args.IgnoredArgument(flag: "-PulseDebugInjectAction", value: nil,
+                                                     reason: .unknownActionIdentifier)])
+    let none = parse("-PulseDebugInjectAction")
+    #expect(none.ignored == [Args.IgnoredArgument(flag: "-PulseDebugInjectAction", value: nil,
+                                                  reason: .missingValue)])
+  }
+
+  @Test("An invalid fixture is invalidScenarioName and consumes its action token")
+  func injectActionBadFixture() {
+    let parsed = parse("-PulseDebugInjectAction", "Firing_Critical", "PULSE_ACK", "-PulseResetState")
+    #expect(parsed.injectAction == nil)
+    #expect(parsed.resetState)
+    #expect(parsed.ignored == [Args.IgnoredArgument(flag: "-PulseDebugInjectAction", value: "Firing_Critical",
+                                                    reason: .invalidScenarioName)])
+    // The action token is not consumed when it is a flag.
+    let flagNext = parse("-PulseDebugInjectAction", "BAD", "-PulseDebugWidgetGallery")
+    #expect(flagNext.widgetGallery)
+  }
+
+  @Test("A control character or an over-long text refuses the whole injection")
+  func injectActionBadText() {
+    for text in ["tab\there", "bell\u{07}", "cr\r", "nul\u{0}", String(repeating: "a", count: 2049),
+                 String(repeating: "é", count: 1025)] {
+      let parsed = parse("-PulseDebugInjectAction", "firing-critical", "PULSE_SILENCE_1H", text)
+      #expect(parsed.injectAction == nil)
+      #expect(parsed.ignored == [Args.IgnoredArgument(flag: "-PulseDebugInjectAction", value: text,
+                                                      reason: .invalidActionText)])
+    }
+  }
+
+  @Test("The last valid inject action wins")
+  func injectActionLastWins() {
+    let parsed = parse("-PulseDebugInjectAction", "firing-critical", "PULSE_ACK",
+                       "-PulseDebugInjectAction", "resolved", "PULSE_SILENCE_24H", "Reason text here",
+                       "-PulseDebugInjectAction", "firing-warning", "PULSE_NOPE")
+    #expect(parsed.injectAction == DebugActionInjection(fixture: "resolved", actionIdentifier: "PULSE_SILENCE_24H",
+                                                        text: "Reason text here"))
+    #expect(parsed.ignored.map(\.reason) == [.unknownActionIdentifier])
+  }
+
+  // MARK: -PulseDebugWidgetGallery, -PulseDebugLiveActivityUpdate
+
+  @Test("The gallery flag is valueless; it does not consume the next argument")
+  func galleryFlag() {
+    #expect(parse("-PulseDebugWidgetGallery").widgetGallery)
+    let parsed = parse("-PulseDebugWidgetGallery", "positional", "-PulseResetState")
+    #expect(parsed.widgetGallery && parsed.resetState)
+    #expect(parsed.ignored.isEmpty)
+  }
+
+  @Test("Live Activity scenario: grammar, missing value, last valid wins")
+  func liveActivityScenario() {
+    #expect(parse("-PulseDebugLiveActivityUpdate", "update-firing").liveActivityUpdateScenario == "update-firing")
+    let bad = parse("-PulseDebugLiveActivityUpdate", "Update_Firing")
+    #expect(bad.liveActivityUpdateScenario == nil)
+    #expect(bad.ignored == [Args.IgnoredArgument(flag: "-PulseDebugLiveActivityUpdate", value: "Update_Firing",
+                                                 reason: .invalidScenarioName)])
+    let long = String(repeating: "a", count: 65)
+    #expect(parse("-PulseDebugLiveActivityUpdate", long).ignored.map(\.reason) == [.invalidScenarioName])
+    #expect(parse("-PulseDebugLiveActivityUpdate").ignored
+            == [Args.IgnoredArgument(flag: "-PulseDebugLiveActivityUpdate", value: nil, reason: .missingValue)])
+    let last = parse("-PulseDebugLiveActivityUpdate", "end-resolved", "-PulseDebugLiveActivityUpdate", "update-silenced",
+                     "-PulseDebugLiveActivityUpdate", "BAD")
+    #expect(last.liveActivityUpdateScenario == "update-silenced")
   }
 
   // MARK: Sticky arguments
@@ -399,6 +584,23 @@ import PulseKit
 
     // The next argument-less launch gets its own arguments.
     #expect(DebugStickyArguments.resolve([Self.exe, "-AppleLanguages", "(en)"]) == [Self.exe, "-AppleLanguages", "(en)"])
+  }
+
+  @Test("Sticky: inject-action and Live Activity flags drop with all their values; writes and gallery are carried")
+  func stickyGlanceFlags() {
+    let raw = ["-PulseDebugInjectAction", "f", "PULSE_ACK", "text",
+               "-PulseDebugWrites", "denied:capability-false",
+               "-PulseDebugLiveActivityUpdate", "s",
+               "-PulseDebugWidgetGallery",
+               "-PulseDebugInjectAction", "f", "PULSE_ACK", "-PulseDebugWrites", "latency:10",
+               "-PulseDebugLiveActivityUpdate", "-PulseDebugInjectNotification", "x", "positional"]
+    #expect(DebugStickyArguments.carriedArguments(raw) == [
+      "-PulseDebugWrites", "denied:capability-false", "-PulseDebugWidgetGallery",
+      "-PulseDebugWrites", "latency:10", "positional",
+    ])
+    #expect(DebugStickyArguments.notCarriedValueCount == [
+      "-PulseDebugInjectNotification": 1, "-PulseDebugInjectAction": 3, "-PulseDebugLiveActivityUpdate": 1,
+    ])
   }
 
   // MARK: Mixed

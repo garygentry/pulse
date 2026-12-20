@@ -17,6 +17,10 @@ struct LaunchConfiguration {
     static let stickyArguments = "-PulseDebugStickyArguments"
     static let seedPushStatus = "-PulseDebugSeedPushStatus"
     static let delayNotificationsStart = "-PulseDebugDelayNotificationsStart"
+    static let writes = "-PulseDebugWrites"
+    static let injectAction = "-PulseDebugInjectAction"
+    static let widgetGallery = "-PulseDebugWidgetGallery"
+    static let liveActivityUpdate = "-PulseDebugLiveActivityUpdate"
   }
   enum ContentSize: String {
     case extraSmall = "UICTContentSizeCategoryXS"
@@ -49,6 +53,14 @@ struct LaunchConfiguration {
   /// Milliseconds (1...60000) that notifications start-up waits before it marks readiness, or `nil` for none.
   /// Hold-expiry tests use 2000; the not-ready audit uses 30000.
   var delayNotificationsStartMs: Int? = nil
+  /// `-PulseDebugWrites` values (`available`, `denied:<reason>`, `latency:<ms>`), each sent as its own flag, in order.
+  var debugWrites: [String] = []
+  /// A notification action to deliver on a push-payload fixture after start, or `nil` for none.
+  var injectAction: (fixture: String, action: String, text: String?)? = nil
+  /// Show the widget gallery instead of the app root.
+  var widgetGallery = false
+  /// A Live Activity payload scenario to apply after start, or `nil` for none.
+  var liveActivityUpdate: String? = nil
 
   var arguments: [String] {
     var a: [String] = []
@@ -65,6 +77,13 @@ struct LaunchConfiguration {
     if stickyArguments { a.append(Flag.stickyArguments) }
     if let k = seedPushStatus { a += [Flag.seedPushStatus, k] }
     if let ms = delayNotificationsStartMs { a += [Flag.delayNotificationsStart, String(ms)] }
+    for w in debugWrites { a += [Flag.writes, w] }
+    if let action = injectAction {
+      a += [Flag.injectAction, action.fixture, action.action]
+      if let text = action.text { a.append(text) }
+    }
+    if widgetGallery { a.append(Flag.widgetGallery) }
+    if let s = liveActivityUpdate { a += [Flag.liveActivityUpdate, s] }
     a += ["-UIPreferredContentSizeCategoryName", contentSize.rawValue]
     return a
   }

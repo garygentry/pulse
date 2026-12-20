@@ -38,12 +38,25 @@ public struct DebugLaunchArguments: Sendable, Equatable {
   /// (1...60000) before it marks readiness, so the tap readiness hold can expire and a pair link can arrive before
   /// readiness. Tests use 2000 (hold expiry); the not-ready audit uses 30000 (past the 10 s pairing readiness bound).
   public static let delayNotificationsStartFlag = "-PulseDebugDelayNotificationsStart"
+  /// `-PulseDebugWrites <mode>` (repeatable): `available`, `denied:<reason>` or `latency:<ms>`. Sent to every debug
+  /// mock's `/__mock/writes` control route before the mock is added. Availability: last valid wins. Latency: last
+  /// valid wins. Independent of each other.
+  public static let writesFlag = "-PulseDebugWrites"
+  /// `-PulseDebugInjectAction <fixture> <action> [text]`: after start-up, posts the push-payload fixture as a local
+  /// notification, then delivers `action` on it through the real notification-response path.
+  public static let injectActionFlag = "-PulseDebugInjectAction"
+  /// `-PulseDebugWidgetGallery`: the app shows the widget gallery instead of its root.
+  public static let widgetGalleryFlag = "-PulseDebugWidgetGallery"
+  /// `-PulseDebugLiveActivityUpdate <fixture>`: after start-up, applies the Live Activity payload fixture to the
+  /// running activities locally, as an APNs push would.
+  public static let liveActivityUpdateFlag = "-PulseDebugLiveActivityUpdate"
 
   /// Every debug flag name, in declaration order.
   public static let allFlags = [
     mockServerFlag, stateOverrideFlag, stubScannerFlag, stubCameraPermissionFlag, resetStateFlag,
     timelinePausedOffsetFlag, stubAPNsTokenFlag, stubNotificationPermissionFlag, injectNotificationFlag,
     backgroundRefreshNowFlag, stickyArgumentsFlag, seedPushStatusFlag, delayNotificationsStartFlag,
+    writesFlag, injectActionFlag, widgetGalleryFlag, liveActivityUpdateFlag,
   ]
 
   /// Canonical `http://127.0.0.1:<port>` URLs, in argument order, de-duplicated.
@@ -73,6 +86,14 @@ public struct DebugLaunchArguments: Sendable, Equatable {
   public let seedPushStatus: String?
   /// The `-PulseDebugDelayNotificationsStart` milliseconds (1...60000), or `nil`. Last valid one wins.
   public let delayNotificationsStartMs: Int?
+  /// `-PulseDebugWrites`, merged over every occurrence. Empty when absent or all refused.
+  public let writesMode: DebugWritesMode
+  /// The last valid `-PulseDebugInjectAction`, or nil.
+  public let injectAction: DebugActionInjection?
+  /// `-PulseDebugWidgetGallery` was present.
+  public let widgetGallery: Bool
+  /// The last valid `-PulseDebugLiveActivityUpdate` scenario name, or nil.
+  public let liveActivityUpdateScenario: String?
   /// Arguments that named a debug flag but were refused; each is logged once at launch.
   public let ignored: [IgnoredArgument]
 
@@ -122,6 +143,16 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     case missingStatusKey
     /// Not a decimal integer in 1...60000.
     case invalidDelay
+    /// Not `available`, `denied:<reason>` or `latency:<ms>`.
+    case invalidWritesMode
+    /// `denied:` followed by neither a `DeviceWriteDenialCode` raw value nor `credential-not-received`.
+    case unknownDenialReason
+    /// `latency:` followed by anything other than 1…5 ASCII digits with a value in 0...60000.
+    case invalidLatency
+    /// The action identifier is missing or not in `DebugActionInjection.knownActions`.
+    case unknownActionIdentifier
+    /// The text has a control character other than "\n", or exceeds `DebugActionInjection.maxTextBytes`.
+    case invalidActionText
   }
 
   /// Memberwise initialiser.
@@ -139,7 +170,11 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     backgroundRefreshNow: Bool = false,
     stickyArguments: Bool = false,
     seedPushStatus: String? = nil,
-    delayNotificationsStartMs: Int? = nil
+    delayNotificationsStartMs: Int? = nil,
+    writesMode: DebugWritesMode = DebugWritesMode(),
+    injectAction: DebugActionInjection? = nil,
+    widgetGallery: Bool = false,
+    liveActivityUpdateScenario: String? = nil
   ) {
     self.mockServers = mockServers
     self.stateOverride = stateOverride
@@ -155,6 +190,10 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     self.stickyArguments = stickyArguments
     self.seedPushStatus = seedPushStatus
     self.delayNotificationsStartMs = delayNotificationsStartMs
+    self.writesMode = writesMode
+    self.injectAction = injectAction
+    self.widgetGallery = widgetGallery
+    self.liveActivityUpdateScenario = liveActivityUpdateScenario
   }
 
   /// Parses `arguments` (the first element, the executable path, is skipped). Never throws; refusals go to `ignored`.
@@ -173,6 +212,10 @@ public struct DebugLaunchArguments: Sendable, Equatable {
     var sticky = false
     var seedKey: String?
     var delayMs: Int?
+    var writes = DebugWritesMode()
+    var action: DebugActionInjection?
+    var gallery = false
+    var liveActivity: String?
     guard !arguments.isEmpty else { return DebugLaunchArguments() }
     var i = arguments.index(after: arguments.startIndex)  // skip argv[0]
 
@@ -269,6 +312,49 @@ public struct DebugLaunchArguments: Sendable, Equatable {
             ignored.append(IgnoredArgument(flag: delayNotificationsStartFlag, value: raw, reason: .invalidDelay))
           }
         }
+      case writesFlag:
+        if let raw = value(after: writesFlag) {
+          switch writesValue(raw) {
+          case .success(.availability(let availability)): writes.availability = availability
+          case .success(.latency(let latency)): writes.latency = latency
+          case .failure(let reason): ignored.append(IgnoredArgument(flag: writesFlag, value: raw, reason: reason))
+          }
+        }
+      case injectActionFlag:
+        guard let fixture = value(after: injectActionFlag) else { break }
+        guard isScenarioName(fixture) else {
+          ignored.append(IgnoredArgument(flag: injectActionFlag, value: fixture, reason: .invalidScenarioName))
+          // Consume the action token too, so it is never read as a stray argument.
+          let next = arguments.index(after: i)
+          if next < arguments.endIndex, !arguments[next].hasPrefix("-") { i = next }
+          break
+        }
+        guard let identifier = value(after: injectActionFlag, missing: .unknownActionIdentifier) else { break }
+        guard DebugActionInjection.knownActions.contains(identifier) else {
+          ignored.append(IgnoredArgument(flag: injectActionFlag, value: identifier, reason: .unknownActionIdentifier))
+          break
+        }
+        var text: String?
+        let next = arguments.index(after: i)
+        if next < arguments.endIndex, !arguments[next].hasPrefix("-") {
+          i = next
+          text = arguments[next]
+        }
+        if let text, !DebugActionInjection.isValidText(text) {
+          ignored.append(IgnoredArgument(flag: injectActionFlag, value: text, reason: .invalidActionText))
+          break
+        }
+        action = DebugActionInjection(fixture: fixture, actionIdentifier: identifier, text: text)
+      case widgetGalleryFlag:
+        gallery = true
+      case liveActivityUpdateFlag:
+        if let raw = value(after: liveActivityUpdateFlag) {
+          if isScenarioName(raw) {
+            liveActivity = raw
+          } else {
+            ignored.append(IgnoredArgument(flag: liveActivityUpdateFlag, value: raw, reason: .invalidScenarioName))
+          }
+        }
       default:
         break  // every other argument is not ours
       }
@@ -279,7 +365,33 @@ public struct DebugLaunchArguments: Sendable, Equatable {
       stubCameraPermission: cameraPermission, resetState: reset, ignored: ignored,
       timelinePausedOffset: pausedOffset, stubAPNsTokenHex: apnsToken, stubNotificationPermission: permission,
       injectNotificationScenarios: injects, backgroundRefreshNow: bgRefresh, stickyArguments: sticky,
-      seedPushStatus: seedKey, delayNotificationsStartMs: delayMs)
+      seedPushStatus: seedKey, delayNotificationsStartMs: delayMs, writesMode: writes, injectAction: action,
+      widgetGallery: gallery, liveActivityUpdateScenario: liveActivity)
+  }
+
+  /// One parsed `-PulseDebugWrites` value.
+  enum WritesValue: Equatable {
+    case availability(DebugWritesMode.Availability)
+    case latency(Duration)
+  }
+
+  /// Parses one `-PulseDebugWrites` value: `available`, `denied:<reason>` or `latency:<ms>`.
+  static func writesValue(_ raw: String) -> Result<WritesValue, IgnoreReason> {
+    if raw == "available" { return .success(.availability(.available)) }
+    if raw.hasPrefix("denied:") {
+      let rest = String(raw.dropFirst("denied:".count))
+      if rest == "credential-not-received" { return .success(.availability(.deviceBlockOmitted)) }
+      guard let code = DeviceWriteDenialCode(rawValue: rest) else { return .failure(.unknownDenialReason) }
+      return .success(.availability(.denied(code)))
+    }
+    if raw.hasPrefix("latency:") {
+      let rest = raw.dropFirst("latency:".count)
+      guard (1...5).contains(rest.utf8.count), rest.utf8.allSatisfy({ (0x30...0x39).contains($0) }),
+            let ms = Int(rest), (0...60_000).contains(ms)
+      else { return .failure(.invalidLatency) }
+      return .success(.latency(.milliseconds(ms)))
+    }
+    return .failure(.invalidWritesMode)
   }
 
   /// `^[a-z0-9-]{1,64}$`: a push-payload fixture scenario name (index membership is checked at injection).

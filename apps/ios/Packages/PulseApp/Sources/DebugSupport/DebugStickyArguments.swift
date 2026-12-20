@@ -26,10 +26,16 @@ public enum DebugStickyArguments {
   static let notCarried: Set<String> = [
     DebugLaunchArguments.resetStateFlag, DebugLaunchArguments.injectNotificationFlag,
     DebugLaunchArguments.backgroundRefreshNowFlag, DebugLaunchArguments.stickyArgumentsFlag,
+    DebugLaunchArguments.injectActionFlag, DebugLaunchArguments.liveActivityUpdateFlag,
   ]
 
-  /// The `notCarried` flags that take a value, which is dropped with them.
-  private static let notCarriedWithValue: Set<String> = [DebugLaunchArguments.injectNotificationFlag]
+  /// The most values each valued `notCarried` flag takes; up to that many following tokens are dropped with it, each
+  /// only while it does not start with `-`.
+  static let notCarriedValueCount: [String: Int] = [
+    DebugLaunchArguments.injectNotificationFlag: 1,
+    DebugLaunchArguments.injectActionFlag: 3,
+    DebugLaunchArguments.liveActivityUpdateFlag: 1,
+  ]
 
   /// When `args.stickyArguments`, writes `arguments` (argv minus argv[0]) without the `notCarried` flags and their
   /// values. Otherwise does nothing. A write failure is logged and ignored.
@@ -60,18 +66,18 @@ public enum DebugStickyArguments {
     return Array(processArguments.prefix(1)) + saved
   }
 
-  /// `arguments` without the `notCarried` flags; a valued one also drops its value (unless that is another flag).
+  /// `arguments` without the `notCarried` flags; a valued one also drops its values (never another flag).
   static func carriedArguments(_ arguments: [String]) -> [String] {
     var result: [String] = []
     var i = arguments.startIndex
     while i < arguments.endIndex {
       let argument = arguments[i]
       if notCarried.contains(argument) {
-        let next = arguments.index(after: i)
-        if notCarriedWithValue.contains(argument), next < arguments.endIndex, !arguments[next].hasPrefix("-") {
-          i = arguments.index(after: next)
-        } else {
-          i = next
+        i = arguments.index(after: i)
+        var remaining = notCarriedValueCount[argument] ?? 0
+        while remaining > 0, i < arguments.endIndex, !arguments[i].hasPrefix("-") {
+          i = arguments.index(after: i)
+          remaining -= 1
         }
         continue
       }
