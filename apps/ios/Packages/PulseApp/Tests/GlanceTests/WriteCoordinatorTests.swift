@@ -195,9 +195,13 @@ final class CoordinatorRig {
     let wall = self.wall
     let deps = WriteCoordinatorDependencies(
       credentials: credentials, hints: hints,
-      capabilities: { [unowned self] _ in self.capabilities },
-      client: { [unowned self] id in id == self.unsaved ? nil : self.client },
-      activeAlerts: { [unowned self] in self.session },
+      // Weak, not unowned: a test's unawaited background re-read may run after the rig is gone.
+      capabilities: { [weak self] _ in self?.capabilities ?? [] },
+      client: { [weak self] id in
+        guard let self, id != self.unsaved else { return nil }
+        return self.client
+      },
+      activeAlerts: { [weak self] in self?.session },
       nickname: { _ in "Example" },
       clock: WriteClock(clock),
       wallNow: { wall.now })

@@ -241,6 +241,102 @@
         }
       }
     },
+    "detail.result.acknowledgedBy %@" : {
+      "comment" : "Write result: the alert is acknowledged. The argument is who acknowledged it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledged by %@"
+          }
+        }
+      }
+    },
+    "detail.result.acknowledgedByAt %@ %@" : {
+      "comment" : "Write result: the alert is acknowledged. The arguments are who acknowledged it and when.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledged by %1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "detail.result.noLongerActive" : {
+      "comment" : "Write result: after the write, the alert is no longer in the active list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The alert is no longer active"
+          }
+        }
+      }
+    },
+    "detail.result.notAcknowledged" : {
+      "comment" : "Write result: the alert is not acknowledged.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not acknowledged"
+          }
+        }
+      }
+    },
+    "detail.result.notSilenced" : {
+      "comment" : "Write result: the alert is not silenced.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not silenced"
+          }
+        }
+      }
+    },
+    "detail.result.refreshing" : {
+      "comment" : "Write result: the server applied the write; the alert is being re-read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done. Refreshing the alert…"
+          }
+        }
+      }
+    },
+    "detail.result.silenceExpired" : {
+      "comment" : "Write result: the expired silence no longer applies to the alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence expired"
+          }
+        }
+      }
+    },
+    "detail.result.silencedUntil %@" : {
+      "comment" : "Write result: the alert is silenced. The argument is when the silence ends.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenced until %@"
+          }
+        }
+      }
+    },
     "detail.validation.alertnameMismatch" : {
       "comment" : "Inline validation message for a write: The alertname matcher must match this alert.",
       "extractionState" : "manual",

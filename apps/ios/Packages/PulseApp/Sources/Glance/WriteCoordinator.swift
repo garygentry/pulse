@@ -404,6 +404,11 @@ public final class WriteCoordinator {
     pendingRetries[AlertKey(server: server, fingerprint: fingerprint)] = nil
   }
 
+  /// The saved nickname of `server`, for outcome copy; nil when it has none.
+  public func nickname(for server: ServerID) -> String? {
+    deps.nickname(server)
+  }
+
   /// The body last sent under `key` in this process, if remembered.
   public func attemptedWrite(for key: IdempotencyKey) -> AlertWrite? {
     attemptedWrites.last { $0.key == key }?.write

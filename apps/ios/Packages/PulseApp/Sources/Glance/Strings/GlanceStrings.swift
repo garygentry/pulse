@@ -27,6 +27,56 @@ enum GlanceStrings {
                             bundle: bundle, comment: "Shown when Silence is disabled because the alert has no alertname label.")
   }
 
+  // MARK: Write results (server state after an applied write)
+
+  /// Done. Refreshing the alert…
+  static var resultRefreshing: LocalizedStringResource {
+    LocalizedStringResource("detail.result.refreshing", defaultValue: "Done. Refreshing the alert…",
+                            bundle: bundle, comment: "Write result: the server applied the write; the alert is being re-read.")
+  }
+
+  /// The alert is no longer active
+  static var resultNoLongerActive: LocalizedStringResource {
+    LocalizedStringResource("detail.result.noLongerActive", defaultValue: "The alert is no longer active",
+                            bundle: bundle, comment: "Write result: after the write, the alert is no longer in the active list.")
+  }
+
+  /// Acknowledged by {by}
+  static func resultAcknowledgedBy(_ by: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.result.acknowledgedBy %@", defaultValue: "Acknowledged by \(by)",
+                            bundle: bundle, comment: "Write result: the alert is acknowledged. The argument is who acknowledged it.")
+  }
+
+  /// Acknowledged by {by} at {time}
+  static func resultAcknowledgedByAt(_ by: String, _ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.result.acknowledgedByAt %@ %@", defaultValue: "Acknowledged by \(by) at \(time)",
+                            bundle: bundle, comment: "Write result: the alert is acknowledged. The arguments are who acknowledged it and when.")
+  }
+
+  /// Not acknowledged
+  static var resultNotAcknowledged: LocalizedStringResource {
+    LocalizedStringResource("detail.result.notAcknowledged", defaultValue: "Not acknowledged",
+                            bundle: bundle, comment: "Write result: the alert is not acknowledged.")
+  }
+
+  /// Silenced until {time}
+  static func resultSilencedUntil(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.result.silencedUntil %@", defaultValue: "Silenced until \(time)",
+                            bundle: bundle, comment: "Write result: the alert is silenced. The argument is when the silence ends.")
+  }
+
+  /// Not silenced
+  static var resultNotSilenced: LocalizedStringResource {
+    LocalizedStringResource("detail.result.notSilenced", defaultValue: "Not silenced",
+                            bundle: bundle, comment: "Write result: the alert is not silenced.")
+  }
+
+  /// Silence expired
+  static var resultSilenceExpired: LocalizedStringResource {
+    LocalizedStringResource("detail.result.silenceExpired", defaultValue: "Silence expired",
+                            bundle: bundle, comment: "Write result: the expired silence no longer applies to the alert.")
+  }
+
   // MARK: Write outcomes
 
   /// Didn't hear back. It may have been applied — check the alert.
