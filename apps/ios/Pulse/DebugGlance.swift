@@ -2,6 +2,7 @@
 import Foundation
 import OSLog
 import DebugSupport
+import Notifications
 import PulseKit
 
 /// Debug-only bridge from the glance launch arguments to the mock and the Glance module. Covered by the UI suites only.
@@ -48,6 +49,47 @@ enum DebugGlanceWiring {
       status = "transport"
     }
     logger.error("debug.writes.failed mock=\(mock.absoluteString, privacy: .private) status=\(status, privacy: .public)")
+  }
+
+  /// Delivers `injection.action` on the push-payload fixture through the real notification-response path: posts the
+  /// fixture as a local notification first (so a delivered notification exists), then hands the action to the
+  /// delegate's capture path and waits for its completion. Never throws: a failure is one `debug.action.ignored` line.
+  /// The reply text is never logged.
+  static func injectAction(_ injection: DebugActionInjection, injector: DebugNotificationInjector,
+                           fixtures: DebugPushFixtures? = DebugPushFixtures()) async {
+    let logger = Logger.pulse(.glance)
+    func ignored(_ reason: String) {
+      logger.notice("""
+        debug.action.ignored reason=\(reason, privacy: .public) fixture=\(injection.fixture, privacy: .public)
+        """)
+    }
+    guard let fixtures else { return ignored("environmentMissing") }
+    let spec: DebugNotificationSpec
+    do {
+      spec = try fixtures.notification(for: injection.fixture)
+    } catch {
+      return ignored(error.description)
+    }
+    // A failed post is logged by the injector; the action path does not need the delivered notification.
+    await injector.inject(scenario: injection.fixture)
+    guard let userInfo = (try? JSONSerialization.jsonObject(with: spec.userInfoJSON)) as? [String: Any] else {
+      return ignored("fixtureUnreadable")
+    }
+
+    let receivedAt = Date.now
+    let clock = ContinuousClock()
+    let started = clock.now
+    await NotificationsEntryPoint.shared.debugDeliverAction(
+      userInfo: userInfo, requestIdentifier: spec.identifier, deliveredAt: receivedAt,
+      actionIdentifier: injection.actionIdentifier, userText: injection.text)
+    let elapsed = (clock.now - started).components
+    let elapsedMs = Int(elapsed.seconds) * 1000 + Int(elapsed.attoseconds / 1_000_000_000_000_000)
+    let stamp = receivedAt.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+    logger.notice("""
+      debug.action.injected fixture=\(injection.fixture, privacy: .public) \
+      action=\(injection.actionIdentifier, privacy: .public) hasText=\(injection.text != nil, privacy: .public) \
+      receivedAt=\(stamp, privacy: .public) elapsedMs=\(elapsedMs, privacy: .public)
+      """)
   }
 
   /// The control body. A private mirror of the mock's own type: the app target does not link PulseMock.
