@@ -85,6 +85,54 @@
         }
       }
     },
+    "detail.expire.confirm" : {
+      "comment" : "Destructive button that expires the silence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire silence"
+          }
+        }
+      }
+    },
+    "detail.expire.ends %@" : {
+      "comment" : "The silence's end time in the expire sheet. The argument is the time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends %@"
+          }
+        }
+      }
+    },
+    "detail.expire.reasonPlaceholder" : {
+      "comment" : "Placeholder of the optional expire reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason (optional, up to 500 characters)"
+          }
+        }
+      }
+    },
+    "detail.expire.title" : {
+      "comment" : "Title of the expire-silence sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire this silence?"
+          }
+        }
+      }
+    },
     "detail.outcome.alertNotFiring" : {
       "comment" : "Write result: the alert stopped firing before the write.",
       "extractionState" : "manual",
@@ -337,6 +385,234 @@
         }
       }
     },
+    "detail.silenceForm.addMatcher" : {
+      "comment" : "Menu: add one of the alert's labels as a matcher.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add matcher"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.chip %@ %@" : {
+      "comment" : "A matcher chip. The arguments are the label name and value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ = %2$@"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.chipLabel %@ %@" : {
+      "comment" : "VoiceOver label of a matcher chip. The arguments are the label name and value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ equals %2$@"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.custom" : {
+      "comment" : "Silence duration option: a custom end time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.customEnd" : {
+      "comment" : "Label of the custom silence end date picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End time"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.duration" : {
+      "comment" : "Silence form section: how long the silence lasts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duration"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.ends %@" : {
+      "comment" : "When the silence would end if submitted now. The argument is the time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends %@"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.matchers" : {
+      "comment" : "Silence form section: the labels the silence matches.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matchers"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.preset1h" : {
+      "comment" : "Silence duration option: one hour.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 h"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.preset24h" : {
+      "comment" : "Silence duration option: twenty-four hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 h"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.preset4h" : {
+      "comment" : "Silence duration option: four hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 h"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.reason" : {
+      "comment" : "Silence form section: why the alert is silenced.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.reasonCount %@ %@" : {
+      "comment" : "Silence reason counter. The arguments are the character count and the byte count including the stored prefix.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@/500 characters · %2$@/512 bytes"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.reasonPlaceholder" : {
+      "comment" : "Placeholder of the silence reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why (10–500 characters)"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.remove" : {
+      "comment" : "Accessibility action and button that removes a matcher chip.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.removeChip %@" : {
+      "comment" : "VoiceOver label of the button removing a matcher chip. The argument is the label name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.required" : {
+      "comment" : "VoiceOver hint of the alertname matcher chip, which cannot be removed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Required"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.submit" : {
+      "comment" : "Toolbar button that creates the silence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence"
+          }
+        }
+      }
+    },
+    "detail.silenceForm.title" : {
+      "comment" : "Title of the silence form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence alert"
+          }
+        }
+      }
+    },
     "detail.validation.alertnameMismatch" : {
       "comment" : "Inline validation message for a write: The alertname matcher must match this alert.",
       "extractionState" : "manual",
@@ -529,6 +805,126 @@
         }
       }
     },
+    "detail.write.acknowledge" : {
+      "comment" : "Button: acknowledge the alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge"
+          }
+        }
+      }
+    },
+    "detail.write.acknowledging" : {
+      "comment" : "Pending text while an acknowledgement is being sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledging…"
+          }
+        }
+      }
+    },
+    "detail.write.addNote" : {
+      "comment" : "Disclosure that shows the optional acknowledgement note field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a note"
+          }
+        }
+      }
+    },
+    "detail.write.cancel" : {
+      "comment" : "Button: close without writing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "detail.write.counter %@ %@" : {
+      "comment" : "Character counter under a text field. The arguments are the count and the maximum.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@/%2$@"
+          }
+        }
+      }
+    },
+    "detail.write.counterLabel %@ %@" : {
+      "comment" : "VoiceOver label of a character counter. The arguments are the count and the maximum.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ characters"
+          }
+        }
+      }
+    },
+    "detail.write.dismiss" : {
+      "comment" : "Button: hide a write message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
+    "detail.write.expire" : {
+      "comment" : "Button: expire a silence (opens a confirmation sheet).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire"
+          }
+        }
+      }
+    },
+    "detail.write.expiring" : {
+      "comment" : "Pending text while a silence is being expired.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expiring…"
+          }
+        }
+      }
+    },
+    "detail.write.line %@" : {
+      "comment" : "A rendered write status line already localized; passed through unchanged.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
     "detail.write.noAlertname" : {
       "comment" : "Shown when Silence is disabled because the alert has no alertname label.",
       "extractionState" : "manual",
@@ -553,6 +949,102 @@
         }
       }
     },
+    "detail.write.notePlaceholder" : {
+      "comment" : "Placeholder of the acknowledgement note field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note (optional)"
+          }
+        }
+      }
+    },
+    "detail.write.pendingRetry" : {
+      "comment" : "Banner when a write started from a notification did not complete.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This action didn't complete from the notification. Check the alert, then retry."
+          }
+        }
+      }
+    },
+    "detail.write.removeAck" : {
+      "comment" : "Button: remove the alert's acknowledgement (opens a confirmation).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove acknowledgement…"
+          }
+        }
+      }
+    },
+    "detail.write.removeAckConfirm" : {
+      "comment" : "Destructive button of the remove-acknowledgement confirmation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "detail.write.removeAckMessage" : {
+      "comment" : "Message of the remove-acknowledgement confirmation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The alert shows as not acknowledged for everyone."
+          }
+        }
+      }
+    },
+    "detail.write.removeAckTitle" : {
+      "comment" : "Title of the remove-acknowledgement confirmation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the acknowledgement?"
+          }
+        }
+      }
+    },
+    "detail.write.removing" : {
+      "comment" : "Pending text while an acknowledgement is being removed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing…"
+          }
+        }
+      }
+    },
+    "detail.write.retry" : {
+      "comment" : "Button: send the same write again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        }
+      }
+    },
     "detail.write.serverFallback" : {
       "comment" : "Stands in for a server nickname in write messages when the server has none.",
       "extractionState" : "manual",
@@ -561,6 +1053,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the server"
+          }
+        }
+      }
+    },
+    "detail.write.silence" : {
+      "comment" : "Button: open the silence form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence…"
+          }
+        }
+      }
+    },
+    "detail.write.silenceAgain" : {
+      "comment" : "Button: open the silence form again after a notification silence did not complete.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence again…"
+          }
+        }
+      }
+    },
+    "detail.write.silencing" : {
+      "comment" : "Pending text while a silence is being created.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silencing…"
           }
         }
       }

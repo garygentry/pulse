@@ -144,6 +144,9 @@ public final class AlertWriteControlsModel {
     self.announce = announce
   }
 
+  /// The target server's nickname, for failure and denial copy; nil renders as "the server".
+  public var serverName: String? { coordinator.nickname(for: target.server) }
+
   /// What detail may offer for this alert now.
   public var availability: WriteAvailability { coordinator.availability(for: target) }
 

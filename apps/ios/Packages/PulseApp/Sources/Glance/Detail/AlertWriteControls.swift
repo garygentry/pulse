@@ -1,7 +1,10 @@
+import AppShell // `AdaptiveStack`
 import Foundation
 import GlanceCore
+import MonitoringCore
 import PulseKit
-import StatusUI // `Tone`
+import StatusUI // `Tone`, `StatusLabel`
+import SwiftUI
 
 /// The rendered text, tone and symbol for a failed write or a write denial. Detail shows all three; notices and
 /// diagnostics reuse `text`. Every switch is exhaustive with no `default`, so a new outcome, refusal reason or denial
@@ -123,5 +126,336 @@ public enum WriteOutcomeText {
 
   private static func line(_ text: LocalizedStringResource, _ tone: Tone, _ symbol: String) -> Line {
     Line(text: String(localized: text), tone: tone, symbol: symbol)
+  }
+}
+
+// MARK: - Views
+
+/// Write controls for one alert in detail: the pending-retry banner, the unavailable line, Acknowledge or Remove
+/// acknowledgement, Silence, one status line per write kind, and the Follow slot. Root id `glance.write.controls`.
+///
+/// Nothing is shown optimistically: a status line is only ever the server state after an applied write, or a failure.
+struct AlertWriteControls: View {
+  @Bindable var model: AlertWriteControlsModel
+  let alert: ActiveAlert
+  let clock: EstateClock
+  let follow: AnyView?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      pendingRetryBanner
+      unavailableLine
+      if model.availability.ack { acknowledgeRow }
+      WriteKindStatus(model: model, kind: .ack, clock: clock)
+      WriteKindStatus(model: model, kind: .removeAck, clock: clock)
+      if model.availability.silence { silenceRow }
+      WriteKindStatus(model: model, kind: .silence, clock: clock)
+      WriteKindStatus(model: model, kind: .expireSilence, clock: clock)
+      if let follow {
+        VStack(alignment: .leading) { follow }
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("glance.follow.slot")
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("glance.write.controls")
+    .onAppear { model.announcementClock = clock }
+    .confirmationDialog(Text(GlanceStrings.writeRemoveAckTitle), isPresented: $model.isRemoveAckConfirming,
+                        titleVisibility: .visible) {
+      Button(role: .destructive) { model.confirmRemoveAck() } label: { Text(GlanceStrings.writeRemoveAckConfirm) }
+        .accessibilityIdentifier("glance.write.removeAck.confirm")
+      Button(role: .cancel) {} label: { Text(GlanceStrings.writeCancel) }
+    } message: {
+      Text(GlanceStrings.writeRemoveAckMessage)
+    }
+    .sheet(item: $model.silenceForm) { form in
+      SilenceForm(model: form, controls: model, clock: clock)
+    }
+  }
+
+  // MARK: Rows
+
+  @ViewBuilder private var pendingRetryBanner: some View {
+    if let plan = model.pendingRetryPlan {
+      VStack(alignment: .leading, spacing: 8) {
+        StatusLabel(StatusPresentation(tone: .warn, label: GlanceStrings.writePendingRetry,
+                                       symbol: "exclamationmark.triangle"))
+        AdaptiveStack(spacing: 8) {
+          Button {
+            if model.retryPending() == .silenceAgain { model.openSilenceForm(alert: alert, clock: clock) }
+          } label: {
+            Text(plan == .silenceAgain ? GlanceStrings.writeSilenceAgain : GlanceStrings.writeRetry)
+          }
+          .buttonStyle(.bordered)
+          .accessibilityIdentifier("glance.write.pendingRetry.retry")
+          Button { model.dismissPendingRetry() } label: { Text(GlanceStrings.writeDismiss) }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("glance.write.pendingRetry.dismiss")
+        }
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("glance.write.pendingRetry")
+    }
+  }
+
+  @ViewBuilder private var unavailableLine: some View {
+    let availability = model.availability
+    if !availability.ack, !availability.silence, let reason = availability.reason {
+      let line = WriteOutcomeText.denialText(reason, server: model.serverName)
+      StatusLabel(StatusPresentation(tone: .neutral, label: GlanceStrings.writeLine(line.text), symbol: "lock"))
+        .accessibilityIdentifier("glance.write.unavailable")
+    }
+  }
+
+  @ViewBuilder private var acknowledgeRow: some View {
+    if alert.ack == nil {
+      VStack(alignment: .leading, spacing: 8) {
+        AdaptiveStack(spacing: 8) {
+          WriteButton(title: GlanceStrings.writeAcknowledge, pendingTitle: GlanceStrings.writeAcknowledging,
+                      isPending: model.isPending(.ack), isDisabled: !model.noteRules.isEmpty, prominent: true,
+                      identifier: "glance.write.ack") { model.acknowledge() }
+          Button { model.isNoteExpanded.toggle() } label: {
+            Label { Text(GlanceStrings.writeAddNote) } icon: {
+              Image(systemName: model.isNoteExpanded ? "chevron.down" : "chevron.right")
+            }
+          }
+          .buttonStyle(.borderless)
+          .accessibilityIdentifier("glance.write.ack.noteToggle")
+        }
+        if model.isNoteExpanded { noteField }
+      }
+    } else {
+      WriteButton(title: GlanceStrings.writeRemoveAck, pendingTitle: GlanceStrings.writeRemoving,
+                  isPending: model.isPending(.removeAck), identifier: "glance.write.removeAck") {
+        model.isRemoveAckConfirming = true
+      }
+    }
+  }
+
+  @ViewBuilder private var noteField: some View {
+    let count = MutationValidator.trimmed(model.note).unicodeScalars.count
+    VStack(alignment: .leading, spacing: 6) {
+      TextField(text: $model.note, prompt: Text(GlanceStrings.writeNotePlaceholder), axis: .vertical) {
+        Text(GlanceStrings.writeNotePlaceholder)
+      }
+      .lineLimit(1...4)
+      .textFieldStyle(.roundedBorder)
+      .accessibilityIdentifier("glance.write.ack.note")
+      CharacterCounter(count: count, max: MutationLimits.noteMaxChars,
+                       text: GlanceStrings.writeCounter(String(count), String(MutationLimits.noteMaxChars)),
+                       isOver: count > MutationLimits.noteMaxChars)
+        .accessibilityIdentifier("glance.write.ack.noteCount")
+      ForEach(model.noteRules, id: \.self) { rule in RuleMessage(rule: rule, identifier: nil) }
+    }
+  }
+
+  @ViewBuilder private var silenceRow: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      WriteButton(title: GlanceStrings.writeSilence, pendingTitle: GlanceStrings.writeSilencing,
+                  isPending: model.isPending(.silence), isDisabled: !model.canSilence,
+                  identifier: "glance.write.silence") { model.openSilenceForm(alert: alert, clock: clock) }
+      if let why = model.silenceDisabledText {
+        StatusLabel(StatusPresentation(tone: .neutral, label: GlanceStrings.writeLine(why), symbol: "info.circle",
+                                       variant: .dot))
+      }
+    }
+  }
+}
+
+/// The status line under one write kind, with Retry and Dismiss after a failure. Ids `glance.write.<kind>.status`,
+/// `.retry`, `.dismiss`.
+struct WriteKindStatus: View {
+  let model: AlertWriteControlsModel
+  let kind: AlertWriteKind
+  let clock: EstateClock
+
+  var body: some View {
+    if let line = model.statusLine(kind, clock: clock) {
+      VStack(alignment: .leading, spacing: 6) {
+        WriteStatusLine(line: line)
+          .accessibilityIdentifier("glance.write.\(kind.rawValue).status")
+        if case .failed(_, let retry)? = model.phases[kind] {
+          AdaptiveStack(spacing: 8) {
+            if retry != nil {
+              Button { model.retry(kind) } label: { Text(GlanceStrings.writeRetry) }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("glance.write.\(kind.rawValue).retry")
+            }
+            Button { model.dismissFailure(kind) } label: { Text(GlanceStrings.writeDismiss) }
+              .buttonStyle(.borderless)
+              .accessibilityIdentifier("glance.write.\(kind.rawValue).dismiss")
+          }
+        }
+      }
+    }
+  }
+}
+
+/// A rendered write line as a `StatusLabel`: tone, symbol and text.
+struct WriteStatusLine: View {
+  let line: WriteOutcomeText.Line
+
+  var body: some View {
+    StatusLabel(StatusPresentation(tone: line.tone, label: GlanceStrings.writeLine(line.text), symbol: line.symbol))
+  }
+}
+
+/// A write button. While pending it shows a spinner and the pending text as one element and is disabled, so
+/// VoiceOver reads the pending text as not enabled.
+struct WriteButton: View {
+  let title: LocalizedStringResource
+  let pendingTitle: LocalizedStringResource
+  let isPending: Bool
+  var isDisabled = false
+  var prominent = false
+  var role: ButtonRole?
+  let identifier: String
+  let action: () -> Void
+
+  var body: some View {
+    let button = Button(role: role, action: action) {
+      if isPending {
+        HStack(spacing: 8) {
+          ProgressView()
+          Text(pendingTitle).fixedSize(horizontal: false, vertical: true)
+        }
+      } else {
+        Text(title).fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .disabled(isPending || isDisabled)
+    .accessibilityLabel(Text(isPending ? pendingTitle : title))
+    .accessibilityIdentifier(identifier)
+    if prominent {
+      button.buttonStyle(.borderedProminent)
+    } else {
+      button.buttonStyle(.bordered)
+    }
+  }
+}
+
+/// "n/max" under a text field, warn-toned when over, read as "n of max characters".
+struct CharacterCounter: View {
+  let count: Int
+  let max: Int
+  let text: LocalizedStringResource
+  let isOver: Bool
+
+  var body: some View {
+    Text(text)
+      .font(.footnote.monospacedDigit())
+      .foregroundStyle(isOver ? AnyShapeStyle(Tone.warn.foreground) : AnyShapeStyle(Tone.supportingText))
+      .fixedSize(horizontal: false, vertical: true)
+      .accessibilityLabel(Text(GlanceStrings.writeCounterLabel(String(count), String(max))))
+  }
+}
+
+/// One inline validation message.
+struct RuleMessage: View {
+  let rule: MutationValidator.Rule
+  let identifier: String?
+
+  var body: some View {
+    let label = StatusLabel(StatusPresentation(tone: .warn, label: GlanceStrings.validation(rule),
+                                               symbol: "exclamationmark.triangle", variant: .dot))
+    if let identifier {
+      label.accessibilityIdentifier(identifier)
+    } else {
+      label
+    }
+  }
+}
+
+// MARK: - Expire
+
+/// The Expire button under one listed silence (`glance.write.expire.<silenceIndex>`), presenting
+/// `ExpireSilenceSheet` for that silence.
+struct ExpireSilenceButton: View {
+  @Bindable var model: AlertWriteControlsModel
+  let silence: ActiveSilence
+  /// The silence's row index in detail, matching `alertDetail.silence.<index>`.
+  let index: Int
+  let clock: EstateClock
+
+  var body: some View {
+    WriteButton(title: GlanceStrings.writeExpire, pendingTitle: GlanceStrings.writeExpiring,
+                isPending: model.expiring?.id == silence.id && model.expiring?.isPending == true,
+                identifier: "glance.write.expire.\(index)") {
+      model.openExpire(silenceID: silence.id)
+    }
+    .sheet(item: sheet) { expire in
+      ExpireSilenceSheet(model: expire, controls: model, silence: silence, clock: clock)
+    }
+  }
+
+  /// The parent's expire sheet, only while it is for this silence.
+  private var sheet: Binding<ExpireSilenceModel?> {
+    Binding(
+      get: { model.expiring?.id == silence.id ? model.expiring : nil },
+      set: { next in
+        if let next {
+          model.expiring = next
+        } else if model.expiring?.id == silence.id {
+          model.expiring = nil
+        }
+      })
+  }
+}
+
+/// Confirms expiring one silence, with an optional reason. Dismisses when applied; on failure it stays with the
+/// failure line and Retry (same key).
+struct ExpireSilenceSheet: View {
+  @Bindable var model: ExpireSilenceModel
+  let controls: AlertWriteControlsModel
+  let silence: ActiveSilence
+  let clock: EstateClock
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    let count = MutationValidator.trimmed(model.reason).unicodeScalars.count
+    NavigationStack {
+      Form {
+        if let end = silence.endsAt.date {
+          Section {
+            Text(GlanceStrings.expireEnds(clock.format(end))).fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        Section {
+          TextField(text: $model.reason, prompt: Text(GlanceStrings.expireReasonPlaceholder), axis: .vertical) {
+            Text(GlanceStrings.expireReasonPlaceholder)
+          }
+          .lineLimit(2...6)
+          .accessibilityIdentifier("glance.expire.reason")
+          CharacterCounter(count: count, max: MutationLimits.rationaleMaxChars,
+                           text: GlanceStrings.writeCounter(String(count), String(MutationLimits.rationaleMaxChars)),
+                           isOver: count > MutationLimits.rationaleMaxChars)
+          ForEach(model.rules, id: \.self) { rule in RuleMessage(rule: rule, identifier: nil) }
+        }
+        if case .failed(_, let retry) = model.phase, let line = controls.statusLine(.expireSilence, clock: clock) {
+          Section {
+            WriteStatusLine(line: line)
+            if retry != nil {
+              Button { model.retry() } label: { Text(GlanceStrings.writeRetry) }
+                .accessibilityIdentifier("glance.write.expireSilence.retry")
+            }
+          }
+        }
+        Section {
+          WriteButton(title: GlanceStrings.expireConfirm, pendingTitle: GlanceStrings.writeExpiring,
+                      isPending: model.isPending, isDisabled: !model.canConfirm, role: .destructive,
+                      identifier: "glance.expire.confirm") { model.confirm() }
+        }
+      }
+      .navigationTitle(Text(GlanceStrings.expireTitle))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button { dismiss() } label: { Text(GlanceStrings.writeCancel) }
+            .accessibilityIdentifier("glance.expire.cancel")
+        }
+      }
+    }
+    .interactiveDismissDisabled(model.isPending)
   }
 }

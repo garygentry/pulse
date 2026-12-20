@@ -201,6 +201,272 @@ enum GlanceStrings {
                             bundle: bundle, comment: "Why writes are unavailable: the server does not offer writes. The argument is the server nickname, or “the server” when it has none.")
   }
 
+  // MARK: Write controls, expire sheet and silence form (labels)
+
+  /// %@
+  static func writeLine(_ text: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.write.line %@", defaultValue: "\(text)",
+                            bundle: bundle, comment: "A rendered write status line already localized; passed through unchanged.")
+  }
+
+  /// Acknowledge
+  static var writeAcknowledge: LocalizedStringResource {
+    LocalizedStringResource("detail.write.acknowledge", defaultValue: "Acknowledge",
+                            bundle: bundle, comment: "Button: acknowledge the alert.")
+  }
+
+  /// Acknowledging…
+  static var writeAcknowledging: LocalizedStringResource {
+    LocalizedStringResource("detail.write.acknowledging", defaultValue: "Acknowledging…",
+                            bundle: bundle, comment: "Pending text while an acknowledgement is being sent.")
+  }
+
+  /// Remove acknowledgement…
+  static var writeRemoveAck: LocalizedStringResource {
+    LocalizedStringResource("detail.write.removeAck", defaultValue: "Remove acknowledgement…",
+                            bundle: bundle, comment: "Button: remove the alert's acknowledgement (opens a confirmation).")
+  }
+
+  /// Removing…
+  static var writeRemoving: LocalizedStringResource {
+    LocalizedStringResource("detail.write.removing", defaultValue: "Removing…",
+                            bundle: bundle, comment: "Pending text while an acknowledgement is being removed.")
+  }
+
+  /// Silence…
+  static var writeSilence: LocalizedStringResource {
+    LocalizedStringResource("detail.write.silence", defaultValue: "Silence…",
+                            bundle: bundle, comment: "Button: open the silence form.")
+  }
+
+  /// Silencing…
+  static var writeSilencing: LocalizedStringResource {
+    LocalizedStringResource("detail.write.silencing", defaultValue: "Silencing…",
+                            bundle: bundle, comment: "Pending text while a silence is being created.")
+  }
+
+  /// Expire
+  static var writeExpire: LocalizedStringResource {
+    LocalizedStringResource("detail.write.expire", defaultValue: "Expire",
+                            bundle: bundle, comment: "Button: expire a silence (opens a confirmation sheet).")
+  }
+
+  /// Expiring…
+  static var writeExpiring: LocalizedStringResource {
+    LocalizedStringResource("detail.write.expiring", defaultValue: "Expiring…",
+                            bundle: bundle, comment: "Pending text while a silence is being expired.")
+  }
+
+  /// Retry
+  static var writeRetry: LocalizedStringResource {
+    LocalizedStringResource("detail.write.retry", defaultValue: "Retry",
+                            bundle: bundle, comment: "Button: send the same write again.")
+  }
+
+  /// Dismiss
+  static var writeDismiss: LocalizedStringResource {
+    LocalizedStringResource("detail.write.dismiss", defaultValue: "Dismiss",
+                            bundle: bundle, comment: "Button: hide a write message.")
+  }
+
+  /// Silence again…
+  static var writeSilenceAgain: LocalizedStringResource {
+    LocalizedStringResource("detail.write.silenceAgain", defaultValue: "Silence again…",
+                            bundle: bundle, comment: "Button: open the silence form again after a notification silence did not complete.")
+  }
+
+  /// Add a note
+  static var writeAddNote: LocalizedStringResource {
+    LocalizedStringResource("detail.write.addNote", defaultValue: "Add a note",
+                            bundle: bundle, comment: "Disclosure that shows the optional acknowledgement note field.")
+  }
+
+  /// Note (optional)
+  static var writeNotePlaceholder: LocalizedStringResource {
+    LocalizedStringResource("detail.write.notePlaceholder", defaultValue: "Note (optional)",
+                            bundle: bundle, comment: "Placeholder of the acknowledgement note field.")
+  }
+
+  /// Cancel
+  static var writeCancel: LocalizedStringResource {
+    LocalizedStringResource("detail.write.cancel", defaultValue: "Cancel",
+                            bundle: bundle, comment: "Button: close without writing.")
+  }
+
+  /// This action didn't complete from the notification. Check the alert, then retry.
+  static var writePendingRetry: LocalizedStringResource {
+    LocalizedStringResource("detail.write.pendingRetry", defaultValue: "This action didn't complete from the notification. Check the alert, then retry.",
+                            bundle: bundle, comment: "Banner when a write started from a notification did not complete.")
+  }
+
+  /// Remove the acknowledgement?
+  static var writeRemoveAckTitle: LocalizedStringResource {
+    LocalizedStringResource("detail.write.removeAckTitle", defaultValue: "Remove the acknowledgement?",
+                            bundle: bundle, comment: "Title of the remove-acknowledgement confirmation.")
+  }
+
+  /// The alert shows as not acknowledged for everyone.
+  static var writeRemoveAckMessage: LocalizedStringResource {
+    LocalizedStringResource("detail.write.removeAckMessage", defaultValue: "The alert shows as not acknowledged for everyone.",
+                            bundle: bundle, comment: "Message of the remove-acknowledgement confirmation.")
+  }
+
+  /// Remove
+  static var writeRemoveAckConfirm: LocalizedStringResource {
+    LocalizedStringResource("detail.write.removeAckConfirm", defaultValue: "Remove",
+                            bundle: bundle, comment: "Destructive button of the remove-acknowledgement confirmation.")
+  }
+
+  /// %1$@/%2$@
+  static func writeCounter(_ count: String, _ max: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.write.counter %@ %@", defaultValue: "\(count)/\(max)",
+                            bundle: bundle, comment: "Character counter under a text field. The arguments are the count and the maximum.")
+  }
+
+  /// %1$@ of %2$@ characters
+  static func writeCounterLabel(_ count: String, _ max: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.write.counterLabel %@ %@", defaultValue: "\(count) of \(max) characters",
+                            bundle: bundle, comment: "VoiceOver label of a character counter. The arguments are the count and the maximum.")
+  }
+
+  /// Expire this silence?
+  static var expireTitle: LocalizedStringResource {
+    LocalizedStringResource("detail.expire.title", defaultValue: "Expire this silence?",
+                            bundle: bundle, comment: "Title of the expire-silence sheet.")
+  }
+
+  /// Ends %@
+  static func expireEnds(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.expire.ends %@", defaultValue: "Ends \(time)",
+                            bundle: bundle, comment: "The silence's end time in the expire sheet. The argument is the time.")
+  }
+
+  /// Reason (optional, up to 500 characters)
+  static var expireReasonPlaceholder: LocalizedStringResource {
+    LocalizedStringResource("detail.expire.reasonPlaceholder", defaultValue: "Reason (optional, up to 500 characters)",
+                            bundle: bundle, comment: "Placeholder of the optional expire reason field.")
+  }
+
+  /// Expire silence
+  static var expireConfirm: LocalizedStringResource {
+    LocalizedStringResource("detail.expire.confirm", defaultValue: "Expire silence",
+                            bundle: bundle, comment: "Destructive button that expires the silence.")
+  }
+
+  /// Silence alert
+  static var silenceFormTitle: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.title", defaultValue: "Silence alert",
+                            bundle: bundle, comment: "Title of the silence form.")
+  }
+
+  /// Duration
+  static var silenceFormDuration: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.duration", defaultValue: "Duration",
+                            bundle: bundle, comment: "Silence form section: how long the silence lasts.")
+  }
+
+  /// 1 h
+  static var silenceFormPreset1h: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.preset1h", defaultValue: "1 h",
+                            bundle: bundle, comment: "Silence duration option: one hour.")
+  }
+
+  /// 4 h
+  static var silenceFormPreset4h: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.preset4h", defaultValue: "4 h",
+                            bundle: bundle, comment: "Silence duration option: four hours.")
+  }
+
+  /// 24 h
+  static var silenceFormPreset24h: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.preset24h", defaultValue: "24 h",
+                            bundle: bundle, comment: "Silence duration option: twenty-four hours.")
+  }
+
+  /// Custom
+  static var silenceFormCustom: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.custom", defaultValue: "Custom",
+                            bundle: bundle, comment: "Silence duration option: a custom end time.")
+  }
+
+  /// End time
+  static var silenceFormCustomEnd: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.customEnd", defaultValue: "End time",
+                            bundle: bundle, comment: "Label of the custom silence end date picker.")
+  }
+
+  /// Ends %@
+  static func silenceFormEnds(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.ends %@", defaultValue: "Ends \(time)",
+                            bundle: bundle, comment: "When the silence would end if submitted now. The argument is the time.")
+  }
+
+  /// Matchers
+  static var silenceFormMatchers: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.matchers", defaultValue: "Matchers",
+                            bundle: bundle, comment: "Silence form section: the labels the silence matches.")
+  }
+
+  /// Add matcher
+  static var silenceFormAddMatcher: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.addMatcher", defaultValue: "Add matcher",
+                            bundle: bundle, comment: "Menu: add one of the alert's labels as a matcher.")
+  }
+
+  /// %1$@ = %2$@
+  static func silenceFormChip(_ name: String, _ value: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.chip %@ %@", defaultValue: "\(name) = \(value)",
+                            bundle: bundle, comment: "A matcher chip. The arguments are the label name and value.")
+  }
+
+  /// %1$@ equals %2$@
+  static func silenceFormChipLabel(_ name: String, _ value: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.chipLabel %@ %@", defaultValue: "\(name) equals \(value)",
+                            bundle: bundle, comment: "VoiceOver label of a matcher chip. The arguments are the label name and value.")
+  }
+
+  /// Required
+  static var silenceFormRequired: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.required", defaultValue: "Required",
+                            bundle: bundle, comment: "VoiceOver hint of the alertname matcher chip, which cannot be removed.")
+  }
+
+  /// Remove
+  static var silenceFormRemove: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.remove", defaultValue: "Remove",
+                            bundle: bundle, comment: "Accessibility action and button that removes a matcher chip.")
+  }
+
+  /// Remove %@
+  static func silenceFormRemoveChip(_ name: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.removeChip %@", defaultValue: "Remove \(name)",
+                            bundle: bundle, comment: "VoiceOver label of the button removing a matcher chip. The argument is the label name.")
+  }
+
+  /// Reason
+  static var silenceFormReason: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.reason", defaultValue: "Reason",
+                            bundle: bundle, comment: "Silence form section: why the alert is silenced.")
+  }
+
+  /// Why (10–500 characters)
+  static var silenceFormReasonPlaceholder: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.reasonPlaceholder", defaultValue: "Why (10–500 characters)",
+                            bundle: bundle, comment: "Placeholder of the silence reason field.")
+  }
+
+  /// %1$@/500 characters · %2$@/512 bytes
+  static func silenceFormReasonCount(_ count: String, _ bytes: String) -> LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.reasonCount %@ %@", defaultValue: "\(count)/500 characters · \(bytes)/512 bytes",
+                            bundle: bundle, comment: "Silence reason counter. The arguments are the character count and the byte count including the stored prefix.")
+  }
+
+  /// Silence
+  static var silenceFormSubmit: LocalizedStringResource {
+    LocalizedStringResource("detail.silenceForm.submit", defaultValue: "Silence",
+                            bundle: bundle, comment: "Toolbar button that creates the silence.")
+  }
+
   // MARK: Validation
 
   /// The inline message for a failing validation rule. Exhaustive with no `default`: a new rule is a compile error.
