@@ -22,6 +22,15 @@ public final class NotificationsEntryPoint {
   public let responses: PendingResponseBuffer
   /// Retained here because `UNUserNotificationCenter.delegate` is weak.
   let delegate: NotificationDelegate
+  /// Created with the delegate, so an action at launch is held before the coordinator exists.
+  let actions: ActionResponseGate
+  /// Contributors for the launch-time category registration. Default: none.
+  public var launchContributors: @MainActor () -> [any NotificationCategoryContributor] = { [] }
+  /// Called when an action arrives before start-up has finished. Set by the composition root.
+  public var requestAppStart: (@MainActor () -> Void)? {
+    get { actions.requestAppStart }
+    set { actions.requestAppStart = newValue }
+  }
   /// The coordinator, once filled.
   public private(set) var coordinator: NotificationsCoordinator?
 
@@ -51,6 +60,8 @@ public final class NotificationsEntryPoint {
        onProgrammerError: @escaping @MainActor (String) -> Void = { assertionFailure($0) }) {
     let buffer = PendingResponseBuffer(clock: clock, hold: hold)
     self.responses = buffer
+    let gate = ActionResponseGate(clock: clock, fallback: { buffer.receive($0) })
+    self.actions = gate
     self.delegate = NotificationDelegate(sink: { captured in
       // The system calls the delegate on the main thread: hand the response over at once, so the tap readiness
       // hold starts at the tap, not after whatever launch work is already queued on the main actor.
@@ -58,6 +69,13 @@ public final class NotificationsEntryPoint {
         MainActor.assumeIsolated { buffer.receive(captured) }
       } else {
         Task { @MainActor in buffer.receive(captured) }
+      }
+    }, actionSink: { pending, completion in
+      // Same hop as the tap sink: the gate owns the completion handler from here.
+      if Thread.isMainThread {
+        MainActor.assumeIsolated { gate.submit(pending, completion: completion) }
+      } else {
+        Task { @MainActor in gate.submit(pending, completion: completion) }
       }
     })
     self.defaults = defaults
@@ -74,7 +92,7 @@ public final class NotificationsEntryPoint {
   public func applicationDidFinishLaunching(registerForRemoteNotifications: () -> Void) {
     setCenterDelegate(delegate)
     registerBackgroundTask { [weak self] task in self?.backgroundTaskLaunched(task) }
-    setLaunchCategories(CategoryRegistrar.categories(contributors: []))
+    setLaunchCategories(CategoryRegistrar.categories(contributors: launchContributors()))
     if Self.pushWasEnabled(in: defaults) { registerForRemoteNotifications() }
   }
 
@@ -113,6 +131,7 @@ public final class NotificationsEntryPoint {
     }
     self.coordinator = coordinator
     coordinator.adopt(responses)
+    coordinator.adopt(actions: actions)
     switch pendingAPNs {
     case .token(let token)?: coordinator.didReceiveAPNsToken(token)
     case .failure(let error)?: coordinator.didFailAPNs(error)
@@ -125,6 +144,22 @@ public final class NotificationsEntryPoint {
     }
   }
 }
+
+#if DEBUG
+extension NotificationsEntryPoint {
+  /// Delivers a synthetic action response through the delegate's real capture path. Returns when the completion
+  /// handler the system would receive has been called.
+  public func debugDeliverAction(userInfo: [AnyHashable: Any], requestIdentifier: String, deliveredAt: Date,
+                                 actionIdentifier: String, userText: String?) async {
+    nonisolated(unsafe) let info = userInfo   // consumed synchronously by capture before any suspension
+    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+      delegate.capture(userInfo: info, deliveredAt: deliveredAt, actionIdentifier: actionIdentifier,
+                       requestIdentifier: requestIdentifier, threadIdentifier: "", userText: userText,
+                       receivedAt: .now, completion: { done.resume() })
+    }
+  }
+}
+#endif
 
 /// An APNs callback held before the box is filled.
 enum PendingAPNsEvent {

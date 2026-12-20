@@ -17,6 +17,7 @@ final class EntryPointRecorder {
   }
 
   var steps: [Step] = []
+  var lastCategories: Set<UNNotificationCategory> = []
   var programmerErrors: [String] = []
   var backgroundHandler: (@MainActor (any BackgroundRefreshTask) -> Void)?
   let suite = DefaultsSuite()
@@ -27,6 +28,7 @@ final class EntryPointRecorder {
       setCenterDelegate: { [unowned self] _ in steps.append(.centerDelegate) },
       setLaunchCategories: { [unowned self] categories in
         steps.append(.categories(Set(categories.map(\.identifier))))
+        lastCategories = categories
       },
       registerBackgroundTask: { [unowned self] handler in
         steps.append(.backgroundHandler)
@@ -179,6 +181,79 @@ struct EntryPointTests {
     #expect(b.coordinator.responseBuffer == nil)
     await a.stop()
     await b.stop()
+  }
+
+  @Test("launch categories come from launchContributors")
+  func launchCategoriesFromLaunchContributors() throws {
+    let recorder = EntryPointRecorder()
+    let entry = recorder.make()
+    defer { recorder.suite.remove() }
+    entry.launchContributors = { [ActionContributor(category: .alertFiring, identifiers: ["PULSE_ACK"])] }
+    recorder.launch(entry)
+    let ids = Set(NotificationCategoryID.allCases.map(\.rawValue))
+    #expect(recorder.steps == [.centerDelegate, .backgroundHandler, .categories(ids)])
+    let byID = Dictionary(uniqueKeysWithValues: recorder.lastCategories.map { ($0.identifier, $0) })
+    #expect(try #require(byID["PULSE_ALERT_FIRING"]).actions.map(\.identifier) == ["PULSE_ACK"])
+    for id in ids.subtracting(["PULSE_ALERT_FIRING"]) {
+      #expect(try #require(byID[id]).actions.isEmpty, "\(id)")
+    }
+  }
+
+  @Test("fill adopts the action gate beside the response buffer")
+  func fillAdoptsTheGate() async throws {
+    let h = try await CoordinatorHarness.start()
+    let entry = EntryPointRecorder().make()
+    #expect(h.coordinator.actionGate == nil)
+    entry.fill(h.coordinator)
+    #expect(h.coordinator.actionGate === entry.actions)
+    #expect(h.coordinator.responseBuffer === entry.responses)
+    await h.stop()
+  }
+
+  @Test("a responder registered before fill reaches the gate on fill")
+  func responderRegisteredBeforeFillReachesGate() async throws {
+    let h = try await CoordinatorHarness.start()
+    let entry = EntryPointRecorder().make()
+    let responder = ActionResponseGateTests.Responder("PULSE_ACK")
+    h.coordinator.register(actionResponder: responder)
+    #expect(entry.actions.responders.isEmpty)
+    entry.fill(h.coordinator)
+    #expect(entry.actions.responders.count == 1)
+    #expect(entry.actions.responders.first as? ActionResponseGateTests.Responder === responder)
+    await h.stop()
+  }
+
+  @Test("a responder registered after fill reaches the gate at once")
+  func responderRegisteredAfterFillReachesGate() async throws {
+    let h = try await CoordinatorHarness.start()
+    let entry = EntryPointRecorder().make()
+    entry.fill(h.coordinator)
+    let first = ActionResponseGateTests.Responder("PULSE_ACK")
+    let second = ActionResponseGateTests.Responder("PULSE_SILENCE_1H")
+    h.coordinator.register(actionResponder: first)
+    h.coordinator.register(actionResponder: second)
+    #expect(entry.actions.responders.compactMap { ($0 as? ActionResponseGateTests.Responder)?.identifier }
+      == ["PULSE_ACK", "PULSE_SILENCE_1H"])
+    await h.stop()
+  }
+
+  @Test("debugDeliverAction runs the real capture path and returns after the completion handler")
+  func debugDeliverActionReturnsAfterCompletion() async throws {
+    let h = try await CoordinatorHarness.start()
+    let entry = EntryPointRecorder().make()
+    entry.fill(h.coordinator)
+    let responder = ActionResponseGateTests.Responder("PULSE_ACK")
+    h.coordinator.register(actionResponder: responder)
+    entry.actions.markReady { _ in .pushOff }
+    await entry.debugDeliverAction(userInfo: [:], requestIdentifier: "req-1",
+                                   deliveredAt: Date(timeIntervalSince1970: 1_000),
+                                   actionIdentifier: "PULSE_ACK", userText: "reason text")
+    let handled = try #require(responder.handled.first)
+    #expect(responder.handled.count == 1)
+    #expect(handled.requestIdentifier == "req-1")
+    #expect(handled.userText == "reason text")
+    #expect(handled.attribution == .pushOff)
+    await h.stop()
   }
 
   private static func write(epochs: [PushEpoch], to defaults: UserDefaults) throws {

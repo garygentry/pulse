@@ -395,6 +395,27 @@ extension NotificationsCoordinator {
     categories.register(categoryContributor)
   }
 
+  /// Adds a responder for notification actions. Takes effect for the next response, including one already held by
+  /// the gate at launch.
+  public func register(actionResponder: any NotificationActionResponder) {
+    actionResponders.append(actionResponder)
+    actionGate?.setResponders(actionResponders)
+  }
+
+  /// Adds a router offered every default-action tap before the payload is used for routing.
+  public func register(localNoticeRouter: any LocalNoticeRouter) {
+    localNoticeRouters.append(localNoticeRouter)
+  }
+
+  /// Re-sets the four categories from the current contributors, for contributor state changes (a write-hint change).
+  public func reapplyCategories() { categories.apply() }
+
+  /// Called by the entry point once, beside `adopt(_:)`.
+  func adopt(actions gate: ActionResponseGate) {
+    actionGate = gate
+    gate.setResponders(actionResponders)
+  }
+
   /// Payload content is published only while `gate` returns `true`. Installed once by the composition root.
   public func setPresentationGate(_ gate: @escaping @MainActor () -> Bool) { tapRouter.setPresentationGate(gate) }
 
@@ -412,6 +433,7 @@ extension NotificationsCoordinator {
     categories.apply()
     await badge.start()
     responseBuffer?.markReady()
+    actionGate?.markReady { [unowned self] date in self.currentAttribution(for: date) }
     tapRouter.attributeLate { [unowned self] date in self.currentAttribution(for: date) }
   }
 
@@ -424,6 +446,15 @@ extension NotificationsCoordinator {
 
   func handleReleased(_ captured: CapturedResponse, _ release: PendingResponseBuffer.Release) {
     if case .dismiss = captured.action { return }
+    // Local notices first: default taps only, and only when the userInfo was JSON.
+    if case .open = captured.action, captured.userInfoJSON != nil {
+      let userInfo = UserInfoJSON.decode(captured.userInfoJSON)
+      if let router = localNoticeRouters.first(where: { $0.claims(userInfo) }) {
+        PushLog.logger.info("push.tap kind=localNotice attribution=none action=routed")
+        router.route(userInfo)
+        return
+      }
+    }
     let attribution: PushAttribution? = switch release {
     case .ready: currentAttribution(for: captured.notification.deliveredAt)
     case .holdExpired: nil

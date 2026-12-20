@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import NotificationsCore
 import Testing
 import UserNotifications
@@ -63,5 +64,39 @@ struct CategoryRegistrarTests {
     registrar.register(ActionContributor(category: .alertSummary, identifiers: ["Y"]))
     #expect(center.calls.categoryIDs == [Self.ids, Self.ids, Self.ids])
     #expect(registrar.contributors.count == 2)
+  }
+
+  @Test("reapplyCategories re-sets the four categories from the contributors' current state")
+  func reapplyCategoriesReSetsFromCurrentContributors() async throws {
+    let pairing = await PairingHarness()
+    let (tap, _, _) = TapFixtures.make()
+    let center = StubNotificationCenterClient(permission: .grantedForStub)
+    let suiteName = "t.\(UUID())"
+    defer { UserDefaults().removePersistentDomain(forName: suiteName) }
+    let coordinator = CoordinatorParts.make(store: pairing.store, pairing: pairing.flow, tapRouter: tap,
+                                            center: center, suiteName: suiteName)
+    let contributor = SwitchableContributor()
+    coordinator.register(categoryContributor: contributor)
+    let before = center.calls.categoryIDs.count
+    #expect(CategoryRegistrar.categories(contributors: coordinator.categories.contributors)
+      .first { $0.identifier == "PULSE_ALERT_FIRING" }?.actions.isEmpty == true)
+
+    contributor.set(["PULSE_ACK"])
+    coordinator.reapplyCategories()
+    #expect(center.calls.categoryIDs.count == before + 1)
+    #expect(center.calls.categoryIDs.last == Self.ids)
+    let firing = try #require(CategoryRegistrar.categories(contributors: coordinator.categories.contributors)
+      .first { $0.identifier == "PULSE_ALERT_FIRING" })
+    #expect(firing.actions.map(\.identifier) == ["PULSE_ACK"])
+  }
+}
+
+/// A contributor whose firing actions change at run time, like a write-hint driven one.
+final class SwitchableContributor: NotificationCategoryContributor {
+  private let identifiers = Mutex<[String]>([])
+  func set(_ ids: [String]) { identifiers.withLock { $0 = ids } }
+  func actions(for category: NotificationCategoryID) -> [UNNotificationAction] {
+    guard category == .alertFiring else { return [] }
+    return identifiers.withLock { $0 }.map { UNNotificationAction(identifier: $0, title: $0, options: []) }
   }
 }

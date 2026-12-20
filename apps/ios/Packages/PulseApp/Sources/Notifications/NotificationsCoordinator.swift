@@ -83,6 +83,12 @@ public final class NotificationsCoordinator: APNsTokenSink {
   @ObservationIgnored let tapRouter: TapRouter
   @ObservationIgnored let badge: BadgeController
   @ObservationIgnored var responseBuffer: PendingResponseBuffer?
+  /// In registration order. The first that claims an identifier handles it.
+  @ObservationIgnored var actionResponders: [any NotificationActionResponder] = []
+  /// In registration order. The first that claims a tap routes it.
+  @ObservationIgnored var localNoticeRouters: [any LocalNoticeRouter] = []
+  /// Set by `adopt(actions:)`.
+  @ObservationIgnored var actionGate: ActionResponseGate?
 
   init(identity: DeviceIdentityProvider, controller: PushController, store: ConnectionStore,
        pushDefaultsStore: PushDefaultsStore, notices: NoticeCenter, platform: NotificationsPlatform,
