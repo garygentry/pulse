@@ -143,3 +143,41 @@ import PulseKit
 private enum NotificationCategoryRaw {
   static let known: Set<String> = Set(PushCategory.allCases.map(\.rawValue))
 }
+
+/// The Live Activity payload lookup.
+@Suite struct DebugLiveActivityFixturesTests {
+  private func fixtures() throws -> DebugPushFixtures {
+    try #require(DebugPushFixtures(environment: ContractDirectory.environment()))
+  }
+
+  @Test("liveActivityScenarios keys are exactly the index's push-live-activity payload scenarios")
+  func scenariosMatchIndex() throws {
+    let fixtures = try fixtures()
+    let entries = try ContractDirectory.payloadEntries(root: fixtures.root, operation: "push-live-activity")
+    #expect(!entries.isEmpty)
+    let scenarios = try fixtures.liveActivityScenarios()
+    #expect(Set(scenarios.keys) == Set(entries.map(\.scenario)))
+    for entry in entries { #expect(scenarios[entry.scenario] == entry.path) }
+    // The push-payload lookup is unchanged: no Live Activity fixture file leaks into it (scenario names may repeat
+    // across operations, paths never do).
+    #expect(Set(try fixtures.payloadScenarios().values).isDisjoint(with: scenarios.values))
+  }
+
+  @Test("Every index Live Activity payload resolves to the fixture's bytes")
+  func everyPayloadResolves() throws {
+    let fixtures = try fixtures()
+    for entry in try ContractDirectory.payloadEntries(root: fixtures.root, operation: "push-live-activity") {
+      let data = try fixtures.liveActivityPayload(for: entry.scenario)
+      #expect(data == (try Data(contentsOf: fixtures.root.appending(path: entry.path))), "\(entry.scenario)")
+    }
+  }
+
+  @Test("An unknown or push-payload scenario is unknownScenario")
+  func unknown() throws {
+    let fixtures = try fixtures()
+    #expect(throws: DebugPushFixtureError.unknownScenario("nope")) { try fixtures.liveActivityPayload(for: "nope") }
+    #expect(throws: DebugPushFixtureError.unknownScenario("firing-critical")) {
+      try fixtures.liveActivityPayload(for: "firing-critical")
+    }
+  }
+}

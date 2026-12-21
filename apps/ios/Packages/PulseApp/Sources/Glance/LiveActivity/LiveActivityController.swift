@@ -521,6 +521,36 @@ public final class LiveActivityController {
     }
   }
 
+  #if DEBUG
+  // MARK: Debug
+
+  /// Applies a Live Activity push locally, as APNs would, to every tracked running (active or stale) activity, and
+  /// returns how many it touched. `update` replaces the content with a stale date of now + the stale interval; `end`
+  /// ends with that content and a dismissal after now + the dismiss interval. An end is not marked handled, so the
+  /// phase observer reacts to it exactly as to a pushed end. A `staleDate` already in the past is used as given, so
+  /// the stale state is reachable. Debug only.
+  @discardableResult
+  public func debugApply(state: AlertActivityState, event: AlertActivityEvent, staleDate: Date? = nil) async -> Int {
+    let now = deps.now()
+    let stale = staleDate.flatMap { $0 <= now ? $0 : nil }
+      ?? now.addingTimeInterval(Self.seconds(GlanceTiming.liveActivityStaleAfter))
+    let content = ActivityContent(state: state, staleDate: stale)
+    var count = 0
+    for fp in follows.map(\.fingerprint) {
+      guard let entry = tracked[fp], entry.activity.phase == .active || entry.activity.phase == .stale else { continue }
+      switch event {
+      case .update:
+        await entry.activity.update(content)
+      case .end:
+        await entry.activity.end(content, dismissalPolicy:
+          .after(now.addingTimeInterval(Self.seconds(GlanceTiming.liveActivityDismissAfter))))
+      }
+      count += 1
+    }
+    return count
+  }
+  #endif
+
   /// `FollowAvailability.decide` with this controller's state.
   public func availability(for alert: ActiveAlert, on server: ServerID) -> FollowAvailability {
     decideAvailability(fingerprint: alert.fingerprint, server: server, inProgress: inProgress.contains(alert.fingerprint))

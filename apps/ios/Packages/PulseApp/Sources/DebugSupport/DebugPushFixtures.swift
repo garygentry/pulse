@@ -10,6 +10,8 @@ public struct DebugPushFixtures: Sendable {
   /// The `index.json` operation and kind of a push payload fixture.
   static let payloadOperation = "push-payload"
   static let payloadKind = "payload"
+  /// The `index.json` operation of a Live Activity payload fixture (same kind).
+  static let liveActivityOperation = "push-live-activity"
   /// The index scenario the synthesized scenarios are built from.
   static let synthesisSource = "firing-critical"
 
@@ -37,6 +39,31 @@ public struct DebugPushFixtures: Sendable {
   /// plus each of `synthesizedScenarios` → `firing-critical`'s relative path (its source).
   /// - Throws: `DebugPushFixtureError.indexUnreadable` when the index cannot be read or decoded.
   public func payloadScenarios() throws(DebugPushFixtureError) -> [String: String] {
+    var scenarios = try indexScenarios(operation: Self.payloadOperation)
+    if let source = scenarios[Self.synthesisSource] {
+      for scenario in Self.synthesizedScenarios { scenarios[scenario] = source }
+    }
+    return scenarios
+  }
+
+  /// Every `index.json` entry with `operation == "push-live-activity"` and `kind == "payload"`: scenario → relative
+  /// path. No synthesized scenarios.
+  /// - Throws: `DebugPushFixtureError.indexUnreadable` when the index cannot be read or decoded.
+  public func liveActivityScenarios() throws(DebugPushFixtureError) -> [String: String] {
+    try indexScenarios(operation: Self.liveActivityOperation)
+  }
+
+  /// The raw bytes of the Live Activity payload fixture `scenario` (an APNs `liveactivity` body).
+  /// - Throws: `.unknownScenario` when the index has no such payload; `.fixtureUnreadable` when the file is missing;
+  ///   `.indexUnreadable`.
+  public func liveActivityPayload(for scenario: String) throws(DebugPushFixtureError) -> Data {
+    guard let path = try liveActivityScenarios()[scenario] else { throw .unknownScenario(scenario) }
+    guard let data = try? Data(contentsOf: root.appending(path: path)) else { throw .fixtureUnreadable(path: path) }
+    return data
+  }
+
+  /// The index walk shared by the payload lookups: scenario → path for `operation` with kind `payload`.
+  private func indexScenarios(operation: String) throws(DebugPushFixtureError) -> [String: String] {
     guard let data = try? Data(contentsOf: root.appending(path: "index.json")) else {
       throw .indexUnreadable(reason: "unreadable")
     }
@@ -45,14 +72,11 @@ public struct DebugPushFixtures: Sendable {
     else { throw .indexUnreadable(reason: "malformed") }
     var scenarios: [String: String] = [:]
     for entry in entries
-    where entry["operation"] as? String == Self.payloadOperation && entry["kind"] as? String == Self.payloadKind {
+    where entry["operation"] as? String == operation && entry["kind"] as? String == Self.payloadKind {
       guard let scenario = entry["scenario"] as? String, let path = entry["path"] as? String else {
         throw .indexUnreadable(reason: "malformedEntry")
       }
       scenarios[scenario] = path
-    }
-    if let source = scenarios[Self.synthesisSource] {
-      for scenario in Self.synthesizedScenarios { scenarios[scenario] = source }
     }
     return scenarios
   }

@@ -6,6 +6,7 @@ import Notifications
 import PulseKit
 import SwiftUI
 import GlanceWidgetsUI
+import Glance
 
 /// The debug widget gallery as the window root (launched with the widget-gallery flag): the gallery in a navigation
 /// stack titled "Widget gallery".
@@ -104,6 +105,53 @@ enum DebugGlanceWiring {
       action=\(injection.actionIdentifier, privacy: .public) hasText=\(injection.text != nil, privacy: .public) \
       receivedAt=\(stamp, privacy: .public) elapsedMs=\(elapsedMs, privacy: .public)
       """)
+  }
+
+  /// Applies the Live Activity payload fixture `scenario` (index operation `push-live-activity`) to every running
+  /// followed activity, as an APNs `liveactivity` push would. Never throws: a failure is one
+  /// `debug.liveactivity.ignored` line (`undecodable`, `noActivity`, or the fixture error).
+  static func applyLiveActivityUpdate(_ scenario: String, controller: LiveActivityController,
+                                      fixtures: DebugPushFixtures? = DebugPushFixtures()) async {
+    let logger = Logger.pulse(.glance)
+    func ignored(_ reason: String) {
+      logger.notice("""
+        debug.liveactivity.ignored reason=\(reason, privacy: .public) scenario=\(scenario, privacy: .public)
+        """)
+    }
+    guard let fixtures else { return ignored("environmentMissing") }
+    let data: Data
+    do {
+      data = try fixtures.liveActivityPayload(for: scenario)
+    } catch {
+      return ignored(error.description)
+    }
+    guard let decoded = try? JSONDecoder().decode(LiveActivityFixture.self, from: data) else {
+      return ignored("undecodable")
+    }
+    let staleDate = decoded.aps.staleDate.map { Date(timeIntervalSince1970: $0) }
+    let count = await controller.debugApply(state: decoded.aps.contentState, event: decoded.aps.event,
+                                            staleDate: staleDate)
+    guard count > 0 else { return ignored("noActivity") }
+    logger.notice("""
+      debug.liveactivity.applied scenario=\(scenario, privacy: .public) \
+      event=\(decoded.aps.event.rawValue, privacy: .public) count=\(count, privacy: .public)
+      """)
+  }
+
+  /// The parts of a Live Activity push body the debug apply reads.
+  private struct LiveActivityFixture: Decodable {
+    struct Aps: Decodable {
+      let contentState: AlertActivityState
+      let event: AlertActivityEvent
+      let staleDate: TimeInterval?
+
+      enum CodingKeys: String, CodingKey {
+        case contentState = "content-state"
+        case event
+        case staleDate = "stale-date"
+      }
+    }
+    let aps: Aps
   }
 
   /// The control body. A private mirror of the mock's own type: the app target does not link PulseMock.

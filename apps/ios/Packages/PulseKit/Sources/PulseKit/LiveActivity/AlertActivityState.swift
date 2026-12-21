@@ -43,6 +43,15 @@ public struct AlertActivityState: Codable, Sendable, Hashable {
   }
 }
 
+/// A Live Activity push's `aps.event`. There is no fallback member: an unknown event is ignored (ActivityKit applies
+/// that rule), so decoding an unknown raw value fails.
+public enum AlertActivityEvent: String, Codable, Sendable, Hashable, CaseIterable {
+  /// Replaces the activity's content.
+  case update
+  /// Ends the activity with final content.
+  case end
+}
+
 /// Mirrors `CONTRACT_LIMITS.liveActivity`.
 public enum LiveActivityLimits {
   /// Max serialised Live Activity push body, in bytes.

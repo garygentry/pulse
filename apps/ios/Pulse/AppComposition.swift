@@ -240,6 +240,10 @@ final class AppEnvironment {
     if let injection = debug.injectAction {
       await DebugGlanceWiring.injectAction(injection, injector: debugInjector)
     }
+    // After Glance has reconciled the running activities, so a relaunch can push to an adopted activity.
+    if let scenario = debug.liveActivityUpdateScenario {
+      await DebugGlanceWiring.applyLiveActivityUpdate(scenario, controller: glance.liveActivities)
+    }
     if debug.backgroundRefreshNow {
       await notifications.handleBackgroundRefresh(DebugBackgroundRefreshTask())
     }
@@ -265,6 +269,15 @@ final class AppEnvironment {
   #if DEBUG
   /// True when the Debug app was launched with the widget-gallery flag: the window shows the gallery, not the shell.
   var showsWidgetGallery: Bool { debug.widgetGallery }
+
+  /// Applies a Live Activity payload fixture from the debug link to the running followed activities.
+  func handleDebugLiveActivityLink(_ url: URL) {
+    guard let scenario = DebugLiveActivityLink.scenario(in: url) else {
+      Logger.pulse(.glance).notice("debug.liveactivity.ignored reason=malformedLink")
+      return
+    }
+    Task { await DebugGlanceWiring.applyLiveActivityUpdate(scenario, controller: glance.liveActivities) }
+  }
 
   /// Logs `debug.gallery.shown` the first time the gallery appears.
   func widgetGalleryShown() {
