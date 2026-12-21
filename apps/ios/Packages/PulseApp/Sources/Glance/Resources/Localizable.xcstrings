@@ -1093,6 +1093,54 @@
         }
       }
     },
+    "liveActivity.follow.follow" : {
+      "comment" : "Button on alert detail: follow the alert as a Live Activity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow"
+          }
+        }
+      }
+    },
+    "liveActivity.follow.following" : {
+      "comment" : "Label on alert detail: the alert is followed as a Live Activity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following"
+          }
+        }
+      }
+    },
+    "liveActivity.follow.starting" : {
+      "comment" : "Shown while a Live Activity for the alert is being started.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting…"
+          }
+        }
+      }
+    },
+    "liveActivity.follow.unfollow" : {
+      "comment" : "Button on alert detail: stop following the alert as a Live Activity.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unfollow"
+          }
+        }
+      }
+    },
     "liveActivity.followFailure.activitiesDisabled" : {
       "comment" : "Why following an alert as a Live Activity failed: Live Activities are turned off for Pulse in Settings.",
       "extractionState" : "manual",
@@ -1245,6 +1293,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't reach %@"
+          }
+        }
+      }
+    },
+    "liveActivity.picker.message" : {
+      "comment" : "Message of the dialog shown when the follow limit is reached.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can follow up to 3 alerts."
+          }
+        }
+      }
+    },
+    "liveActivity.picker.row %@ %@" : {
+      "comment" : "A followed alert in the stop-following dialog. The arguments are the alert name and its target.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "liveActivity.picker.rowName %@" : {
+      "comment" : "A followed alert without a target in the stop-following dialog. The argument is the alert name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
+    "liveActivity.picker.title" : {
+      "comment" : "Title of the dialog shown when the follow limit is reached.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop following which alert?"
           }
         }
       }

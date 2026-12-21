@@ -1,6 +1,8 @@
 @testable import ConnectionStore
+import ActivityKit
 import Foundation
 import GlanceCore
+import GlanceWidgetsUI
 import NotificationsCore
 import PulseKit
 import PulseTestSupport
@@ -199,5 +201,68 @@ struct GlanceModuleInstallTests {
     #expect(first.notices !== second.notices)
     #expect(first.notices.skippedReposts == 0)
     #expect(first.notices.failedPosts == 0)
+  }
+
+  // MARK: Live Activities
+
+  @Test("Install fills both Live Activity intent slots")
+  func installFillsIntentSlots() async throws {
+    let h = try GlanceHarness()
+    _ = h.install()
+    #expect(GlanceIntentHandlers.acknowledge != nil)
+    #expect(GlanceIntentHandlers.unfollow != nil)
+  }
+
+  @Test("start() starts the Live Activity controller once, after the mirror publisher")
+  func liveActivitiesStartOnceAfterMirror() async throws {
+    let h = try GlanceHarness()
+    await h.startStore()
+    let glance = h.install()
+    #expect(glance.liveActivities.startCount == 0)
+    async let first: Void = glance.start()
+    async let second: Void = glance.start()
+    _ = await (first, second)
+    await glance.start()
+    #expect(glance.liveActivities.startCount == 1)
+    // The mirror was published (by the publisher started before the controller) when the controller started.
+    #expect(glance.mirror.lastPublished != nil)
+    let source = try SourceTree.read("Packages/PulseApp/Sources/Glance/GlanceModule.swift")
+    let mirrorStart = try #require(source.range(of: "mirror.start()"))
+    let laStart = try #require(source.range(of: "await liveActivities.start()"))
+    #expect(mirrorStart.lowerBound < laStart.lowerBound)
+  }
+
+  @Test("Removing a server ends its Live Activities with the serverRemoved cause")
+  func removalEndsActivities() async throws {
+    let h = try GlanceHarness()
+    await h.startStore()
+    let lab = h.lab
+    let fp = "0000000000000001"
+    // Lab is the push server, an activity runs for one of its alerts, and the follows file knows it, so the
+    // controller adopts it at start.
+    h.notifications.identity.update(DeviceIdentity(
+      server: lab, deviceID: DeviceID(validating: "dev_AAAAAAAAAAA")!, displayName: "iPhone", status: .on,
+      environment: .sandbox, lastRefreshAt: nil))
+    let state = AlertActivityState(status: .known(.firing), name: "ExampleHostDown", severity: "critical",
+                                   target: nil, startsAt: "2026-01-01T00:00:00.000Z", ackBy: nil, ackAt: nil,
+                                   silencedUntil: nil, resolvedAt: nil)
+    let activity = FakeActivity(id: "activity-lab",
+                                attributes: AlertActivityAttributes(server: GlanceServerKey(lab), fingerprint: fp),
+                                content: ActivityContent(state: state, staleDate: nil))
+    h.activities.running = [activity]
+    try await h.groupStore.writeFollows(FollowsMirror(follows: [
+      MirroredFollow(server: GlanceServerKey(lab), fingerprint: fp, activityID: "activity-lab",
+                     startedAt: Date(), lastUpdateAt: nil),
+    ]))
+    let glance = h.install()
+    await glance.start()
+    #expect(glance.liveActivities.follows.map(\.fingerprint) == [fp])
+
+    await h.store.remove(lab)
+
+    // serverRemoved ends at once (other causes leave the stale activity up for a while).
+    #expect(activity.ends.count == 1)
+    #expect(activity.ends.first?.policy == .immediate)
+    #expect(glance.liveActivities.follows.isEmpty)
   }
 }

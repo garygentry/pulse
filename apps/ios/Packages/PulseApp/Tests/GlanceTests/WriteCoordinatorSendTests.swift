@@ -118,7 +118,8 @@ extension WriteCoordinatorTests {
     let c = rig.coordinator
     let target = rig.target
     let task = Task { await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
-    #expect(await rig.clock.waitForSleepers(2))
+    // The send and the re-read race on the global pool; under a full parallel run it can lag the main actor's yields.
+    #expect(await rig.clock.waitPatientlyForSleepers(2))
     await rig.clock.advance(by: .milliseconds(4999))
     #expect(c.isInFlight(target, kind: .ack))
     await rig.clock.advance(by: .milliseconds(1))
@@ -135,7 +136,7 @@ extension WriteCoordinatorTests {
     let fc = fast.coordinator
     let ft = fast.target
     let fastTask = Task { await fc.perform(.ack(note: nil), on: ft, key: .make(), deadline: fc.deadline(), origin: .detail) }
-    #expect(await fast.clock.waitForSleepers(2))
+    #expect(await fast.clock.waitPatientlyForSleepers(2))
     await fast.clock.advance(by: .milliseconds(300))
     let outcome = await fastTask.value
     guard case .applied(let snapshot?) = outcome else {
@@ -385,5 +386,17 @@ extension WriteCoordinatorTests {
     #expect(rig.hints.recorded.map(\.0) == [.timedOut])
     #expect(rig.client.calls == 1)
     await c.backgroundReRead?.value
+  }
+}
+
+extension TestClock {
+  /// `waitForSleepers`, also giving the global pool real time between yield bursts, for sleepers registered by work
+  /// that runs off the main actor (task-group children) while a full parallel test run keeps the pool busy.
+  func waitPatientlyForSleepers(_ count: Int, attempts: Int = 300) async -> Bool {
+    for _ in 0..<attempts {
+      if await waitForSleepers(count, maxYields: 1_000) { return true }
+      try? await Task.sleep(for: .milliseconds(10))
+    }
+    return await waitForSleepers(count)
   }
 }

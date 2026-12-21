@@ -142,6 +142,10 @@ final class AppEnvironment {
                                         notifications: notifications, notices: notices)
     #if DEBUG
     glanceDeps.debugMockBaseURLs = debug.mockServers
+    // Simulator activity push tokens may never arrive against a mock: let the activity adapter supply an all-zero one.
+    if !debug.mockServers.isEmpty {
+      glanceDeps.liveActivityConfiguration = LiveActivityConfiguration(debugSyntheticTokenAfter: .seconds(2))
+    }
     #endif
     let glance = GlanceModule.install(glanceDeps)
 

@@ -358,6 +358,8 @@ public final class LiveActivityController {
   @ObservationIgnored private(set) var pending: PendingFollow?
   /// The enablement and identity observers started by `start()`; nil before.
   @ObservationIgnored private var lifecycle: [Task<Void, Never>]?
+  /// How many times `start()` ran its body (tests: install starts the controller once).
+  @ObservationIgnored private(set) var startCount = 0
 
   private static let log = Logger.pulse(.glance)
 
@@ -379,6 +381,7 @@ public final class LiveActivityController {
   /// follows. Idempotent: later calls return at once.
   public func start() async {
     guard lifecycle == nil else { return }
+    startCount += 1
     let enablement = deps.activities.enablementUpdates()
     let changes = deps.identityChanges()
     lifecycle = [

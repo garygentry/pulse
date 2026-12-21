@@ -4,31 +4,25 @@ import PulseTestSupport
 import Testing
 @testable import GlanceWidgetsUI
 
-/// The Live Activity intents and the process-wide handler slots. Serialized: the slots are global.
+/// The Live Activity intents and their handler slots. The intents read the slots through the `slot:` seam, so these
+/// tests never touch the process-wide slots that Glance installs fill. Serialized: the no-handler case measures a
+/// real-clock wait.
 @MainActor
 @Suite(.serialized) struct IntentHandlerTests {
   nonisolated static let server = "00000000-0000-4000-8000-0000000000A1"
   nonisolated static let fingerprint = "0000000000000001"
 
-  /// Records handler calls.
+  /// Records handler calls; its two handlers stand in for the filled slots.
   @MainActor final class Recorder {
     var acks: [(ref: LiveActivityAlertRef, start: ContinuousClock.Instant)] = []
     var unfollows: [LiveActivityAlertRef] = []
-  }
 
-  init() {
-    GlanceIntentHandlers.acknowledge = nil
-    GlanceIntentHandlers.unfollow = nil
-  }
-
-  private func install(_ recorder: Recorder) {
-    GlanceIntentHandlers.acknowledge = { ref, start in recorder.acks.append((ref, start)) }
-    GlanceIntentHandlers.unfollow = { ref in recorder.unfollows.append(ref) }
-  }
-
-  private func reset() {
-    GlanceIntentHandlers.acknowledge = nil
-    GlanceIntentHandlers.unfollow = nil
+    var acknowledge: @MainActor (LiveActivityAlertRef, ContinuousClock.Instant) async -> Void {
+      { ref, start in self.acks.append((ref, start)) }
+    }
+    var unfollow: @MainActor (LiveActivityAlertRef) async -> Void {
+      { ref in self.unfollows.append(ref) }
+    }
   }
 
   // MARK: Parameters
@@ -66,10 +60,9 @@ import Testing
   func invalidParametersCallNoHandler(_ row: BadRef) async throws {
     let start = Date()
     let recorder = Recorder()
-    install(recorder)
-    defer { reset() }
-    await AcknowledgeAlertIntent.run(server: row.server, fingerprint: row.fingerprint, start: .now)
-    await UnfollowAlertIntent.run(server: row.server, fingerprint: row.fingerprint)
+    await AcknowledgeAlertIntent.run(server: row.server, fingerprint: row.fingerprint, start: .now,
+                                     slot: { recorder.acknowledge })
+    await UnfollowAlertIntent.run(server: row.server, fingerprint: row.fingerprint, slot: { recorder.unfollow })
     #expect(recorder.acks.isEmpty)
     #expect(recorder.unfollows.isEmpty)
     #expect(try await GlanceLogReader.contains("glance.la.intent.invalid intent=acknowledge", since: start))
@@ -118,10 +111,10 @@ import Testing
 
   @Test func noHandlerWaitsTheInstallWaitAndLogs() async throws {
     let start = Date()
-    reset()
     let clock = ContinuousClock()
     let began = clock.now
-    await AcknowledgeAlertIntent.run(server: Self.server, fingerprint: Self.fingerprint, start: began)
+    await AcknowledgeAlertIntent.run(server: Self.server, fingerprint: Self.fingerprint, start: began,
+                                     slot: { nil })
     let elapsed = began.duration(to: clock.now)
     #expect(GlanceIntentHandlers.installWait == .seconds(1))
     #expect(elapsed >= .seconds(1))
@@ -131,8 +124,7 @@ import Testing
 
   @Test func unfollowWithoutHandlerLogs() async throws {
     let start = Date()
-    reset()
-    await UnfollowAlertIntent.run(server: Self.server, fingerprint: Self.fingerprint)
+    await UnfollowAlertIntent.run(server: Self.server, fingerprint: Self.fingerprint, slot: { nil })
     #expect(try await GlanceLogReader.contains("glance.la.intent.no-handler intent=unfollow", since: start))
   }
 
@@ -140,10 +132,9 @@ import Testing
 
   @Test func filledAcknowledgeSlotCalledOnceWithRefAndStart() async throws {
     let recorder = Recorder()
-    install(recorder)
-    defer { reset() }
     let start = ContinuousClock.now
-    await AcknowledgeAlertIntent.run(server: Self.server, fingerprint: Self.fingerprint, start: start)
+    await AcknowledgeAlertIntent.run(server: Self.server, fingerprint: Self.fingerprint, start: start,
+                                     slot: { recorder.acknowledge })
     let expected = try #require(LiveActivityAlertRef(server: Self.server, fingerprint: Self.fingerprint))
     #expect(recorder.acks.count == 1)
     #expect(recorder.acks.first?.ref == expected)
@@ -153,9 +144,7 @@ import Testing
 
   @Test func filledUnfollowSlotCalledOnceWithRef() async throws {
     let recorder = Recorder()
-    install(recorder)
-    defer { reset() }
-    await UnfollowAlertIntent.run(server: Self.server, fingerprint: Self.fingerprint)
+    await UnfollowAlertIntent.run(server: Self.server, fingerprint: Self.fingerprint, slot: { recorder.unfollow })
     let expected = try #require(LiveActivityAlertRef(server: Self.server, fingerprint: Self.fingerprint))
     #expect(recorder.unfollows == [expected])
     #expect(recorder.acks.isEmpty)

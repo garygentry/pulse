@@ -32,15 +32,15 @@ public struct UnfollowAlertIntent: LiveActivityIntent {
     return .result()
   }
 
-  /// The body of `perform()`; `waitClock` is a test seam.
+  /// The body of `perform()`; `waitClock` and `slot` (the handler slot read) are test seams.
   @MainActor static func run(server: String, fingerprint: String,
-                             waitClock: any Clock<Duration> = ContinuousClock()) async {
+                             waitClock: any Clock<Duration> = ContinuousClock(),
+                             slot: @MainActor () -> (@MainActor (LiveActivityAlertRef) async -> Void)? = { GlanceIntentHandlers.unfollow }) async {
     guard let ref = LiveActivityAlertRef(server: server, fingerprint: fingerprint) else {
       log.error("glance.la.intent.invalid intent=\("unfollow", privacy: .public)")
       return
     }
-    guard let handler = await GlanceIntentHandlers.waitFor({ GlanceIntentHandlers.unfollow },
-                                                           timeout: GlanceIntentHandlers.installWait,
+    guard let handler = await GlanceIntentHandlers.waitFor(slot, timeout: GlanceIntentHandlers.installWait,
                                                            clock: waitClock) else {
       log.notice("glance.la.intent.no-handler intent=\("unfollow", privacy: .public)")
       return

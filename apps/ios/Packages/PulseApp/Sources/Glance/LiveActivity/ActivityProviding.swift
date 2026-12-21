@@ -74,7 +74,16 @@ public enum FollowedActivityPhase: Sendable, Equatable {
 
   public func request(attributes: AlertActivityAttributes,
                       content: ActivityContent<AlertActivityState>) throws -> any FollowedActivity {
-    wrap(try Activity.request(attributes: attributes, content: content, pushType: .token))
+    wrap(try Activity.request(attributes: attributes, content: content, pushType: pushType))
+  }
+
+  /// `.token` in production. With a DEBUG synthetic token the activity is local (no push type): unsigned simulator
+  /// builds carry no APS environment, and the system refuses a push-type request without one.
+  private var pushType: PushType? {
+    #if DEBUG
+    if configuration.debugSyntheticTokenAfter != nil { return nil }
+    #endif
+    return .token
   }
 
   private func wrap(_ activity: Activity<AlertActivityAttributes>) -> any FollowedActivity {

@@ -11,11 +11,13 @@ import GlanceCore
 struct GlanceRemovalParticipant: ServerRemovalParticipant {
   /// Main-actor classes and an actor, so `Sendable`.
   let mirror: MirrorPublisher
+  let liveActivities: LiveActivityController
   let groupStore: GroupStore?
   let reloader: WidgetReloadCoalescer
 
   func prepareForRemoval(of server: ServerID) async {
-    // Ending the server's Live Activities (and dropping its follows) runs first here once Live Activities exist.
+    // End the server's Live Activities (and drop their follows) first.
+    await liveActivities.endAll(on: server, cause: .serverRemoved)
     _ = await groupStore?.deleteCaches(for: GlanceServerKey(server))
     await mirror.publishNow()
     await MainActor.run { reloader.reloadAll() }

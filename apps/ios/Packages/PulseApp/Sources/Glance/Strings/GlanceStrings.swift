@@ -571,6 +571,56 @@ enum GlanceStrings {
     }
   }
 
+  // MARK: Follow
+
+  /// Follow
+  static var followButton: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.follow.follow", defaultValue: "Follow",
+                            bundle: bundle, comment: "Button on alert detail: follow the alert as a Live Activity.")
+  }
+
+  /// Following
+  static var followFollowing: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.follow.following", defaultValue: "Following",
+                            bundle: bundle, comment: "Label on alert detail: the alert is followed as a Live Activity.")
+  }
+
+  /// Unfollow
+  static var followUnfollow: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.follow.unfollow", defaultValue: "Unfollow",
+                            bundle: bundle, comment: "Button on alert detail: stop following the alert as a Live Activity.")
+  }
+
+  /// Starting…
+  static var followStarting: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.follow.starting", defaultValue: "Starting…",
+                            bundle: bundle, comment: "Shown while a Live Activity for the alert is being started.")
+  }
+
+  /// Stop following which alert?
+  static var followPickerTitle: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.picker.title", defaultValue: "Stop following which alert?",
+                            bundle: bundle, comment: "Title of the dialog shown when the follow limit is reached.")
+  }
+
+  /// You can follow up to 3 alerts.
+  static var followPickerMessage: LocalizedStringResource {
+    LocalizedStringResource("liveActivity.picker.message", defaultValue: "You can follow up to 3 alerts.",
+                            bundle: bundle, comment: "Message of the dialog shown when the follow limit is reached.")
+  }
+
+  /// {name} · {target}
+  static func followPickerRow(name: String, target: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.picker.row %@ %@", defaultValue: "\(name) · \(target)",
+                            bundle: bundle, comment: "A followed alert in the stop-following dialog. The arguments are the alert name and its target.")
+  }
+
+  /// {name}
+  static func followPickerRowName(_ name: String) -> LocalizedStringResource {
+    LocalizedStringResource("liveActivity.picker.rowName %@", defaultValue: "\(name)",
+                            bundle: bundle, comment: "A followed alert without a target in the stop-following dialog. The argument is the alert name.")
+  }
+
   // MARK: Notification actions
 
   /// Acknowledge

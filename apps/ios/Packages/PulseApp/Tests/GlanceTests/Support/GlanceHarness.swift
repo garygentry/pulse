@@ -24,6 +24,8 @@ final class GlanceHarness {
   let notices = NoticeCenter()
   let notifications: NotificationsCoordinator
   let reloader = RecordingReloader()
+  /// Stands in for ActivityKit, so installs never touch real Live Activities.
+  let activities = FakeActivityProvider()
   let container: URL
   let groupStore: GroupStore
   let suiteName = "glance.\(UUID().uuidString)"
@@ -72,7 +74,7 @@ final class GlanceHarness {
 
   /// Installs with the temporary container.
   func install() -> GlanceCoordinator {
-    GlanceModule.install(dependencies(), groupStore: groupStore)
+    GlanceModule.install(dependencies(), groupStore: groupStore, activities: activities)
   }
 
   /// Starts the store and waits for Home's launch handshake (it fails, nothing listens) to be recorded, so it

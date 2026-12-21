@@ -2,11 +2,13 @@ import AppShell
 import ConnectionStore
 import Foundation
 import GlanceCore
+import GlanceWidgetsUI
 import MonitoringCore
 import Monitoring
 import Notifications
 import OSLog
 import PulseKit
+import SwiftUI
 
 /// Everything Glance needs from the app's composition root.
 @MainActor
@@ -32,6 +34,9 @@ public struct GlanceDependencies {
   #if DEBUG
   /// Every `-PulseDebugMockServer` URL, published in the mirror's debug transport so the widget may reach them.
   public var debugMockBaseURLs: [URL] = []
+  /// The Live Activity controller's debug configuration; the app maps its debug flags onto it. Release always uses
+  /// `.standard`.
+  public var liveActivityConfiguration: LiveActivityConfiguration = .standard
   #endif
 
   /// Creates the dependencies; the defaults are the production collaborators.
@@ -72,6 +77,8 @@ public final class GlanceCoordinator {
   public let notices: GlanceNotices
   /// The firing category's Acknowledge and Silence actions, kept in step with the push server's write hint.
   public let actionContributor: GlanceActionContributor
+  /// Every Live Activity this app starts.
+  public let liveActivities: LiveActivityController
 
   /// The app-group state, for diagnostics.
   public var storage: GlanceStorageStatus {
@@ -87,7 +94,8 @@ public final class GlanceCoordinator {
 
   init(store: ConnectionStore, groupStore: GroupStore?, coalescer: WidgetReloadCoalescer, mirror: MirrorPublisher,
        snapshots: SnapshotPublisher, hints: WriteHintStore, refresher: HandshakeRefresher, writes: WriteCoordinator,
-       detailAccessory: GlanceDetailAccessory, notices: GlanceNotices, actionContributor: GlanceActionContributor) {
+       detailAccessory: GlanceDetailAccessory, notices: GlanceNotices, actionContributor: GlanceActionContributor,
+       liveActivities: LiveActivityController) {
     self.store = store
     self.groupStore = groupStore
     self.coalescer = coalescer
@@ -99,6 +107,7 @@ public final class GlanceCoordinator {
     self.detailAccessory = detailAccessory
     self.notices = notices
     self.actionContributor = actionContributor
+    self.liveActivities = liveActivities
   }
 
   /// Call after `notifications.start()`. Arms every publisher's observation, publishes the mirror once when the
@@ -113,6 +122,8 @@ public final class GlanceCoordinator {
       snapshots.start()
       refresher.start()
       if store.isLoaded { await mirror.publishNow() }
+      // After the mirror publisher: reconciliation reads and republishes the follows file through it.
+      await liveActivities.start()
       refresher.request(.launch)
     }
     startTask = task
@@ -137,9 +148,11 @@ public enum GlanceModule {
     install(deps, groupStore: GroupStore.live(bundle: deps.bundle))
   }
 
-  /// Test seam: `groupStore` replaces the resolved app-group container.
+  /// Test seam: `groupStore` replaces the resolved app-group container, and `activities` (nil: the system's)
+  /// replaces ActivityKit.
   @MainActor
-  static func install(_ deps: GlanceDependencies, groupStore: GroupStore?) -> GlanceCoordinator {
+  static func install(_ deps: GlanceDependencies, groupStore: GroupStore?,
+                      activities: (any ActivityProviding)? = nil) -> GlanceCoordinator {
     let kind = groupStore?.resolution.kind ?? "unavailable"
     log.info("glance.group.container kind=\(kind, privacy: .public)")
 
@@ -168,18 +181,34 @@ public enum GlanceModule {
       refresher?.request(.serverRefusal, for: server)
     }
 
-    // Phone writes and alert detail's controls. Live Activities later pass `followContent` to this accessory.
+    // Phone writes.
     let writes = WriteCoordinator(dependencies: .live(store: deps.store, identity: identity, hints: hints,
                                                       monitoring: deps.monitoring))
-    let detailAccessory = makeDetailAccessory(writes: writes, identity: identity, monitoring: deps.monitoring)
-    deps.monitoring.alertDetailAccessory = detailAccessory
-
-    // Notification actions: the firing category's actions, the responder that sends them and the router for taps on
-    // the failure notices it posts.
     let store = deps.store
     let monitoring = deps.monitoring
     let serverName: @MainActor (ServerID) -> String? = { [weak store] id in store?.server(id)?.nickname }
     let notices = GlanceNotices(serverName: serverName)
+
+    // Live Activities: the controller, the intent slots, and capability checks on every mirror publish.
+    let liveActivities = makeLiveActivities(deps: deps, identity: identity, mirror: mirror, notices: notices,
+                                            writes: writes, activities: activities)
+    GlanceIntentHandlers.acknowledge = { [weak liveActivities] ref, receivedAt in
+      await liveActivities?.acknowledgeFromActivity(ref, receivedAt: receivedAt)
+    }
+    GlanceIntentHandlers.unfollow = { [weak liveActivities] ref in
+      await liveActivities?.unfollow(fingerprint: ref.fingerprint, on: ServerID(ref.server))
+    }
+    mirror.onPublished = { [weak liveActivities] in
+      Task { @MainActor in await liveActivities?.capabilitiesChanged() }
+    }
+
+    // Alert detail's write controls, with the Follow control in their Follow slot.
+    let detailAccessory = makeDetailAccessory(writes: writes, identity: identity, monitoring: deps.monitoring,
+                                              liveActivities: liveActivities, serverName: serverName)
+    deps.monitoring.alertDetailAccessory = detailAccessory
+
+    // Notification actions: the firing category's actions, the responder that sends them and the router for taps on
+    // the failure notices it posts.
     let contributor = GlanceActionContributor(offer: GlanceActionContributor.offer(hints.pushServerHint()))
     deps.notifications.register(categoryContributor: contributor)
     deps.notifications.register(actionResponder: ActionResponder(dependencies: .init(
@@ -194,23 +223,26 @@ public enum GlanceModule {
       },
       now: { Date() }))
 
-    // The single hint-change slot, assigned once here. Later collaborators (Live Activity re-render) compose into
-    // this closure; never assign it again.
+    // The single hint-change slot, assigned once here; every consumer composes into this closure. Never assign it
+    // again.
     let notifications = deps.notifications
-    hints.onChange = { [weak mirror, weak hints, weak notifications] in
+    hints.onChange = { [weak mirror, weak hints, weak notifications, weak liveActivities] in
       mirror?.setNeedsPublish()
+      // The Live Activity view reads the hint at render: re-render so Acknowledge follows it.
+      if let liveActivities { Task { @MainActor in await liveActivities.refreshRenderedActivities() } }
       guard let hints else { return }
       if contributor.update(GlanceActionContributor.offer(hints.pushServerHint())) {
         notifications?.reapplyCategories()
       }
     }
 
-    deps.store.register(removalParticipant: GlanceRemovalParticipant(mirror: mirror, groupStore: groupStore,
-                                                                     reloader: coalescer))
+    deps.store.register(removalParticipant: GlanceRemovalParticipant(mirror: mirror, liveActivities: liveActivities,
+                                                                     groupStore: groupStore, reloader: coalescer))
 
     return GlanceCoordinator(store: deps.store, groupStore: groupStore, coalescer: coalescer, mirror: mirror,
                              snapshots: snapshots, hints: hints, refresher: refresher, writes: writes,
-                             detailAccessory: detailAccessory, notices: notices, actionContributor: contributor)
+                             detailAccessory: detailAccessory, notices: notices, actionContributor: contributor,
+                             liveActivities: liveActivities)
   }
 
   /// A server's estate clock for notice copy: the active session's clock when it belongs to that server, else UTC.
@@ -221,11 +253,68 @@ public enum GlanceModule {
     return session.clock
   }
 
-  /// Builds alert detail's write controls. Times use the active session's estate clock, else UTC.
+  /// Builds alert detail's write controls. Times use the active session's estate clock, else UTC. With
+  /// `liveActivities`, the Follow slot holds the Follow control and the stop-following dialog, which read the
+  /// controller from the environment.
   @MainActor
   static func makeDetailAccessory(writes: WriteCoordinator, identity: any WriteCredentialSource,
-                                  monitoring: MonitoringCoordinator) -> GlanceDetailAccessory {
-    GlanceDetailAccessory(coordinator: writes, credentials: identity,
-                          clock: { [weak monitoring] in monitoring?.session?.clock ?? .utc })
+                                  monitoring: MonitoringCoordinator, liveActivities: LiveActivityController? = nil,
+                                  serverName: @escaping @MainActor (ServerID) -> String? = { _ in nil })
+    -> GlanceDetailAccessory {
+    var followContent: (@MainActor (ActiveAlert, ServerID) -> AnyView)?
+    if let liveActivities {
+      followContent = { [weak monitoring] alert, server in
+        followView(alert: alert, server: server, monitoring: monitoring, controller: liveActivities,
+                   serverName: serverName(server))
+      }
+    }
+    return GlanceDetailAccessory(coordinator: writes, credentials: identity,
+                                 clock: { [weak monitoring] in monitoring?.session?.clock ?? .utc },
+                                 followContent: followContent)
+  }
+
+  /// The Follow control and the stop-following dialog for `alert`, reading `controller` from the environment.
+  @MainActor
+  static func followView(alert: ActiveAlert, server: ServerID, monitoring: MonitoringCoordinator?,
+                         controller: LiveActivityController, serverName: String?) -> AnyView {
+    let silences = silences(of: alert, server: server, monitoring: monitoring)
+    let button = FollowButton(alert: alert, silences: silences, server: server, serverName: serverName)
+    return AnyView(button.stopFollowingPicker().environment(controller))
+  }
+
+  /// The listed silences silencing `alert`, in `silencedBy` order, from the active session's alerts when it shows
+  /// `server`; else none.
+  @MainActor
+  static func silences(of alert: ActiveAlert, server: ServerID, monitoring: MonitoringCoordinator?) -> [ActiveSilence] {
+    guard let session = monitoring?.session, session.server.id == server,
+          let listed = session.alerts.value?.silences else { return [] }
+    return alert.silencedBy.compactMap { id in listed.first { $0.id == id } }
+  }
+
+  /// Builds the Live Activity controller from the app's collaborators.
+  @MainActor
+  static func makeLiveActivities(deps: GlanceDependencies, identity: DeviceIdentityProvider, mirror: MirrorPublisher,
+                                 notices: GlanceNotices, writes: WriteCoordinator,
+                                 activities: (any ActivityProviding)?) -> LiveActivityController {
+    #if DEBUG
+    let configuration = deps.liveActivityConfiguration
+    #else
+    let configuration = LiveActivityConfiguration.standard
+    #endif
+    let store = deps.store
+    let dependencies = LiveActivityDependencies(
+      pushServer: { [weak identity] in identity?.identity?.server },
+      credential: { [weak identity] id in identity?.credential(for: id) },
+      identityChanges: { [weak identity] in
+        identity?.changes() ?? AsyncStream { $0.finish() }
+      },
+      capabilities: { [weak store] id in store?.capabilities(of: id) ?? [] },
+      transport: { [weak store] id in
+        guard let store, let saved = store.server(id) else { return nil }
+        return store.makeClient(for: saved.baseURL)
+      },
+      activities: activities ?? SystemActivityProvider(configuration: configuration),
+      mirror: mirror, notices: notices, writes: writes, clock: deps.clock, now: deps.wallClock)
+    return LiveActivityController(dependencies: dependencies, configuration: configuration)
   }
 }

@@ -18,6 +18,9 @@ public final class MirrorPublisher {
   /// The last group write failure (mirror or follows); cleared by a successful mirror write.
   public private(set) var lastError: GroupFileError?
 
+  /// Called on the main actor after every successful mirror write (install: Live Activity capability checks).
+  var onPublished: (@MainActor () -> Void)?
+
   /// Trailing debounce for publishes triggered by observation.
   public static let debounce: Duration = .milliseconds(250)
 
@@ -243,6 +246,7 @@ public final class MirrorPublisher {
     } else {
       reloader.request(.allKinds)
     }
+    onPublished?()
     await groupStore.sweepOrphanCaches(keeping: Set(next.servers.map(\.id)))
   }
 }
