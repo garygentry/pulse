@@ -327,19 +327,22 @@ private struct AlertSilencesSection: View {
     VStack(alignment: .leading, spacing: 12) {
       SectionTitle(text: MonitoringStrings.silencesHeader)
       ForEach(Array(silences.enumerated()), id: \.offset) { index, silence in
-        Group {
-          if let accessory {
-            VStack(alignment: .leading, spacing: 8) {
-              SilenceRowView(silence: silence, clock: clock)
-              accessory.silenceAccessory(for: silence, alert: alert, server: server)
-            }
-          } else {
+        if let accessory {
+          // A container, so the row's identifier does not replace the identifiers of the accessory's controls.
+          VStack(alignment: .leading, spacing: 8) {
             SilenceRowView(silence: silence, clock: clock)
+            accessory.silenceAccessory(for: silence, alert: alert, server: server)
           }
+          .padding(8)
+          .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Tone.supportingText))
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("alertDetail.silence.\(index)")
+        } else {
+          SilenceRowView(silence: silence, clock: clock)
+            .padding(8)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Tone.supportingText))
+            .accessibilityIdentifier("alertDetail.silence.\(index)")
         }
-        .padding(8)
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Tone.supportingText))
-        .accessibilityIdentifier("alertDetail.silence.\(index)")
       }
       if missingCount > 0 {
         Text(MonitoringStrings.silencesMissing(missingCount)).font(.footnote).foregroundStyle(Tone.supportingText)
