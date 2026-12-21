@@ -148,10 +148,17 @@ final class AppEnvironment {
     }
     #endif
     let glance = GlanceModule.install(glanceDeps)
+    let glanceDiagnostics = GlanceModule.diagnosticsContribution(GlanceDiagnosticsSources(
+      store: store,
+      pushServerID: { [notifications] in notifications.identity.identity?.server },
+      hint: { [glance] id in glance.hints.hint(for: id) },
+      lastWrite: { [glance] in glance.writes.lastRecord },
+      follows: { [glance] in glance.liveActivities.follows.map(\.mirrored) },
+      widgets: glance.diagnosticsWidgets))
 
     sections.register(.settings, indicator: { [notifications] in notifications.settingsIndicator }) {
       SettingsRoot(contributions: [notifications.settingsContribution],
-                   diagnostics: [notifications.diagnosticsContribution],
+                   diagnostics: [notifications.diagnosticsContribution, glanceDiagnostics],
                    rowAccessory: { [notifications] id in notifications.pushServerMarker(for: id) })
     }
     // Later features register their routes and claim connect-link parameters here.

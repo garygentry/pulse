@@ -1,9 +1,12 @@
+import AppShell
 import ConnectionStore
 import Foundation
 import GlanceCore
 import GlanceWidgetsUI
 import Observation
 import PulseKit
+import StatusUI
+import SwiftUI
 
 /// What the Diagnostics › Glance group reads. Every member is main-actor state; none does I/O (the widget records
 /// are loaded by `GlanceDiagnosticsModel`).
@@ -344,4 +347,134 @@ extension GlanceDiagnosticsSnapshot {
   }
 
   static func format(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .standard) }
+}
+
+// MARK: - View
+
+extension GlanceModule {
+  /// The Diagnostics › Glance group, after Notifications (order 100).
+  @MainActor public static func diagnosticsContribution(_ deps: GlanceDiagnosticsSources) -> DiagnosticsContribution {
+    DiagnosticsContribution(id: "glance", order: 110) { AnyView(GlanceDiagnosticsSection(sources: deps)) }
+  }
+}
+
+/// The Diagnostics › Glance group. Re-evaluated once a second by Diagnostics, so the body only reads main-actor
+/// state; the widget records are reloaded by the model's task (on appear, then every 5 s while visible). Shows no
+/// trace of the feature when nothing advertises writes or Live Activities and no widget record exists.
+struct GlanceDiagnosticsSection: View {
+  let sources: GlanceDiagnosticsSources
+
+  var body: some View {
+    let snapshot = sources.snapshot()
+    if snapshot.isVisible {
+      GlanceDiagnosticsContent(snapshot: snapshot, widgets: sources.widgets)
+    } else {
+      EmptyView()
+    }
+  }
+}
+
+/// The visible group: one `Section` with a row per server, the last write, each follow and each widget record.
+private struct GlanceDiagnosticsContent: View {
+  let snapshot: GlanceDiagnosticsSnapshot
+  let widgets: GlanceDiagnosticsModel
+
+  var body: some View {
+    Section {
+      ForEach(snapshot.servers) { row in
+        VStack(alignment: .leading, spacing: 4) {
+          Text(verbatim: row.nickname)
+          StatusLabel(Self.availability(row.ack, available: GlanceStrings.diagAckAvailable,
+                                        unavailable: GlanceStrings.diagAckUnavailable))
+          StatusLabel(Self.availability(row.silence, available: GlanceStrings.diagSilenceAvailable,
+                                        unavailable: GlanceStrings.diagSilenceUnavailable))
+          if let denial = row.denial { StatusLabel(Self.denial(denial)) }
+          Text(GlanceStrings.writeLine(GlanceDiagnosticsSnapshot.checkedText(row.hintAt)))
+            .font(.footnote).foregroundStyle(Tone.supportingText)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("diagnostics.glance.server.\(row.id)")
+      }
+      Group {
+        if let write = snapshot.lastWrite {
+          StatusLabel(StatusPresentation(tone: Self.tone(write.outcome),
+                                         label: GlanceStrings.writeLine(GlanceDiagnosticsSnapshot.text(write)),
+                                         symbol: Self.symbol(Self.tone(write.outcome))))
+        } else {
+          Text(GlanceStrings.writeLine(GlanceDiagnosticsSnapshot.text(nil)))
+        }
+      }
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("diagnostics.glance.lastWrite")
+      ForEach(snapshot.follows) { row in
+        Text(GlanceStrings.writeLine(GlanceDiagnosticsSnapshot.text(row)))
+          .accessibilityIdentifier("diagnostics.glance.follow.\(row.fingerprint)")
+      }
+      ForEach(snapshot.widgets) { row in
+        StatusLabel(StatusPresentation(tone: Self.tone(row.lastState),
+                                       label: GlanceStrings.writeLine(GlanceDiagnosticsSnapshot.text(row)),
+                                       symbol: Self.symbol(Self.tone(row.lastState))))
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier(
+            "diagnostics.glance.widget.\(row.kind).\(GlanceDiagnosticsSnapshot.selectionID(row.selection))")
+      }
+      if snapshot.widgetProblem != nil {
+        StatusLabel(StatusPresentation(tone: .warn,
+                                       label: GlanceStrings.writeLine(GlanceDiagnosticsSnapshot.problemText),
+                                       symbol: Self.symbol(.warn)))
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier("diagnostics.glance.widgets.problem")
+      }
+    } header: {
+      Text(GlanceStrings.diagHeader)
+        .foregroundStyle(Tone.supportingText)
+        .accessibilityIdentifier("diagnostics.glance.header")
+        // One task per visible group: reload on appear, then every 5 s until the group leaves the screen.
+        .task { await widgets.run() }
+    }
+  }
+
+  static func availability(_ available: Bool, available on: LocalizedStringResource,
+                           unavailable off: LocalizedStringResource) -> StatusPresentation {
+    available
+      ? StatusPresentation(tone: .ok, label: on, symbol: symbol(.ok))
+      : StatusPresentation(tone: .warn, label: off, symbol: symbol(.warn))
+  }
+
+  static func denial(_ denial: WriteDenial) -> StatusPresentation {
+    let tone: Tone = if case .refused = denial { .danger } else { .warn }
+    return StatusPresentation(tone: tone, label: GlanceStrings.writeLine(GlanceDiagnosticsSnapshot.denialText(denial)),
+                              symbol: symbol(tone))
+  }
+
+  /// ok for applied, danger for refused or unreachable, warn otherwise.
+  static func tone(_ outcome: WriteOutcome) -> Tone {
+    switch outcome {
+    case .applied: .ok
+    case .alreadyInFlight: .pending
+    case .refused, .unreachable, .failed: .danger
+    case .timedOut, .invalid, .notPermitted: .warn
+    }
+  }
+
+  /// ok for current, warn for stale data, danger for unreachable or incompatible.
+  static func tone(_ state: WidgetRefreshRecord.StateSummary) -> Tone {
+    switch state {
+    case .current: .ok
+    case .stale, .alertDataNotCurrent, .loading: .warn
+    case .unreachable, .incompatible: .danger
+    case .notSetUp, .serverRemoved: .neutral
+    }
+  }
+
+  static func symbol(_ tone: Tone) -> String {
+    switch tone {
+    case .ok: "checkmark.circle"
+    case .warn: "exclamationmark.triangle"
+    case .danger: "xmark.octagon"
+    case .info: "info.circle"
+    case .pending: "clock"
+    case .neutral: "minus.circle"
+    }
+  }
 }

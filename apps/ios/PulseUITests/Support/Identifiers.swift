@@ -485,4 +485,16 @@ enum Identifiers {
   /// lastBackground>`.
   static let diagnosticsNotifications = "diagnostics.notifications"
   static func diagnosticsNotifications(_ row: String) -> String { "diagnostics.notifications.\(row)" }
+
+  // MARK: Glance (diagnostics)
+
+  /// Glance, `Diagnostics/GlanceDiagnosticsSection.swift`: the group header, one row per saved server
+  /// (`diagnostics.glance.server.<ServerID>`), the last write, followed alerts and widget records.
+  static let diagnosticsGlanceHeader = "diagnostics.glance.header"
+  static let diagnosticsGlanceServerPrefix = "diagnostics.glance.server."
+  static let diagnosticsGlanceLastWrite = "diagnostics.glance.lastWrite"
+  static func diagnosticsGlanceFollow(_ fingerprint: String) -> String { "diagnostics.glance.follow.\(fingerprint)" }
+  static func diagnosticsGlanceWidget(kind: String, selection: String) -> String {
+    "diagnostics.glance.widget.\(kind).\(selection)"
+  }
 }

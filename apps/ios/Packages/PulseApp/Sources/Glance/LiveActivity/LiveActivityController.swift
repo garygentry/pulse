@@ -160,6 +160,14 @@ public struct FollowEntry: Sendable, Equatable, Identifiable {
   }
 }
 
+extension FollowEntry {
+  /// The follow as the shared mirror records it: no token, no content.
+  public var mirrored: MirroredFollow {
+    MirroredFollow(server: GlanceServerKey(server), fingerprint: fingerprint, activityID: activityID,
+                   startedAt: startedAt, lastUpdateAt: lastUpdateAt)
+  }
+}
+
 /// The "Stop following which?" prompt. Present while `LiveActivityController.limitPrompt != nil`.
 public struct FollowLimitPrompt: Sendable, Equatable, Identifiable {
   public let id: UUID
@@ -922,10 +930,7 @@ public final class LiveActivityController {
 
   /// Publishes the follows (no tokens) through the mirror sink.
   private func publishMirror() async {
-    await deps.mirror.publishFollows(follows.map {
-      MirroredFollow(server: GlanceServerKey($0.server), fingerprint: $0.fingerprint, activityID: $0.activityID,
-                     startedAt: $0.startedAt, lastUpdateAt: $0.lastUpdateAt)
-    })
+    await deps.mirror.publishFollows(follows.map(\.mirrored))
   }
 
   // MARK: Helpers

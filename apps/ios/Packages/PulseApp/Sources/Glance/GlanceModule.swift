@@ -79,6 +79,8 @@ public final class GlanceCoordinator {
   public let actionContributor: GlanceActionContributor
   /// Every Live Activity this app starts.
   public let liveActivities: LiveActivityController
+  /// The widget refresh records Diagnostics › Glance shows (read only).
+  public let diagnosticsWidgets: GlanceDiagnosticsModel
 
   /// The app-group state, for diagnostics.
   public var storage: GlanceStorageStatus {
@@ -108,6 +110,7 @@ public final class GlanceCoordinator {
     self.notices = notices
     self.actionContributor = actionContributor
     self.liveActivities = liveActivities
+    self.diagnosticsWidgets = GlanceDiagnosticsModel(groupStore: groupStore)
   }
 
   /// Call after `notifications.start()`. Arms every publisher's observation, publishes the mirror once when the
@@ -125,6 +128,8 @@ public final class GlanceCoordinator {
       // After the mirror publisher: reconciliation reads and republishes the follows file through it.
       await liveActivities.start()
       refresher.request(.launch)
+      // So Diagnostics can show a widget-only group before it is first opened (it then reloads every 5 s).
+      await diagnosticsWidgets.reload()
     }
     startTask = task
     await task.value
