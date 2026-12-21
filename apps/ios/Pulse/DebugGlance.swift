@@ -70,9 +70,20 @@ enum DebugGlanceWiring {
   /// fixture as a local notification first (so a delivered notification exists), then hands the action to the
   /// delegate's capture path and waits for its completion. Never throws: a failure is one `debug.action.ignored` line.
   /// The reply text is never logged.
+  ///
+  /// A launch with reset state has no stored write hint yet: the launch one-shot handshake that records it runs
+  /// unawaited. `hintReady` reports whether the push server's hint exists; the injection waits for it for at most
+  /// `hintWait`, so the action is judged on the server's answer rather than racing the handshake.
   static func injectAction(_ injection: DebugActionInjection, injector: DebugNotificationInjector,
-                           fixtures: DebugPushFixtures? = DebugPushFixtures()) async {
+                           fixtures: DebugPushFixtures? = DebugPushFixtures(),
+                           hintReady: @MainActor () -> Bool = { true },
+                           hintWait: Duration = .seconds(5)) async {
     let logger = Logger.pulse(.glance)
+    let waitClock = ContinuousClock()
+    let waitUntil = waitClock.now + hintWait
+    while !hintReady(), waitClock.now < waitUntil {
+      try? await Task.sleep(for: .milliseconds(50))
+    }
     func ignored(_ reason: String) {
       logger.notice("""
         debug.action.ignored reason=\(reason, privacy: .public) fixture=\(injection.fixture, privacy: .public)

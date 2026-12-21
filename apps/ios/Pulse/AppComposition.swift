@@ -245,7 +245,10 @@ final class AppEnvironment {
     // After Glance has registered the action responder and re-applied categories, and after any injected
     // notifications, so the action reaches the same path a tapped notification action takes.
     if let injection = debug.injectAction {
-      await DebugGlanceWiring.injectAction(injection, injector: debugInjector)
+      await DebugGlanceWiring.injectAction(injection, injector: debugInjector, hintReady: { [notifications, glance] in
+        guard let server = notifications.identity.identity?.server else { return true }
+        return glance.hints.hint(for: server) != nil
+      })
     }
     // After Glance has reconciled the running activities, so a relaunch can push to an adopted activity.
     if let scenario = debug.liveActivityUpdateScenario {
