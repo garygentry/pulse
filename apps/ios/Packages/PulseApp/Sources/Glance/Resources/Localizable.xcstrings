@@ -1093,6 +1093,426 @@
         }
       }
     },
+    "diag.glance.ackAvailable" : {
+      "comment" : "Diagnostics: acknowledging is available on this server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge: available"
+          }
+        }
+      }
+    },
+    "diag.glance.ackUnavailable" : {
+      "comment" : "Diagnostics: acknowledging is unavailable on this server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge: unavailable"
+          }
+        }
+      }
+    },
+    "diag.glance.activeServer" : {
+      "comment" : "Diagnostics: a widget configured to show whichever server is active.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active server"
+          }
+        }
+      }
+    },
+    "diag.glance.checked %@" : {
+      "comment" : "Diagnostics: when the write hint was last received. The argument is a date and time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked %@"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.authModeNone" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server doesn't identify people, so phone writes are off"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.capabilityFalse" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server doesn't offer writes"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.credentialNotReceived" : {
+      "comment" : "Diagnostics: why writes are unavailable. X-Pulse-Device is a header name; do not translate it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server didn't receive this iPhone's pairing; check that the proxy forwards X-Pulse-Device"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.crossOrigin" : {
+      "comment" : "Diagnostics: why writes are unavailable. X-Pulse-Device is a header name; do not translate it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server didn't receive this iPhone's pairing — the proxy may not forward X-Pulse-Device"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.deviceUnrecognised" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server doesn't recognise this iPhone's pairing"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.noTrustedIdentity" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server couldn't identify you from this iPhone"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.notPushServer" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writes are available on the server notifications are paired with"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.proxyRefused" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The proxy in front of the server refused this iPhone"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.pushInactive" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are not set up on the server"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.refused %@" : {
+      "comment" : "Diagnostics: the server refused the last write. The argument is the refusal reason code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last write was refused (%@)"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.unsupported" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server doesn't support phone writes"
+          }
+        }
+      }
+    },
+    "diag.glance.denial.writePathDegraded" : {
+      "comment" : "Diagnostics: why writes are unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writes are unavailable on the server right now"
+          }
+        }
+      }
+    },
+    "diag.glance.follow.noUpdate %@ %@" : {
+      "comment" : "Diagnostics: a followed alert that has not been updated yet. The arguments are the fingerprint and the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · no update yet"
+          }
+        }
+      }
+    },
+    "diag.glance.follow.updated %@ %@ %@" : {
+      "comment" : "Diagnostics: a followed alert. The arguments are the fingerprint, the server and the time of the last update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · updated %3$@"
+          }
+        }
+      }
+    },
+    "diag.glance.header" : {
+      "comment" : "Diagnostics: heading of the group about phone writes, Live Activities and widgets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writes and widgets"
+          }
+        }
+      }
+    },
+    "diag.glance.kind.ack" : {
+      "comment" : "Diagnostics: the kind of the last write.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledge"
+          }
+        }
+      }
+    },
+    "diag.glance.kind.expireSilence" : {
+      "comment" : "Diagnostics: the kind of the last write.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire silence"
+          }
+        }
+      }
+    },
+    "diag.glance.kind.removeAck" : {
+      "comment" : "Diagnostics: the kind of the last write.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove acknowledgement"
+          }
+        }
+      }
+    },
+    "diag.glance.kind.silence" : {
+      "comment" : "Diagnostics: the kind of the last write.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence"
+          }
+        }
+      }
+    },
+    "diag.glance.lastWrite %@ %@ %@ %@ %@" : {
+      "comment" : "Diagnostics: the last write. The arguments are the write kind, the alert fingerprint, the server, the outcome and the time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ on %2$@ · %3$@ · %4$@ · %5$@"
+          }
+        }
+      }
+    },
+    "diag.glance.noServer" : {
+      "comment" : "Diagnostics: a widget configuration that resolved to no server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No server"
+          }
+        }
+      }
+    },
+    "diag.glance.none" : {
+      "comment" : "Diagnostics: no write has finished yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "diag.glance.notCheckedYet" : {
+      "comment" : "Diagnostics: no write hint has been received for this server yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not checked yet"
+          }
+        }
+      }
+    },
+    "diag.glance.outcome.alreadyInFlight" : {
+      "comment" : "Diagnostics: the last write was not sent because the same write was in progress.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already in progress"
+          }
+        }
+      }
+    },
+    "diag.glance.outcome.applied" : {
+      "comment" : "Diagnostics: the last write was applied by the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applied"
+          }
+        }
+      }
+    },
+    "diag.glance.removedServer" : {
+      "comment" : "Diagnostics: stands in for a server that is no longer saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed server"
+          }
+        }
+      }
+    },
+    "diag.glance.silenceAvailable" : {
+      "comment" : "Diagnostics: silencing is available on this server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence: available"
+          }
+        }
+      }
+    },
+    "diag.glance.silenceUnavailable" : {
+      "comment" : "Diagnostics: silencing is unavailable on this server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silence: unavailable"
+          }
+        }
+      }
+    },
+    "diag.glance.state.current" : {
+      "comment" : "Diagnostics: the widget showed current data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current"
+          }
+        }
+      }
+    },
+    "diag.glance.widget %@ %@ %@ %@" : {
+      "comment" : "Diagnostics: a widget configuration. The arguments are the widget name, the server, what it showed and when it refreshed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · %3$@ · refreshed %4$@"
+          }
+        }
+      }
+    },
+    "diag.glance.widgetsProblem" : {
+      "comment" : "Diagnostics: widget refresh records could not be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widget records couldn't be read"
+          }
+        }
+      }
+    },
     "liveActivity.follow.follow" : {
       "comment" : "Button on alert detail: follow the alert as a Live Activity.",
       "extractionState" : "manual",

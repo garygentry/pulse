@@ -717,4 +717,216 @@ enum GlanceStrings {
     LocalizedStringResource("notification.notice.reasonNoScope", defaultValue: "Open the alert to silence it",
                             bundle: bundle, comment: "Why a notification Silence action failed: the notification did not say what to silence.")
   }
+
+  // MARK: Diagnostics
+
+  /// Writes and widgets
+  static var diagHeader: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.header", defaultValue: "Writes and widgets",
+                            bundle: bundle, comment: "Diagnostics: heading of the group about phone writes, Live Activities and widgets.")
+  }
+
+  /// Not checked yet
+  static var diagNotCheckedYet: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.notCheckedYet", defaultValue: "Not checked yet",
+                            bundle: bundle, comment: "Diagnostics: no write hint has been received for this server yet.")
+  }
+
+  /// Removed server
+  static var diagRemovedServer: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.removedServer", defaultValue: "Removed server",
+                            bundle: bundle, comment: "Diagnostics: stands in for a server that is no longer saved.")
+  }
+
+  /// No server
+  static var diagNoServer: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.noServer", defaultValue: "No server",
+                            bundle: bundle, comment: "Diagnostics: a widget configuration that resolved to no server.")
+  }
+
+  /// Active server
+  static var diagActiveServer: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.activeServer", defaultValue: "Active server",
+                            bundle: bundle, comment: "Diagnostics: a widget configured to show whichever server is active.")
+  }
+
+  /// Widget records couldn't be read
+  static var diagWidgetsProblem: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.widgetsProblem", defaultValue: "Widget records couldn't be read",
+                            bundle: bundle, comment: "Diagnostics: widget refresh records could not be read.")
+  }
+
+  /// None
+  static var diagNone: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.none", defaultValue: "None",
+                            bundle: bundle, comment: "Diagnostics: no write has finished yet.")
+  }
+
+  /// Acknowledge: available
+  static var diagAckAvailable: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.ackAvailable", defaultValue: "Acknowledge: available",
+                            bundle: bundle, comment: "Diagnostics: acknowledging is available on this server.")
+  }
+
+  /// Acknowledge: unavailable
+  static var diagAckUnavailable: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.ackUnavailable", defaultValue: "Acknowledge: unavailable",
+                            bundle: bundle, comment: "Diagnostics: acknowledging is unavailable on this server.")
+  }
+
+  /// Silence: available
+  static var diagSilenceAvailable: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.silenceAvailable", defaultValue: "Silence: available",
+                            bundle: bundle, comment: "Diagnostics: silencing is available on this server.")
+  }
+
+  /// Silence: unavailable
+  static var diagSilenceUnavailable: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.silenceUnavailable", defaultValue: "Silence: unavailable",
+                            bundle: bundle, comment: "Diagnostics: silencing is unavailable on this server.")
+  }
+
+  /// Checked {time}
+  static func diagChecked(_ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("diag.glance.checked %@", defaultValue: "Checked \(time)",
+                            bundle: bundle, comment: "Diagnostics: when the write hint was last received. The argument is a date and time.")
+  }
+
+  /// Acknowledge
+  static var diagKindAck: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.kind.ack", defaultValue: "Acknowledge",
+                            bundle: bundle, comment: "Diagnostics: the kind of the last write.")
+  }
+
+  /// Remove acknowledgement
+  static var diagKindRemoveAck: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.kind.removeAck", defaultValue: "Remove acknowledgement",
+                            bundle: bundle, comment: "Diagnostics: the kind of the last write.")
+  }
+
+  /// Silence
+  static var diagKindSilence: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.kind.silence", defaultValue: "Silence",
+                            bundle: bundle, comment: "Diagnostics: the kind of the last write.")
+  }
+
+  /// Expire silence
+  static var diagKindExpireSilence: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.kind.expireSilence", defaultValue: "Expire silence",
+                            bundle: bundle, comment: "Diagnostics: the kind of the last write.")
+  }
+
+  /// Applied
+  static var diagOutcomeApplied: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.outcome.applied", defaultValue: "Applied",
+                            bundle: bundle, comment: "Diagnostics: the last write was applied by the server.")
+  }
+
+  /// Already in progress
+  static var diagOutcomeInFlight: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.outcome.alreadyInFlight", defaultValue: "Already in progress",
+                            bundle: bundle, comment: "Diagnostics: the last write was not sent because the same write was in progress.")
+  }
+
+  /// Current
+  static var diagStateCurrent: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.state.current", defaultValue: "Current",
+                            bundle: bundle, comment: "Diagnostics: the widget showed current data.")
+  }
+
+  /// {kind} on {fingerprint} · {server} · {outcome} · {time}
+  static func diagLastWrite(_ kind: String, _ fingerprint: String, _ server: String, _ outcome: String, _ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("diag.glance.lastWrite %@ %@ %@ %@ %@", defaultValue: "\(kind) on \(fingerprint) · \(server) · \(outcome) · \(time)",
+                            bundle: bundle, comment: "Diagnostics: the last write. The arguments are the write kind, the alert fingerprint, the server, the outcome and the time.")
+  }
+
+  /// {fingerprint} · {server} · updated {time}
+  static func diagFollowUpdated(_ fingerprint: String, _ server: String, _ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("diag.glance.follow.updated %@ %@ %@", defaultValue: "\(fingerprint) · \(server) · updated \(time)",
+                            bundle: bundle, comment: "Diagnostics: a followed alert. The arguments are the fingerprint, the server and the time of the last update.")
+  }
+
+  /// {fingerprint} · {server} · no update yet
+  static func diagFollowNoUpdate(_ fingerprint: String, _ server: String) -> LocalizedStringResource {
+    LocalizedStringResource("diag.glance.follow.noUpdate %@ %@", defaultValue: "\(fingerprint) · \(server) · no update yet",
+                            bundle: bundle, comment: "Diagnostics: a followed alert that has not been updated yet. The arguments are the fingerprint and the server.")
+  }
+
+  /// {kind} · {server} · {state} · refreshed {time}
+  static func diagWidget(_ kind: String, _ server: String, _ state: String, _ time: String) -> LocalizedStringResource {
+    LocalizedStringResource("diag.glance.widget %@ %@ %@ %@", defaultValue: "\(kind) · \(server) · \(state) · refreshed \(time)",
+                            bundle: bundle, comment: "Diagnostics: a widget configuration. The arguments are the widget name, the server, what it showed and when it refreshed.")
+  }
+
+  /// The server doesn't recognise this iPhone's pairing
+  static var diagDenialDeviceUnrecognised: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.deviceUnrecognised", defaultValue: "The server doesn't recognise this iPhone's pairing",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// The server doesn't identify people, so phone writes are off
+  static var diagDenialAuthModeNone: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.authModeNone", defaultValue: "The server doesn't identify people, so phone writes are off",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// The server couldn't identify you from this iPhone
+  static var diagDenialNoTrustedIdentity: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.noTrustedIdentity", defaultValue: "The server couldn't identify you from this iPhone",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// Notifications are not set up on the server
+  static var diagDenialPushInactive: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.pushInactive", defaultValue: "Notifications are not set up on the server",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// Writes are unavailable on the server right now
+  static var diagDenialWritePathDegraded: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.writePathDegraded", defaultValue: "Writes are unavailable on the server right now",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// The server doesn't offer writes
+  static var diagDenialCapabilityFalse: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.capabilityFalse", defaultValue: "The server doesn't offer writes",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// The server didn't receive this iPhone's pairing; check that the proxy forwards X-Pulse-Device
+  static var diagDenialCredentialNotReceived: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.credentialNotReceived", defaultValue: "The server didn't receive this iPhone's pairing; check that the proxy forwards X-Pulse-Device",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable. X-Pulse-Device is a header name; do not translate it.")
+  }
+
+  /// The server didn't receive this iPhone's pairing — the proxy may not forward X-Pulse-Device
+  static var diagDenialCrossOrigin: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.crossOrigin", defaultValue: "The server didn't receive this iPhone's pairing — the proxy may not forward X-Pulse-Device",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable. X-Pulse-Device is a header name; do not translate it.")
+  }
+
+  /// The proxy in front of the server refused this iPhone
+  static var diagDenialProxyRefused: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.proxyRefused", defaultValue: "The proxy in front of the server refused this iPhone",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// This server doesn't support phone writes
+  static var diagDenialUnsupported: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.unsupported", defaultValue: "This server doesn't support phone writes",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// Writes are available on the server notifications are paired with
+  static var diagDenialNotPushServer: LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.notPushServer", defaultValue: "Writes are available on the server notifications are paired with",
+                            bundle: bundle, comment: "Diagnostics: why writes are unavailable.")
+  }
+
+  /// Last write was refused ({reason})
+  static func diagDenialRefused(_ reason: String) -> LocalizedStringResource {
+    LocalizedStringResource("diag.glance.denial.refused %@", defaultValue: "Last write was refused (\(reason))",
+                            bundle: bundle, comment: "Diagnostics: the server refused the last write. The argument is the refusal reason code.")
+  }
 }
