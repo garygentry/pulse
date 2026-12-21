@@ -174,24 +174,221 @@ final class AlertWriteUITests: XCTestCase {
     XCTAssertTrue(writes.isEmpty)
   }
 
+  // MARK: Denied
+
+  /// Each server denial, plus the client-observed `credential-not-received`: the hint hides the controls and the
+  /// unavailable line shows the denial's copy.
+  @MainActor
+  func testDeniedHidesControls() async throws {
+    executionTimeAllowance = 900
+    let cases: [(argument: String, key: String)] = [
+      ("device-unrecognised", "detail.denial.deviceUnrecognised %@"),
+      ("auth-mode-none", "detail.denial.authModeNone %@"),
+      ("no-trusted-identity", "detail.denial.noTrustedIdentity %@"),
+      ("push-inactive", "detail.denial.pushInactive %@"),
+      ("write-path-degraded", "detail.denial.writesUnavailable %@"),
+      ("capability-false", "detail.denial.writesUnavailable %@"),
+      ("credential-not-received", "detail.denial.credentialNotReceived %@"),
+    ]
+    for (argument, key) in cases {
+      do {
+        let (harness, app) = try await launchPushServer(writes: .available, debugWrites: ["denied:\(argument)"])
+        let copy = try WriteCopy.english(key, Self.nickname(harness))
+        try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+        let unavailable = MonitoringUI.expect(app, "glance.write.unavailable", timeout: 20)
+        MonitoringUI.expectMatch(unavailable, Self.labelContains(copy), timeout: 15)
+        XCTAssertFalse(app.element("glance.write.ack").exists, "Acknowledge is offered while denied:\(argument)")
+        XCTAssertFalse(app.element("glance.write.silence").exists, "Silence is offered while denied:\(argument)")
+        let writes = try await harness.primary.recordedRequests().filter { $0.operation?.isMutation == true }
+        XCTAssertTrue(writes.isEmpty, "a write was sent while denied:\(argument)")
+        app.terminate()
+      }
+    }
+  }
+
+  // MARK: Server refusals
+
+  /// One refusal scenario from the contract fixtures per mutation route: the kind's status line shows its failure
+  /// copy, with Retry.
+  @MainActor
+  func testServerRefusalPerRoute() async throws {
+    executionTimeAllowance = 900
+
+    do { // acknowledge
+      let (harness, app) = try await launchPushServer()
+      try await harness.select(scenario: "failed-alert-not-firing", for: .acknowledge, on: harness.primary)
+      try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+      MonitoringUI.reveal(app, "glance.write.ack").tap()
+      try expectFailure(app, kind: "ack", copy: try WriteCopy.english("detail.outcome.alertNotFiring"))
+      try await assertRequests(.acknowledge, harness, count: 1)
+      app.terminate()
+    }
+
+    do { // remove acknowledgement
+      let acknowledged = try Self.alerts { Self.acknowledge(&$0, Self.hostDown, note: nil) }
+      let (harness, app) = try await launchPushServer { harness in
+        try await harness.overrideBody(acknowledged, for: .alerts)
+      }
+      try await harness.select(scenario: "failed-write-failed", for: .removeAcknowledgement, on: harness.primary)
+      try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+      MonitoringUI.reveal(app, "glance.write.removeAck").tap()
+      let confirm = app.buttons.matching(identifier: "glance.write.removeAck.confirm").firstMatch
+      XCTAssertTrue(confirm.waitForExistence(timeout: 5), "no remove-acknowledgement confirmation")
+      confirm.tap()
+      try expectFailure(app, kind: "removeAck", copy: try WriteCopy.english("detail.outcome.serverError"))
+      try await assertRequests(.removeAcknowledgement, harness, count: 1)
+      app.terminate()
+    }
+
+    do { // create silence
+      let (harness, app) = try await launchPushServer()
+      try await harness.select(scenario: "failed-upstream-timeout", for: .createSilence, on: harness.primary)
+      try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+      MonitoringUI.reveal(app, "glance.write.silence").tap()
+      MonitoringUI.expect(app, "glance.silenceForm.root")
+      try selectPreset4h(app)
+      try typeRationale("Planned maintenance on the host", in: app)
+      MonitoringUI.expect(app, "glance.silenceForm.submit").tap()
+      // The form stays open with the failure line and Retry; closing it leaves the line under Silence.
+      let copy = try WriteCopy.english("detail.outcome.serverError")
+      MonitoringUI.expect(app, "glance.write.silence.retry", timeout: 15)
+      XCTAssertTrue(Self.text(copy, in: app).waitForExistence(timeout: 5), "the form does not show '\(copy)'")
+      MonitoringUI.expect(app, "glance.silenceForm.cancel").tap()
+      XCTAssertTrue(app.element("glance.silenceForm.root").waitForNonExistence(timeout: 10))
+      try expectFailure(app, kind: "silence", copy: copy)
+      try await assertRequests(.createSilence, harness, count: 1)
+      app.terminate()
+    }
+
+    do { // expire silence
+      let (harness, app) = try await launchPushServer()
+      try await harness.select(scenario: "failed-silence-gone", for: .expireSilence, on: harness.primary)
+      try MonitoringUI.openAlertDetail(app, fingerprint: Self.serviceCheck)
+      MonitoringUI.reveal(app, "glance.write.expire.0").tap()
+      MonitoringUI.expect(app, "glance.expire.confirm").tap()
+      let copy = try WriteCopy.english("detail.outcome.silenceGone")
+      MonitoringUI.expect(app, "glance.write.expireSilence.retry", timeout: 15)
+      XCTAssertTrue(Self.text(copy, in: app).waitForExistence(timeout: 5), "the sheet does not show '\(copy)'")
+      MonitoringUI.expect(app, "glance.expire.cancel").tap()
+      XCTAssertTrue(app.element("glance.expire.confirm").waitForNonExistence(timeout: 10))
+      try expectFailure(app, kind: "expireSilence", copy: copy)
+      try await assertRequests(.expireSilence, harness, count: 1)
+      app.terminate()
+    }
+  }
+
+  /// A `device-unauthorized` refusal turns writes off through the hint; the failure line stays.
+  @MainActor
+  func testRefusalStaysVisibleAfterHintChange() async throws {
+    let (harness, app) = try await launchPushServer()
+    try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+    let ack = MonitoringUI.reveal(app, "glance.write.ack")
+    // From now on the server refuses this iPhone on writes, and its session reports it unrecognised, so a
+    // re-handshake after the refusal keeps writes off. Set after the detail route, whose relaunch re-applies
+    // `-PulseDebugWrites available` on the mock.
+    try await harness.primary.setWrites(.denied(.refused(.deviceUnauthorized)))
+    ack.tap()
+
+    let copy = try WriteCopy.english("detail.outcome.deviceUnauthorized %@", Self.nickname(harness))
+    let status = MonitoringUI.expect(app, "glance.write.ack.status", timeout: 15)
+    MonitoringUI.expectMatch(status, Self.labelContains(copy))
+    MonitoringUI.expect(app, "glance.write.unavailable", timeout: 15)
+    XCTAssertTrue(app.element("glance.write.ack").waitForNonExistence(timeout: 10),
+                  "Acknowledge is still offered after the refusal")
+    XCTAssertFalse(app.element("glance.write.silence").exists, "Silence is still offered after the refusal")
+    // Still there once any re-handshake has settled.
+    try await Task.sleep(for: .seconds(3))
+    MonitoringUI.expectMatch(app.element("glance.write.ack.status"), Self.labelContains(copy))
+    XCTAssertFalse(app.element("glance.write.ack").exists, "Acknowledge came back after the refusal")
+    try await assertRequests(.acknowledge, harness, count: 1)
+  }
+
+  // MARK: Unreachable and timeout
+
+  /// The connection drops while the ack is held: "Couldn't reach …" with Retry. Once the server is back, Retry
+  /// resends the same body under the same `Idempotency-Key`.
+  @MainActor
+  func testUnreachableShowsRetry() async throws {
+    executionTimeAllowance = 300
+    let (harness, app) = try await launchPushServer()
+    try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+    MonitoringUI.reveal(app, "glance.write.ack").tap()
+
+    let firstRecord = try await harness.waitForRequest(.acknowledge, timeout: 10)
+    let first = try XCTUnwrap(firstRecord, "no first ack request")
+    let firstKey = try XCTUnwrap(first.headers["idempotency-key"], "the first ack has no Idempotency-Key")
+    try await harness.primary.apply(.unreachable)
+
+    let copy = try WriteCopy.english("detail.outcome.unreachable %@", Self.nickname(harness))
+    let status = MonitoringUI.expect(app, "glance.write.ack.status", timeout: 15)
+    MonitoringUI.expectMatch(status, Self.labelContains(copy))
+    MonitoringUI.expect(app, "glance.write.ack.retry")
+
+    try await harness.primary.apply(.normal)
+    harness.clearRecordedRequests()
+    // Retry once the server is back and writes are offered again.
+    try await expectAttribute(app.element(Identifiers.chromeServer),
+                               Self.labelContains(StateText.live), timeout: 30,
+                               description: "contain '\(StateText.live)'")
+    MonitoringUI.expect(app, "glance.write.ack", timeout: 30)
+    MonitoringUI.reveal(app, "glance.write.ack.retry").tap()
+
+    let retried = try await serveAfterWrite(.acknowledge, harness,
+                                            Self.alerts { Self.acknowledge(&$0, Self.hostDown, note: nil) })
+    XCTAssertEqual(retried.headers["idempotency-key"], firstKey, "Retry sent a different Idempotency-Key")
+    MonitoringUI.expectMatch(app.element("glance.write.ack.status"),
+                             Self.labelContains("Acknowledged by Example Operator"), timeout: 15)
+    try await assertRequests(.acknowledge, harness, count: 1)
+  }
+
+  /// No answer within the write deadline: the timed-out line with Retry, inside 5 s of the tap.
+  @MainActor
+  func testTimeoutShowsMayHaveApplied() async throws {
+    let (harness, app) = try await launchPushServer(debugWrites: ["available", "latency:6000"], latency: nil)
+    try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+    let ack = MonitoringUI.reveal(app, "glance.write.ack")
+    let copy = try WriteCopy.english("detail.outcome.timedOut")
+    ack.tap()
+
+    // Measured from the moment the held request reached the mock (the tap's send), not from the runner's tap, whose
+    // idle wait would add XCUITest overhead. The label is polled every 100 ms.
+    let sentRecord = try await harness.waitForRequest(.acknowledge, timeout: 5)
+    let sent = try XCTUnwrap(sentRecord, "no ack request").receivedAt
+    let status = app.element("glance.write.ack.status")
+    var shownAt: ContinuousClock.Instant?
+    while ContinuousClock.now - sent < .seconds(15) {
+      if status.exists, status.label.contains(copy) { shownAt = .now; break }
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    let shown = try XCTUnwrap(shownAt, "the timed-out line never appeared; status is '\(status.label)'")
+    XCTAssertLessThanOrEqual(shown - sent, .seconds(5), "the timed-out line took \(shown - sent)")
+    MonitoringUI.expect(app, "glance.write.ack.retry")
+    // The mock records the 200 it sends once the hold ends; the app gave up first.
+    try await assertRequests(.acknowledge, harness, count: 1)
+  }
+
   // MARK: Helpers
 
-  /// Mocks with push and control routes; the first is paired as the push server, `-PulseDebugWrites available`, and
-  /// every mutation reply is held for `writeLatency`. `prepare` runs before launch.
+  /// Mocks with push and control routes; the first is paired as the push server, `-PulseDebugWrites` gets
+  /// `debugWrites`, and every mutation reply is held for `latency` (none when nil). `prepare` runs before launch.
   @MainActor
-  private func launchPushServer(count: Int = 1, prepare: ((MockHarness) async throws -> Void)? = nil)
+  private func launchPushServer(count: Int = 1, writes: MockWriteMode = .unsupported,
+                                debugWrites: [String] = ["available"], latency: Duration? = writeLatency,
+                                prepare: ((MockHarness) async throws -> Void)? = nil)
     async throws -> (MockHarness, XCUIApplication) {
-    let harness = try await MockHarness.start(self, count: count,
-                                              configuration: .init(controlRoutes: true, pushCapability: true))
+    let harness = try await MockHarness.start(
+      self, count: count, configuration: .init(controlRoutes: true, pushCapability: true, writes: writes))
     NotificationsScreens.clearPushState(after: self, using: harness)
     if let prepare { try await prepare(harness) }
     let app = try await MonitoringUI.launchLive(harness) { config in
       config.seedPushStatus = "on"
       config.stubAPNsToken = NotificationsUI.placeholderAPNsToken
       config.stubNotificationPermission = "granted"
-      config.debugWrites = ["available"]
+      config.debugWrites = debugWrites
     }
-    for mock in harness.mocks { try await mock.setWriteLatency(Self.writeLatency) }
+    if let latency {
+      for mock in harness.mocks { try await mock.setWriteLatency(latency) }
+    }
     return (harness, app)
   }
 
@@ -205,6 +402,42 @@ final class AlertWriteUITests: XCTestCase {
     let found = try XCTUnwrap(record, "the mock recorded no \(operation.rawValue)", file: file, line: line)
     try await harness.overrideBody(alerts, for: .alerts, on: harness.primary)
     return found
+  }
+
+  /// The kind's status line shows `copy`, with Retry.
+  @MainActor
+  private func expectFailure(_ app: XCUIApplication, kind: String, copy: String,
+                             file: StaticString = #filePath, line: UInt = #line) throws {
+    let status = MonitoringUI.reveal(app, "glance.write.\(kind).status", file: file, line: line)
+    MonitoringUI.expectMatch(status, Self.labelContains(copy), timeout: 15, file: file, line: line)
+    MonitoringUI.reveal(app, "glance.write.\(kind).retry", file: file, line: line)
+  }
+
+  /// The push server recorded `count` `operation` requests (each answered 2xx when `applied`).
+  @MainActor
+  private func assertRequests(_ operation: ContractOperation, _ harness: MockHarness, count: Int,
+                              applied: Bool? = nil, file: StaticString = #filePath, line: UInt = #line)
+    async throws {
+    let records = try await harness.primary.recordedRequests().filter { $0.operation == operation }
+    XCTAssertEqual(records.count, count, "\(operation.rawValue) requests", file: file, line: line)
+    if let applied {
+      for record in records {
+        XCTAssertEqual((200..<300).contains(record.status), applied, "\(operation.rawValue) status \(record.status)",
+                       file: file, line: line)
+      }
+    }
+  }
+
+  /// The saved nickname of the push server: the mock's host, as the app names an unnamed server.
+  @MainActor
+  private static func nickname(_ harness: MockHarness) -> String {
+    harness.primary.baseURL.host() ?? harness.primary.baseURL.absoluteString
+  }
+
+  /// Any element whose label contains `text`.
+  @MainActor
+  private static func text(_ text: String, in app: XCUIApplication) -> XCUIElement {
+    app.descendants(matching: .any).matching(labelContains(text)).firstMatch
   }
 
   /// The push server recorded exactly one `operation` request, answered 2xx.
@@ -284,4 +517,35 @@ final class AlertWriteUITests: XCTestCase {
   }
 
   private static func labelContains(_ text: String) -> NSPredicate { NSPredicate(format: "label CONTAINS %@", text) }
+}
+
+/// English values from the Glance string catalog, read from the source tree so failure assertions use the exact
+/// copy the app shows instead of retyped variants.
+private enum WriteCopy {
+  nonisolated(unsafe) private static var cache: [String: Any]?
+
+  /// The English value of `key` with each `%@` filled from `arguments`, in order.
+  static func english(_ key: String, _ arguments: String...) throws -> String {
+    let strings = try catalog()
+    let entry = try XCTUnwrap(strings[key] as? [String: Any], "the Glance catalog has no key '\(key)'")
+    let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
+    let english = try XCTUnwrap(localizations["en"] as? [String: Any])
+    let unit = try XCTUnwrap(english["stringUnit"] as? [String: Any])
+    var value = try XCTUnwrap(unit["value"] as? String, "'\(key)' has no English value")
+    for argument in arguments {
+      guard let range = value.range(of: "%@") else { break }
+      value.replaceSubrange(range, with: argument)
+    }
+    return value
+  }
+
+  private static func catalog() throws -> [String: Any] {
+    if let cache { return cache }
+    let repo = try FixtureCatalog.locate().resolvedRoot.deletingLastPathComponent()
+    let url = repo.appending(path: "apps/ios/Packages/PulseApp/Sources/Glance/Resources/Localizable.xcstrings")
+    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+    let strings = try XCTUnwrap(object?["strings"] as? [String: Any], "the Glance catalog has no strings")
+    cache = strings
+    return strings
+  }
 }
