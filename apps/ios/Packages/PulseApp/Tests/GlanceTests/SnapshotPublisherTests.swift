@@ -83,7 +83,7 @@ final class SnapshotHarness {
   let groupStore: GroupStore
   let reloader = RecordingReloader()
   let coalescer: WidgetReloadCoalescer
-  let home: SavedServer
+  let homeServer: SavedServer
   let lab: SavedServer
   let readers: [ServerID: OverviewReader]
   let wall = WallClock(SnapshotHarness.t1)
@@ -96,13 +96,13 @@ final class SnapshotHarness {
       (baseURL: URL(string: "https://127.0.0.1:19")!, nickname: "Lab"),
     ], clock: TestClock())
     await store.start()
-    home = try #require(store.servers.first { $0.nickname == "Home" })
+    homeServer = try #require(store.servers.first { $0.nickname == "Home" })
     lab = try #require(store.servers.first { $0.nickname == "Lab" })
     directory = FileManager.default.temporaryDirectory.appending(path: "snapshot-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     groupStore = GroupStore(resolution: .entitlement(directory))
     coalescer = WidgetReloadCoalescer(reloader: reloader, clock: TestClock())
-    let readers = [home.id: OverviewReader(baseURL: home.baseURL), lab.id: OverviewReader(baseURL: lab.baseURL)]
+    let readers = [homeServer.id: OverviewReader(baseURL: homeServer.baseURL), lab.id: OverviewReader(baseURL: lab.baseURL)]
     self.readers = readers
     let store = self.store
     let wall = self.wall
@@ -139,7 +139,7 @@ struct SnapshotPublisherTests {
   @Test("Every successful fetch writes, including identical values; writer is .app; a reload is requested")
   func writePerSuccess() async throws {
     let h = try await SnapshotHarness()
-    let reader = try #require(h.readers[h.home.id])
+    let reader = try #require(h.readers[h.homeServer.id])
     reader.enqueue(.success(h.overview))
     reader.enqueue(.success(h.overview))
     let publisher = h.publisher()
@@ -149,7 +149,7 @@ struct SnapshotPublisherTests {
     await h.settle(publisher)
 
     #expect(publisher.writeCount == 1)
-    let first = try #require(await h.appSnapshot(h.home))
+    let first = try #require(await h.appSnapshot(h.homeServer))
     #expect(first.writer == .app)
     #expect(first.fetchedAt == SnapshotHarness.t1)
     #expect(first.lastAttemptAt == SnapshotHarness.t1)
@@ -163,7 +163,7 @@ struct SnapshotPublisherTests {
     await h.coordinator.session?.overview.refresh()
     await h.settle(publisher)
     #expect(publisher.writeCount == 2)
-    let second = try #require(await h.appSnapshot(h.home))
+    let second = try #require(await h.appSnapshot(h.homeServer))
     #expect(second.fetchedAt == SnapshotHarness.t2)
     #expect(second.overview == h.overview)
     #expect(publisher.lastError == nil)
@@ -172,7 +172,7 @@ struct SnapshotPublisherTests {
   @Test("A failed fetch writes nothing")
   func noWriteOnFailure() async throws {
     let h = try await SnapshotHarness()
-    let reader = try #require(h.readers[h.home.id])
+    let reader = try #require(h.readers[h.homeServer.id])
     reader.enqueue(.success(h.overview))
     reader.enqueue(.failure(.timeout))
     let publisher = h.publisher()
@@ -187,32 +187,32 @@ struct SnapshotPublisherTests {
     #expect(reader.overviewCalls == 2)
     #expect(h.coordinator.session?.overview.lastFailure == .timeout)
     #expect(publisher.writeCount == 1)
-    #expect(await h.appSnapshot(h.home)?.fetchedAt == SnapshotHarness.t1)
+    #expect(await h.appSnapshot(h.homeServer)?.fetchedAt == SnapshotHarness.t1)
   }
 
   @Test("A failure on the first fetch writes nothing at all")
   func noWriteWithoutValue() async throws {
     let h = try await SnapshotHarness()
-    try #require(h.readers[h.home.id]).enqueue(.failure(.timeout))
+    try #require(h.readers[h.homeServer.id]).enqueue(.failure(.timeout))
     let publisher = h.publisher()
     publisher.start()
     await h.coordinator.activeServerChanged()
     await h.settle(publisher)
     #expect(publisher.writeCount == 0)
-    #expect(await h.appSnapshot(h.home) == nil)
+    #expect(await h.appSnapshot(h.homeServer) == nil)
     #expect(h.reloader.calls.isEmpty)
   }
 
   @Test("A session switch follows the new server")
   func sessionSwitch() async throws {
     let h = try await SnapshotHarness()
-    try #require(h.readers[h.home.id]).enqueue(.success(h.overview))
+    try #require(h.readers[h.homeServer.id]).enqueue(.success(h.overview))
     try #require(h.readers[h.lab.id]).enqueue(.success(h.overview))
     let publisher = h.publisher()
     publisher.start()
     await h.coordinator.activeServerChanged()
     await h.settle(publisher)
-    #expect(await h.appSnapshot(h.home) != nil)
+    #expect(await h.appSnapshot(h.homeServer) != nil)
     #expect(await h.appSnapshot(h.lab) == nil)
 
     await h.store.switchTo(h.lab.id)
@@ -222,7 +222,7 @@ struct SnapshotPublisherTests {
     await h.settle(publisher)
     #expect(publisher.writeCount == 2)
     #expect(await h.appSnapshot(h.lab)?.fetchedAt == SnapshotHarness.t2)
-    #expect(await h.appSnapshot(h.home)?.fetchedAt == SnapshotHarness.t1)
+    #expect(await h.appSnapshot(h.homeServer)?.fetchedAt == SnapshotHarness.t1)
   }
 
   @Test("A server in pendingRemovals, or no longer saved, is never written")
@@ -255,9 +255,9 @@ struct SnapshotPublisherTests {
     #expect(h.reloader.calls.isEmpty)
 
     // A saved server through the same seam is written, once per receivedAt.
-    box.sample = .init(server: h.home.id, receivedAt: SnapshotHarness.t1, value: h.overview)
+    box.sample = .init(server: h.homeServer.id, receivedAt: SnapshotHarness.t1, value: h.overview)
     await h.settle(publisher)
-    box.sample = .init(server: h.home.id, receivedAt: SnapshotHarness.t1, value: h.overview)
+    box.sample = .init(server: h.homeServer.id, receivedAt: SnapshotHarness.t1, value: h.overview)
     await h.settle(publisher)
     #expect(publisher.writeCount == 1)
   }
@@ -268,7 +268,7 @@ struct SnapshotPublisherTests {
     // The "container" is a regular file, so no directory can be created under it.
     let blocked = h.directory.appending(path: "not-a-directory")
     try Data("x".utf8).write(to: blocked)
-    try #require(h.readers[h.home.id]).enqueue(.success(h.overview))
+    try #require(h.readers[h.homeServer.id]).enqueue(.success(h.overview))
     let publisher = h.publisher(groupStore: GroupStore(resolution: .entitlement(blocked)))
     publisher.start()
     await h.coordinator.activeServerChanged()

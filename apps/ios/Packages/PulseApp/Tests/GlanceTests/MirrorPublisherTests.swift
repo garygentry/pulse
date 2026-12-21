@@ -28,7 +28,7 @@ final class MirrorHarness {
   let clock = TestClock()
   let coalescer: WidgetReloadCoalescer
   let publisher: MirrorPublisher
-  let home: ServerID
+  let homeServer: ServerID
   let lab: ServerID
   let spare: ServerID
 
@@ -39,11 +39,11 @@ final class MirrorHarness {
       (baseURL: URL(string: "https://127.0.0.1:29")!, nickname: "Spare"),
     ], clock: TestClock())
     await store.start()
-    home = store.servers.first { $0.nickname == "Home" }!.id
+    homeServer = store.servers.first { $0.nickname == "Home" }!.id
     lab = store.servers.first { $0.nickname == "Lab" }!.id
     spare = store.servers.first { $0.nickname == "Spare" }!.id
     // Home's launch handshake fails (nothing listens) and is recorded; wait for it so it cannot land mid-test.
-    let homeID = home
+    let homeID = homeServer
     for _ in 0..<500 where store.server(homeID)?.lastHandshake == nil {
       try? await Task.sleep(for: .milliseconds(10))
     }
@@ -183,7 +183,7 @@ struct MirrorPublisherTests {
     let published = try #require(h.publisher.lastPublished)
     #expect(GroupFiles.decode(GroupMirror.self, from: try GroupFiles.encode(published)) == .value(mirror))
     #expect(mirror.servers.map(\.nickname) == ["Home", "Lab", "Spare"])
-    #expect(mirror.activeID == GlanceServerKey(h.home))
+    #expect(mirror.activeID == GlanceServerKey(h.homeServer))
     #expect(mirror.pushServerID == nil)
     #expect(mirror.writeHints == [GlanceServerKey(h.lab).description: DeviceWriteHint(MirrorHarness.device)])
     #expect(mirror.servers.first { $0.id == GlanceServerKey(h.lab) }?.handshake?.outcome == "compatible")

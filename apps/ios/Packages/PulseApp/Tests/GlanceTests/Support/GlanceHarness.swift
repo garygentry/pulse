@@ -64,7 +64,7 @@ final class GlanceHarness {
     UserDefaults().removePersistentDomain(forName: suiteName)
   }
 
-  var home: ServerID { store.servers.first { $0.nickname == "Home" }!.id }
+  var homeServer: ServerID { store.servers.first { $0.nickname == "Home" }!.id }
   var lab: ServerID { store.servers.first { $0.nickname == "Lab" }!.id }
 
   func dependencies() -> GlanceDependencies {
@@ -81,7 +81,7 @@ final class GlanceHarness {
   /// cannot land mid-test.
   func startStore() async {
     await store.start()
-    let homeID = home
+    let homeID = homeServer
     for _ in 0..<500 where store.server(homeID)?.lastHandshake == nil {
       try? await Task.sleep(for: .milliseconds(10))
     }

@@ -25,7 +25,7 @@ final class RefresherHarness {
   let clock = WallClock(RefresherHarness.t0)
   let fetch: RecordingFetch
   let refresher: HandshakeRefresher
-  let home: ServerID
+  let homeServer: ServerID
   let lab: ServerID
 
   init(gated: Bool = false, pairings: Bool = true, canned: Result<SessionPayload, PulseError>? = nil) async throws {
@@ -41,13 +41,13 @@ final class RefresherHarness {
       transport: .debug(allowance), makeReconnectPolicy: { ReconnectPolicy() },
       makeRandomSource: { SystemRandomSource() }, pathObserver: nil))
     await store.start()
-    home = store.servers.first { $0.nickname == "Home" }!.id
+    homeServer = store.servers.first { $0.nickname == "Home" }!.id
     lab = store.servers.first { $0.nickname == "Lab" }!.id
 
     let pairingStore = PairingStore(attachments: ServerAttachmentStore(secureStore: InMemorySecureStore()))
     if pairings {
       let credential = DeviceCredential(validating: Self.credentialText)!
-      for id in [home, lab] {
+      for id in [homeServer, lab] {
         try pairingStore.saveNewPairing(
           credential: credential,
           record: .fresh(deviceID: DeviceID(validating: "dev_AAAAAAAAAAA")!, displayName: "iPhone",
@@ -64,7 +64,7 @@ final class RefresherHarness {
                                    wallClock: { clock.now },
                                    fetch: { server, credential in await fetch.call(server, credential) })
     // The store's own activation handshake (no credential) lands first, so it never races a one-shot record.
-    try await waitFor { self.store.server(self.home)?.lastHandshake != nil }
+    try await waitFor { self.store.server(self.homeServer)?.lastHandshake != nil }
   }
 
   func makePushServer(_ server: ServerID?) {
@@ -148,7 +148,7 @@ struct HandshakeRefresherTests {
     #expect(h.bridge.credential(for: h.lab) == nil)
     h.makePushServer(h.lab)
     #expect(h.bridge.credential(for: h.lab)?.revealForAuthorization() == RefresherHarness.credentialText)
-    #expect(h.bridge.credential(for: h.home) == nil)
+    #expect(h.bridge.credential(for: h.homeServer) == nil)
   }
 
   // MARK: Triggers through the live request
@@ -179,7 +179,7 @@ struct HandshakeRefresherTests {
     try await h.labMock.setWriteDenial(.refused(.untrustedIdentity))
     h.refresher.start()
     h.makePushServer(h.lab)
-    h.identity.publish(.moved(from: h.home, to: h.lab))
+    h.identity.publish(.moved(from: h.homeServer, to: h.lab))
     try await h.waitFor { h.store.server(h.lab)?.lastHandshake != nil }
     let device = try #require(h.store.server(h.lab)?.lastHandshake?.device)
     #expect(device == DeviceWriteHintRecord(ack: false, silence: false,
@@ -191,10 +191,10 @@ struct HandshakeRefresherTests {
   func activePushServer() async throws {
     let h = try await RefresherHarness()
     defer { Task { await h.stop() } }
-    h.makePushServer(h.home)
+    h.makePushServer(h.homeServer)
     h.refresher.request(.enabled)
-    try await h.waitFor { h.store.server(h.home)?.lastHandshake?.device != nil }
-    #expect(h.store.server(h.home)?.lastHandshake?.device?.ack == true)
+    try await h.waitFor { h.store.server(h.homeServer)?.lastHandshake?.device != nil }
+    #expect(h.store.server(h.homeServer)?.lastHandshake?.device?.ack == true)
   }
 
   @Test("moved(to: nil), revoked, turnedOff, serverRemoved and statusChanged request nothing")
@@ -238,7 +238,7 @@ struct HandshakeRefresherTests {
   func foregroundGate() async throws {
     let h = try await RefresherHarness()
     defer { Task { await h.stop() } }
-    h.makePushServer(h.home)
+    h.makePushServer(h.homeServer)
     h.refresher.sceneBecameActive()
     await h.settle()
     #expect(h.fetch.count == 0)
@@ -264,7 +264,7 @@ struct HandshakeRefresherTests {
     let h = try await RefresherHarness()
     defer { Task { await h.stop() } }
     h.makePushServer(h.lab)
-    h.refresher.request(.serverRefusal, for: h.home)
+    h.refresher.request(.serverRefusal, for: h.homeServer)
     await h.settle()
     #expect(h.fetch.count == 0)
     h.refresher.request(.serverRefusal, for: h.lab)
@@ -323,14 +323,14 @@ struct HandshakeRefresherTests {
     try await h.waitFor { h.fetch.heldCount == 1 }
     #expect(h.fetch.servers == [h.lab])
 
-    h.makePushServer(h.home)
+    h.makePushServer(h.homeServer)
     h.refresher.request(.enabled)
     try await h.waitFor { h.fetch.heldCount == 2 }
-    #expect(h.fetch.servers == [h.lab, h.home])
+    #expect(h.fetch.servers == [h.lab, h.homeServer])
 
     h.fetch.releaseAll()
     try await h.drain(h.lab)
-    try await h.drain(h.home)
+    try await h.drain(h.homeServer)
     h.makePushServer(h.lab)
     h.refresher.request(.enabled)
     try await h.waitFor { h.fetch.heldCount == 1 }
@@ -368,12 +368,12 @@ struct HandshakeRefresherTests {
   func activeFailureDropped() async throws {
     let h = try await RefresherHarness(canned: .failure(.timeout))
     defer { Task { await h.stop() } }
-    let before = h.store.server(h.home)?.lastHandshake
-    h.makePushServer(h.home)
+    let before = h.store.server(h.homeServer)?.lastHandshake
+    h.makePushServer(h.homeServer)
     h.refresher.request(.enabled)
-    try await h.drain(h.home)
+    try await h.drain(h.homeServer)
     #expect(h.fetch.count == 1)
-    #expect(h.store.server(h.home)?.lastHandshake == before)
+    #expect(h.store.server(h.homeServer)?.lastHandshake == before)
   }
 
   @Test("A failure on a non-active push server is recorded with no device")

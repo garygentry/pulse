@@ -27,7 +27,7 @@ struct GlanceModuleInstallTests {
     await glance.start()
     #expect(h.exists(GroupPaths.mirror))
     let mirror = try #require(h.fileMirror())
-    #expect(Set(mirror.servers.map(\.id)) == [GlanceServerKey(h.home), GlanceServerKey(h.lab)])
+    #expect(Set(mirror.servers.map(\.id)) == [GlanceServerKey(h.homeServer), GlanceServerKey(h.lab)])
   }
 
   @Test("The credential provider is installed before the store starts")

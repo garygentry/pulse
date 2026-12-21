@@ -11,7 +11,7 @@ import WidgetKit
 struct WidgetTapURLTests {
   typealias F = WidgetUIFixtures
   static let key = EngineFixtures.key.description
-  static let home = "pulse://open/home?server=\(key)&via=glance"
+  static let homeURL = "pulse://open/home?server=\(key)&via=glance"
   static let firing = "pulse://open/alerts?tab=firing&server=\(key)&via=glance"
   static let settings = "pulse://open/settings"
   static let onboarding = "pulse://open/onboarding"
@@ -25,7 +25,7 @@ struct WidgetTapURLTests {
   @Test("Medium and large backgrounds open Home")
   func listFamilyBackground() {
     for family in [WidgetFamily.systemMedium, .systemLarge] {
-      #expect(WidgetTapTargets.background(for: Self.current, family: family)?.absoluteString == Self.home)
+      #expect(WidgetTapTargets.background(for: Self.current, family: family)?.absoluteString == Self.homeURL)
     }
   }
 
@@ -67,7 +67,7 @@ struct WidgetTapURLTests {
     for state: WidgetState in [.stale(F.snap(alerts: 2, fetchedAgo: 2520)), .unreachable(last: nil), .loading,
                                .incompatible, .alertDataNotCurrent(F.snap(alerts: 1, alertsOK: false), lastGood: .never)] {
       let entry = Self.entry(state)
-      #expect(WidgetTapTargets.background(for: entry, family: .systemLarge)?.absoluteString == Self.home)
+      #expect(WidgetTapTargets.background(for: entry, family: .systemLarge)?.absoluteString == Self.homeURL)
       #expect(WidgetTapTargets.count(for: entry)?.absoluteString == Self.firing)
     }
   }

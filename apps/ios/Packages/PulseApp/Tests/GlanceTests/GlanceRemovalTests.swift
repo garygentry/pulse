@@ -18,7 +18,7 @@ struct GlanceRemovalTests {
     let h = try GlanceHarness()
     await h.startStore()
     let lab = h.lab
-    let home = h.home
+    let home = h.homeServer
     await h.store.recordHandshake(
       HandshakeRecord(outcome: .known(.compatible), contract: ContractVersion(major: 1, minor: 2),
                       capabilities: ["push", "writes"], at: Self.hint.at, device: Self.hint), for: lab)
@@ -76,7 +76,7 @@ struct GlanceRemovalTests {
     h.store.register(removalParticipant: holding)
     defer { holding.release() }
     await h.startStore()
-    let home = h.home
+    let home = h.homeServer
     let key = GlanceServerKey(home)
     let glance = h.install()
     await glance.start()

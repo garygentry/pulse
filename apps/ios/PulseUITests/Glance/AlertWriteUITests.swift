@@ -521,7 +521,7 @@ final class AlertWriteUITests: XCTestCase {
 
 /// English values from the Glance string catalog, read from the source tree so failure assertions use the exact
 /// copy the app shows instead of retyped variants.
-private enum WriteCopy {
+enum WriteCopy {
   nonisolated(unsafe) private static var cache: [String: Any]?
 
   /// The English value of `key` with each `%@` filled from `arguments`, in order.

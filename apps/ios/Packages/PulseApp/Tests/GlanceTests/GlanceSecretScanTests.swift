@@ -19,7 +19,7 @@ struct GlanceSecretScanTests {
     let h = try GlanceHarness()
     let glance = h.install()
     await h.startStore()
-    let home = h.home
+    let home = h.homeServer
 
     // Home becomes the push server with a saved pairing holding the placeholder credential.
     let credential = try #require(DeviceCredential(validating: GlanceHarness.credential))
