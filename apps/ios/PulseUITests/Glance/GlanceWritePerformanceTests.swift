@@ -34,7 +34,8 @@ final class GlanceWritePerformanceTests: XCTestCase {
         alert["ack"] = ["at": "2026-01-01T00:01:00.000Z", "by": "Example Operator", "note": NSNull()] as [String: Any]
       }
     }
-    try await worstOf(Self.runs, name: "detail write") { app in
+    let app = try XCTUnwrap(self.app, "the app was not launched")
+    try await worstOf(Self.runs, name: "detail write") {
       try await self.timeDetailAck(app, harness, expecting: "Acknowledged by Example Operator",
                                    afterSend: { try await harness.overrideBody(acknowledged, for: .alerts) })
     }
@@ -45,12 +46,38 @@ final class GlanceWritePerformanceTests: XCTestCase {
   func testDetailWriteTimedOut() async throws {
     let harness = try await launchPushServer(latency: "latency:6000")
     let copy = try WriteCopy.english("detail.outcome.timedOut")
-    try await worstOf(Self.runs, name: "detail write timed out") { app in
+    let app = try XCTUnwrap(self.app, "the app was not launched")
+    try await worstOf(Self.runs, name: "detail write timed out") {
       try await self.timeDetailAck(app, harness, expecting: copy, afterSend: {})
     }
   }
 
   // MARK: Notification action
+
+  /// `PULSE_ACK` injected on the `firing-critical` push with a 3 s server: the notification is replaced in place with
+  /// "Acknowledged by you" within 5 s of the mock's receipt of the ack. The applied text is asserted explicitly, so
+  /// the timed-out notice can never pass. The in-app time before the send is bounded in virtual time by the action
+  /// responder's unit tests (the deadline counts from the response's receipt).
+  @MainActor
+  func testAction() async throws {
+    let harness = try await startActionMock()
+    let applied = try WriteCopy.english("notification.notice.appliedAcknowledged")
+    try await worstOf(Self.runs, name: "notification action") {
+      try await self.timeAction(harness, latency: "latency:3000", title: NotificationsUI.firingCriticalTitle,
+                                body: applied, passive: true)
+    }
+  }
+
+  /// The same action with a 6 s server: the timed-out failure notice within 5 s of the mock's receipt.
+  @MainActor
+  func testActionTimedOut() async throws {
+    let harness = try await startActionMock()
+    let title = try WriteCopy.english("notification.notice.title.ack %@", NotificationsUI.firingCriticalTitle)
+    let body = try WriteCopy.english("detail.outcome.timedOut")
+    try await worstOf(Self.runs, name: "notification action timed out") {
+      try await self.timeAction(harness, latency: "latency:6000", title: title, body: body, passive: false)
+    }
+  }
 
   // MARK: Live Activity
 
@@ -62,10 +89,9 @@ final class GlanceWritePerformanceTests: XCTestCase {
   /// Runs `run` `count` times and asserts the worst duration is within the budget.
   @MainActor
   private func worstOf(_ count: Int, name: String,
-                       _ run: (XCUIApplication) async throws -> Duration) async throws {
-    let app = try XCTUnwrap(app, "the app was not launched")
+                       _ run: () async throws -> Duration) async throws {
     var durations: [Duration] = []
-    for _ in 0..<count { durations.append(try await run(app)) }
+    for _ in 0..<count { durations.append(try await run()) }
     let worst = try XCTUnwrap(durations.max())
     print("perf \(name) (from the mock's receipt, \(count) runs): \(durations), worst \(worst)")
     XCTAssertLessThanOrEqual(worst, Self.budget, "\(name) took \(worst) at worst (runs: \(durations))")
@@ -94,6 +120,77 @@ final class GlanceWritePerformanceTests: XCTestCase {
     let shown = try XCTUnwrap(shownAt, "'\(expected)' never appeared; status is '\(status.label)'")
     let requests = try await harness.primary.recordedRequests().filter { $0.operation == .acknowledge }
     XCTAssertEqual(requests.count, 1, "ack requests in one run")
+    return shown - sent
+  }
+
+  /// A push-capable mock with control routes and writes available, for the notification-action cases.
+  @MainActor
+  private func startActionMock() async throws -> MockHarness {
+    let harness = try await MockHarness.start(
+      self, configuration: .init(controlRoutes: true, pushCapability: true, writes: .available))
+    NotificationsScreens.clearPushState(after: self, using: harness)
+    return harness
+  }
+
+  /// One action run: clear Notification Center, launch with `PULSE_ACK` injected on `firing-critical`, and time from
+  /// the mock's receipt of the ack to a Pulse notification (banner or Notification Center cell) whose label carries
+  /// `title` and `body`. A `passive` notice (the in-place re-post) shows no banner of its own: it is read from the
+  /// fixture's banner, which updates in place while on screen, or from Notification Center once that banner has gone.
+  /// An active notice (a failure) is read from its own banner.
+  @MainActor
+  private func timeAction(_ harness: MockHarness, latency: String, title: String, body: String,
+                          passive: Bool) async throws -> Duration {
+    NotificationsUI.clearDelivered(XCUIApplication())
+    NotificationsUI.closeNotificationCenter()
+    harness.clearRecordedRequests()
+    var configuration = LaunchConfiguration(mockServers: harness.mocks.map(\.baseURL))
+    configuration.seedPushStatus = "on"
+    configuration.stubAPNsToken = NotificationsUI.placeholderAPNsToken
+    configuration.stubNotificationPermission = "granted"
+    configuration.debugWrites = ["available", latency]
+    configuration.injectAction = (fixture: "firing-critical", action: "PULSE_ACK", text: nil)
+    let app = AppLauncher.launch(configuration)
+
+    // The injector posts with the real system authorization: answer its prompt without a fixed wait.
+    var record: MockRequestRecord?
+    let sendDeadline = ContinuousClock.now + .seconds(45)
+    while record == nil, ContinuousClock.now < sendDeadline {
+      record = try await harness.primary.recordedRequests().first { $0.operation == .acknowledge }
+      if record == nil {
+        NotificationsUI.allowIfPrompted(timeout: 0)
+        try await Task.sleep(for: .milliseconds(100))
+      }
+    }
+    let sent = try XCTUnwrap(record, "the action sent no ack").receivedAt
+
+    let notice = NotificationsUI.springboard.descendants(matching: .any).matching(NSPredicate(
+      format: "(identifier == %@ OR identifier == %@) AND label CONTAINS %@ AND label CONTAINS %@",
+      "NotificationShortLookView", "ListCell", title, body)).firstMatch
+    let fixtureBanner = NotificationsUI.banner(titled: NotificationsUI.firingCriticalTitle)
+    var openedCenter = false
+    var sawBanner = false
+    var shownAt: ContinuousClock.Instant?
+    while ContinuousClock.now - sent < .seconds(15) {
+      if notice.exists { shownAt = .now; break }
+      // The in-place re-post updates the fixture's banner while it is on screen. Once that banner has come and
+      // gone, the re-post is only in Notification Center. A swipe from the top while the banner shows would expand
+      // it, and the banner may not be up yet on the first probes.
+      // Each Springboard query is a full snapshot (about 0.5 s), so the active path asks nothing else.
+      if passive, !openedCenter {
+        let bannerShown = fixtureBanner.exists
+        sawBanner = sawBanner || bannerShown
+        if !bannerShown, sawBanner || ContinuousClock.now - sent > .seconds(6) {
+          NotificationsUI.openNotificationCenter()
+          openedCenter = true
+        }
+      }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    NotificationsUI.closeNotificationCenter()
+    let shown = try XCTUnwrap(shownAt, "no notification '\(title)' / '\(body)' after the ack")
+    let acks = try await harness.primary.recordedRequests().filter { $0.operation == .acknowledge }
+    XCTAssertEqual(acks.count, 1, "ack requests in one run")
+    app.terminate()
     return shown - sent
   }
 
