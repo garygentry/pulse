@@ -68,6 +68,9 @@ final class NotificationTapUITests: XCTestCase {
     XCTAssertEqual(found, .completed, "the cold tap reached neither alert detail nor the payload-only sheet")
     XCTAssertFalse(relaunched.element(TapDestination.PayloadOnlyLabelID.noLongerConnected.rawValue).exists,
                    "the cold tap was labelled no longer connected")
+    // A sheet shown after the hold expired is attributed late and hands off to the live detail once the (reachable)
+    // mock server is live, so the sheet may be replaced at any moment. Let a hand-off finish before judging it.
+    _ = detailElement.waitForExistence(timeout: 15)
     if detailElement.exists {
       assertLanded(on: detail, in: relaunched, timeout: 5)
     } else {
