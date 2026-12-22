@@ -15,6 +15,7 @@ final class GlanceWritePerformanceTests: XCTestCase {
   private static let budget: Duration = .seconds(5)
   private static let runs = 3
   private static let hostDown = "0000000000000001"
+  private static let hostDownName = "HostDown"
 
   override func setUp() async throws {
     continueAfterFailure = false
@@ -80,6 +81,28 @@ final class GlanceWritePerformanceTests: XCTestCase {
   }
 
   // MARK: Live Activity
+
+  /// Acknowledge on the followed alert's Live Activity with a 3 s server: the "Acknowledged by you" notice within 5 s.
+  /// The applied text is asserted explicitly, so the timed-out notice can never pass.
+  @MainActor
+  func testLiveActivityAck() async throws {
+    let harness = try await followForActivityAck(latency: "latency:3000")
+    let applied = try WriteCopy.english("notification.notice.appliedAcknowledged")
+    try await worstOf(Self.runs, name: "live activity ack") {
+      try await self.timeActivityAck(harness, title: Self.hostDownName, body: applied)
+    }
+  }
+
+  /// The same button with a 6 s server: the timed-out failure notice within 5 s.
+  @MainActor
+  func testLiveActivityAckTimedOut() async throws {
+    let harness = try await followForActivityAck(latency: "latency:6000")
+    let title = try WriteCopy.english("notification.notice.title.ack %@", Self.hostDownName)
+    let body = try WriteCopy.english("detail.outcome.timedOut")
+    try await worstOf(Self.runs, name: "live activity ack timed out") {
+      try await self.timeActivityAck(harness, title: title, body: body)
+    }
+  }
 
   // MARK: Helpers
 
@@ -191,6 +214,55 @@ final class GlanceWritePerformanceTests: XCTestCase {
     let acks = try await harness.primary.recordedRequests().filter { $0.operation == .acknowledge }
     XCTAssertEqual(acks.count, 1, "ack requests in one run")
     app.terminate()
+    return shown - sent
+  }
+
+  /// Follows the firing alert against a mock with `latency`, and makes sure the system lets Pulse post notices.
+  @MainActor
+  private func followForActivityAck(latency: String) async throws -> MockHarness {
+    let (harness, app) = try await LiveActivityUI.launch(self, debugWrites: ["available", latency])
+    // The launch stubs the app's own permission, but a notice needs the real one. The debug notification asks for it.
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+    NotificationsUI.allowIfPrompted(timeout: 5)
+    try LiveActivityUI.follow(Self.hostDown, in: app)
+    return harness
+  }
+
+  /// One activity run: clear Notification Center, tap the activity's Acknowledge on the cover sheet, and time to a
+  /// Pulse notification there whose label carries `title` and `body`.
+  ///
+  /// The clock starts at the mock's receipt of the ack, as in every case here, which is within milliseconds of the
+  /// intent's `perform()`. It does NOT cover the time from the tap to `perform()`: the system starts a process of its
+  /// own to run the intent, about 3 s on the simulator, before any app code runs. The printed line reports that part.
+  ///
+  /// The mock keeps serving the alert as firing, so the activity offers Acknowledge again for the next run.
+  @MainActor
+  private func timeActivityAck(_ harness: MockHarness, title: String, body: String) async throws -> Duration {
+    NotificationsUI.clearDelivered(XCUIApplication())
+    harness.clearRecordedRequests()
+    LiveActivityUI.showCoverSheet()
+    LiveActivityUI.expectActivity([Self.hostDownName])
+    let acknowledge = LiveActivityUI.activityButton("Acknowledge \(Self.hostDownName)")
+    XCTAssertTrue(acknowledge.waitForExistence(timeout: 10), "the activity offers no Acknowledge")
+    let beforeTap = ContinuousClock.now
+    acknowledge.tap()
+    let afterTap = ContinuousClock.now
+
+    let notice = NotificationsUI.springboard.descendants(matching: .any).matching(NSPredicate(
+      format: "(identifier == %@ OR identifier == %@) AND label CONTAINS %@ AND label CONTAINS %@",
+      "NotificationShortLookView", "ListCell", title, body)).firstMatch
+    var shownAt: ContinuousClock.Instant?
+    while ContinuousClock.now - afterTap < .seconds(15) {
+      // No sleep between probes: each is a Springboard snapshot (about 0.1 s), which already paces the loop, and the
+      // timed-out notice has only about 0.1 s to spare.
+      if notice.exists { shownAt = .now; break }
+    }
+    let shown = try XCTUnwrap(shownAt, "no notification '\(title)' / '\(body)' after the tap")
+    let acks = try await harness.primary.recordedRequests().filter { $0.operation == .acknowledge }
+    XCTAssertEqual(acks.count, 1, "ack requests in one run")
+    let sent = try XCTUnwrap(acks.first).receivedAt
+    print("perf live activity ack: tap took \(afterTap - beforeTap), receipt \(sent - beforeTap) after its start,",
+          "notice \(shown - beforeTap) after its start, \(shown - sent) after the receipt")
     return shown - sent
   }
 
