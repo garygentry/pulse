@@ -316,17 +316,18 @@ stage_release_build() {
 # to unsigned simulator builds; the device Release executable must not carry it (the Debug simulator one is the control).
 check_simulated_entitlements() {
   local release="$1" debug="$2" load
+  # Here-strings, not pipes: under pipefail, `grep -q` leaving early kills the writer and turns a match into a failure.
   if [ ! -f "$release" ] || [ ! -f "$debug" ]; then
     pulse_die 1 "app executable not found (apps/ios/$release or apps/ios/$debug); build both first"
   fi
   if ! load="$(otool -l "$release" 2>&1)"; then
     pulse_die 2 "otool could not read apps/ios/$release"
   fi
-  if printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
+  if grep -q 'sectname __entitlements' <<<"$load"; then
     pulse_die 1 "the device Release executable carries a simulated entitlements section (apps/ios/$release).
   The -sectcreate flag for Config/Simulator.entitlements must stay under OTHER_LDFLAGS[sdk=iphonesimulator*] in Config/*.xcconfig."
   fi
-  if ! load="$(otool -l "$debug" 2>&1)" || ! printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
+  if ! load="$(otool -l "$debug" 2>&1)" || ! grep -q 'sectname __entitlements' <<<"$load"; then
     pulse_die 1 "entitlements check negative control failed: the Debug simulator executable has no __entitlements section
   (apps/ios/$debug), so the Release check above proves nothing. Check OTHER_LDFLAGS in Config/Base.xcconfig."
   fi
@@ -343,11 +344,11 @@ check_simulated_entitlements() {
     if ! load="$(otool -l "$rexe" 2>&1)"; then
       pulse_die 2 "otool could not read apps/ios/$rexe"
     fi
-    if printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
+    if grep -q 'sectname __entitlements' <<<"$load"; then
       pulse_die 1 "the device Release $name.appex executable carries a simulated entitlements section (apps/ios/$rexe).
   The -sectcreate flag must stay under OTHER_LDFLAGS[sdk=iphonesimulator*] in Config/*.xcconfig."
     fi
-    if ! load="$(otool -l "$dexe" 2>&1)" || ! printf '%s\n' "$load" | grep -q 'sectname __entitlements'; then
+    if ! load="$(otool -l "$dexe" 2>&1)" || ! grep -q 'sectname __entitlements' <<<"$load"; then
       pulse_die 1 "entitlements check negative control failed: the Debug simulator $name.appex executable has no __entitlements
   section (apps/ios/$dexe), so the Release check above proves nothing. Check Config/$name.xcconfig and Config/Base.xcconfig."
     fi
