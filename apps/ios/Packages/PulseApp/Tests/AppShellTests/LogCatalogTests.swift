@@ -6,11 +6,13 @@ import Testing
 ///
 /// Protection set: logger calls (`<…log|Log|logger|Logger>.<level>(` and `Logger.pulse(.<category>).<level>(`) in
 /// `PulseKit`, `ConnectionStore`, `AppShell`, `Onboarding`, `DebugSupport`, `Diagnostics`, `Settings`,
-/// `Monitoring` and `Notifications`.
+/// `Monitoring`, `Notifications`, `GlanceCore`, `StatusUI`, `GlanceWidgetsUI` and `Glance`, and in the `PulseWidgets`
+/// and `PulseNotificationService` extensions. `GlanceCore` and `StatusUI` are expected to hold no logger call.
 /// Checked: the literal starts with a catalogued event name; every catalogued event is emitted (Debug-only events
 /// under `#if DEBUG`); the logger's category matches the catalog when it is resolvable in the file; every
 /// interpolation carries `privacy:`; addresses are never `.public`; connect-link extras and claimed parameters
-/// never reach a logger.
+/// never reach a logger; idempotency keys, activity tokens, device credentials, notes and rationale never reach a
+/// logger either, whatever their `privacy:`.
 /// Non-goals: `PulseMock` and `pulse-mock` (developer tooling, never shipped); field names after the event name;
 /// loggers passed in as parameters (their category is not checked); messages built outside the call.
 @Suite("Log catalog", .tags(.sourceScan))
@@ -163,6 +165,8 @@ struct LogCatalogTests {
     "Packages/PulseApp/Sources/Settings",
     "Packages/PulseApp/Sources/Monitoring",
     "Packages/PulseApp/Sources/Notifications",
+    "Packages/PulseKit/Sources/GlanceCore",
+    "Packages/PulseApp/Sources/StatusUI",
     "Packages/PulseApp/Sources/Glance",
     "Packages/PulseApp/Sources/GlanceWidgetsUI",
     "PulseWidgets",
@@ -290,7 +294,11 @@ struct LogCatalogTests {
 
   static var addressLike: Regex<Substring> { /(?i)baseURL|host|\burl\b|URL\b|absoluteString|address/ }
 
-  static let forbiddenFragments = ["extras", "SecretParameter", "revealForRedemption" + "("]
+  static let forbiddenFragments = [
+    "extras", "SecretParameter", "revealForRedemption" + "(",
+    "idempotencyKey", "IdempotencyKey", "retryKey", "activityToken", "pushTokenUpdates", "DeviceCredential",
+    "userText", "rationale:", "note:", "X-Pulse-Device", "x-pulse-device",
+  ]
 
   /// Every rule violation in one file, given the known event names.
   static func violations(in text: String, path: String, known: [String: Event]) -> [String] {
@@ -336,6 +344,59 @@ struct LogCatalogTests {
     Dictionary(uniqueKeysWithValues: (catalog + supplementary).map { ($0.name, $0) })
   }
 
+  /// Every `glance.*` event name, written out so that adding or renaming one is a deliberate decision.
+  static let glanceEventNames: [String] = [
+    // App process.
+    "glance.group.container",
+    "glance.group.unavailable",
+    "glance.group.write.failed",
+    "glance.group.read.ignored",
+    "glance.group.delete.failed",
+    "glance.mirror.published",
+    "glance.snapshot.written",
+    "glance.hint.persist.failed",
+    "glance.hint.updated",
+    "glance.handshake.oneshot",
+    "glance.write.outcome",
+    "glance.write.reread.failed",
+    "glance.action.received",
+    "glance.action.outcome",
+    "glance.notice.posted",
+    "glance.notice.postFailed",
+    "glance.notice.repostSkipped",
+    "glance.notice.route",
+    "glance.route.glance",
+    "glance.route.onboarding.showing",
+    "glance.la.follow.started",
+    "glance.la.follow.failed",
+    "glance.la.follow.request-failed",
+    "glance.la.follow.limit-prompt",
+    "glance.la.token.reput-failed",
+    "glance.la.unfollow",
+    "glance.la.unfollow.delete-failed",
+    "glance.la.unfollow.no-credential",
+    "glance.la.ended-externally",
+    "glance.la.end-all",
+    "glance.la.reconcile",
+    "glance.la.ack",
+    // Widgets and Live Activity intents.
+    "glance.widget.timeline.built",
+    "glance.widget.fetch.started",
+    "glance.widget.fetch.finished",
+    "glance.widget.fetch.throttled",
+    "glance.widget.cache.writeFailed",
+    "glance.widget.record.writeFailed",
+    "glance.la.intent.invalid",
+    "glance.la.intent.no-handler",
+    // Notification service extension.
+    "glance.nse.received",
+  ]
+
+  /// The `debug`-level glance events, which are implementation detail.
+  static let glanceDebugLevelNames: Set<String> = [
+    "glance.snapshot.written", "glance.widget.fetch.throttled", "glance.nse.received",
+  ]
+
   // MARK: Tests
 
   @Test("The catalog has unique names and known categories")
@@ -346,6 +407,18 @@ struct LogCatalogTests {
       #expect(Self.categories.contains(event.category), "\(event.name): \(event.category)")
       #expect(event.name.contains("."), "\(event.name) is not namespaced")
     }
+  }
+
+  @Test("The glance rows are exactly the documented glance events")
+  func glanceRowsMatchTheSpecTables() {
+    let rows = (Self.catalog + Self.supplementary).filter { $0.name.hasPrefix("glance.") || $0.category == "glance" }
+    #expect(Set(Self.glanceEventNames).count == Self.glanceEventNames.count)
+    let names = Set(rows.map(\.name))
+    let expected = Set(Self.glanceEventNames)
+    #expect(names == expected, "extra: \(names.subtracting(expected)), missing: \(expected.subtracting(names))")
+    for row in rows { #expect(row.category == "glance", "\(row.name): \(row.category)") }
+    let supplementary = Set(Self.supplementary.map(\.name).filter { $0.hasPrefix("glance.") })
+    #expect(supplementary == Self.glanceDebugLevelNames)
   }
 
   @Test("Every logger call follows the catalog and the privacy rules")
@@ -391,6 +464,7 @@ struct LogCatalogTests {
         log.info("stream.open extras=\\(link.extras, privacy: .private)")
         log.info("stream.open kind=\\(SecretParameter.self, privacy: .public)")
         log.info("stream.open pair=\\(secret.\(["revealForRedemption", "()"].joined()), privacy: .private)")
+        Logger.pulse(.glance).info("glance.write.outcome key=\\(key.idempotencyKey, privacy: .private)")
         logger.notice(\"""
           debug.state-override state=\\(4, privacy: .public)
           \""")
@@ -410,7 +484,8 @@ struct LogCatalogTests {
       "Sample.swift:10: logger call mentions extras",
       "Sample.swift:11: logger call mentions SecretParameter",
       "Sample.swift:12: logger call mentions revealForRedemption(",
-      "Sample.swift:13: Debug-only 'debug.state-override' outside #if DEBUG",
+      "Sample.swift:13: logger call mentions idempotencyKey",
+      "Sample.swift:14: Debug-only 'debug.state-override' outside #if DEBUG",
     ]
     for line in expected { #expect(found.contains(line), "missing: \(line)\nfound: \(found)") }
     #expect(found.count == expected.count, "\(found)")
