@@ -2,20 +2,28 @@ import Foundation
 import PulseTestSupport
 import Testing
 
-/// Secrets stay confined in the Notifications sources and the app's Debug notifications bridge.
+/// Secrets stay confined in the Notifications sources, the Glance sources (`Glance`, `GlanceWidgetsUI`, `GlanceCore` and
+/// both app extensions) and the app's two Debug bridges.
 ///
 /// Protection set (comments excluded; string-literal contents are lexed separately, so an interpolation inside a
 /// `"…"` or `"""…"""` literal is still seen):
-/// - R-1: no logging statement interpolates a credential, pairing token, APNs token, secret, raw value or display
-///   name (`tokenSuffix` is allowed).
-/// - R-2: `revealForAuthorization(` is called only in `Persistence/PairingStore.swift`.
-/// - R-3: `revealForRedemption(` is called only in `Pairing/PairingFlow.swift`.
+/// - R-1: no logging statement in any scanned file interpolates a credential, pairing token, APNs token, activity
+///   token, idempotency or retry key, note, rationale, `userText`, secret, raw value or display name (`tokenSuffix` is
+///   allowed). A plain `key` counts as an idempotency key in a file that uses `IdempotencyKey`.
+/// - R-2: `revealForAuthorization(` is called only in `Persistence/PairingStore.swift`, so never from a Glance file.
+/// - R-3: `revealForRedemption(` is called only in `Pairing/PairingFlow.swift`, so never from a Glance file.
 /// - R-4: `Views/` never touches a credential or an APNs token, and renders a payload title or body only through
 ///   `Text(verbatim:)`.
-/// - R-5: a host is interpolated on a logging statement only with `privacy: .private`.
+/// - R-5: a host or base URL is interpolated on a logging statement only with `privacy: .private`.
+/// - R-6: every scanner reports a seeded violation and passes a clean sample.
+/// - R-7: `PulseWidgets/`, `PulseNotificationService/`, `GlanceWidgetsUI/` and `GlanceCore/` never mention the device
+///   credential, its provider, its header or the Keychain, in code or in a literal: extensions never hold a secret.
+/// - R-8: no `Text(` or `LocalizedStringResource(` in a Glance file takes an idempotency key, activity token or
+///   credential, interpolated or passed directly.
 ///
 /// Non-goals: a secret laundered through a renamed local or a helper, values built by string concatenation, runtime
-/// `OSLog` privacy behaviour, PulseKit sources (ClientSourceGuardTests) and test sources.
+/// `OSLog` privacy behaviour, the app-group file contents and the field names of `GroupMirror` and `GlanceSnapshot`
+/// (GlanceSecretScanTests), PulseKit sources (ClientSourceGuardTests), PulseMock and test sources.
 @Suite("Notifications secret scan", .tags(.sourceScan))
 struct NotificationsSecretScanTests {
   struct SourceFile: Sendable {
@@ -31,6 +39,13 @@ struct NotificationsSecretScanTests {
 
   static let directory = "Packages/PulseApp/Sources/Notifications"
   static let bridge = "Pulse/DebugNotifications.swift"
+  /// Code that runs in an extension, which never holds a secret (R-7).
+  static let secretFreeDirectories = [
+    "Packages/PulseApp/Sources/GlanceWidgetsUI", "Packages/PulseKit/Sources/GlanceCore", "PulseWidgets",
+    "PulseNotificationService",
+  ]
+  static let glanceDirectories = ["Packages/PulseApp/Sources/Glance"] + secretFreeDirectories
+  static let glanceBridge = "Pulse/DebugGlance.swift"
   static let pairingStore = "Packages/PulseApp/Sources/Notifications/Persistence/PairingStore.swift"
   static let pairingFlow = "Packages/PulseApp/Sources/Notifications/Pairing/PairingFlow.swift"
 
@@ -40,10 +55,19 @@ struct NotificationsSecretScanTests {
   static func scannedFiles() throws -> [SourceFile] { try scanned.get() }
 
   static func readFiles() throws -> [SourceFile] {
-    var files = try SourceTree.swiftFiles(under: directory).map { SourceFile(path: $0.path, text: $0.text) }
-    files.append(SourceFile(path: bridge, text: try SourceTree.read(bridge)))
+    var files = try ([directory] + glanceDirectories).flatMap { try SourceTree.swiftFiles(under: $0) }
+      .map { SourceFile(path: $0.path, text: $0.text) }
+    for bridge in [bridge, glanceBridge] {
+      files.append(SourceFile(path: bridge, text: try SourceTree.read(bridge)))
+    }
     return files
   }
+
+  static func isUnder(_ directories: [String], _ path: String) -> Bool {
+    directories.contains { path.hasPrefix($0 + "/") }
+  }
+
+  static func isGlance(_ path: String) -> Bool { path == glanceBridge || isUnder(glanceDirectories, path) }
 
   // MARK: - Lexer
 
@@ -204,13 +228,17 @@ struct NotificationsSecretScanTests {
       .matches(of: /[A-Za-z_][A-Za-z0-9_]*/).map { String($0.output) }
   }
 
-  /// R-1's names. `token`, `secret` and `credential` match any identifier containing them (case-insensitive), except
-  /// `tokenSuffix`; the others match exactly.
-  static let containedSecretNames = ["token", "secret", "credential"]
+  /// R-1's names. The contained names match any identifier containing them (case-insensitive), except `tokenSuffix`;
+  /// the others match exactly.
+  static let containedSecretNames = [
+    "token", "secret", "credential", "idempotencykey", "retrykey", "rationale", "usertext",
+  ]
   static let exactSecretNames: Set<String> = [
     "revealForAuthorization", "revealForRedemption", "apnsToken", "confirmedApnsTokenHex", "raw", "PairingTokenBox",
-    "displayName",
+    "displayName", "note", "notes",
   ]
+  /// R-8's names, matched like `containedSecretNames`. Notes and rationales may be shown to the person who wrote them.
+  static let unrenderableNames = ["token", "secret", "credential", "idempotencykey", "retrykey"]
 
   static func isSecretName(_ identifier: String) -> Bool {
     if identifier == "tokenSuffix" { return false }
@@ -219,10 +247,20 @@ struct NotificationsSecretScanTests {
     return containedSecretNames.contains { lower.contains($0) }
   }
 
+  static func isUnrenderableName(_ identifier: String) -> Bool {
+    let lower = identifier.lowercased()
+    return identifier != "tokenSuffix" && unrenderableNames.contains { lower.contains($0) }
+  }
+
+  /// Whether a plain `key` in `file` may be an idempotency key. Elsewhere it names a server or a capability.
+  static func usesIdempotencyKeys(_ file: SourceFile) -> Bool {
+    file.lines.contains { $0.code.contains("IdempotencyKey") }
+  }
+
   static func isHostName(_ identifier: String) -> Bool {
     let lower = identifier.lowercased()
-    return ["host", "hostname", "baseurl", "url", "address", "endpoint"].contains(lower)
-      || lower.hasSuffix("host") || lower.hasSuffix("url")
+    return ["hostname", "address", "endpoint", "absolutestring"].contains(lower)
+      || ["host", "hosts", "url", "urls"].contains { lower.hasSuffix($0) }
   }
 
   // MARK: - Rules
@@ -230,14 +268,15 @@ struct NotificationsSecretScanTests {
   /// R-1 violations, as "path:line: identifier".
   static func secretInterpolations(_ files: [SourceFile]) -> [String] {
     files.flatMap { file in
-      loggingStatements(file.lines).flatMap { statement in
-        statement.interpolations.flatMap(identifiers(in:)).filter(isSecretName)
+      let keyIsSecret = usesIdempotencyKeys(file)
+      return loggingStatements(file.lines).flatMap { statement in
+        statement.interpolations.flatMap(identifiers(in:)).filter { isSecretName($0) || (keyIsSecret && $0 == "key") }
           .map { "\(file.path):\(statement.line): \($0)" }
       }
     }
   }
 
-  /// R-5 violations: a host interpolated on a logging statement without `privacy: .private`.
+  /// R-5 violations: a host or URL interpolated on a logging statement without `privacy: .private`.
   static func publicHosts(_ files: [SourceFile]) -> [String] {
     files.flatMap { file in
       loggingStatements(file.lines).flatMap { statement in
@@ -279,6 +318,55 @@ struct NotificationsSecretScanTests {
     }
   }
 
+  static let extensionForbidden = [
+    "DeviceCredential", "DeviceIdentityProvider", "SecItem", "kSecClass", "revealFor", "X-Pulse-Device",
+  ]
+
+  /// R-7 violations in the secret-free directories, as "path:line: name". Header names are case-insensitive, so every
+  /// name is matched that way.
+  static func extensionViolations(_ files: [SourceFile]) -> [String] {
+    files.filter { isUnder(secretFreeDirectories, $0.path) }.flatMap { file in
+      file.lines.enumerated().flatMap { index, line in
+        let text = ([line.code] + line.literals).joined(separator: "\n").lowercased()
+        return extensionForbidden.filter { text.contains($0.lowercased()) }.map { "\(file.path):\(index + 1): \($0)" }
+      }
+    }
+  }
+
+  static var renderingCall: Regex<Substring> { /\b(?:Text|LocalizedStringResource)\(/ }
+
+  /// R-8 violations in the Glance files, as "path:line: identifier". Reads every identifier between the call's
+  /// parentheses, over as many lines as it spans; the lexed code already excludes literal text.
+  static func renderedSecrets(_ files: [SourceFile]) -> [String] {
+    files.filter { isGlance($0.path) }.flatMap { file in
+      file.lines.indices.flatMap { index in
+        file.lines[index].code.matches(of: renderingCall.wordBoundaryKind(.simple)).flatMap { match in
+          arguments(from: match.range.upperBound, line: index, in: file.lines)
+            .matches(of: /[A-Za-z_][A-Za-z0-9_]*/).map { String($0.output) }.filter(isUnrenderableName)
+            .map { "\(file.path):\(index + 1): \($0)" }
+        }
+      }
+    }
+  }
+
+  /// The code from `start` (just inside an opening parenthesis) to its closing parenthesis.
+  static func arguments(from start: String.Index, line: Int, in lines: [Line]) -> String {
+    var depth = 1
+    var result = ""
+    var tail = lines[line].code[start...]
+    for next in (line + 1)...lines.count {
+      for ch in tail {
+        if ch == "(" { depth += 1 }
+        if ch == ")" { depth -= 1 }
+        if depth == 0 { return result }
+        result.append(ch)
+      }
+      result.append("\n")
+      if next < lines.count { tail = lines[next].code[...] }
+    }
+    return result
+  }
+
   // MARK: - Tests
 
   @Test("The scanned file set is non-empty and holds the reveal call sites")
@@ -289,9 +377,16 @@ struct NotificationsSecretScanTests {
     #expect(paths.contains(Self.pairingFlow))
     #expect(paths.contains(Self.bridge))
     #expect(paths.contains { $0.contains("/Views/") })
+    #expect(paths.contains(Self.glanceBridge))
+    for directory in Self.glanceDirectories {
+      #expect(paths.contains { Self.isUnder([directory], $0) }, "no file scanned under \(directory)")
+    }
     // The real sources do have logging statements, so R-1 and R-5 scan something.
     let statements = try Self.scannedFiles().map { Self.loggingStatements($0.lines).count }.reduce(0, +)
     #expect(statements > 20, "\(statements) logging statements")
+    let glance = try Self.scannedFiles().filter { Self.isGlance($0.path) }
+    let glanceStatements = glance.map { Self.loggingStatements($0.lines).count }.reduce(0, +)
+    #expect(glanceStatements > 20, "\(glanceStatements) Glance logging statements")
   }
 
   @Test("R-1: no logging statement interpolates a secret")
@@ -316,9 +411,21 @@ struct NotificationsSecretScanTests {
     #expect(violations.isEmpty, "\(violations)")
   }
 
-  @Test("R-5: a host is logged only with privacy: .private")
+  @Test("R-5: a host or base URL is logged only with privacy: .private")
   func hostsArePrivate() throws {
     let violations = Self.publicHosts(try Self.scannedFiles())
+    #expect(violations.isEmpty, "\(violations)")
+  }
+
+  @Test("R-7: extension code never mentions the credential or the Keychain")
+  func extensionsHoldNoSecret() throws {
+    let violations = Self.extensionViolations(try Self.scannedFiles())
+    #expect(violations.isEmpty, "\(violations)")
+  }
+
+  @Test("R-8: no Glance text takes a key, token or credential")
+  func noSecretInText() throws {
+    let violations = Self.renderedSecrets(try Self.scannedFiles())
     #expect(violations.isEmpty, "\(violations)")
   }
 
@@ -386,6 +493,55 @@ struct NotificationsSecretScanTests {
       """#)).count == 1)
     #expect(Self.publicHosts(file(#"logger.info("x host=\(url.host, privacy: .private)")"#)).isEmpty)
     #expect(Self.publicHosts(file(#"// logger.info("x host=\(host, privacy: .public)")"#)).isEmpty)
+
+    // The Glance extensions of R-1, R-2, R-3 and R-5.
+    let glance = "Packages/PulseApp/Sources/Glance/X.swift"
+    for name in ["activityToken", "idempotencyKey", "info.retryKey", "IdempotencyKey.make()", "note", "alert.ack.notes",
+                 "rationale", "response.userText"] {
+      let sample = file(#"Self.log.info("glance.x value=\(\#(name), privacy: .private)")"#, path: glance)
+      #expect(Self.secretInterpolations(sample).count == 1, "\(name)")
+    }
+    let keyLog = #"Self.log.info("glance.x server=\(key.description, privacy: .public)")"#
+    #expect(Self.secretInterpolations(file("let key: IdempotencyKey\n" + keyLog, path: glance)).count == 1)
+    #expect(Self.secretInterpolations(file("let key: GlanceServerKey\n" + keyLog, path: glance)).isEmpty)
+    #expect(Self.secretInterpolations(file(
+      #"Self.log.info("glance.x note rationale kind=\(write.kind.rawValue, privacy: .public)")"#, path: glance)).isEmpty)
+    for path in Self.glanceDirectories.map({ $0 + "/X.swift" }) + [Self.glanceBridge] {
+      for name in ["revealForAuthorization", "revealForRedemption"] {
+        #expect(Self.callSites(of: name, in: file("let v = credential.\(name)()", path: path)) == [path])
+        #expect(Self.callSites(of: name, in: file("let v = identity.credential(for: server)", path: path)).isEmpty)
+      }
+    }
+    for name in ["mock.absoluteString", "server.baseURL", "mirror.debugTransport.mockBaseURLs"] {
+      #expect(Self.publicHosts(file(#"log.info("x \(\#(name), privacy: .public)")"#, path: glance)).count == 1, "\(name)")
+      #expect(Self.publicHosts(file(#"log.info("x \(\#(name), privacy: .private)")"#, path: glance)).isEmpty, "\(name)")
+    }
+
+    // R-7, every name in every secret-free directory; in a literal too, but not in a comment or the app's own code.
+    for directory in Self.secretFreeDirectories {
+      let path = directory + "/X.swift"
+      for name in Self.extensionForbidden {
+        #expect(Self.extensionViolations(file(#"let x = "\#(name)""#, path: path)).count == 1, "\(name)")
+        #expect(Self.extensionViolations(file("// \(name)\nlet x = 1", path: path)).isEmpty, "\(name)")
+      }
+      #expect(Self.extensionViolations(file("var c: DeviceCredential?", path: path)).count == 1)
+      #expect(Self.extensionViolations(file(#"request["x-pulse-device"] = value"#, path: path)).count == 1)
+      #expect(Self.extensionViolations(file("let key: GlanceServerKey", path: path)).isEmpty)
+    }
+    #expect(Self.extensionViolations(file("var c: DeviceCredential?", path: glance)).isEmpty)
+
+    // R-8.
+    for snippet in [#"Text("Retry \(info.retryKey)")"#, #"Text(verbatim: "\(activityToken)")"#, "Text(credential)",
+                    #"LocalizedStringResource("notice.x \(idempotencyKey.description)", bundle: b)"#,
+                    #"HStack { Text("a"); Text("b \(f(credential))") }"#,
+                    "LocalizedStringResource(\n  \"notice.x\",\n  defaultValue: \"x \\(retryKey)\")"] {
+      #expect(Self.renderedSecrets(file(snippet, path: glance)).count == 1, "\(snippet)")
+    }
+    for snippet in [#"Text("Retry \(alertName)")"#, #"Text("credential")"#, #"// Text("\(credential)")"#,
+                    #"LocalizedStringResource("detail.denial.credentialNotReceived", defaultValue: "x \(server)")"#,
+                    #"Text("a").id(retryKey)"#] {
+      #expect(Self.renderedSecrets(file(snippet, path: glance)).isEmpty, "\(snippet)")
+    }
   }
 
   @Test("The lexer keeps literals and interpolations apart from code across lines")
