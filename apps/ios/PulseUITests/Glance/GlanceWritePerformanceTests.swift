@@ -254,7 +254,7 @@ final class GlanceWritePerformanceTests: XCTestCase {
     var shownAt: ContinuousClock.Instant?
     while ContinuousClock.now - afterTap < .seconds(15) {
       // No sleep between probes: each is a Springboard snapshot (about 0.1 s), which already paces the loop, and the
-      // timed-out notice has only about 0.1 s to spare.
+      // system takes about 0.4 s of the budget to deliver the timed-out notice.
       if notice.exists { shownAt = .now; break }
     }
     let shown = try XCTUnwrap(shownAt, "no notification '\(title)' / '\(body)' after the tap")

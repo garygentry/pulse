@@ -240,8 +240,8 @@ import Testing
     let rig = Rig()
     await rig.responder.handle(Self.response(receivedAt: .now - .seconds(1)))
     let budget = try #require(rig.writes.budgets.first)
-    #expect(budget <= .milliseconds(3500))
-    #expect(budget > .milliseconds(3000))
+    #expect(budget <= .milliseconds(3000))
+    #expect(budget > .milliseconds(2500))
 
     let late = Rig()
     await late.responder.handle(Self.response(receivedAt: .now - .seconds(10)))

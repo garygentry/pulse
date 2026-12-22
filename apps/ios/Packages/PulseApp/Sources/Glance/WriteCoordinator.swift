@@ -640,7 +640,7 @@ public final class WriteCoordinator {
 
 extension WriteCoordinator {
   private static let log = Logger.pulse(.glance)
-  /// Extra time after the write deadline for the re-read: 4.5 s + 0.5 s = the 5 s write budget.
+  /// Extra time after the write deadline for the re-read: 4 s + 0.5 s, inside the 5 s write budget.
   static let reReadGrace: Duration = .milliseconds(500)
   /// `attemptedWrites` bound.
   static let attemptedWritesLimit = 32

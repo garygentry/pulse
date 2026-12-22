@@ -17,15 +17,15 @@ extension WriteCoordinatorTests {
     let target = rig.target
     let task = Task { await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
     #expect(await rig.clock.waitForSleepers(2))
-    await rig.clock.advance(by: .milliseconds(4499))
+    await rig.clock.advance(by: .milliseconds(3999))
     #expect(c.isInFlight(target, kind: .ack))
     #expect(rig.client.cancelled == 0)
     await rig.clock.advance(by: .milliseconds(1))
     #expect(await task.value == .timedOut)
-    #expect(rig.clock.now.offset == .milliseconds(4500))
+    #expect(rig.clock.now.offset == .seconds(4))
     #expect(rig.client.calls == 1)
     #expect(rig.client.cancelled == 1)
-    #expect(rig.coordinator.lastWrite?.elapsed == .milliseconds(4500))
+    #expect(rig.coordinator.lastWrite?.elapsed == .seconds(4))
     await c.backgroundReRead?.value
   }
 
@@ -75,16 +75,16 @@ extension WriteCoordinatorTests {
     let rig = CoordinatorRig()
     rig.client.behavior = .answer(nil)
     let c = rig.coordinator
-    // Full budget: the remaining 4.5 s.
+    // Full budget: the remaining 4 s.
     _ = await c.perform(.ack(note: nil), on: rig.target, key: .make(), deadline: c.deadline(), origin: .detail)
     // 2 s left.
     let two = c.deadline(after: .seconds(2))
     _ = await c.perform(.ack(note: nil), on: rig.target, key: .make(), deadline: two, origin: .detail)
     // 0.3 s left: floored to 0.5 s.
     let short = c.deadline()
-    await rig.clock.advance(by: .milliseconds(4200))
+    await rig.clock.advance(by: .milliseconds(3700))
     _ = await c.perform(.ack(note: nil), on: rig.target, key: .make(), deadline: short, origin: .detail)
-    #expect(rig.client.recorded.map(\.timeout) == [.milliseconds(4500), .seconds(2), .milliseconds(500)])
+    #expect(rig.client.recorded.map(\.timeout) == [.seconds(4), .seconds(2), .milliseconds(500)])
   }
 
   @Test func sameKeyPassedThroughOnRetry() async {
@@ -120,11 +120,11 @@ extension WriteCoordinatorTests {
     let task = Task { await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
     // The send and the re-read race on the global pool; under a full parallel run it can lag the main actor's yields.
     #expect(await rig.clock.waitPatientlyForSleepers(2))
-    await rig.clock.advance(by: .milliseconds(4999))
+    await rig.clock.advance(by: .milliseconds(4499))
     #expect(c.isInFlight(target, kind: .ack))
     await rig.clock.advance(by: .milliseconds(1))
     #expect(await task.value == .applied(nil))
-    #expect(rig.clock.now.offset == .seconds(5))
+    #expect(rig.clock.now.offset == .milliseconds(4500))
     #expect(c.readAfterWrite.isEmpty)
     #expect(c.lastWrite?.outcome == "applied")
 

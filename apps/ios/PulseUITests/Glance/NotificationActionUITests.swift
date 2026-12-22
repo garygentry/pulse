@@ -119,21 +119,30 @@ final class NotificationActionUITests: XCTestCase {
   /// The server goes away while the ack is in flight: a "Couldn't reach …" notice.
   @MainActor
   func testUnreachablePostsFailureNotice() async throws {
-    // The mock holds the ack for 4 s, inside the 4.5 s write deadline; the connection is cut as soon as the ack
-    // lands, so the outcome is "unreachable", not "timed out". The prompt is answered without a fixed wait.
-    let (harness, _) = try await launch(action: "PULSE_ACK", writes: .available,
-                                        debugWrites: ["available", "latency:4000"], answerPrompt: false)
-    var sent = false
-    let deadline = ContinuousClock.now + .seconds(30)
-    while !sent, ContinuousClock.now < deadline {
-      sent = try await harness.primary.recordedRequests().contains { $0.operation == .acknowledge }
-      if !sent {
-        NotificationsUI.allowIfPrompted(timeout: 0)
-        try await Task.sleep(for: .milliseconds(100))
+    // The mock holds the ack for 3 s, inside the 4 s write deadline, and a task cuts the connection as soon as the
+    // ack lands, so the outcome is "unreachable", not "timed out". The task runs beside the launch, whose own waits
+    // can outlast the hold. The launch does not wait for Live, which the cut would end.
+    let harness = try await MockHarness.start(
+      self, configuration: .init(controlRoutes: true, pushCapability: true, writes: .available))
+    NotificationsScreens.clearPushState(after: self, using: harness)
+    let mock = harness.primary
+    let cut = Task.detached {
+      let deadline = ContinuousClock.now + .seconds(60)
+      while ContinuousClock.now < deadline {
+        if try await mock.recordedRequests().contains(where: { $0.operation == .acknowledge }) {
+          try await mock.apply(.unreachable)
+          return true
+        }
+        try await Task.sleep(for: .milliseconds(50))
       }
+      return false
     }
+    var configuration = LaunchConfiguration(mockServers: harness.mocks.map(\.baseURL))
+    Self.configurePush(&configuration, debugWrites: ["available", "latency:3000"], action: "PULSE_ACK", text: nil)
+    _ = AppLauncher.launch(configuration)
+    NotificationsUI.allowIfPrompted(timeout: 5)
+    let sent = try await cut.value
     XCTAssertTrue(sent, "the ack was never sent")
-    try await harness.primary.apply(.unreachable)
 
     let body = try WriteCopy.english("detail.outcome.unreachable %@", Self.nickname(harness))
     try await expectNotice(body: body, title: try Self.title("notification.notice.title.ack %@"))
@@ -276,8 +285,8 @@ final class NotificationActionUITests: XCTestCase {
   /// A push-capable mock with control routes, paired as the push server; the app launches with `action` injected on
   /// the `firing-critical` fixture.
   @MainActor
-  private func launch(action: String, text: String? = nil, writes: MockWriteMode, debugWrites: [String],
-                      answerPrompt: Bool = true) async throws -> (MockHarness, XCUIApplication) {
+  private func launch(action: String, text: String? = nil, writes: MockWriteMode,
+                      debugWrites: [String]) async throws -> (MockHarness, XCUIApplication) {
     let harness = try await MockHarness.start(
       self, configuration: .init(controlRoutes: true, pushCapability: true, writes: writes))
     NotificationsScreens.clearPushState(after: self, using: harness)
@@ -285,7 +294,7 @@ final class NotificationActionUITests: XCTestCase {
       Self.configurePush(&config, debugWrites: debugWrites, action: action, text: text)
     }
     // The injector posts with the real system authorization.
-    if answerPrompt { NotificationsUI.allowIfPrompted(timeout: 5) }
+    NotificationsUI.allowIfPrompted(timeout: 5)
     return (harness, app)
   }
 
@@ -316,6 +325,8 @@ final class NotificationActionUITests: XCTestCase {
   /// the fixture's firing body.
   @MainActor
   private func assertReplacedInPlace(applied: String, file: StaticString = #filePath, line: UInt = #line) {
+    // The swipe that opens Notification Center would expand a banner that is still on screen.
+    _ = NotificationsUI.banner(titled: Self.alertTitle).waitForNonExistence(timeout: 10)
     NotificationsUI.openNotificationCenter()
     let cells = NotificationsUI.notificationCells(titled: Self.alertTitle)
     let replaced = cells.matching(NSPredicate(format: "label CONTAINS %@", applied)).firstMatch

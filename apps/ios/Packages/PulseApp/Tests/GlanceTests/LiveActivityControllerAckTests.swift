@@ -20,9 +20,9 @@ extension LiveActivityControllerTests {
     await rig.controller.acknowledgeFromActivity(Self.ref, receivedAt: receivedAt)
     let budget = try #require(rig.writes.budgets.first)
     #expect(rig.writes.budgets.count == 1)
-    // 4.5 s from `receivedAt`: about 1 s of it is already spent.
-    #expect(budget <= .milliseconds(3500))
-    #expect(budget > .milliseconds(3000))
+    // 4 s from `receivedAt`: about 1 s of it is already spent.
+    #expect(budget <= .milliseconds(3000))
+    #expect(budget > .milliseconds(2500))
   }
 
   @Test func ackPerformsOneLiveActivityAck() async throws {

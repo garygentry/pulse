@@ -12,8 +12,9 @@ public enum GlanceTiming {
   public static let widgetFetchTimeout: Duration = .seconds(8)
   /// App → widget reload coalescing, per widget kind.
   public static let appReloadCoalesce: Duration = .seconds(30)
-  /// Write deadline measured from the operator's action (the result shows within 5 s).
-  public static let writeDeadline: Duration = .milliseconds(4500)
+  /// Write deadline measured from the operator's action. The result shows within 5 s: the second after the deadline
+  /// covers the re-read and the system's delivery of a notice (about 0.4 s).
+  public static let writeDeadline: Duration = .seconds(4)
   /// Minimum per-request timeout handed to URLSession.
   public static let writeMinimumTimeout: Duration = .milliseconds(500)
   /// Cap on deferring a notification-action completion.

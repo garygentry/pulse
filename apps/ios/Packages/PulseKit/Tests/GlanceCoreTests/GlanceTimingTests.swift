@@ -12,7 +12,7 @@ import Testing
   }
 
   @Test func writeValues() {
-    #expect(GlanceTiming.writeDeadline == .milliseconds(4500))
+    #expect(GlanceTiming.writeDeadline == .seconds(4))
     #expect(GlanceTiming.writeMinimumTimeout == .milliseconds(500))
     #expect(GlanceTiming.actionCompletionCap == .seconds(5))
     #expect(GlanceTiming.hintRefreshAfter == .seconds(900))
