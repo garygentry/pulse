@@ -108,6 +108,10 @@ final class AppEnvironment {
     let routes = RouteRegistry()
     let sections = SectionRegistry()
     let router = Router(store: store, routes: routes)
+    #if DEBUG
+    // The mock bootstrap in `start()` may switch servers after the saved list loads; launch routes wait for it.
+    if !debug.mockServers.isEmpty { router.isLaunchSetupRunning = true }
+    #endif
     // Registers overview, alerts (with its badge), estate and timeline, the five monitoring routes and the
     // preferences removal participant.
     #if DEBUG
@@ -227,6 +231,7 @@ final class AppEnvironment {
           Logger.pulse(.store).error("debug.mock.add.failed reason=\(String(describing: result), privacy: .public)")
         }
       })
+    router.isLaunchSetupRunning = false
     // A seeded push status is written before Notifications starts, so start() locates it.
     if let key = debug.seedPushStatus,
        !(await NotificationsDebugSeed.apply(key: key, store: store, platform: notifications.platform, now: Date())) {

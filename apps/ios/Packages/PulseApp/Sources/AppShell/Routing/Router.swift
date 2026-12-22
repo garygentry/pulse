@@ -44,6 +44,15 @@ public final class Router {
     }
   }
 
+  /// Set by the composition root while its launch set-up may still change the active server (the Debug mock
+  /// bootstrap re-activates its last mock after the saved list loads). App routes are held while `true` and
+  /// delivered when it turns `false`, so a route received at launch lands on the set-up's final state.
+  public var isLaunchSetupRunning: Bool = false {
+    didSet {
+      if oldValue, !isLaunchSetupRunning { deliverPendingIfPossible() }
+    }
+  }
+
   /// The selected tab. Bound to `TabView(selection:)`.
   public var selectedSection: AppSection = .overview
 
@@ -133,6 +142,18 @@ public final class Router {
     }
     var params = route.params
     params[Router.viaKey] = nil
+    let stripped = ParsedAppRoute(path: route.path, selector: route.selector, params: params)
+    if case .id = route.selector, !directory.isLoaded {
+      // A widget tap usually cold-launches the app, so the URL arrives before the saved list has loaded. The
+      // "saved" check cannot run yet: hold the route unclassified and classify it once the list is loaded.
+      hold(.glance(stripped))
+      return
+    }
+    receiveGlance(stripped)
+  }
+
+  /// Classifies a `via=glance` route (marker already removed) against the loaded saved list and receives it.
+  private func receiveGlance(_ route: ParsedAppRoute) {
     let saved: Bool
     if case .id(let id) = route.selector, directory.isLoaded, directory.servers.contains(where: { $0.id == id }) {
       saved = true
@@ -142,7 +163,7 @@ public final class Router {
     let origin: RouteOrigin = saved ? .inApp(operatorInitiated: true) : .external
     logReceived(kind: "open", path: route.path, origin: origin)
     Logger.pulse(.glance).info("glance.route.glance saved=\(saved, privacy: .public)")
-    receive(ParsedAppRoute(path: route.path, selector: route.selector, params: params), origin: origin)
+    receive(route, origin: origin)
   }
 
   /// Opens an app route without building a URL (for example from a notification tap).
@@ -278,7 +299,7 @@ public final class Router {
       logOnboardingShowing()  // onboarding is already the screen
       return
     }
-    guard readiness == .ready, !isAppModalPresented else {
+    guard readiness == .ready, !holdsAppRoutes else {
       hold(.app(route, origin))
       return
     }
@@ -404,6 +425,9 @@ public final class Router {
 
   // MARK: Pending routes
 
+  /// App routes wait while one of the composition root's sheets is up or its launch set-up is running.
+  private var holdsAppRoutes: Bool { isAppModalPresented || isLaunchSetupRunning }
+
   private func hold(_ route: PendingRoute) {
     let replaced = pending != nil
     pending = route
@@ -430,11 +454,18 @@ public final class Router {
         logOnboardingShowing()
         return
       }
-      guard readiness == .ready, !isAppModalPresented else { return }
+      guard readiness == .ready, !holdsAppRoutes else { return }
       pending = nil
       track {
         await Task.yield()  // let each NavigationStack attach its path binding first
         self.receive(route, origin: origin)
+      }
+    case .glance(let route):
+      guard directory.isLoaded, !isLaunchSetupRunning else { return }
+      pending = nil
+      track {
+        await Task.yield()
+        self.receiveGlance(route)
       }
     }
   }
@@ -589,11 +620,14 @@ enum PendingRoute: Sendable {
   case connect(String, RouteOrigin)
   /// An app route.
   case app(ParsedAppRoute, RouteOrigin)
+  /// A `via=glance` app route (marker removed) that arrived before the saved list loaded, so its origin is not
+  /// decided yet. Classified, then received, once the list has loaded.
+  case glance(ParsedAppRoute)
 
   var kind: String {
     switch self {
     case .connect: "connect"
-    case .app: "open"
+    case .app, .glance: "open"
     }
   }
 }

@@ -77,14 +77,49 @@ struct RouterGlanceTests {
     #expect(h.router.alert == nil)
   }
 
-  @Test func glanceURLBeforeTheDirectoryLoadsIsHeldAsExternal() async throws {
+  /// A widget tap usually cold-launches the app, so the URL arrives before the saved list loads. It is held
+  /// unclassified and classified once the list has loaded: a saved server still switches without a question.
+  @Test func glanceURLBeforeTheDirectoryLoadsIsClassifiedOnceLoaded() async throws {
     let directory = FakeDirectory(isLoaded: false)
     let h = RouterHarness(directory: directory, readiness: .launching)
     await openSystem(h, "pulse://open/alert?id=g3&server=\(RouterFixtures.bID)&via=glance")
+    #expect(h.router.pending != nil)
+    #expect(h.directory.switchCalls.isEmpty)
     directory.isLoaded = true
     h.router.setReadiness(.ready)
     await h.router.settle()
-    #expect(h.router.switchConfirmation?.origin == .external)
+    #expect(h.router.pending == nil)
+    #expect(h.router.switchConfirmation == nil)
+    #expect(h.directory.switchCalls == [RouterFixtures.bID])
+    #expect(h.router.banner?.nickname == "Office")
+    #expect(h.alertPath() == [AlertRoute(alertID: "g3")])
+  }
+
+  @Test func glanceURLBeforeTheDirectoryLoadsForUnsavedServerShowsUnknownServer() async throws {
+    let directory = FakeDirectory(isLoaded: false)
+    let h = RouterHarness(directory: directory, readiness: .launching)
+    await openSystem(h, "pulse://open/alert?id=g4&server=\(RouterFixtures.unsavedID)&via=glance")
+    directory.isLoaded = true
+    h.router.setReadiness(.ready)
+    await h.router.settle()
+    #expect(h.router.alert?.reason == .route(.unknownServer))
+    #expect(h.router.switchConfirmation == nil)
     #expect(h.directory.switchCalls.isEmpty)
+  }
+
+  /// While the composition root's launch set-up runs (it may still switch servers), routes are held, and a glance
+  /// route is classified and delivered once it ends.
+  @Test func launchSetupHoldsRoutesUntilItEnds() async throws {
+    let h = RouterHarness()
+    h.router.isLaunchSetupRunning = true
+    await openSystem(h, "pulse://open/alert?id=g5&server=\(RouterFixtures.bID)&via=glance")
+    #expect(h.router.pending != nil)
+    #expect(h.directory.switchCalls.isEmpty)
+    h.router.isLaunchSetupRunning = false
+    await h.router.settle()
+    #expect(h.router.pending == nil)
+    #expect(h.router.switchConfirmation == nil)
+    #expect(h.directory.switchCalls == [RouterFixtures.bID])
+    #expect(h.alertPath() == [AlertRoute(alertID: "g5")])
   }
 }
