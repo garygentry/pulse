@@ -258,6 +258,9 @@ struct LifecycleTests {
     _ = try await S.get(try #require(server), "/api/session")
     weak let weakServer = server
     server = nil
+    // A callback running on the server's queue may hold it for a moment longer. A retain cycle never lets go.
+    let deadline = ContinuousClock.now + .seconds(5)
+    while weakServer != nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
     #expect(weakServer == nil)
   }
 

@@ -2,6 +2,7 @@
 import Foundation
 import GlanceCore
 import PulseKit
+import PulseTestSupport
 import Testing
 @testable import Glance
 @testable import Notifications
@@ -56,5 +57,34 @@ struct GlanceSecretScanTests {
     let saved = try #require(h.secure.snapshot()[ServerListRecord.account])
     #expect(!String(decoding: saved, as: UTF8.self).contains(GlanceHarness.credential))
     #expect(saved.range(of: Data(GlanceHarness.credential.utf8)) == nil)
+  }
+
+  /// Stored or computed properties, locals and constants whose name says they hold a secret.
+  static func secretNames(in text: String) -> [String] {
+    let name = /\b(?:var|let)\s+(\w*(?:credential|token|secret|idempotency|retryKey)\w*)/.ignoresCase()
+    return text.split(separator: "\n").filter { !$0.drop(while: \.isWhitespace).hasPrefix("//") }
+      .flatMap { $0.matches(of: name).map { String($0.1) } }
+  }
+
+  @Test("No shared glance type has a field named after a credential, token, secret or key")
+  func noSecretFieldInSharedTypes() throws {
+    var files = try SourceTree.swiftFiles(under: "Packages/PulseKit/Sources/GlanceCore")
+    #expect(files.count >= 16)
+    let attributes = "Packages/PulseApp/Sources/GlanceWidgetsUI/LiveActivity/AlertActivityAttributes.swift"
+    files.append((attributes, try SourceTree.read(attributes)))
+    for file in files {
+      #expect(Self.secretNames(in: file.text) == [], "\(file.path)")
+    }
+  }
+
+  @Test("The field scan reports a seeded field and ignores comments and enum cases")
+  func fieldScanCanFail() {
+    let sample = """
+      public var activityToken: String
+      let deviceCredential = ""; private let clientSecret: Data
+      // var token: String
+      case credentialNotReceived
+      """
+    #expect(Self.secretNames(in: sample) == ["activityToken", "deviceCredential", "clientSecret"])
   }
 }

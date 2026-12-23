@@ -14,6 +14,8 @@ import {
   hasDeviceHeader,
   isDeviceMutationAction,
 } from "../src/server/mutations/client-auth.js";
+import * as auditEncoding from "../src/server/mutations/audit.js";
+import * as capabilityRule from "../src/server/mutations/capabilities.js";
 import { MUTATION_BODY_MAX_BYTES } from "../src/server/mutations/constants.js";
 import { appliedMutationFor } from "../src/server/mutations/dispatcher.js";
 import { REFUSAL_POLICY, type RefusalReason } from "../src/server/mutations/refusal.js";
@@ -339,6 +341,25 @@ describe("device clients through the buildWriteRuntime dispatcher", () => {
       expect(applied.map((e) => e.action)).toEqual(["ack.set", "ack.remove", "silence.create", "silence.expire"]);
     });
 
+    test("the finalize fallback record (outcome details that cannot be encoded) still carries client/deviceId", async () => {
+      const hh = await harness();
+      const encode = auditEncoding.encodeAuditDetails;
+      let calls = 0;
+      // The first call encodes the attempted details; the second, for the outcome, reports a defect.
+      const spy = spyOn(auditEncoding, "encodeAuditDetails").mockImplementation((raw) =>
+        ++calls === 2 ? { ok: false, defect: "chunk-cap-exceeded", key: "note" } : encode(raw));
+      try {
+        const a = await send(hh, device(ACKS, { fingerprint: FIRING }, "device-fallback-001"));
+        expect(a.status).toBe(200);
+        expect(calls).toBe(2);
+        expect(a.audit.map((e) => e["outcome"])).toEqual(["attempted", "succeeded"]);
+        for (const e of a.audit) expect(e["details"]).toMatchObject({ client: "ios", deviceId: known.id });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(logsOf("mutation_internal_error").length).toBe(1);
+    });
+
     test("Sec-Fetch-Site: same-origin passes for a device", async () => {
       const hh = await harness();
       const a = await send(hh, device(ACKS, { fingerprint: FIRING }, "device-same-origin-1", { secFetchSite: "same-origin" }));
@@ -427,6 +448,25 @@ describe("device clients through the buildWriteRuntime dispatcher", () => {
       const hh = await harness({ env: { PULSE_ALERTMANAGER_URL: "http://user:pw@alertmanager.test:9093" } });
       expectRefusal(await send(hh, device(SILENCES, silenceBody(), "device-am-down-0001")), 503, "SOURCE_UNAVAILABLE", "write-path-degraded");
       expect(hh.am.calls).toHaveLength(0);
+    });
+
+    test("a non-store capability denial → 403 capability-false, counted as a device refusal", async () => {
+      const hh = await harness();
+      // The live rule only denies a trusted proxy-header identity for a store, so the denial is injected here.
+      const granted = { silence: true, ack: true, proposeEstateEdit: true };
+      const rule = spyOn(capabilityRule, "computeCapabilities").mockReturnValue({
+        flags: { ...granted, ack: false },
+        denials: { silence: null, ack: { kind: "identity" }, proposeEstateEdit: null },
+      });
+      try {
+        const a = await send(hh, device(ACKS, { fingerprint: FIRING }, "device-cap-false-001"));
+        expect(rule).toHaveBeenCalledTimes(1);
+        expectRefusal(a, 403, "INVALID_REQUEST", "capability-false");
+      } finally {
+        rule.mockRestore();
+      }
+      expect(metric(`pulse_web_device_mutation_refusals_total{reason="capability-false"}`)).toBe(1);
+      expect(applied).toEqual([]);
     });
 
     test("a device proposal → 403 client-not-permitted (also with the proposals store degraded)", async () => {
