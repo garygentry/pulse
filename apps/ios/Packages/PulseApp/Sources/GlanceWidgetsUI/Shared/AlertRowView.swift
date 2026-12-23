@@ -4,11 +4,14 @@ import StatusUI
 import SwiftUI
 
 /// One firing alert: severity (symbol + text, never colour alone), the alert name and the target when present. Two
-/// lines, the name on the first so it gets the width; or one line with the target at its end when `isOneLine` (large at
-/// the default size, so eight rows fit).
+/// lines, the name on the first so it gets the width; one line with the target at its end (large at the default size, so
+/// eight rows fit); or three, with name, severity and target on a line each (medium at accessibility sizes, which shows one row
+/// in a narrow column).
 struct AlertRowView: View {
   let row: OverviewAlertSummary
-  var isOneLine: Bool = false
+  var lines: Lines = .two
+
+  enum Lines { case one, two, three }
 
   /// The severity presentation from StatusUI's alert-severity table.
   static func severity(_ row: OverviewAlertSummary) -> StatusPresentation {
@@ -26,7 +29,8 @@ struct AlertRowView: View {
 
   var body: some View {
     Group {
-      if isOneLine {
+      switch lines {
+      case .one:
         HStack(alignment: .firstTextBaseline, spacing: 4) {
           symbol
           severityText
@@ -34,7 +38,7 @@ struct AlertRowView: View {
           Spacer(minLength: 4)
           target
         }
-      } else {
+      case .two:
         VStack(alignment: .leading, spacing: 1) {
           HStack(alignment: .firstTextBaseline, spacing: 4) {
             symbol
@@ -44,6 +48,15 @@ struct AlertRowView: View {
             severityText
             target
           }
+        }
+      case .three:
+        VStack(alignment: .leading, spacing: 1) {
+          name
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
+            symbol
+            severityText
+          }
+          target
         }
       }
     }

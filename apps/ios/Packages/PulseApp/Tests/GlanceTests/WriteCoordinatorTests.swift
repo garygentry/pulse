@@ -233,7 +233,7 @@ struct WriteCoordinatorTests {
     let c = rig.coordinator
     let target = rig.target
     let first = Task { await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
-    #expect(await rig.clock.waitForSleepers(1))
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
     #expect(c.isInFlight(target, kind: .ack))
     let second = await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail)
     #expect(second == .alreadyInFlight)
@@ -249,9 +249,9 @@ struct WriteCoordinatorTests {
     let c = rig.coordinator
     let target = rig.target
     let ack = Task { await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
-    #expect(await rig.clock.waitForSleepers(1))
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
     let remove = Task { await c.perform(.removeAck, on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
-    #expect(await rig.clock.waitForSleepers(2))
+    #expect(await rig.clock.waitPatientlyForSleepers(2))
     #expect(c.inFlight.count == 2)
     await rig.clock.advance(by: .seconds(5))
     #expect(await ack.value == .timedOut)

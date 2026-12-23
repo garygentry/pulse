@@ -14,21 +14,9 @@ public struct SmallWidgetView: View {
   }
 
   public var body: some View {
-    let content = WidgetContent(entry)
-    VStack(alignment: .leading, spacing: 3) {
-      WidgetHeader(entry: entry, showsAsOf: false)
-      Spacer(minLength: 0)
-      if content.count != nil {
-        WidgetCountText(count: content.count)
-      }
-      WidgetStateBadge(state: entry.state, now: entry.date)
-      AsOfLabel(fetchedAt: content.presentation.asOf, now: entry.date)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
-    .widgetTextCap(.systemSmall)
-    .widgetURL(WidgetTapTargets.background(for: entry, family: .systemSmall))
-    .containerBackground(.fill.tertiary, for: .widget)
+    WidgetSummary(content: WidgetContent(entry))
+      .widgetTextCap(.systemSmall)
+      .widgetURL(WidgetTapTargets.background(for: entry, family: .systemSmall))
+      .containerBackground(.fill.tertiary, for: .widget)
   }
 }

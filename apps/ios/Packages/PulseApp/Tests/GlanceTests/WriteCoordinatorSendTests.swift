@@ -16,7 +16,7 @@ extension WriteCoordinatorTests {
     let c = rig.coordinator
     let target = rig.target
     let task = Task { await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
-    #expect(await rig.clock.waitForSleepers(2))
+    #expect(await rig.clock.waitPatientlyForSleepers(2))
     await rig.clock.advance(by: .milliseconds(3999))
     #expect(c.isInFlight(target, kind: .ack))
     #expect(rig.client.cancelled == 0)
@@ -35,7 +35,7 @@ extension WriteCoordinatorTests {
     let c = rig.coordinator
     let target = rig.target
     let task = Task { await c.perform(.removeAck, on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
-    #expect(await rig.clock.waitForSleepers(2))
+    #expect(await rig.clock.waitPatientlyForSleepers(2))
     await rig.clock.advance(by: .seconds(1))
     let outcome = await task.value
     guard case .applied(let snapshot?) = outcome else {
@@ -374,7 +374,7 @@ extension WriteCoordinatorTests {
     let c = rig.coordinator
     let target = rig.target
     let first = Task { await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
-    #expect(await rig.clock.waitForSleepers(1))
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
     let second = await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail)
     #expect(second == .alreadyInFlight)
     #expect(c.lastWrite == nil)

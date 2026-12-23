@@ -45,10 +45,9 @@ extension WidgetAlertList {
     switch (family, textSize) {
     case (.medium, ...WidgetTextSize.large): rows = WidgetListLimits.medium
     case (.large, ...WidgetTextSize.large): rows = WidgetListLimits.large
-    case (.medium, ...WidgetTextSize.xxxLarge): rows = 3
+    case (.medium, ...WidgetTextSize.xxxLarge): rows = 2
     // Above the default size a large row takes two lines, so about half as many fit.
     case (.large, ...WidgetTextSize.xxLarge): rows = 4
-    case (.medium, ...WidgetTextSize.accessibility2): rows = 2
     case (.medium, _): rows = 1
     case (.large, _): rows = 3
     }

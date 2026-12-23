@@ -91,12 +91,18 @@ struct WidgetAlertRows: View {
   let family: WidgetFamily
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+  private var rowLines: AlertRowView.Lines {
+    if family == .systemLarge && dynamicTypeSize <= .large { return .one }
+    if family == .systemMedium && dynamicTypeSize.isAccessibilitySize { return .three }
+    return .two
+  }
+
   var body: some View {
     if let list = content.list(family: family, dynamicTypeSize: dynamicTypeSize) {
       VStack(alignment: .leading, spacing: 4) {
         ForEach(list.rows, id: \.fingerprint) { row in
           OptionalLink(destination: WidgetTapTargets.row(row, for: content.entry)) {
-            AlertRowView(row: row, isOneLine: family == .systemLarge && dynamicTypeSize <= .large)
+            AlertRowView(row: row, lines: rowLines)
           }
         }
         if let more = WidgetListLimits.moreLine(for: list) {

@@ -31,6 +31,22 @@ public enum WidgetStatePresentation {
     }
   }
 
+  /// The badge text for large text in a narrow column. Under a count it has one line, so the longer texts are shortened;
+  /// without a count there is room for the badge's own text.
+  static func compactLabel(for state: WidgetState, now: Date) -> LocalizedStringResource {
+    let presentation = WidgetPresentation.make(state)
+    if presentation.firingCount != nil, case .state(_, _, let key) = presentation.badge {
+      switch key {
+      case .alertDataNotCurrent: return GlanceWidgetsStrings.stateNotCurrentShort
+      case .alertDataUnavailable: return GlanceWidgetsStrings.stateUnavailableShort
+      case .certificate: return GlanceWidgetsStrings.stateCertificateShort
+      case .nonPulse: return GlanceWidgetsStrings.stateNonPulseShort
+      default: break
+      }
+    }
+    return badge(for: state, now: now).label
+  }
+
   /// The glyph that marks staleness where there is no room for "as of" (circular, inline): non-nil exactly for
   /// `.stale`.
   public static func staleGlyph(for state: WidgetState) -> String? {

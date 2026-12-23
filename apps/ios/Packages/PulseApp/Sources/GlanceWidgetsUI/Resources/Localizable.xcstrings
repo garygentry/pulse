@@ -685,6 +685,54 @@
         }
       }
     },
+    "widget.state.short.certificate" : {
+      "comment" : "Short widget state for 'Certificate not trusted', shown under a firing count at large text sizes. At most 12 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not trusted"
+          }
+        }
+      }
+    },
+    "widget.state.short.nonPulse" : {
+      "comment" : "Short widget state for 'Not a Pulse server', shown under a firing count at large text sizes. At most 12 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Pulse"
+          }
+        }
+      }
+    },
+    "widget.state.short.notCurrent" : {
+      "comment" : "Short widget state for 'Alert data not current', shown under a firing count at large text sizes. At most 12 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not current"
+          }
+        }
+      }
+    },
+    "widget.state.short.unavailable" : {
+      "comment" : "Short widget state for 'Alert data unavailable', shown under a firing count at large text sizes. At most 12 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        }
+      }
+    },
     "widget.state.stale" : {
       "comment" : "Widget state when the shown data is older than 30 minutes.",
       "extractionState" : "manual",

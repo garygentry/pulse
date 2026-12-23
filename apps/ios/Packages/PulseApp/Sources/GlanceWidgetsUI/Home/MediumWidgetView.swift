@@ -15,26 +15,15 @@ public struct MediumWidgetView: View {
 
   public var body: some View {
     let content = WidgetContent(entry)
-    GeometryReader { proxy in
-      HStack(alignment: .top, spacing: 12) {
-        OptionalLink(destination: WidgetTapTargets.count(for: entry)) {
-          VStack(alignment: .leading, spacing: 3) {
-            WidgetHeader(entry: entry, showsAsOf: false)
-            Spacer(minLength: 0)
-            if content.count != nil {
-              WidgetCountText(count: content.count)
-            }
-            WidgetStateBadge(state: entry.state, now: entry.date)
-            AsOfLabel(fetchedAt: content.presentation.asOf, now: entry.date)
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
-        }
-        .frame(width: max(0, proxy.size.width * 0.4))
-        WidgetAlertRows(content: content, family: .systemMedium)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    MediumColumnsLayout {
+      OptionalLink(destination: WidgetTapTargets.count(for: entry)) {
+        WidgetSummary(content: content)
       }
+      // A container of its own, so the column exists even when the state lists no alerts.
+      VStack(spacing: 0) {
+        WidgetAlertRows(content: content, family: .systemMedium)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     .widgetTextCap(.systemMedium)
     .widgetURL(WidgetTapTargets.background(for: entry, family: .systemMedium))

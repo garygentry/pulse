@@ -105,7 +105,7 @@ import Testing
   @Test func tokenFromStreamIsUsed() async {
     let rig = LiveActivityRig()
     let task = Task { await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server) }
-    #expect(await rig.clock.waitForSleepers(1))
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
     let activity = rig.activities.requested[0]
     activity.emitToken(Data([0xAB, 0xCD] + Array(repeating: 0, count: 30)))
     #expect(await task.value == .following)
@@ -117,7 +117,7 @@ import Testing
   @Test func tokenTimeoutEndsImmediatelyWithoutPut() async {
     let rig = LiveActivityRig()
     let task = Task { await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server) }
-    #expect(await rig.clock.waitForSleepers(1))
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
     await rig.clock.advance(by: LiveActivityTiming.tokenWait)
     #expect(await task.value == .failed(.noToken))
     let activity = rig.activities.requested[0]
@@ -183,7 +183,7 @@ import Testing
     let rig = LiveActivityRig()
     let alert = WriteFixtures.alert()
     let first = Task { await rig.controller.follow(alert, silences: [], on: LiveActivityRig.server) }
-    #expect(await rig.clock.waitForSleepers(1))
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
     #expect(rig.controller.inProgress == [Self.fp])
     #expect(rig.controller.availability(for: alert, on: LiveActivityRig.server) == .inProgress)
     #expect(await rig.controller.follow(alert, silences: [], on: LiveActivityRig.server) == .busy)

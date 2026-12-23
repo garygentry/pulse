@@ -6,8 +6,9 @@ import WidgetKit
 /// reads the whole content, whatever the size.
 enum WidgetTextCap {
   static func size(for family: WidgetFamily) -> DynamicTypeSize {
-    // Large lists fewer, two-line rows as the text grows. The others fill their space at the default size.
-    family == .systemLarge ? .accessibility1 : .large
+    // The home families show less as the text grows (`WidgetSummary`, fewer alert rows). The accessory families fill
+    // their space at the default size.
+    [.systemSmall, .systemMedium, .systemLarge].contains(family) ? .accessibility1 : .large
   }
 }
 

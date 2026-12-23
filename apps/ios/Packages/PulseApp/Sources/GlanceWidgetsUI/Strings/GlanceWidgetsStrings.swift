@@ -138,6 +138,34 @@ public enum GlanceWidgetsStrings {
                             comment: "Widget state when the server's alert source is not current, so the count may be out of date.")
   }
 
+  /// The alert source is not current, beside a count at large text sizes.
+  public static var stateNotCurrentShort: LocalizedStringResource {
+    LocalizedStringResource("widget.state.short.notCurrent", defaultValue: "Not current",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Short widget state for 'Alert data not current', shown under a firing count at large text sizes. At most 12 characters.")
+  }
+
+  /// The alert source never succeeded, beside a count at large text sizes.
+  public static var stateUnavailableShort: LocalizedStringResource {
+    LocalizedStringResource("widget.state.short.unavailable", defaultValue: "Unavailable",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Short widget state for 'Alert data unavailable', shown under a firing count at large text sizes. At most 12 characters.")
+  }
+
+  /// The certificate is not trusted, beside a count at large text sizes.
+  public static var stateCertificateShort: LocalizedStringResource {
+    LocalizedStringResource("widget.state.short.certificate", defaultValue: "Not trusted",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Short widget state for 'Certificate not trusted', shown under a firing count at large text sizes. At most 12 characters.")
+  }
+
+  /// The address is not a Pulse server, beside a count at large text sizes.
+  public static var stateNonPulseShort: LocalizedStringResource {
+    LocalizedStringResource("widget.state.short.nonPulse", defaultValue: "Not Pulse",
+                            bundle: .atURL(Bundle.module.bundleURL),
+                            comment: "Short widget state for 'Not a Pulse server', shown under a firing count at large text sizes. At most 12 characters.")
+  }
+
   /// The alert source never succeeded.
   public static var stateAlertDataUnavailable: LocalizedStringResource {
     LocalizedStringResource("widget.state.alertDataUnavailable", defaultValue: "Alert data unavailable",

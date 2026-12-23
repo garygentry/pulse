@@ -34,11 +34,12 @@ public struct WidgetGalleryView: View {
       ScrollView {
         VStack(spacing: 16) {
           ForEach(GalleryState.allCases) { state in
-            // The tall families get more than a screen each, so with one cell centred its neighbours are off screen (also
-            // not hidden under the selectors, where an audit would still judge them).
-            if family.size.height > 300 {
+            // The home families get more than a screen each, so with one cell in view its neighbours are off screen. A
+            // neighbour hidden under the selectors would still be judged by an audit, against the wrong background.
+            // The smaller cells are audited anywhere in the column, not only centred, so they need the larger gap.
+            if family.size.height > 150 {
               GalleryCell(family: family, state: state, variant: variant)
-                .containerRelativeFrame(.vertical) { height, _ in height * 1.3 }
+                .containerRelativeFrame(.vertical) { height, _ in height * (family.size.height > 300 ? 1.3 : 1.4) }
             } else {
               GalleryCell(family: family, state: state, variant: variant)
             }

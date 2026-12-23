@@ -33,7 +33,7 @@ struct AlertWriteControlsModelTests {
     let model = makeModel(rig)
     #expect(!model.isPending(.ack))
     model.acknowledge()
-    #expect(await rig.clock.waitForSleepers(2))
+    #expect(await rig.clock.waitPatientlyForSleepers(2))
     #expect(model.isPending(.ack))
     #expect(model.phases[.ack] == .pending)
     #expect(!model.isPending(.removeAck))
