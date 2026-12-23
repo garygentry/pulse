@@ -341,7 +341,9 @@ final class GlanceAccessibilityTests: XCTestCase {
       try LiveActivityUI.setSystemTextSize(category.rawValue)
       let app = try await launchPushServer(harness, size, appearance)
       LiveActivityUI.clearEarlierActivities(app)
-      try followVisibly(app, name: firing)
+      try LiveActivityUI.followVisibly(Self.firingAlert, name: firing, in: app) {
+        try bring("glance.unfollow", app: app).tap()
+      }
 
       var found: [String] = []
       for (texts, isStale) in [([firing], false), ([LiveActivityUI.fixtureAlertName, "Not current"], true)] {
@@ -362,22 +364,6 @@ final class GlanceAccessibilityTests: XCTestCase {
       try bring("glance.unfollow", app: app).tap()
       MonitoringUI.expect(app, "glance.follow")
       return found
-    }
-  }
-
-  /// Follows the firing alert and leaves the app in front. Springboard sometimes never draws an activity that has just
-  /// started (an empty cell and no Island, which only a new activity cures), so this follows again when that happens.
-  private func followVisibly(_ app: XCUIApplication, name: String) throws {
-    for attempt in 1...3 {
-      try LiveActivityUI.follow(Self.firingAlert, in: app)
-      LiveActivityUI.showCoverSheet()
-      let isShown = attempt == 3 || LiveActivityUI.showsActivity([name])
-      if attempt == 3 { LiveActivityUI.expectActivity([name]) }
-      NotificationsUI.closeNotificationCenter()
-      app.activate()
-      if isShown { return }
-      try bring("glance.unfollow", app: app).tap()
-      MonitoringUI.expect(app, "glance.follow")
     }
   }
 

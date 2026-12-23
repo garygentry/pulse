@@ -7,10 +7,12 @@ import Testing
 
   @Test("A well-formed Live Activity link yields its scenario; the scheme is case-insensitive")
   func valid() {
-    #expect(DebugLiveActivityLink.scenario(in: url("pulse://debug/live-activity?scenario=update-firing"))
-      == "update-firing")
-    #expect(DebugLiveActivityLink.scenario(in: url("PULSE://debug/live-activity?scenario=end-resolved"))
-      == "end-resolved")
+    #expect(DebugLiveActivityLink.request(in: url("pulse://debug/live-activity?scenario=update-firing"))
+      == .init(scenario: "update-firing", isCurrent: false))
+    #expect(DebugLiveActivityLink.request(in: url("PULSE://debug/live-activity?scenario=end-resolved"))
+      == .init(scenario: "end-resolved", isCurrent: false))
+    #expect(DebugLiveActivityLink.request(in: url("pulse://debug/live-activity?scenario=update-firing&current=1"))
+      == .init(scenario: "update-firing", isCurrent: true))
   }
 
   @Test("Wrong host, path or scheme, or a bad query, is nil", arguments: [
@@ -18,6 +20,9 @@ import Testing
     "pulse://debug/live-activity?scenario=",
     "pulse://debug/live-activity?scenario=a&scenario=b",
     "pulse://debug/live-activity?scenario=a&extra=1",
+    "pulse://debug/live-activity?scenario=a&current=0",
+    "pulse://debug/live-activity?scenario=a&current=1&current=1",
+    "pulse://debug/live-activity?current=1&scenario=a",
     "pulse://debug/live-activity?name=update-firing",
     "pulse://debug/live-activity/x?scenario=update-firing",
     "pulse://debug/notify?scenario=update-firing",
@@ -25,7 +30,7 @@ import Testing
     "https://debug/live-activity?scenario=update-firing",
   ])
   func invalid(raw: String) {
-    #expect(DebugLiveActivityLink.scenario(in: url(raw)) == nil)
+    #expect(DebugLiveActivityLink.request(in: url(raw)) == nil)
   }
 
   @Test("An invalid scenario name is nil", arguments: [
@@ -34,7 +39,7 @@ import Testing
   func invalidName(name: String) throws {
     var parts = URLComponents(string: "pulse://debug/live-activity")!
     parts.queryItems = [URLQueryItem(name: "scenario", value: name)]
-    #expect(DebugLiveActivityLink.scenario(in: try #require(parts.url)) == nil)
+    #expect(DebugLiveActivityLink.request(in: try #require(parts.url)) == nil)
   }
 
   @Test("isDebugLink is true only for pulse://debug/live-activity, valid or not")

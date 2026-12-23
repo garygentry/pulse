@@ -65,6 +65,24 @@ enum LiveActivityUI {
     MonitoringUI.expect(app, "glance.following", timeout: 15)
   }
 
+  /// Follows the alert until Springboard draws its activity, and leaves the app in front. Springboard sometimes never
+  /// draws an activity that has just started (an empty cell and no Island, which only a new activity cures), so this
+  /// follows again when that happens. `unfollow` taps detail's Unfollow.
+  static func followVisibly(_ fingerprint: String, name: String, in app: XCUIApplication,
+                            unfollow: () throws -> Void) throws {
+    for attempt in 1...3 {
+      try follow(fingerprint, in: app)
+      showCoverSheet()
+      let isShown = attempt == 3 || showsActivity([name])
+      if attempt == 3 { expectActivity([name]) }
+      NotificationsUI.closeNotificationCenter()
+      app.activate()
+      if isShown { return }
+      try unfollow()
+      MonitoringUI.expect(app, "glance.follow")
+    }
+  }
+
   /// Opens the alert's detail on the active server and taps Follow.
   static func tapFollow(_ fingerprint: String, in app: XCUIApplication) throws {
     let name = try XCTUnwrap(alertNames()[fingerprint])
@@ -98,10 +116,10 @@ enum LiveActivityUI {
   }
 
   /// Applies the contract's Live Activity fixture with `event` and `status` to the running app's activity. Every
-  /// fixture's stale date has passed, so the applied content is also stale.
-  static func apply(event: String, status: String, to app: XCUIApplication) throws {
+  /// fixture's stale date has passed, so the applied content is also stale unless `isCurrent`.
+  static func apply(event: String, status: String, isCurrent: Bool = false, to app: XCUIApplication) throws {
     let scenario = try scenario(event: event, status: status)
-    try NotificationsUI.deliverPairLink(app, "pulse://debug/live-activity?scenario=\(scenario)")
+    try NotificationsUI.deliverPairLink(app, "pulse://debug/live-activity?scenario=\(scenario)\(isCurrent ? "&current=1" : "")")
   }
 
   /// The name, in the contract index, of the plain `push-live-activity` payload with `event` and `status`: the one for
@@ -182,6 +200,16 @@ enum LiveActivityUI {
       if activity(texts).waitForExistence(timeout: 10) { return true }
     }
     return false
+  }
+
+  /// Answers the system's question under the first activity on the open cover sheet: "Allow Live Activities from
+  /// Pulse?" after an install, and for a later activity whether to always allow them.
+  static func allowIfPrompted() {
+    let allow = NotificationsUI.springboard.buttons
+      .matching(NSPredicate(format: "label IN {'Allow', 'Always Allow'}")).firstMatch
+    guard allow.waitForExistence(timeout: 3) else { return }
+    allow.tap()
+    XCTAssertTrue(allow.waitForNonExistence(timeout: 5), "the system still asks whether to allow Live Activities")
   }
 
   /// Opens the cover sheet and removes every activity on it with its "Clear" swipe action.

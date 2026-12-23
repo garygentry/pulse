@@ -287,11 +287,14 @@ final class AppEnvironment {
 
   /// Applies a Live Activity payload fixture from the debug link to the running followed activities.
   func handleDebugLiveActivityLink(_ url: URL) {
-    guard let scenario = DebugLiveActivityLink.scenario(in: url) else {
+    guard let request = DebugLiveActivityLink.request(in: url) else {
       Logger.pulse(.glance).notice("debug.liveactivity.ignored reason=malformedLink")
       return
     }
-    Task { await DebugGlanceWiring.applyLiveActivityUpdate(scenario, controller: glance.liveActivities) }
+    Task {
+      await DebugGlanceWiring.applyLiveActivityUpdate(request.scenario, isCurrent: request.isCurrent,
+                                                      controller: glance.liveActivities)
+    }
   }
 
   /// Logs `debug.gallery.shown` the first time the gallery appears.

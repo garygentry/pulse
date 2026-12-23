@@ -120,8 +120,9 @@ enum DebugGlanceWiring {
 
   /// Applies the Live Activity payload fixture `scenario` (index operation `push-live-activity`) to every running
   /// followed activity, as an APNs `liveactivity` push would. Never throws: a failure is one
-  /// `debug.liveactivity.ignored` line (`undecodable`, `noActivity`, or the fixture error).
-  static func applyLiveActivityUpdate(_ scenario: String, controller: LiveActivityController,
+  /// `debug.liveactivity.ignored` line (`undecodable`, `noActivity`, or the fixture error). `isCurrent` ignores the
+  /// fixture's stale date, so the content is stale only after the usual interval from now.
+  static func applyLiveActivityUpdate(_ scenario: String, isCurrent: Bool = false, controller: LiveActivityController,
                                       fixtures: DebugPushFixtures? = DebugPushFixtures()) async {
     let logger = Logger.pulse(.glance)
     func ignored(_ reason: String) {
@@ -139,7 +140,7 @@ enum DebugGlanceWiring {
     guard let decoded = try? JSONDecoder().decode(LiveActivityFixture.self, from: data) else {
       return ignored("undecodable")
     }
-    let staleDate = decoded.aps.staleDate.map { Date(timeIntervalSince1970: $0) }
+    let staleDate = isCurrent ? nil : decoded.aps.staleDate.map { Date(timeIntervalSince1970: $0) }
     let count = await controller.debugApply(state: decoded.aps.contentState, event: decoded.aps.event,
                                             staleDate: staleDate)
     guard count > 0 else { return ignored("noActivity") }
