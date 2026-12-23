@@ -158,6 +158,41 @@ struct SilenceFormModelTests {
     #expect(rig.form.canSubmit)
   }
 
+  // MARK: When the reason message appears
+
+  @Test func untouchedReasonHasNoMessageButIsHintedAndBlocksSubmit() {
+    let rig = FormRig()
+    #expect(rig.form.visibleRules.isEmpty)
+    #expect(rig.form.hintedRule == .rationaleTooShort)
+    #expect(!rig.form.canSubmit)
+    // The text field writes its value back unchanged when it takes focus.
+    rig.form.rationale = ""
+    #expect(rig.form.visibleRules.isEmpty)
+  }
+
+  @Test func editedReasonShowsItsMessageEvenWhenEmptiedAgain() {
+    let rig = FormRig()
+    rig.form.rationale = "short"
+    #expect(rig.form.visibleRules == [.rationaleTooShort])
+    #expect(rig.form.hintedRule == nil)
+    rig.form.rationale = ""
+    #expect(rig.form.visibleRules == [.rationaleTooShort])
+    rig.form.rationale = "Planned maintenance window"
+    #expect(rig.form.visibleRules.isEmpty)
+  }
+
+  @Test func triedSubmitShowsTheMessageAndSendsNothing() {
+    let rig = FormRig()
+    rig.form.submitTapped()
+    #expect(rig.form.visibleRules == [.rationaleTooShort])
+    #expect(rig.form.lastSubmit == nil)
+  }
+
+  @Test func otherRulesShowAtOnce() {
+    let rig = FormRig(labels: ["alertname": "ExampleHostDown", "empty": ""])
+    #expect(rig.form.visibleRules == [.matcherValue])
+  }
+
   @Test func identicalResubmitReusesKeyEditedGetsFresh() async throws {
     let rig = FormRig()
     rig.form.rationale = "Planned maintenance window"

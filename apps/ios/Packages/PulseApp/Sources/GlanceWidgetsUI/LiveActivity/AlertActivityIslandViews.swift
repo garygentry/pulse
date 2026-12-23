@@ -88,13 +88,18 @@ struct AlertActivityIslandTitle: View {
 }
 
 /// The expanded Island's trailing region: the state chip. Above the default size the state moves to the bottom region,
-/// because beside the camera there is no width for it.
+/// because beside the camera there is no width for it. The chip has no outline, which would take the width a long state
+/// needs, and shrinks a little rather than break inside a word.
 struct AlertActivityIslandChip: View {
   let presentation: AlertActivityPresentation
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    if dynamicTypeSize <= .large { StatusLabel(presentation.stateChip) }
+    if dynamicTypeSize <= .large {
+      StatusLabel(presentation.stateChip.dot)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
   }
 }
 

@@ -1,4 +1,5 @@
 import GlanceCore
+import StatusUI
 import SwiftUI
 import Testing
 import UIKit
@@ -66,6 +67,39 @@ struct WidgetFitTests {
     let images = try sizes.map { try pixels(view, $0, in: Self.room(family)) }
     #expect(Set(images).count == sizes.count, "two sizes draw the same widget")
     #expect(try pixels(view, .accessibility5, in: Self.room(family)) == images.last, "the cap is not applied")
+  }
+
+  @Test("The accessory families draw at the default size at most",
+        arguments: [GalleryFamily.accessoryCircular, .accessoryRectangular, .accessoryInline])
+  func accessoriesStopAtTheDefault(_ family: GalleryFamily) throws {
+    let widget: WidgetFamily = switch family {
+    case .accessoryCircular: .accessoryCircular
+    case .accessoryRectangular: .accessoryRectangular
+    default: .accessoryInline
+    }
+    #expect(WidgetTextCap.size(for: widget) == .large)
+    let view = LockWidgetView(entry: GalleryState.currentFiring.entry(), family: widget)
+    let atDefault = try pixels(view, .large, in: family.size)
+    #expect(try pixels(view, .xSmall, in: family.size) != atDefault, "the text size is not followed at all")
+    for size in DynamicTypeSize.allCases where size > .large {
+      #expect(try pixels(view, size, in: family.size) == atDefault, "\(size) draws larger")
+    }
+  }
+
+  /// "Unreachable" once broke as "Unreach-able" in medium's summary column.
+  @Test("A badge of one word stays on one line in the narrowest summary", arguments: GalleryState.allCases)
+  func oneWordBadgeIsOneLine(_ state: GalleryState) {
+    let entry = state.entry()
+    let label = String(localized: WidgetStatePresentation.badge(for: entry.state, now: entry.date).label)
+    guard !label.contains(" ") else { return }
+    let badge = WidgetStateBadge(state: entry.state, now: entry.date).environment(\.dynamicTypeSize, .large)
+    let width = Self.summaryWidths.min() ?? 0
+    #expect(idealHeight(badge, width: width) <= idealHeight(badge, width: 1000) + 0.5, "\(label) breaks")
+    if label == "Unreachable" {
+      let plain = StatusLabel(WidgetStatePresentation.badge(for: entry.state, now: entry.date))
+        .environment(\.dynamicTypeSize, .large)
+      #expect(idealHeight(plain, width: width) > idealHeight(plain, width: 1000) + 5, "the check cannot fail")
+    }
   }
 
   /// The width of the summary: the whole small widget, or medium's first column.

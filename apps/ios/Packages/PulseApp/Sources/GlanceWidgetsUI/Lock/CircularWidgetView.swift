@@ -30,6 +30,7 @@ public struct CircularWidgetView: View {
           .font(.caption2.weight(.semibold))
       }
     }
+    .widgetTextCap(.accessoryCircular)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
     .widgetURL(WidgetTapTargets.background(for: entry, family: .accessoryCircular))

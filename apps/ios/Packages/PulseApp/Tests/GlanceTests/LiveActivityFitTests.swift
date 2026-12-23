@@ -1,4 +1,5 @@
 import PulseKit
+import StatusUI
 import SwiftUI
 import Testing
 import UIKit
@@ -28,6 +29,29 @@ struct LiveActivityFitTests {
       rootView: view.environment(\.dynamicTypeSize, size).fixedSize(horizontal: false, vertical: true))
     host.safeAreaRegions = []
     return host.sizeThatFits(in: CGSize(width: Self.width, height: 2000)).height
+  }
+
+  /// Beside the camera the trailing region is about 95 points wide. "Acknowledged" once broke there as "Acknowl-edged".
+  @Test("The state fits the trailing region on one line, shrunk to 0.7 at most", arguments: states)
+  func stateFitsBesideTheCamera(_ state: AlertActivityState) {
+    let presentation = AlertActivityPresentation(state: state, isStale: false)
+    let region: CGFloat = 95
+    func size(_ view: some View, in width: CGFloat) -> CGSize {
+      let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, .large))
+      host.safeAreaRegions = []
+      return host.sizeThatFits(in: CGSize(width: width, height: 2000))
+    }
+    let chip = AlertActivityIslandChip(presentation: presentation)
+    let whole = size(chip, in: 1000)
+    let text = size(Text(presentation.stateChip.label).font(.subheadline.weight(.medium)), in: 1000).width
+    #expect(text > 20)
+    #expect(size(chip, in: region).height <= whole.height + 0.5, "it breaks")
+    // Only the text shrinks. What it cannot save is cut off.
+    #expect(whole.width - 0.3 * text <= region, "it is cut off")
+    if presentation.stateChip.label.key == GlanceWidgetsStrings.liveActivityChipAcknowledged.key {
+      let outlined = StatusLabel(presentation.stateChip)
+      #expect(size(outlined, in: region).height > size(outlined, in: 1000).height + 5, "the check cannot fail")
+    }
   }
 
   @Test(arguments: states, [false, true])

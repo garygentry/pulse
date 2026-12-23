@@ -121,13 +121,41 @@ final class AlertWriteUITests: XCTestCase {
     try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
     MonitoringUI.reveal(app, "glance.write.silence").tap()
     MonitoringUI.expect(app, "glance.silenceForm.root")
-    try typeRationale("short", in: app)
-
+    // Nothing typed yet: Submit is disabled, but the reason is not reported as wrong.
     let submit = MonitoringUI.expect(app, "glance.silenceForm.submit")
     MonitoringUI.expectMatch(submit, NSPredicate(format: "isEnabled == false"))
-    MonitoringUI.reveal(app, "glance.silenceForm.validation.rationaleTooShort")
+    let message = "glance.silenceForm.validation.rationaleTooShort"
+    MonitoringUI.reveal(app, "glance.silenceForm.rationaleCount")
+    XCTAssertFalse(app.element(message).exists, "the reason message shows before anything was typed")
+    try typeRationale("short", in: app)
+
+    MonitoringUI.expectMatch(submit, NSPredicate(format: "isEnabled == false"))
+    MonitoringUI.reveal(app, message)
     let silences = try await harness.primary.recordedRequests().filter { $0.operation == .createSilence }
     XCTAssertTrue(silences.isEmpty, "a silence was sent with a short reason")
+  }
+
+  /// The menu opens from both ends and the middle of its row, not only from its label.
+  @MainActor
+  func testAddMatcherOpensFromAnywhereInItsRow() async throws {
+    let (_, app) = try await launchPushServer()
+    try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+    MonitoringUI.reveal(app, "glance.write.silence").tap()
+    let add = MonitoringUI.expect(app, "glance.silenceForm.addMatcher")
+    MonitoringScreens.awaitStableFrame(add)
+    let row = app.cells.containing(.any, identifier: "glance.silenceForm.addMatcher").firstMatch
+    XCTAssertTrue(row.exists, "Add matcher is in no row")
+    let severity = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'severity'")).firstMatch
+    for point in [CGVector(dx: 0.02, dy: 0.15), CGVector(dx: 0.5, dy: 0.5), CGVector(dx: 0.98, dy: 0.85)] {
+      row.coordinate(withNormalizedOffset: point).tap()
+      XCTAssertTrue(severity.waitForExistence(timeout: 5), "a tap at \(point) of the row does not open the menu")
+      severity.tap()
+      // Removed again, so that the menu offers it at the next point.
+      MonitoringUI.expect(app, "glance.silenceForm.chip.severity.remove").tap()
+      XCTAssertTrue(app.element("glance.silenceForm.chip.severity").waitForNonExistence(timeout: 5),
+                    "the severity matcher was not removed")
+      MonitoringScreens.awaitStableFrame(add)
+    }
   }
 
   // MARK: Expire

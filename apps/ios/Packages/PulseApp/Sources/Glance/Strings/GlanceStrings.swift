@@ -658,28 +658,10 @@ enum GlanceStrings {
 
   // MARK: Notification action notices
 
-  /// "Acknowledge — {alert}" / "Silence 1 h — {alert}": the title of a failure notice.
-  static func noticeTitle(_ action: GlanceActionID, alert: String) -> LocalizedStringResource {
-    switch action {
-    case .ack:
-      LocalizedStringResource("notification.notice.title.ack %@", defaultValue: "Acknowledge — \(alert)",
-                              bundle: bundle, comment: "Title of a notice reporting that a notification Acknowledge action failed. The argument is the alert name.")
-    case .silence1h:
-      LocalizedStringResource("notification.notice.title.silence1h %@", defaultValue: "Silence 1 h — \(alert)",
-                              bundle: bundle, comment: "Title of a notice reporting that a notification Silence 1 h action failed. The argument is the alert name.")
-    case .silence4h:
-      LocalizedStringResource("notification.notice.title.silence4h %@", defaultValue: "Silence 4 h — \(alert)",
-                              bundle: bundle, comment: "Title of a notice reporting that a notification Silence 4 h action failed. The argument is the alert name.")
-    case .silence24h:
-      LocalizedStringResource("notification.notice.title.silence24h %@", defaultValue: "Silence 24 h — \(alert)",
-                              bundle: bundle, comment: "Title of a notice reporting that a notification Silence 24 h action failed. The argument is the alert name.")
-    }
-  }
-
-  /// an alert
+  /// Alert
   static var noticeAlertFallback: LocalizedStringResource {
-    LocalizedStringResource("notification.notice.alertFallback", defaultValue: "an alert",
-                            bundle: bundle, comment: "Stands in for the alert name in a notice title when the notification carried none.")
+    LocalizedStringResource("notification.notice.alertFallback", defaultValue: "Alert",
+                            bundle: bundle, comment: "Title of a notice when the notification carried none.")
   }
 
   /// the server

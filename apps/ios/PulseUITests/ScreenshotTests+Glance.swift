@@ -213,8 +213,7 @@ extension ScreenshotTests {
     // The rows below the removed one are still sliding up.
     MonitoringScreens.awaitStableFrame(app.element("glance.silenceForm.addMatcher"))
     try bring(["glance.silenceForm.addMatcher"], app: app)
-    // On its label: the menu does not open from the empty middle of the row.
-    app.element("glance.silenceForm.addMatcher").coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+    app.element("glance.silenceForm.addMatcher").tap()
     let severity = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'severity'")).firstMatch
     XCTAssertTrue(severity.waitForExistence(timeout: 5), "the menu does not offer the severity label")
     severity.tap()
@@ -253,18 +252,18 @@ extension ScreenshotTests {
 
   @MainActor func testNotice_refused() async throws {
     try await captureNotice("refused", debugWrites: ["denied:device-unrecognised"],
-                            title: try failureTitle("ack"), body: "detail.denial.deviceUnrecognised %@")
+                            title: try failureTitle("acknowledge"), body: "detail.denial.deviceUnrecognised %@")
   }
 
   @MainActor func testNotice_unreachable() async throws {
     // The reply is held for 3 s, inside the 4 s write deadline, and the connection is cut meanwhile.
     try await captureNotice("unreachable", debugWrites: ["available", "latency:3000"], disconnects: true,
-                            title: try failureTitle("ack"), body: "detail.outcome.unreachable %@")
+                            title: try failureTitle("acknowledge"), body: "detail.outcome.unreachable %@")
   }
 
   @MainActor func testNotice_timedOut() async throws {
     try await captureNotice("timed-out", debugWrites: ["available", "latency:6000"],
-                            title: try failureTitle("ack"), body: "detail.outcome.timedOut")
+                            title: try failureTitle("acknowledge"), body: "detail.outcome.timedOut")
   }
 
   @MainActor func testNotice_rationaleRule() async throws {
@@ -376,9 +375,9 @@ extension ScreenshotTests {
     }
   }
 
-  /// The title of a failed action's notice.
+  /// How Springboard reads the title and subtitle of a failed action's notice.
   private func failureTitle(_ action: String) throws -> String {
-    try WriteCopy.english("notification.notice.title.\(action) %@", NotificationsUI.firingCriticalTitle)
+    "\(NotificationsUI.firingCriticalTitle), \(try WriteCopy.english("notification.action.\(action)"))"
   }
 
   /// Launches with a notification action delivered on the critical fixture, and attaches Notification Center in light

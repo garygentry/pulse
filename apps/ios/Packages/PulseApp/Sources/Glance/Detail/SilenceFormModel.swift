@@ -55,7 +55,12 @@ public final class SilenceFormModel: Identifiable {
   /// The matcher chips, starting from the default scope.
   public private(set) var chips: [Chip]
   /// The reason being typed.
-  public var rationale: String = ""
+  public var rationale: String = "" {
+    // A text field can write its unchanged value back when it takes focus: that is not an edit.
+    didSet { if rationale != oldValue { showsReasonRules = true } }
+  }
+  /// The reason was edited or a submit was tried, so its failing rules are shown.
+  private var showsReasonRules = false
   /// The form's write state.
   public private(set) var phase: AlertWriteControlsModel.Phase = .idle
 
@@ -136,11 +141,27 @@ public final class SilenceFormModel: Identifiable {
                                now: now())
   }
 
+  /// The failing rules to show as messages. A reason nobody has typed yet is not reported as wrong.
+  public var visibleRules: [MutationValidator.Rule] {
+    showsReasonRules ? rules : rules.filter { !Self.reasonRules.contains($0) }
+  }
+
+  /// A failing reason rule that has no message yet: VoiceOver reads it as a hint, so the rule can still be learned.
+  public var hintedRule: MutationValidator.Rule? {
+    showsReasonRules ? nil : rules.first(where: Self.reasonRules.contains)
+  }
+
+  /// The rules about the reason.
+  static let reasonRules: [MutationValidator.Rule] = [
+    .rationaleTooShort, .rationaleTooLong, .rationaleTooManyBytes, .rationaleControlCharacters,
+  ]
+
   /// Submit is allowed: no failing rule and nothing in flight.
   public var canSubmit: Bool { rules.isEmpty && phase != .pending }
 
   /// Submit with `endsAt` computed now. The exact write that last failed reuses its key; anything else gets a new key.
   public func submitTapped() {
+    showsReasonRules = true
     guard canSubmit else { return }
     let write = write(endsAt: endsAt)
     let key: IdempotencyKey

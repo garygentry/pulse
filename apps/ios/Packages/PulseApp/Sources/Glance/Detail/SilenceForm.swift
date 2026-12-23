@@ -38,6 +38,7 @@ struct SilenceForm: View {
           WriteButton(title: GlanceStrings.silenceFormSubmit, pendingTitle: GlanceStrings.writeSilencing,
                       isPending: model.phase == .pending, isDisabled: !model.canSubmit, prominent: true,
                       identifier: "glance.silenceForm.submit") { model.submitTapped() }
+            .accessibilityHint(reasonHint)
         }
       }
     }
@@ -86,8 +87,14 @@ struct SilenceForm: View {
           Button { model.add(matcher) } label: { Text(GlanceStrings.silenceFormChip(matcher.name, matcher.value)) }
         }
       } label: {
+        // The label fills the row, insets included, so a tap anywhere in the row opens the menu.
         Label { Text(GlanceStrings.silenceFormAddMatcher) } icon: { Image(systemName: "plus.circle") }
+          .scenePadding(.horizontal)
+          .padding(.vertical, 8)
+          .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+          .contentShape(Rectangle())
       }
+      .listRowInsets(EdgeInsets())
       .disabled(model.addableLabels.isEmpty)
       .accessibilityIdentifier("glance.silenceForm.addMatcher")
       rules(Self.matcherRules)
@@ -103,13 +110,14 @@ struct SilenceForm: View {
         Text(GlanceStrings.silenceFormReasonPlaceholder)
       }
       .lineLimit(3...8)
+      .accessibilityHint(reasonHint)
       .accessibilityIdentifier("glance.silenceForm.rationale")
       CharacterCounter(count: count.codePoints, max: MutationLimits.rationaleMaxChars,
                        text: GlanceStrings.silenceFormReasonCount(String(count.codePoints), String(count.bytes)),
                        isOver: count.codePoints > MutationLimits.rationaleMaxChars
                          || count.bytes > MutationLimits.silenceCommentMaxBytes)
         .accessibilityIdentifier("glance.silenceForm.rationaleCount")
-      rules(Self.reasonRules)
+      rules(SilenceFormModel.reasonRules)
     } header: {
       Text(GlanceStrings.silenceFormReason).foregroundStyle(Tone.supportingText)
     }
@@ -117,7 +125,7 @@ struct SilenceForm: View {
 
   /// Rules that belong to no field (the alert's own identity).
   @ViewBuilder private var otherRules: some View {
-    let placed = Set(Self.durationRules + Self.matcherRules + Self.reasonRules)
+    let placed = Set(Self.durationRules + Self.matcherRules + SilenceFormModel.reasonRules)
     let other = model.rules.filter { !placed.contains($0) }
     if !other.isEmpty {
       Section { ForEach(other, id: \.self) { rule in message(rule) } }
@@ -137,6 +145,11 @@ struct SilenceForm: View {
   }
 
   // MARK: Pieces
+
+  /// The reason rule while its message is not shown yet; empty otherwise.
+  private var reasonHint: Text {
+    model.hintedRule.map { Text(GlanceStrings.validation($0)) } ?? Text(verbatim: "")
+  }
 
   @ViewBuilder private func chipRow(_ chip: SilenceFormModel.Chip) -> some View {
     let name = chip.matcher.name
@@ -171,7 +184,7 @@ struct SilenceForm: View {
   }
 
   @ViewBuilder private func rules(_ field: [MutationValidator.Rule]) -> some View {
-    ForEach(model.rules.filter(field.contains), id: \.self) { rule in message(rule) }
+    ForEach(model.visibleRules.filter(field.contains), id: \.self) { rule in message(rule) }
   }
 
   private func message(_ rule: MutationValidator.Rule) -> some View {
@@ -181,8 +194,5 @@ struct SilenceForm: View {
   private static let durationRules: [MutationValidator.Rule] = [.endsAtNotFuture, .endsAtTooFar]
   private static let matcherRules: [MutationValidator.Rule] = [
     .matchersCount, .matcherName, .matcherValue, .alertnameRequired, .alertnameMismatch, .duplicateMatcher,
-  ]
-  private static let reasonRules: [MutationValidator.Rule] = [
-    .rationaleTooShort, .rationaleTooLong, .rationaleTooManyBytes, .rationaleControlCharacters,
   ]
 }

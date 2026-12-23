@@ -532,7 +532,9 @@ final class GlanceAccessibilityTests: XCTestCase {
           let element = app.element(id)
           return element.exists && area.contains(element.frame)
         }
-        var issues = try auditPass(app, types: types, name: "\(name): \(next)")
+        // What the edge of the screen cuts off is left to the audit that shows it whole, which each of `ids` gets.
+        let cutOff = ids.map { app.element($0) }.filter { $0.exists && !area.contains($0.frame) }.map(\.frame)
+        var issues = try auditPass(app, types: types, name: "\(name): \(next)", cutOff: cutOff)
         if types == .textClipped { try reopen() }
         // Text the edge of the scrolling area cuts off can be reported as clipped, without an element. Clipped text
         // is reported wherever it shows, so such an issue counts only when it is still there after small scrolls.
@@ -581,9 +583,9 @@ final class GlanceAccessibilityTests: XCTestCase {
 
   /// Audits the current app screen for `types` and returns every issue `AuditAllowlist` does not cover. `onJudged` runs
   /// once, when the audit has judged the screen: at its first issue, before the slow look at each issue's element, or at
-  /// its end when it has none.
+  /// its end when it has none. An issue of an element inside one of the `cutOff` frames is left out.
   private func auditPass(_ app: XCUIApplication, types: XCUIAccessibilityAuditType, name: String,
-                         covers: Coverage? = nil, onJudged: (() -> Void)? = nil) throws -> [String] {
+                         covers: Coverage? = nil, cutOff: [CGRect] = [], onJudged: (() -> Void)? = nil) throws -> [String] {
     let covers = try covers ?? coverage(app)
     var judged = false
     var found: [String] = []
@@ -594,6 +596,7 @@ final class GlanceAccessibilityTests: XCTestCase {
                                 // The clipping check cannot name text it has scrolled away.
                                 elementlessUnderTabBar: covers.hasContentUnderTabBar ? .textClipped : [])
       { return true }
+      if !cutOff.isEmpty, let frame = issue.element?.frame, cutOff.contains(where: { $0.contains(frame) }) { return true }
       let element = issue.element.map { "id='\($0.identifier)' label='\($0.label)' frame=\($0.frame)" }
       found.append("\(name) [\(issue.auditType.rawValue)] \(issue.compactDescription): "
                    + "\(issue.detailedDescription) — \(element ?? Self.noElement)")
@@ -629,8 +632,6 @@ final class GlanceAccessibilityTests: XCTestCase {
                      cells: [(id: String, frame: CGRect)], viewport: CGRect) throws -> [String] {
     var types = XCUIAccessibilityAuditType.all.subtracting(.dynamicType)
     if contentSize == .standard { types.subtract(.textClipped) }
-    var accepted = AuditAllowlist.entries
-    if contentSize == .ax5 { accepted += AuditAllowlist.galleryAccessoryClipping }
     var found: [String] = []
     try app.performAccessibilityAudit(for: types) { issue in
       // The audit reports a text inside a cell without the cell's identifier: name the cell by where the text is.
@@ -638,7 +639,7 @@ final class GlanceAccessibilityTests: XCTestCase {
       let cell = frame.flatMap { frame in cells.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) } }
       if let cell, !viewport.contains(cell.frame) { return true }
       let identifier = cell?.id ?? issue.element?.identifier
-      if accepted.contains(where: { $0.type == issue.auditType && $0.identifier == identifier }) { return true }
+      if AuditAllowlist.entries.contains(where: { $0.type == issue.auditType && $0.identifier == identifier }) { return true }
       let element = issue.element.map { "id='\($0.identifier)' label='\($0.label)' frame=\($0.frame)" }
       found.append("\(name): \(identifier ?? "?") [\(issue.auditType.rawValue)] \(issue.compactDescription): "
                    + "\(issue.detailedDescription) — \(element ?? "no element")")
@@ -657,18 +658,4 @@ extension AuditAllowlist {
      "The question the system adds under an app's first activities. It is text the system draws, not a control; its "
      + "Don't Allow and Allow buttons are separate elements."),
   ]
-
-  /// Clipped text in the circular and inline accessory cells of the widget gallery, consulted only at AX5. One entry
-  /// per exact cell identifier.
-  @MainActor
-  static let galleryAccessoryClipping: [(identifier: String, type: XCUIAccessibilityAuditType, reason: String)] =
-    ["accessoryInline", "accessoryCircular"].flatMap { family in
-      WidgetGalleryUITests.states.flatMap { state in
-        WidgetGalleryUITests.variants.map { variant in
-          ("gallery.\(family).\(state).\(variant)", .textClipped,
-           "WidgetKit caps Dynamic Type for accessory families, so the real widget never renders at AX5; the gallery "
-           + "cell keeps the family's fixed size at the app's text size, which the text may outgrow.")
-        }
-      }
-    }
 }

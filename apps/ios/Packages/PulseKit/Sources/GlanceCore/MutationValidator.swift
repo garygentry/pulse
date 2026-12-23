@@ -185,6 +185,7 @@ public enum PushActionScope {
   /// Which part failed.
   public enum Field: String, Sendable, Equatable { case fingerprint, name, scope }
 
+  /// What a notification's payload allows its actions to send.
   public enum Result: Sendable, Equatable {
     /// Acknowledge and silence may be sent with this scope.
     case silenceable(fingerprint: String, alertName: String, matchers: [SilenceMatcherInput])

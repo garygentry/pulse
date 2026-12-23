@@ -1838,13 +1838,13 @@
       }
     },
     "notification.notice.alertFallback" : {
-      "comment" : "Stands in for the alert name in a notice title when the notification carried none.",
+      "comment" : "Title of a notice when the notification carried none.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "an alert"
+            "value" : "Alert"
           }
         }
       }
@@ -1917,54 +1917,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the server"
-          }
-        }
-      }
-    },
-    "notification.notice.title.ack %@" : {
-      "comment" : "Title of a notice reporting that a notification Acknowledge action failed. The argument is the alert name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acknowledge — %@"
-          }
-        }
-      }
-    },
-    "notification.notice.title.silence1h %@" : {
-      "comment" : "Title of a notice reporting that a notification Silence 1 h action failed. The argument is the alert name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Silence 1 h — %@"
-          }
-        }
-      }
-    },
-    "notification.notice.title.silence24h %@" : {
-      "comment" : "Title of a notice reporting that a notification Silence 24 h action failed. The argument is the alert name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Silence 24 h — %@"
-          }
-        }
-      }
-    },
-    "notification.notice.title.silence4h %@" : {
-      "comment" : "Title of a notice reporting that a notification Silence 4 h action failed. The argument is the alert name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Silence 4 h — %@"
           }
         }
       }

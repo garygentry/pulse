@@ -128,12 +128,14 @@ public final class GlanceNotices: LiveActivityNoticePosting {
     return content
   }
 
-  /// The failure notice content: the action and alert in the title, the reason as the body.
+  /// The failure notice content: the alert as the title, the action as the subtitle, the reason as the body. The alert
+  /// has the title to itself because the system cuts a title off, at large text after about twenty characters.
   static func failureContent(_ failure: ActionFailure, action: GlanceActionID, alertTitle: String?,
                              serverName: String?, target: NoticeTarget?) -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()
     let alert = (alertTitle?.isEmpty == false ? alertTitle : nil) ?? String(localized: GlanceStrings.noticeAlertFallback)
-    content.title = String(localized: GlanceStrings.noticeTitle(action, alert: alert))
+    content.title = alert
+    content.subtitle = String(localized: action == .ack ? GlanceStrings.actionAcknowledge : GlanceStrings.actionSilence(action))
     content.body = reason(failure, serverName: serverName)
     quiet(content, level: .active)
     content.userInfo = target.map {

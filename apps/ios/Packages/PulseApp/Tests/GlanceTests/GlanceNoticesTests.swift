@@ -125,7 +125,8 @@ import Testing
     let request = try #require(rig.posting.requests.first)
     #expect(request.identifier == "pulse.glance.notice.\(Self.fingerprint).PULSE_SILENCE_4H")
     let content = request.content
-    #expect(content.title == "Silence 4 h — ExampleHostDown")
+    #expect(content.title == "ExampleHostDown", "the alert name has the title to itself")
+    #expect(content.subtitle == "Silence 4 h")
     #expect(content.body == WriteOutcomeText.failureText(.timedOut, server: "Example")?.text)
     #expect(content.interruptionLevel == .active)
     #expect(content.sound == nil)
@@ -142,7 +143,8 @@ import Testing
     let request = try #require(rig.posting.requests.first)
     #expect(request.identifier == "pulse.glance.notice.none.PULSE_ACK")
     #expect(request.content.userInfo.isEmpty)
-    #expect(request.content.title == "Acknowledge — an alert")
+    #expect(request.content.title == "Alert")
+    #expect(request.content.subtitle == "Acknowledge")
     #expect(request.content.body == "Pulse was still starting, so nothing was sent. Open the alert to try again.")
   }
 
@@ -244,7 +246,8 @@ import Testing
                                               alertName: "ExampleHostDown", retryKey: key)
     let request = try #require(rig.posting.requests.first)
     #expect(request.identifier == "pulse.glance.notice.\(Self.fingerprint).PULSE_ACK")
-    #expect(request.content.title == "Acknowledge — ExampleHostDown")
+    #expect(request.content.title == "ExampleHostDown")
+    #expect(request.content.subtitle == "Acknowledge")
     #expect(request.content.body == WriteOutcomeText.failureText(.unreachable, server: "Example")?.text)
     let info = try #require(GlanceNoticeInfo(userInfo: request.content.userInfo))
     #expect(info.retryKey == key)

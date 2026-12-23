@@ -73,7 +73,7 @@ final class GlanceWritePerformanceTests: XCTestCase {
   @MainActor
   func testActionTimedOut() async throws {
     let harness = try await startActionMock()
-    let title = try WriteCopy.english("notification.notice.title.ack %@", NotificationsUI.firingCriticalTitle)
+    let title = "\(NotificationsUI.firingCriticalTitle), \(try WriteCopy.english("notification.action.acknowledge"))"
     let body = try WriteCopy.english("detail.outcome.timedOut")
     try await worstOf(Self.runs, name: "notification action timed out") {
       try await self.timeAction(harness, latency: "latency:6000", title: title, body: body, passive: false)
@@ -97,7 +97,7 @@ final class GlanceWritePerformanceTests: XCTestCase {
   @MainActor
   func testLiveActivityAckTimedOut() async throws {
     let harness = try await followForActivityAck(latency: "latency:6000")
-    let title = try WriteCopy.english("notification.notice.title.ack %@", Self.hostDownName)
+    let title = "\(Self.hostDownName), \(try WriteCopy.english("notification.action.acknowledge"))"
     let body = try WriteCopy.english("detail.outcome.timedOut")
     try await worstOf(Self.runs, name: "live activity ack timed out") {
       try await self.timeActivityAck(harness, title: title, body: body)

@@ -49,7 +49,7 @@ final class NotificationActionUITests: XCTestCase {
       let (harness, app) = try await launch(action: "PULSE_ACK", writes: .available,
                                             debugWrites: ["denied:capability-false"])
       let body = try WriteCopy.english("detail.denial.writesUnavailable %@", Self.nickname(harness))
-      try await expectNotice(body: body, title: try Self.title("notification.notice.title.ack %@"))
+      try await expectNotice(body: body, title: try Self.failureTitle("acknowledge"))
       try await assertNoMutations(harness)
       app.terminate()
     }
@@ -57,7 +57,7 @@ final class NotificationActionUITests: XCTestCase {
     do { // no `writes` capability (the mock's default write mode)
       let (harness, app) = try await launch(action: "PULSE_ACK", writes: .unsupported, debugWrites: [])
       let body = try WriteCopy.english("detail.denial.unsupported %@", Self.nickname(harness))
-      try await expectNotice(body: body, title: try Self.title("notification.notice.title.ack %@"))
+      try await expectNotice(body: body, title: try Self.failureTitle("acknowledge"))
       try await assertNoMutations(harness)
       app.terminate()
     }
@@ -102,7 +102,7 @@ final class NotificationActionUITests: XCTestCase {
     let (harness, _) = try await launch(action: "PULSE_SILENCE_1H", text: "short", writes: .available,
                                         debugWrites: ["available"])
     try await expectNotice(body: try WriteCopy.english("detail.validation.rationaleTooShort"),
-                           title: try Self.title("notification.notice.title.silence1h %@"))
+                           title: try Self.failureTitle("silence1h"))
     try await assertNoMutations(harness)
   }
 
@@ -112,7 +112,7 @@ final class NotificationActionUITests: XCTestCase {
     let (harness, _) = try await launch(action: "PULSE_ACK", writes: .available,
                                         debugWrites: ["denied:device-unrecognised"])
     let body = try WriteCopy.english("detail.denial.deviceUnrecognised %@", Self.nickname(harness))
-    try await expectNotice(body: body, title: try Self.title("notification.notice.title.ack %@"))
+    try await expectNotice(body: body, title: try Self.failureTitle("acknowledge"))
     try await assertNoMutations(harness)
   }
 
@@ -134,7 +134,7 @@ final class NotificationActionUITests: XCTestCase {
     XCTAssertTrue(sent, "the ack was never sent")
 
     let body = try WriteCopy.english("detail.outcome.unreachable %@", Self.nickname(harness))
-    try await expectNotice(body: body, title: try Self.title("notification.notice.title.ack %@"))
+    try await expectNotice(body: body, title: try Self.failureTitle("acknowledge"))
   }
 
   // MARK: Notice tap, Retry, cold launch
@@ -202,7 +202,7 @@ final class NotificationActionUITests: XCTestCase {
     let (harness, _) = try await launch(action: "PULSE_ACK", writes: .available,
                                         debugWrites: ["available", "latency:6000"])
     try await expectNotice(body: try WriteCopy.english("detail.outcome.timedOut"),
-                           title: try Self.title("notification.notice.title.ack %@"))
+                           title: try Self.failureTitle("acknowledge"))
     let acks = try await harness.primary.recordedRequests().filter { $0.operation == .acknowledge }
     XCTAssertEqual(acks.count, 1, "the action sent \(acks.count) acks")
   }
@@ -221,7 +221,7 @@ final class NotificationActionUITests: XCTestCase {
     let firstKey = try XCTUnwrap(first.headers["idempotency-key"], "the first ack has no Idempotency-Key",
                                  file: file, line: line)
 
-    let title = try Self.title("notification.notice.title.ack %@")
+    let title = try Self.failureTitle("acknowledge")
     let body = try WriteCopy.english("detail.outcome.timedOut")
     // The failure notice is active, so it shows a banner: tap it (the same response path as a Notification Center
     // tap). Once the banner has gone, open the notice from Notification Center instead.
@@ -354,9 +354,9 @@ final class NotificationActionUITests: XCTestCase {
     XCTAssertTrue(mutations.isEmpty, "mutations were sent: \(mutations.map(\.target))", file: file, line: line)
   }
 
-  /// The failure notice title for `key` (an action's title with the alert name filled in).
-  private static func title(_ key: String) throws -> String {
-    try WriteCopy.english(key, alertTitle)
+  /// How Springboard reads a failure notice's title and subtitle: the alert name, then the action's own text.
+  private static func failureTitle(_ action: String) throws -> String {
+    "\(alertTitle), \(try WriteCopy.english("notification.action.\(action)"))"
   }
 
   /// The saved nickname of the push server: the mock's host, as the app names an unnamed server.

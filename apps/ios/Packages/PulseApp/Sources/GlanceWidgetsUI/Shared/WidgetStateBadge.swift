@@ -95,7 +95,8 @@ public enum WidgetStatePresentation {
 }
 
 /// The state badge. In full colour it is a StatusUI `StatusLabel`; in accented and vibrant rendering the tinted chip
-/// would be flattened, so it is symbol + text with `ToneStyle`.
+/// would be flattened, so it is symbol + text with `ToneStyle`. A label of one word stays on one line and shrinks to fit
+/// a narrow column, because it could only wrap between two letters.
 public struct WidgetStateBadge: View {
   private let presentation: StatusPresentation
   @Environment(\.widgetRenderingMode) private var mode
@@ -108,8 +109,11 @@ public struct WidgetStateBadge: View {
   }
 
   public var body: some View {
+    let isOneWord = !String(localized: presentation.label).contains(" ")
     if mode == .fullColor {
       StatusLabel(presentation)
+        .lineLimit(isOneWord ? 1 : nil)
+        .minimumScaleFactor(isOneWord ? 0.7 : 1)
     } else {
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         Image(systemName: presentation.symbol)
@@ -117,7 +121,8 @@ public struct WidgetStateBadge: View {
           .widgetAccentable()
           .accessibilityHidden(true)
         Text(presentation.label)
-          .lineLimit(2)
+          .lineLimit(isOneWord ? 1 : 2)
+          .minimumScaleFactor(isOneWord ? 0.7 : 1)
       }
       .font(.caption.weight(.semibold))
       .toneStyle(presentation.tone)

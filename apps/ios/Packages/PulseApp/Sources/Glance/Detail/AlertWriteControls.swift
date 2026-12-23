@@ -311,12 +311,15 @@ struct WriteKindStatus: View {
   }
 }
 
-/// A rendered write line as a `StatusLabel`: tone, symbol and text.
+/// A rendered write line as a `StatusLabel`: tone, symbol and text. At accessibility sizes it has no outline: inside one
+/// there is no width for a date, which would break between two digits.
 struct WriteStatusLine: View {
   let line: WriteOutcomeText.Line
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    StatusLabel(StatusPresentation(tone: line.tone, label: GlanceStrings.writeLine(line.text), symbol: line.symbol))
+    StatusLabel(StatusPresentation(tone: line.tone, label: GlanceStrings.writeLine(line.text), symbol: line.symbol,
+                                   variant: dynamicTypeSize.isAccessibilitySize ? .dot : .soft))
   }
 }
 
