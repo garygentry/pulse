@@ -51,6 +51,24 @@ final class MockHarness {
     return nil
   }
 
+  /// Cuts the primary mock's connections as soon as it receives a request for `operation`, while its reply is still held.
+  /// Start this before the launch, whose own waits can outlast the hold.
+  /// - Returns: a task that yields whether the request came within a minute.
+  func disconnect(on operation: ContractOperation) -> Task<Bool, any Error> {
+    let mock = primary
+    return Task.detached {
+      let deadline = ContinuousClock.now + .seconds(60)
+      while ContinuousClock.now < deadline {
+        if try await mock.recordedRequests().contains(where: { $0.operation == operation }) {
+          try await mock.apply(.unreachable)
+          return true
+        }
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      return false
+    }
+  }
+
   /// Waits (no fixed sleep) until `mock` has recorded a request for the push `operation` with `status`, or with any
   /// status when `status` is `nil`. Records are redacted by the mock, so they carry no credential or token.
   /// - Returns: the first matching record, or `nil` when `timeout` passes first.

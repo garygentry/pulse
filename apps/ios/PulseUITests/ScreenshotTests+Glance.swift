@@ -1,12 +1,17 @@
 import XCTest
+import PulseKit
+import PulseMock
 
 /// The glance screenshot states, with `-ax5` appended to a name at that text size:
 /// - the Debug widget gallery, one test per family and variant, one image per gallery state, named
 ///   `gallery-<family>-<state>-<variant>`;
 /// - a followed alert's Live Activity, one test per state and place, each in light and dark:
-///   `liveactivity-coversheet-<state>-<appearance>` and `liveactivity-island-<compact|expanded>-<state>-<appearance>`.
+///   `liveactivity-coversheet-<state>-<appearance>` and `liveactivity-island-<compact|expanded>-<state>-<appearance>`;
+/// - the write controls in alert detail, the silence form, and the notices a notification action leaves in Notification
+///   Center, one test per state, each in light and dark: `detail-writes-<state>-<appearance>`,
+///   `silence-form-<state>-<appearance>` and `notice-<state>-<appearance>`.
 ///
-/// The gallery's fixtures are fixed, so two runs show the same data; the Live Activity images also show the clock.
+/// The gallery's fixtures are fixed, so two runs show the same data; the other images also show the clock.
 /// Like the rest of the class, these run only in the Screenshots plan and never compare pixels.
 extension ScreenshotTests {
   // MARK: Widget gallery
@@ -124,7 +129,323 @@ extension ScreenshotTests {
                   "a resolved activity stays in the Dynamic Island: capture it like the other states")
   }
 
+  // MARK: Alert detail write controls
+
+  @MainActor func testDetailWrites_available() async throws {
+    let (_, app) = try await openDetail()
+    try bring(["glance.write.ack", "glance.write.silence"], app: app)
+    try await captureInBoth(app, "detail-writes-available")
+  }
+
+  /// The control is pending for at most the write deadline (4 s), too short for two appearances, so each has its own
+  /// write.
+  @MainActor func testDetailWrites_pending() async throws {
+    let (_, app) = try await openDetail(debugWrites: ["available", "latency:4000"])
+    let pending = try WriteCopy.english("detail.write.acknowledging")
+    for appearance in Self.appearances {
+      try await show(appearance.value, in: app)
+      try bring(["glance.write.ack", "glance.write.silence"], app: app)
+      let ack = app.element("glance.write.ack")
+      ack.tap()
+      MonitoringUI.expectMatch(ack, NSPredicate(format: "label CONTAINS %@", pending), timeout: 2)
+      capture(app, "detail-writes-pending-\(appearance.label)\(sizeSuffix)")
+      XCTAssertTrue(ack.label.contains(pending), "the write ended before its image was taken")
+      MonitoringUI.expect(app, "glance.write.ack.status", timeout: 15)
+    }
+  }
+
+  @MainActor func testDetailWrites_applied() async throws {
+    let (harness, app) = try await openDetail()
+    try bring(["glance.write.ack"], app: app)
+    // The reply is held so that the server's new state is in place for the read that follows it.
+    try await harness.primary.setWriteLatency(.seconds(2))
+    app.element("glance.write.ack").tap()
+    let sent = try await harness.waitForRequest(.acknowledge, timeout: 10)
+    XCTAssertNotNil(sent, "no acknowledgement was sent")
+    try await harness.overrideBody(NotificationActionUITests.acknowledgedAlerts(), for: .alerts)
+    MonitoringUI.expectMatch(app.element("glance.write.ack.status"),
+                             NSPredicate(format: "label CONTAINS 'Acknowledged by Example Operator'"), timeout: 15)
+    try bring(["glance.write.ack.status", "glance.write.removeAck"], app: app)
+    try await captureInBoth(app, "detail-writes-applied")
+  }
+
+  @MainActor func testDetailWrites_failure() async throws {
+    let (harness, app) = try await openDetail()
+    try await harness.select(scenario: "failed-alert-not-firing", for: .acknowledge)
+    try bring(["glance.write.ack"], app: app)
+    app.element("glance.write.ack").tap()
+    let copy = try WriteCopy.english("detail.outcome.alertNotFiring")
+    MonitoringUI.expectMatch(app.element("glance.write.ack.status"), NSPredicate(format: "label CONTAINS %@", copy),
+                             timeout: 15)
+    try bring(["glance.write.ack.status", "glance.write.ack.retry"], app: app)
+    try await captureInBoth(app, "detail-writes-failure")
+  }
+
+  @MainActor func testDetailWrites_notPushServer() async throws {
+    // The first mock is the push server and the last one is active.
+    let (_, app) = try await openDetail(mocks: 2)
+    try bring(["alertDetail.accessory.footnote"], app: app)
+    XCTAssertFalse(app.element("glance.write.ack").exists, "Acknowledge is offered on another server")
+    try await captureInBoth(app, "detail-writes-not-push-server")
+  }
+
+  // MARK: Silence form
+
+  @MainActor func testSilenceForm_presets() async throws {
+    let app = try await openSilenceForm()
+    try await captureInBoth(app, "silence-form-presets")
+  }
+
+  @MainActor func testSilenceForm_customEnd() async throws {
+    let app = try await openSilenceForm()
+    app.element("glance.silenceForm.preset.custom").tap()
+    MonitoringUI.expect(app, "glance.silenceForm.customEnd")
+    try bring(["glance.silenceForm.customEnd", "glance.silenceForm.endsAt"], app: app)
+    try await captureInBoth(app, "silence-form-custom-end")
+  }
+
+  /// The host matcher is removed and the severity matcher added.
+  @MainActor func testSilenceForm_chipsEdited() async throws {
+    let app = try await openSilenceForm()
+    try bring(["glance.silenceForm.chip.host.remove"], app: app)
+    app.element("glance.silenceForm.chip.host.remove").tap()
+    XCTAssertTrue(app.element("glance.silenceForm.chip.host").waitForNonExistence(timeout: 5), "the host chip stayed")
+    // The rows below the removed one are still sliding up.
+    MonitoringScreens.awaitStableFrame(app.element("glance.silenceForm.addMatcher"))
+    try bring(["glance.silenceForm.addMatcher"], app: app)
+    // On its label: the menu does not open from the empty middle of the row.
+    app.element("glance.silenceForm.addMatcher").coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+    let severity = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'severity'")).firstMatch
+    XCTAssertTrue(severity.waitForExistence(timeout: 5), "the menu does not offer the severity label")
+    severity.tap()
+    MonitoringUI.expect(app, "glance.silenceForm.chip.severity")
+    try bring(["glance.silenceForm.chip.alertname", "glance.silenceForm.chip.severity"], app: app)
+    try await captureInBoth(app, "silence-form-chips-edited")
+  }
+
+  @MainActor func testSilenceForm_rationaleInvalid() async throws {
+    let app = try await openSilenceForm()
+    try typeReason("short", in: app)
+    try bring(["glance.silenceForm.rationale", "glance.silenceForm.validation.rationaleTooShort"], app: app)
+    XCTAssertFalse(app.element("glance.silenceForm.submit").isEnabled, "a short reason can be submitted")
+    try await captureInBoth(app, "silence-form-rationale-invalid")
+  }
+
+  @MainActor func testSilenceForm_rationaleValid() async throws {
+    let app = try await openSilenceForm()
+    try typeReason("Planned maintenance on the host", in: app)
+    try bring(["glance.silenceForm.rationale", "glance.silenceForm.rationaleCount"], app: app)
+    XCTAssertTrue(app.element("glance.silenceForm.submit").isEnabled, "a valid reason cannot be submitted")
+    try await captureInBoth(app, "silence-form-rationale-valid")
+  }
+
+  // MARK: Action notices
+
+  @MainActor func testNotice_acknowledged() async throws {
+    try await captureNotice("acknowledged", title: NotificationsUI.firingCriticalTitle,
+                            body: "notification.notice.appliedAcknowledged")
+  }
+
+  @MainActor func testNotice_silenced() async throws {
+    try await captureNotice("silenced", action: "PULSE_SILENCE_1H", text: "Planned maintenance on the host",
+                            title: NotificationsUI.firingCriticalTitle, body: "notification.notice.appliedSilenced %@")
+  }
+
+  @MainActor func testNotice_refused() async throws {
+    try await captureNotice("refused", debugWrites: ["denied:device-unrecognised"],
+                            title: try failureTitle("ack"), body: "detail.denial.deviceUnrecognised %@")
+  }
+
+  @MainActor func testNotice_unreachable() async throws {
+    // The reply is held for 3 s, inside the 4 s write deadline, and the connection is cut meanwhile.
+    try await captureNotice("unreachable", debugWrites: ["available", "latency:3000"], disconnects: true,
+                            title: try failureTitle("ack"), body: "detail.outcome.unreachable %@")
+  }
+
+  @MainActor func testNotice_timedOut() async throws {
+    try await captureNotice("timed-out", debugWrites: ["available", "latency:6000"],
+                            title: try failureTitle("ack"), body: "detail.outcome.timedOut")
+  }
+
+  @MainActor func testNotice_rationaleRule() async throws {
+    try await captureNotice("rationale-rule", action: "PULSE_SILENCE_1H", text: "short",
+                            title: try failureTitle("silence1h"), body: "detail.validation.rationaleTooShort")
+  }
+
   // MARK: Helpers
+
+  private static let appearances: [(value: XCUIDevice.Appearance, label: String)] = [(.light, "light"), (.dark, "dark")]
+
+  /// The end of an image name at the run's text size.
+  private var sizeSuffix: String { configuration().contentSize == .ax5 ? "-ax5" : "" }
+
+  /// Opens a firing alert's detail with the first mock paired as the push server.
+  @MainActor
+  private func openDetail(mocks: Int = 1,
+                          debugWrites: [String] = ["available"]) async throws -> (MockHarness, XCUIApplication) {
+    try matchTextSize()
+    executionTimeAllowance = 240
+    let harness = try await MockHarness.start(
+      self, count: mocks, configuration: .init(controlRoutes: true, pushCapability: true, writes: .available))
+    NotificationsScreens.clearPushState(after: self, using: harness)
+    let app = try await MonitoringUI.launchLive(harness) {
+      LiveActivityUI.configure(&$0)
+      $0.debugWrites = debugWrites
+      $0.contentSize = configuration().contentSize
+    }
+    try MonitoringScreens.alertDetail(app, fingerprint: NotificationsUI.firingCriticalFingerprint)
+    return (harness, app)
+  }
+
+  @MainActor
+  private func openSilenceForm() async throws -> XCUIApplication {
+    let (_, app) = try await openDetail()
+    try bring(["glance.write.silence"], app: app)
+    app.element("glance.write.silence").tap()
+    MonitoringScreens.awaitStableFrame(MonitoringUI.expect(app, "glance.silenceForm.cancel"))
+    return app
+  }
+
+  /// Types the reason, then hides the keyboard by dragging the form down into it.
+  @MainActor
+  private func typeReason(_ text: String, in app: XCUIApplication) throws {
+    try bring(["glance.silenceForm.rationale"], app: app)
+    let field = app.element("glance.silenceForm.rationale")
+    field.tap()
+    field.typeText(text)
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "no keyboard")
+    let start = app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: 8, dy: keyboard.frame.minY - 80))
+    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 400)))
+    XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "the keyboard stayed")
+  }
+
+  /// Scrolls until every one of `ids` is wholly between the bars. A lazy list has no element for a row far off screen,
+  /// so while one is missing this looks further down. At AX5 they can be taller together than the space between the
+  /// bars: then the last ones are left out, so name the most important first.
+  @MainActor
+  private func bring(_ ids: [String], app: XCUIApplication) throws {
+    let isForm = app.element("glance.silenceForm.cancel").exists
+    let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY)
+      // The shell's own bar, which lies over a detail.
+      + (isForm ? [] : app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Active server'"))
+        .allElementsBoundByIndex.map(\.frame.maxY))
+    let top = try XCTUnwrap(bars.max(), "no navigation bar")
+    let bottom = isForm ? app.frame.maxY - 34 : app.tabBars.firstMatch.frame.minY
+    let area = CGRect(x: app.frame.minX, y: top, width: app.frame.width, height: bottom - top)
+    var ids = ids
+    var frames: [CGRect] = []
+    for _ in 1...20 {
+      let elements = ids.map { app.element($0) }
+      guard elements.allSatisfy(\.exists) else {
+        WidgetGalleryUI.drag(by: area.height * 0.7, in: area, app: app)
+        continue
+      }
+      frames = elements.map(\.frame)
+      if frames.allSatisfy(area.contains) { return }
+      let all = frames.reduce(frames[0]) { $0.union($1) }
+      if all.height > area.height, ids.count > 1 {
+        ids.removeLast()
+        continue
+      }
+      WidgetGalleryUI.drag(by: all.midY - area.midY, in: area, app: app)
+    }
+    XCTFail("\(ids) were never wholly on screen together: \(frames), area \(area)")
+  }
+
+  /// Sets the device appearance and waits until the running app draws it.
+  @MainActor
+  private func show(_ appearance: XCUIDevice.Appearance, in app: XCUIApplication) async throws {
+    XCUIDevice.shared.appearance = appearance
+    let deadline = ContinuousClock.now + .seconds(15)
+    while WidgetGalleryUI.drawsDark(app) != (appearance == .dark) {
+      guard ContinuousClock.now < deadline else { return XCTFail("the app does not draw the device's appearance") }
+      try await Task.sleep(for: .milliseconds(300))
+    }
+    // The change is a cross-fade.
+    try await Task.sleep(for: .milliseconds(700))
+  }
+
+  /// Attaches the app's screen in light and in dark.
+  @MainActor
+  private func captureInBoth(_ app: XCUIApplication, _ name: String) async throws {
+    for appearance in Self.appearances {
+      try await show(appearance.value, in: app)
+      capture(app, "\(name)-\(appearance.label)\(sizeSuffix)")
+    }
+  }
+
+  /// The title of a failed action's notice.
+  private func failureTitle(_ action: String) throws -> String {
+    try WriteCopy.english("notification.notice.title.\(action) %@", NotificationsUI.firingCriticalTitle)
+  }
+
+  /// Launches with a notification action delivered on the critical fixture, and attaches Notification Center in light
+  /// and in dark once it lists the notice with `title` and the catalog text `body`.
+  @MainActor
+  private func captureNotice(_ state: String, action: String = "PULSE_ACK", text: String? = nil,
+                             debugWrites: [String] = ["available"], disconnects: Bool = false,
+                             title: String, body: String) async throws {
+    try matchTextSize()
+    executionTimeAllowance = 240
+    // Notification Center persists across tests and launches.
+    NotificationsUI.clearDelivered(XCUIApplication())
+    let harness = try await MockHarness.start(
+      self, configuration: .init(controlRoutes: true, pushCapability: true, writes: .available))
+    NotificationsScreens.clearPushState(after: self, using: harness)
+    let cut = disconnects ? harness.disconnect(on: .acknowledge) : nil
+    var config = configuration()
+    config.mockServers = harness.mocks.map(\.baseURL)
+    LiveActivityUI.configure(&config)
+    config.debugWrites = debugWrites
+    config.injectAction = (fixture: "firing-critical", action: action, text: text)
+    AppLauncher.launch(config)
+    NotificationsUI.allowIfPrompted(timeout: 5)
+    if let cut {
+      let wasSent = try await cut.value
+      XCTAssertTrue(wasSent, "the action sent nothing")
+    }
+
+    // The silenced notice ends in a time, which is left out of the match.
+    let server = body.hasPrefix("notification.") ? "" : try XCTUnwrap(harness.primary.baseURL.host())
+    let notice = NotificationsUI.notificationCells(titled: title)
+      .matching(NSPredicate(format: "label CONTAINS %@", try WriteCopy.english(body, server))).firstMatch
+    let banner = NotificationsUI.springboard.descendants(matching: .any)["NotificationShortLookView"]
+    let deadline = Date.now.addingTimeInterval(45)
+    repeat {
+      NotificationsUI.closeNotificationCenter()
+      // The swipe that opens Notification Center would expand a banner that is still on screen.
+      if banner.waitForExistence(timeout: 2) { _ = banner.waitForNonExistence(timeout: 12) }
+      NotificationsUI.openNotificationCenter()
+    } while !notice.waitForExistence(timeout: 3) && Date.now < deadline
+    let listed = NotificationsUI.pulseCells.allElementsBoundByIndex.map(\.label)
+    XCTAssertTrue(notice.exists, "no notice '\(title)' in Notification Center, which lists \(listed)")
+    NotificationsUI.reveal(notice)
+
+    for appearance in Self.appearances {
+      XCUIDevice.shared.appearance = appearance.value
+      try await Task.sleep(for: .seconds(2))
+      XCTAssertTrue(notice.isHittable, "the notice is not on screen")
+      captureScreen("notice-\(state)-\(appearance.label)\(sizeSuffix)")
+    }
+    NotificationsUI.closeNotificationCenter()
+  }
+
+  /// Sets the system's own text size, which Springboard follows, to the run's. The device's appearance and text size
+  /// are restored after the test.
+  @MainActor
+  private func matchTextSize() throws {
+    let appearance = XCUIDevice.shared.appearance
+    let textSize = try LiveActivityUI.systemTextSize
+    addTeardownBlock { @MainActor in
+      XCUIDevice.shared.appearance = appearance
+      try LiveActivityUI.setSystemTextSize(textSize)
+    }
+    let category: UIContentSizeCategory
+      = configuration().contentSize == .ax5 ? .accessibilityExtraExtraExtraLarge : .large
+    try LiveActivityUI.setSystemTextSize(category.rawValue)
+  }
 
   /// The Live Activity's states. Every one but `stale` is applied as just pushed.
   private enum ActivityState: String {
@@ -198,10 +519,9 @@ extension ScreenshotTests {
                                    _ shoot: (XCUIApplication, String) throws -> Void) async throws {
     let app = try await followAlert()
     try apply(state, to: app)
-    let suffix = configuration().contentSize == .ax5 ? "-ax5" : ""
-    for (appearance, label) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
-      XCUIDevice.shared.appearance = appearance
-      try shoot(app, "\(state.rawValue)-\(label)\(suffix)")
+    for appearance in Self.appearances {
+      XCUIDevice.shared.appearance = appearance.value
+      try shoot(app, "\(state.rawValue)-\(appearance.label)\(sizeSuffix)")
       app.activate()
     }
   }
@@ -212,21 +532,12 @@ extension ScreenshotTests {
     try LiveActivityUI.apply(event: fixture.event, status: fixture.status, isCurrent: state != .stale, to: app)
   }
 
-  /// Launches at the run's text size and follows a firing alert. The system's own text size is set too, because
-  /// Springboard draws the activity. The device's appearance and text size are restored after the test.
+  /// Launches at the run's text size and follows a firing alert.
   @MainActor
   private func followAlert() async throws -> XCUIApplication {
     executionTimeAllowance = 300
-    let appearance = XCUIDevice.shared.appearance
-    let textSize = try LiveActivityUI.systemTextSize
-    addTeardownBlock { @MainActor in
-      XCUIDevice.shared.appearance = appearance
-      try LiveActivityUI.setSystemTextSize(textSize)
-    }
+    try matchTextSize()
     let contentSize = configuration().contentSize
-    let category: UIContentSizeCategory = contentSize == .ax5 ? .accessibilityExtraExtraExtraLarge : .large
-    try LiveActivityUI.setSystemTextSize(category.rawValue)
-
     let harness = try await LiveActivityUI.start(self)
     let app = try await MonitoringUI.launchLive(harness) {
       LiveActivityUI.configure(&$0)
@@ -267,12 +578,11 @@ extension ScreenshotTests {
     let app = WidgetGalleryUI.launch(config, dark: isDark)
     WidgetGalleryUI.select(family: family, variant: variant, app: app)
 
-    let suffix = config.contentSize == .ax5 ? "-ax5" : ""
     var captured: [String] = []
     for state in WidgetGalleryUITests.states {
       let id = WidgetGalleryUI.cellID(family, state, variant)
       XCTAssertTrue(try scrollIntoView(state, family, variant, app: app), "\(id) was never wholly on screen")
-      captureElement(app.element(id), "gallery-\(family)-\(state)-\(variant)\(suffix)")
+      captureElement(app.element(id), "gallery-\(family)-\(state)-\(variant)\(sizeSuffix)")
       captured.append(state)
     }
     XCTAssertEqual(captured.count, 11, "not every gallery state was captured: \(captured)")

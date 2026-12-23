@@ -125,18 +125,7 @@ final class NotificationActionUITests: XCTestCase {
     let harness = try await MockHarness.start(
       self, configuration: .init(controlRoutes: true, pushCapability: true, writes: .available))
     NotificationsScreens.clearPushState(after: self, using: harness)
-    let mock = harness.primary
-    let cut = Task.detached {
-      let deadline = ContinuousClock.now + .seconds(60)
-      while ContinuousClock.now < deadline {
-        if try await mock.recordedRequests().contains(where: { $0.operation == .acknowledge }) {
-          try await mock.apply(.unreachable)
-          return true
-        }
-        try await Task.sleep(for: .milliseconds(50))
-      }
-      return false
-    }
+    let cut = harness.disconnect(on: .acknowledge)
     var configuration = LaunchConfiguration(mockServers: harness.mocks.map(\.baseURL))
     Self.configurePush(&configuration, debugWrites: ["available", "latency:3000"], action: "PULSE_ACK", text: nil)
     _ = AppLauncher.launch(configuration)
@@ -273,7 +262,7 @@ final class NotificationActionUITests: XCTestCase {
   }
 
   /// The typical alerts fixture with the fixture's alert acknowledged by the example operator.
-  private nonisolated static func acknowledgedAlerts() throws -> Data {
+  nonisolated static func acknowledgedAlerts() throws -> Data {
     try MonitoringUI.edited(.alerts) { body in
       MonitoringUI.editEach(&body, "alerts") { _, alert in
         guard alert["fingerprint"] as? String == NotificationsUI.firingCriticalFingerprint else { return }
