@@ -56,29 +56,13 @@ final class GlanceAccessibilityTests: XCTestCase {
       for (variant, appearance) in [("light", XCUIDevice.Appearance.light), ("dark", .dark)] {
         // Set before the launch: a running app can take a long time to redraw in a new device appearance.
         useAppearance(appearance)
-        let app = launchGallery(size, dark: appearance == .dark)
-        select("gallery.family.\(family)", app: app)
-        select("gallery.variant.\(variant)", app: app)
-        XCTAssertTrue(cell(family, WidgetGalleryUITests.states[0], variant, app: app).waitForExistence(timeout: 5),
-                      "the first \(family) cell is missing")
+        let app = WidgetGalleryUI.launch(LaunchConfiguration(contentSize: size), dark: appearance == .dark)
+        WidgetGalleryUI.select(family: family, variant: variant, app: app)
         if family == "systemSmall" { assertAgeAndStaleness(variant: variant, app: app) }
         found += try auditEveryState(family, variant: variant, size: size, app: app)
       }
     }
     XCTAssertTrue(found.isEmpty, "\(found.count) audit issue(s):\n" + found.joined(separator: "\n"))
-  }
-
-  /// Launches the gallery, again if the app still draws the previous appearance: the device can apply the change late.
-  private func launchGallery(_ size: LaunchConfiguration.ContentSize, dark: Bool) -> XCUIApplication {
-    var app = XCUIApplication()
-    for _ in 1...3 {
-      app = AppLauncher.launch(LaunchConfiguration(contentSize: size, widgetGallery: true))
-      XCTAssertTrue(app.descendants(matching: .any)["gallery.root"].waitForExistence(timeout: 15),
-                    "the gallery root is missing")
-      if drawsDark(app) == dark { return app }
-    }
-    XCTFail("the app never drew the \(dark ? "dark" : "light") appearance")
-    return app
   }
 
   /// VoiceOver must read how old the data is, and that it is stale when it is.
@@ -96,42 +80,27 @@ final class GlanceAccessibilityTests: XCTestCase {
   /// shows the cell whole, so no cell goes unaudited and none is judged by its visible part.
   private func auditEveryState(_ family: String, variant: String, size: LaunchConfiguration.ContentSize,
                                app: XCUIApplication) throws -> [String] {
-    let column = app.descendants(matching: .any)["gallery.root"].frame.intersection(app.frame)
-    // The home indicator's strip, where the system fades content.
-    let viewport = CGRect(x: column.minX, y: column.minY, width: column.width, height: column.height - 34)
+    let viewport = WidgetGalleryUI.viewport(app)
     var pending = WidgetGalleryUITests.states
     var found: [String] = []
     for page in 1...40 where !pending.isEmpty {
-      let frames = try cellFrames(family, variant, app: app)
+      let frames = try WidgetGalleryUI.cellFrames(family, variant, app: app)
       // A tall cell also has to be about centred, which puts its neighbours off screen.
       let whole = frames.filter {
         viewport.contains($0.value) && ($0.value.height < 300 || abs($0.value.midY - viewport.midY) < 100)
       }
       if !whole.keys.allSatisfy({ !pending.contains($0) }) {
         found += try audit(app, name: "gallery \(family) \(variant) \(size) page \(page)", contentSize: size,
-                           cells: frames.map { (cellID(family, $0.key, variant), $0.value) }, viewport: viewport)
+                           cells: frames.map { (WidgetGalleryUI.cellID(family, $0.key, variant), $0.value) }, viewport: viewport)
         pending.removeAll { whole[$0] != nil }
       }
       guard let next = pending.first, let frame = frames[next] else { continue }
       // Bring the next cell near the top, or a tall one to the middle.
       let top = viewport.minY + (frame.height > 300 ? (viewport.height - frame.height) / 2 : 12)
-      drag(by: frame.minY - top, in: viewport, app: app)
+      WidgetGalleryUI.drag(by: frame.minY - top, in: viewport, app: app)
     }
     XCTAssertTrue(pending.isEmpty, "\(family) \(variant) \(size): never wholly on screen: \(pending)")
     return found
-  }
-
-  /// The frame of every state's cell, by state, read from one snapshot.
-  private func cellFrames(_ family: String, _ variant: String, app: XCUIApplication) throws -> [String: CGRect] {
-    var frames: [String: CGRect] = [:]
-    var queue: [any XCUIElementSnapshot] = [try app.snapshot()]
-    while let element = queue.popLast() {
-      queue += element.children
-      if let state = WidgetGalleryUITests.states.first(where: { cellID(family, $0, variant) == element.identifier }) {
-        frames[state] = element.frame
-      }
-    }
-    return frames
   }
 
   // MARK: Write controls
@@ -489,7 +458,7 @@ final class GlanceAccessibilityTests: XCTestCase {
         config.contentSize = size
         configure(&config)
       }
-      if drawsDark(app) == (appearance == .dark) { return app }
+      if WidgetGalleryUI.drawsDark(app) == (appearance == .dark) { return app }
     }
     XCTFail("the app never drew the \(appearance == .dark ? "dark" : "light") appearance")
     return XCUIApplication()
@@ -584,7 +553,7 @@ final class GlanceAccessibilityTests: XCTestCase {
         for distance in [80, -160] as [CGFloat]
         where types == .textClipped && issues.contains(where: { $0.hasSuffix(Self.noElement) }) {
           try bring(next, app: app)
-          drag(by: distance, in: area, app: app)
+          WidgetGalleryUI.drag(by: distance, in: area, app: app)
           issues = issues.filter { !$0.hasSuffix(Self.noElement) }
             + (try auditPass(app, types: types, name: "\(name): \(next), scrolled by \(distance)"))
           try reopen()
@@ -604,28 +573,15 @@ final class GlanceAccessibilityTests: XCTestCase {
     let area = try viewport(app)
     for attempt in 1...40 {
       guard element.exists else {
-        drag(by: area.height * (attempt <= 12 ? 0.9 : -0.9), in: area, app: app)
+        WidgetGalleryUI.drag(by: area.height * (attempt <= 12 ? 0.9 : -0.9), in: area, app: app)
         continue
       }
       let frame = element.frame
       if area.contains(frame) { return element }
-      drag(by: frame.midY - area.midY, in: area, app: app)
+      WidgetGalleryUI.drag(by: frame.midY - area.midY, in: area, app: app)
     }
     XCTFail("\(id) was never wholly on screen: \(element.exists ? "\(element.frame)" : "missing"), area \(area)")
     return element
-  }
-
-  /// Scrolls the content under `area` up by `distance` points (down when negative), at most about one page. The drag
-  /// is slow and holds at the end, so the content stops where the finger does; one shorter than 20 points would not
-  /// scroll.
-  private func drag(by distance: CGFloat, in area: CGRect, app: XCUIApplication) {
-    let limit = area.height - 40
-    var distance = min(max(distance, -limit), limit)
-    if abs(distance) < 20 { distance = distance < 0 ? -20 : 20 }
-    let start = app.coordinate(withNormalizedOffset: .zero)
-      .withOffset(CGVector(dx: area.minX + 8, dy: distance > 0 ? area.maxY - 20 : area.minY + 20))
-    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
-                withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0.4)
   }
 
   /// The audit types to run, as passes over the same screen. The clipping check lays the
@@ -672,37 +628,13 @@ final class GlanceAccessibilityTests: XCTestCase {
   // MARK: Helpers
 
   private func cell(_ family: String, _ state: String, _ variant: String, app: XCUIApplication) -> XCUIElement {
-    app.descendants(matching: .any)[cellID(family, state, variant)]
-  }
-
-  private func cellID(_ family: String, _ state: String, _ variant: String) -> String {
-    "gallery.\(family).\(state).\(variant)"
-  }
-
-  private func select(_ id: String, app: XCUIApplication) {
-    let option = app.buttons[id]
-    XCTAssertTrue(option.waitForExistence(timeout: 5), "missing option \(id)")
-    option.tap()
+    app.descendants(matching: .any)[WidgetGalleryUI.cellID(family, state, variant)]
   }
 
   /// Sets the device appearance; `tearDown` restores the one the test started with.
   private func useAppearance(_ appearance: XCUIDevice.Appearance) {
     if appearanceBefore == nil { appearanceBefore = XCUIDevice.shared.appearance }
     XCUIDevice.shared.appearance = appearance
-  }
-
-  /// Whether the app's background is dark, sampled beside the navigation title.
-  private func drawsDark(_ app: XCUIApplication) -> Bool {
-    let bar = app.navigationBars.firstMatch.frame
-    let image = app.screenshot().image
-    var pixel: UInt8 = 0
-    let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
-                            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-    let sample = CGRect(x: 12 * image.scale, y: bar.midY * image.scale, width: 4, height: 4)
-    if let crop = image.cgImage?.cropping(to: sample) {
-      context?.draw(crop, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-    }
-    return pixel < 128
   }
 
   /// Audits the current screen and returns every issue `AuditAllowlist` does not cover. The screenshot is kept when

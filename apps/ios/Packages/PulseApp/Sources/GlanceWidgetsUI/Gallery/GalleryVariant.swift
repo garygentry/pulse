@@ -5,7 +5,7 @@ public enum GalleryVariant: String, CaseIterable, Sendable, Identifiable {
   case light
   /// Dark appearance.
   case dark
-  /// Tinted approximation: luminance to alpha, then the gallery tint asset colour.
+  /// Tinted approximation: dark, the content's luminance in the gallery tint asset colour, on black.
   case tinted
   /// StandBy night approximation: dark, monochrome red on black.
   case standByNight

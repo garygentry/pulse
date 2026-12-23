@@ -197,10 +197,11 @@ private struct GalleryCell: View {
         view
       }
     case .tinted:
-      // Luminance becomes alpha, and the gallery tint shows through it.
+      // The gallery tint at the content's luminance, on the (dark) background. Not a `luminanceToAlpha` mask: inside a
+      // mask, text in the default foreground style came out black, so it was missing.
       ZStack {
         Rectangle().fill(.background)
-        Rectangle().fill(Color(.galleryTint)).mask { view.luminanceToAlpha() }
+        view.grayscale(1).colorMultiply(Color(.galleryTint))
       }
     case .standByNight:
       // Monochrome, multiplied by the night red, on the (dark) background.
