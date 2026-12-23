@@ -1,11 +1,15 @@
 import XCTest
 import PulseKit
 import PulseMock
+import UIKit
 
 /// Shared steps for the suites that follow an alert and read its Live Activity from Springboard's cover sheet. The
 /// banner's text rows are one element carrying the combined VoiceOver label, and each button is its own element.
 @MainActor
 enum LiveActivityUI {
+  /// The alert name in the `push-live-activity` fixtures.
+  static let fixtureAlertName = "ExampleHostDown"
+
   // MARK: Launch and follow
 
   /// Launches with the first of `mocks` paired as the push server (writes and Live Activities available), every mock
@@ -13,6 +17,17 @@ enum LiveActivityUI {
   /// sheet with no Pulse activity.
   static func launch(_ test: XCTestCase, mocks: Int = 1, alerts: Data? = nil,
                      debugWrites: [String] = ["available"]) async throws -> (MockHarness, XCUIApplication) {
+    let harness = try await start(test, mocks: mocks, alerts: alerts)
+    let app = try await MonitoringUI.launchLive(harness) { config in
+      configure(&config)
+      config.debugWrites = debugWrites
+    }
+    clearEarlierActivities(app)
+    return (harness, app)
+  }
+
+  /// The mocks `launch` starts, for a test that launches more than once.
+  static func start(_ test: XCTestCase, mocks: Int = 1, alerts: Data? = nil) async throws -> MockHarness {
     let harness = try await MockHarness.start(
       test, count: mocks, configuration: .init(controlRoutes: true, pushCapability: true, writes: .available))
     if let alerts { try await harness.overrideBody(alerts, for: .alerts) }
@@ -24,18 +39,24 @@ enum LiveActivityUI {
       clearActivities()
       NotificationsUI.closeNotificationCenter()
     }
-    // The launch ends activities an earlier run left active; the ended ones are then cleared.
-    let app = try await MonitoringUI.launchLive(harness) { config in
-      config.seedPushStatus = "on"
-      config.stubAPNsToken = NotificationsUI.placeholderAPNsToken
-      config.stubNotificationPermission = "granted"
-      config.debugWrites = debugWrites
-    }
+    return harness
+  }
+
+  /// Pairs the first mock as the push server, with writes available and notifications allowed.
+  static func configure(_ config: inout LaunchConfiguration) {
+    config.seedPushStatus = "on"
+    config.stubAPNsToken = NotificationsUI.placeholderAPNsToken
+    config.stubNotificationPermission = "granted"
+    config.debugWrites = ["available"]
+  }
+
+  /// Leaves the cover sheet without a Pulse activity and returns to `app`. The launch of `app` ended the activities an
+  /// earlier run left active; the ended ones are cleared here.
+  static func clearEarlierActivities(_ app: XCUIApplication) {
     clearActivities()
     XCTAssertFalse(activities.firstMatch.exists, "the cover sheet still lists an earlier activity")
     NotificationsUI.closeNotificationCenter()
     app.activate()
-    return (harness, app)
   }
 
   /// Opens the alert's detail on the active server and follows it.
@@ -63,6 +84,59 @@ enum LiveActivityUI {
       guard let fingerprint = alert["fingerprint"] as? String, let name = alert["name"] as? String else { return nil }
       return (fingerprint, name)
     })
+  }
+
+  /// The typical alerts, every one of them firing: four, one more than a device can follow.
+  static func allFiring() throws -> Data {
+    try MonitoringUI.edited(.alerts) { body in
+      MonitoringUI.editEach(&body, "alerts") { _, alert in
+        alert["state"] = "firing"
+        alert["silencedBy"] = [String]()
+        alert["inhibitedBy"] = [String]()
+      }
+    }
+  }
+
+  /// Applies the contract's Live Activity fixture with `event` and `status` to the running app's activity. Every
+  /// fixture's stale date has passed, so the applied content is also stale.
+  static func apply(event: String, status: String, to app: XCUIApplication) throws {
+    let scenario = try scenario(event: event, status: status)
+    try NotificationsUI.deliverPairLink(app, "pulse://debug/live-activity?scenario=\(scenario)")
+  }
+
+  /// The name, in the contract index, of the plain `push-live-activity` payload with `event` and `status`: the one for
+  /// the fixtures' usual alert, with no member unknown to this contract version.
+  static func scenario(event: String, status: String) throws -> String {
+    let catalog = try FixtureCatalog.locate()
+    let match = try catalog.entries().first { entry in
+      guard entry.operation == "push-live-activity",
+            let body = try JSONSerialization.jsonObject(with: catalog.data(for: entry)) as? [String: Any],
+            Set(body.keys) == ["aps"], let aps = body["aps"] as? [String: Any],
+            let state = aps["content-state"] as? [String: Any] else { return false }
+      return aps["event"] as? String == event && state["status"] as? String == status
+        && state["name"] as? String == fixtureAlertName
+    }
+    return try XCTUnwrap(match, "the contract has no \(event)/\(status) Live Activity payload").scenario
+  }
+
+  // MARK: Picker
+
+  /// The picker's row for a followed alert. A dialog can expose its button more than once.
+  static func pickerRow(_ app: XCUIApplication, _ fingerprint: String) -> XCUIElement {
+    app.buttons.matching(identifier: "glance.follow.picker.\(fingerprint)").firstMatch
+  }
+
+  /// Cancels the open dialog, scrolling to its Cancel button at the large text sizes. (XCUITest never returns from a tap
+  /// on an alert's button that is scrolled out of sight.)
+  static func cancelPicker(_ app: XCUIApplication) throws {
+    let dialog = app.alerts.firstMatch
+    let cancel = dialog.buttons[try WriteCopy.english("detail.write.cancel")].firstMatch
+    XCTAssertTrue(cancel.waitForExistence(timeout: 5), "the dialog has no Cancel")
+    for _ in 0..<8 where !cancel.isHittable { dialog.swipeUp() }
+    XCTAssertTrue(cancel.isHittable, "the dialog does not scroll to Cancel")
+    cancel.tap()
+    let title = app.staticTexts[try WriteCopy.english("liveActivity.picker.title")].firstMatch
+    XCTAssertTrue(title.waitForNonExistence(timeout: 5), "the dialog is still open after Cancel")
   }
 
   // MARK: Cover sheet
@@ -93,15 +167,21 @@ enum LiveActivityUI {
   /// Waits for an activity reading every one of `texts` on the open cover sheet. Right after an install Springboard can
   /// open the cover sheet with a blank cell in the activity's place and leave it blank, so it is reopened twice.
   static func expectActivity(_ texts: [String], file: StaticString = #filePath, line: UInt = #line) {
+    if showsActivity(texts) { return }
+    let labels = activities.descendants(matching: .any).allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }
+    XCTFail("no Live Activity reads \(texts); the cover sheet's activities read \(labels)", file: file, line: line)
+  }
+
+  /// Whether the open cover sheet shows an activity reading every one of `texts`, reopening it as `expectActivity` does.
+  static func showsActivity(_ texts: [String]) -> Bool {
     for attempt in 0..<3 {
       if attempt > 0 {
         NotificationsUI.closeNotificationCenter()
         NotificationsUI.openNotificationCenter()
       }
-      if activity(texts).waitForExistence(timeout: 10) { return }
+      if activity(texts).waitForExistence(timeout: 10) { return true }
     }
-    let labels = activities.descendants(matching: .any).allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }
-    XCTFail("no Live Activity reads \(texts); the cover sheet's activities read \(labels)", file: file, line: line)
+    return false
   }
 
   /// Opens the cover sheet and removes every activity on it with its "Clear" swipe action.
@@ -116,5 +196,50 @@ enum LiveActivityUI {
       if clear.waitForExistence(timeout: 3) { clear.tap() }
       _ = banner.waitForNonExistence(timeout: 3)
     }
+  }
+
+  // MARK: Dynamic Island
+
+  /// The activity in the Dynamic Island, compact or expanded.
+  static var island: XCUIElement {
+    NotificationsUI.springboard.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier CONTAINS 'com.apple.chrono.WidgetRenderer-Activities'")).firstMatch
+  }
+
+  /// Sends the app to the background and expands the Island with a long press. The expanded Island stays until the next
+  /// touch.
+  static func expandIsland(_ app: XCUIApplication) {
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the app is still in front")
+    XCTAssertTrue(island.waitForExistence(timeout: 10), "no activity in the Dynamic Island")
+    let unfollow = island.descendants(matching: .button)
+      .matching(NSPredicate(format: "label BEGINSWITH 'Unfollow '")).firstMatch
+    for _ in 1...3 where !unfollow.exists {
+      island.press(forDuration: 1.2)
+      _ = unfollow.waitForExistence(timeout: 5)
+    }
+    XCTAssertTrue(unfollow.exists, "the Dynamic Island did not expand")
+  }
+
+  // MARK: System text size
+
+  /// The simulator's own text size, which Springboard and the widget extension follow; an app's launch argument does
+  /// not reach them. There is no public API for it, so this calls the function the Settings app uses.
+  static var systemTextSize: String {
+    get throws {
+      typealias Copy = @convention(c) () -> Unmanaged<CFString>?
+      let copy = unsafeBitCast(try accessibilitySymbol("_AXSCopyPreferredContentSizeCategoryName"), to: Copy.self)
+      // A simulator whose text size was never set has none.
+      return (copy()?.takeRetainedValue() as String?) ?? UIContentSizeCategory.large.rawValue
+    }
+  }
+
+  static func setSystemTextSize(_ name: String) throws {
+    typealias Set = @convention(c) (CFString) -> Void
+    unsafeBitCast(try accessibilitySymbol("_AXSSetPreferredContentSizeCategoryName"), to: Set.self)(name as CFString)
+  }
+
+  private static func accessibilitySymbol(_ name: String) throws -> UnsafeMutableRawPointer {
+    try XCTUnwrap(dlsym(dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), name), "no \(name) in this runtime")
   }
 }

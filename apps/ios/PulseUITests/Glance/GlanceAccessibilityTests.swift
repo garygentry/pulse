@@ -10,7 +10,10 @@ import XCTest
 ///   label is the `controlLabel` family);
 /// - the write controls in alert detail, on a firing alert and on an acknowledged, silenced one;
 /// - the silence form, with a preset, with a custom end and an edited chip, and with a reason that is too short;
-/// - the "Switched to" banner after a widget tap.
+/// - the "Switched to" banner after a widget tap;
+/// - the Follow control before and after following, and the dialog a fourth follow opens;
+/// - the Glance group in Diagnostics;
+/// - the Live Activity on the cover sheet and in the expanded Dynamic Island, audited in Springboard, which draws them.
 ///
 /// One audit judges only what is on screen, so each test scrolls until everything it names was audited while wholly
 /// visible.
@@ -21,6 +24,7 @@ import XCTest
 @MainActor
 final class GlanceAccessibilityTests: XCTestCase {
   private var appearanceBefore: XCUIDevice.Appearance?
+  private var systemTextSizeBefore: String?
 
   override func setUp() async throws {
     continueAfterFailure = false
@@ -30,6 +34,8 @@ final class GlanceAccessibilityTests: XCTestCase {
   override func tearDown() async throws {
     if let appearanceBefore { XCUIDevice.shared.appearance = appearanceBefore }
     appearanceBefore = nil
+    if let systemTextSizeBefore { try LiveActivityUI.setSystemTextSize(systemTextSizeBefore) }
+    systemTextSizeBefore = nil
   }
 
   // MARK: Widget gallery
@@ -246,6 +252,190 @@ final class GlanceAccessibilityTests: XCTestCase {
     }
   }
 
+  // MARK: Follow
+
+  /// Follow, then Following with Unfollow.
+  func testFollowButton() async throws {
+    executionTimeAllowance = 900
+    let harness = try await LiveActivityUI.start(self)
+    try await inEveryConfiguration { size, appearance in
+      let app = try await launchPushServer(harness, size, appearance)
+      let name = Self.name(size, appearance)
+      try MonitoringScreens.alertDetail(app, fingerprint: Self.firingAlert)
+      let reopen = {
+        MonitoringUI.back(app)
+        try MonitoringScreens.alertDetail(app, fingerprint: Self.firingAlert)
+      }
+      var found = try auditShowing(["glance.follow"], app: app, name: "follow \(name)", contentSize: size,
+                                   reopen: reopen)
+      try bring("glance.follow", app: app).tap()
+      MonitoringUI.expect(app, "glance.following", timeout: 15)
+      found += try auditShowing(["glance.following", "glance.unfollow"],
+                                app: app, name: "following \(name)", contentSize: size, reopen: reopen)
+      return found
+    }
+  }
+
+  /// The dialog that asks which alert to stop following. The clipping check changes the text size while it is open, so
+  /// this also proves that such a change does not close it.
+  ///
+  /// The check for text missing from the hierarchy is left out: it reports, without an element, the text of the screen
+  /// behind the dialog, which a modal dialog hides from assistive technology. The dialog's own texts are looked up
+  /// one by one instead.
+  func testStopFollowingDialog() async throws {
+    executionTimeAllowance = 900
+    let harness = try await LiveActivityUI.start(self, alerts: LiveActivityUI.allFiring())
+    let fingerprints = try MonitoringUI.typicalAlertFingerprints()
+    let texts = try ["liveActivity.picker.title", "liveActivity.picker.message"].map { try WriteCopy.english($0) }
+    let cancel = try WriteCopy.english("detail.write.cancel")
+    try await inEveryConfiguration { size, appearance in
+      let app = try await launchPushServer(harness, size, appearance)
+      for fingerprint in fingerprints.prefix(3) { try LiveActivityUI.follow(fingerprint, in: app) }
+      try LiveActivityUI.tapFollow(fingerprints[3], in: app)
+      let row = LiveActivityUI.pickerRow(app, fingerprints[0])
+      XCTAssertTrue(row.waitForExistence(timeout: 10), "the stop-following dialog did not open")
+      MonitoringScreens.awaitStableFrame(row)
+
+      var found: [String] = []
+      for types in auditPasses(size) {
+        for text in texts { XCTAssertTrue(app.staticTexts[text].firstMatch.exists, "the dialog lacks '\(text)'") }
+        XCTAssertTrue(app.alerts.buttons[cancel].firstMatch.exists, "the dialog has no Cancel")
+        for fingerprint in fingerprints.prefix(3) {
+          XCTAssertTrue(LiveActivityUI.pickerRow(app, fingerprint).exists, "the dialog does not list \(fingerprint)")
+        }
+        found += try auditPass(app, types: types.subtracting(.elementDetection),
+                               name: "stop following \(Self.name(size, appearance))")
+      }
+      XCTAssertTrue(row.exists, "the dialog closed during the audit")
+      try LiveActivityUI.cancelPicker(app)
+      return found
+    }
+  }
+
+  // MARK: Diagnostics
+
+  /// The Glance group on a push server with writes, after a follow so that it also lists one.
+  func testDiagnosticsGlanceGroup() async throws {
+    executionTimeAllowance = 900
+    // A widget row below the follow's: the list's last row cannot be scrolled clear of the tab bar's fade at AX5.
+    try GlanceGroupSeed.writeHomeRecord(after: self)
+    let harness = try await LiveActivityUI.start(self)
+    try await inEveryConfiguration { size, appearance in
+      let app = try await launchPushServer(harness, size, appearance)
+      try LiveActivityUI.follow(Self.firingAlert, in: app)
+      try MonitoringUI.openDiagnosticsReadFailures(app)
+      try bring(Identifiers.diagnosticsGlanceHeader, app: app)
+      let server = MonitoringUI.elements(app, prefix: Identifiers.diagnosticsGlanceServerPrefix).firstMatch
+      XCTAssertTrue(server.waitForExistence(timeout: 5), "the Glance group has no server row")
+      return try auditShowing([Identifiers.diagnosticsGlanceHeader, server.identifier,
+                               Identifiers.diagnosticsGlanceLastWrite,
+                               Identifiers.diagnosticsGlanceFollow(Self.firingAlert)],
+                              app: app, name: "diagnostics \(Self.name(size, appearance))", contentSize: size)
+    }
+  }
+
+  // MARK: Live Activity
+
+  func testLiveActivityCoverSheet() async throws {
+    try await auditLiveActivity { _, texts in
+      LiveActivityUI.showCoverSheet()
+      LiveActivityUI.expectActivity(texts)
+      return LiveActivityUI.activities.firstMatch
+    }
+  }
+
+  func testLiveActivityIsland() async throws {
+    try await auditLiveActivity { app, texts in
+      LiveActivityUI.expandIsland(app)
+      let island = LiveActivityUI.island
+      for text in texts {
+        XCTAssertTrue(island.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text))
+          .firstMatch.exists, "the Island does not read \(text)")
+      }
+      // The system cuts the Island off here. The hierarchy still lists what is cut off, and the audit does not
+      // report it.
+      XCTAssertLessThanOrEqual(island.frame.height, 160.5, "the Island is taller than the system shows")
+      return island
+    }
+  }
+
+  /// Follows an alert and audits its activity while current and once stale, in Springboard, with the system's text size
+  /// and appearance set to each configuration. `show` brings the activity on screen, checks that it reads the
+  /// texts it is given and returns its element.
+  private func auditLiveActivity(_ show: (XCUIApplication, [String]) throws -> XCUIElement) async throws {
+    executionTimeAllowance = 900
+    systemTextSizeBefore = try LiveActivityUI.systemTextSize
+    let harness = try await LiveActivityUI.start(self)
+    let firing = try XCTUnwrap(LiveActivityUI.alertNames()[Self.firingAlert])
+    try await inEveryConfiguration { size, appearance in
+      let category: UIContentSizeCategory = size == .ax5 ? .accessibilityExtraExtraExtraLarge : .large
+      try LiveActivityUI.setSystemTextSize(category.rawValue)
+      let app = try await launchPushServer(harness, size, appearance)
+      LiveActivityUI.clearEarlierActivities(app)
+      try followVisibly(app, name: firing)
+
+      var found: [String] = []
+      for (texts, isStale) in [([firing], false), ([LiveActivityUI.fixtureAlertName, "Not current"], true)] {
+        if isStale { try LiveActivityUI.apply(event: "update", status: "firing", to: app) }
+        let activity = try show(app, texts)
+        let buttons = isStale ? ["Unfollow "] : ["Acknowledge ", "Unfollow "]
+        for label in buttons {
+          XCTAssertTrue(activity.descendants(matching: .button)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch.exists, "no \(label)button")
+        }
+        MonitoringScreens.awaitStableFrame(activity)
+        found += try auditSpringboard(activity, name: "\(isStale ? "stale" : "current") \(Self.name(size, appearance))",
+                                      contentSize: size)
+        NotificationsUI.closeNotificationCenter()
+        app.activate()
+      }
+      // Ended here rather than by the next launch, which would find it running.
+      try bring("glance.unfollow", app: app).tap()
+      MonitoringUI.expect(app, "glance.follow")
+      return found
+    }
+  }
+
+  /// Follows the firing alert and leaves the app in front. Springboard sometimes never draws an activity that has just
+  /// started (an empty cell and no Island, which only a new activity cures), so this follows again when that happens.
+  private func followVisibly(_ app: XCUIApplication, name: String) throws {
+    for attempt in 1...3 {
+      try LiveActivityUI.follow(Self.firingAlert, in: app)
+      LiveActivityUI.showCoverSheet()
+      let isShown = attempt == 3 || LiveActivityUI.showsActivity([name])
+      if attempt == 3 { LiveActivityUI.expectActivity([name]) }
+      NotificationsUI.closeNotificationCenter()
+      app.activate()
+      if isShown { return }
+      try bring("glance.unfollow", app: app).tap()
+      MonitoringUI.expect(app, "glance.follow")
+    }
+  }
+
+  /// Audits Springboard and returns every issue `AuditAllowlist.springboardChrome` does not cover. The screenshot is
+  /// always kept: the audit does not report text a Live Activity cuts off or hyphenates.
+  private func auditSpringboard(_ activity: XCUIElement, name: String,
+                                contentSize: LaunchConfiguration.ContentSize) throws -> [String] {
+    keepScreenshot(XCUIScreen.main, name: name)
+    let frame = activity.frame
+    var found: [String] = []
+    for types in auditPasses(contentSize) {
+      try NotificationsUI.springboard.performAccessibilityAudit(for: types) { issue in
+        if let element = issue.element, !frame.contains(element.frame),
+           AuditAllowlist.springboardChrome.contains(where: {
+             $0.type == issue.auditType
+               && $0.identifier == (element.identifier.isEmpty ? element.label : element.identifier)
+           }) { return true }
+        let element = issue.element.map { "id='\($0.identifier)' label='\($0.label)' frame=\($0.frame)" }
+        found.append("\(name) [\(issue.auditType.rawValue)] \(issue.compactDescription): "
+                     + "\(issue.detailedDescription) — \(element ?? Self.noElement)")
+        return true
+      }
+      XCTAssertTrue(activity.exists, "\(name): the activity left the screen during the audit")
+    }
+    return found
+  }
+
   // MARK: App screens
 
   /// Firing in the typical alerts fixture, with a `host` label.
@@ -372,9 +562,11 @@ final class GlanceAccessibilityTests: XCTestCase {
   }
 
   /// Audits the screen until each of `ids` was wholly visible in an audit of every type, scrolling as needed. Fails
-  /// when one of them does not exist.
+  /// when one of them does not exist. `reopen` runs after every clipping check, for a screen whose rows the check can
+  /// leave drawn but missing from the element hierarchy.
   private func auditShowing(_ ids: [String], app: XCUIApplication, name: String,
-                            contentSize: LaunchConfiguration.ContentSize) throws -> [String] {
+                            contentSize: LaunchConfiguration.ContentSize,
+                            reopen: () throws -> Void = {}) throws -> [String] {
     var found: [String] = []
     for types in auditPasses(contentSize) {
       var pending = ids
@@ -386,6 +578,7 @@ final class GlanceAccessibilityTests: XCTestCase {
           return element.exists && area.contains(element.frame)
         }
         var issues = try auditPass(app, types: types, name: "\(name): \(next)")
+        if types == .textClipped { try reopen() }
         // Text the edge of the scrolling area cuts off can be reported as clipped, without an element. Clipped text
         // is reported wherever it shows, so such an issue counts only when it is still there after small scrolls.
         for distance in [80, -160] as [CGFloat]
@@ -394,6 +587,7 @@ final class GlanceAccessibilityTests: XCTestCase {
           drag(by: distance, in: area, app: app)
           issues = issues.filter { !$0.hasSuffix(Self.noElement) }
             + (try auditPass(app, types: types, name: "\(name): \(next), scrolled by \(distance)"))
+          try reopen()
         }
         found += issues
         pending.removeAll { $0 == next || shown.contains($0) }
@@ -468,8 +662,8 @@ final class GlanceAccessibilityTests: XCTestCase {
     return found
   }
 
-  private func keepScreenshot(_ app: XCUIApplication, name: String) {
-    let shot = XCTAttachment(screenshot: app.screenshot())
+  private func keepScreenshot(_ source: any XCUIScreenshotProviding, name: String) {
+    let shot = XCTAttachment(screenshot: source.screenshot())
     shot.name = "audit-\(name)"
     shot.lifetime = .keepAlways
     add(shot)
@@ -538,6 +732,14 @@ final class GlanceAccessibilityTests: XCTestCase {
 }
 
 extension AuditAllowlist {
+  /// Springboard's own elements around a Live Activity, consulted only for an element outside the activity.
+  /// `identifier` is the element's identifier or, for an element the system gives none, its exact label.
+  static let springboardChrome: [(identifier: String, type: XCUIAccessibilityAuditType, reason: String)] = [
+    ("Allow Live Activities from Pulse?", .hitRegion,
+     "The question the system adds under an app's first activities. It is text the system draws, not a control; its "
+     + "Don't Allow and Allow buttons are separate elements."),
+  ]
+
   /// Clipped text in the circular and inline accessory cells of the widget gallery, consulted only at AX5. One entry
   /// per exact cell identifier.
   @MainActor

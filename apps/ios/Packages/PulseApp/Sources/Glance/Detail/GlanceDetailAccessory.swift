@@ -19,18 +19,21 @@ public final class GlanceDetailAccessory: AlertDetailAccessoryProvider {
   private let credentials: any WriteCredentialSource
   private let clock: @MainActor () -> EstateClock
   private let followContent: (@MainActor (ActiveAlert, ServerID) -> AnyView)?
+  private let followDialog: (@MainActor (ActiveAlert, ServerID) -> AnyView)?
   /// Models per alert, only for the server detail last asked about.
   private(set) var models: [AlertKey: AlertWriteControlsModel] = [:]
 
   /// An accessory writing through `coordinator`. `clock` formats times in the estate's zone; `followContent`
-  /// fills the Follow slot (nil: no slot).
+  /// fills the Follow slot (nil: no slot) and `followDialog` presents its dialog.
   public init(coordinator: WriteCoordinator, credentials: any WriteCredentialSource,
               clock: @escaping @MainActor () -> EstateClock,
-              followContent: (@MainActor (ActiveAlert, ServerID) -> AnyView)? = nil) {
+              followContent: (@MainActor (ActiveAlert, ServerID) -> AnyView)? = nil,
+              followDialog: (@MainActor (ActiveAlert, ServerID) -> AnyView)? = nil) {
     self.coordinator = coordinator
     self.credentials = credentials
     self.clock = clock
     self.followContent = followContent
+    self.followDialog = followDialog
   }
 
   /// The write controls for `alert`, keyed by its fingerprint so a different alert gets fresh view state.
@@ -55,9 +58,12 @@ public final class GlanceDetailAccessory: AlertDetailAccessoryProvider {
     return AnyView(ExpireSilenceButton(model: model, silence: silence, index: index, clock: clock()))
   }
 
-  /// Presents the silence form.
+  /// Presents the silence form and the stop-following dialog.
   public func sheetHost(for alert: ActiveAlert, server: ServerID) -> AnyView {
-    AnyView(SilenceFormHost(model: model(for: alert, server: server), clock: clock()).id(alert.fingerprint))
+    AnyView(
+      SilenceFormHost(model: model(for: alert, server: server), clock: clock())
+        .background { followDialog?(alert, server) }
+        .id(alert.fingerprint))
   }
 
   // MARK: Internal

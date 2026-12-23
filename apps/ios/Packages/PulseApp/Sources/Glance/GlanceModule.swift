@@ -267,24 +267,28 @@ public enum GlanceModule {
                                   serverName: @escaping @MainActor (ServerID) -> String? = { _ in nil })
     -> GlanceDetailAccessory {
     var followContent: (@MainActor (ActiveAlert, ServerID) -> AnyView)?
+    var followDialog: (@MainActor (ActiveAlert, ServerID) -> AnyView)?
     if let liveActivities {
       followContent = { [weak monitoring] alert, server in
         followView(alert: alert, server: server, monitoring: monitoring, controller: liveActivities,
                    serverName: serverName(server))
       }
+      followDialog = { alert, _ in
+        AnyView(Color.clear.stopFollowingPicker(for: alert.fingerprint).environment(liveActivities))
+      }
     }
     return GlanceDetailAccessory(coordinator: writes, credentials: identity,
                                  clock: { [weak monitoring] in monitoring?.session?.clock ?? .utc },
-                                 followContent: followContent)
+                                 followContent: followContent, followDialog: followDialog)
   }
 
-  /// The Follow control and the stop-following dialog for `alert`, reading `controller` from the environment.
+  /// The Follow control for `alert`, reading `controller` from the environment.
   @MainActor
   static func followView(alert: ActiveAlert, server: ServerID, monitoring: MonitoringCoordinator?,
                          controller: LiveActivityController, serverName: String?) -> AnyView {
     let silences = silences(of: alert, server: server, monitoring: monitoring)
     let button = FollowButton(alert: alert, silences: silences, server: server, serverName: serverName)
-    return AnyView(button.stopFollowingPicker().environment(controller))
+    return AnyView(button.environment(controller))
   }
 
   /// The listed silences silencing `alert`, in `silencedBy` order, from the active session's alerts when it shows

@@ -1,3 +1,4 @@
+import AppShell // `AdaptiveStack`
 import ConnectionStore
 import Foundation
 import PulseKit
@@ -29,11 +30,12 @@ struct FollowButton: View {
       case .available:
         followButton(disabled: false)
       case .following:
-        HStack(spacing: 12) {
+        AdaptiveStack(spacing: 12) {
           Label { Text(GlanceStrings.followFollowing) } icon: { Image(systemName: "bell.fill") }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("glance.following")
-          Button(role: .destructive) {
+          // Not the destructive role: its red is below AA on the bordered button's grey.
+          Button {
             Task { await controller.unfollow(fingerprint: alert.fingerprint, on: server) }
           } label: {
             Text(GlanceStrings.followUnfollow)
@@ -56,7 +58,7 @@ struct FollowButton: View {
         followButton(disabled: true)
         Text(GlanceStrings.followFailure(.activitiesDisabled, server: serverName))
           .font(.footnote)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Tone.supportingText)
       case .notPushServer, .unsupported, .alertNotActive:
         EmptyView()
       }

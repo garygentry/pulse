@@ -14,8 +14,6 @@ final class LiveActivityUITests: XCTestCase {
   /// A firing alert of the mock's alerts payload, and its name there.
   private static let fingerprint = "0000000000000001"
   private static let liveAlertName = "HostDown"
-  /// The alert name in the `push-live-activity` fixtures.
-  private static let fixtureAlertName = "ExampleHostDown"
 
   override func setUp() async throws {
     continueAfterFailure = false
@@ -50,23 +48,23 @@ final class LiveActivityUITests: XCTestCase {
   @MainActor
   func testDebugUpdateChangesActivity() async throws {
     let (_, app) = try await launchAndFollow()
-    try apply(event: "update", status: "acknowledged", to: app)
+    try LiveActivityUI.apply(event: "update", status: "acknowledged", to: app)
     MonitoringUI.expect(app, "glance.following")
 
     LiveActivityUI.showCoverSheet()
-    LiveActivityUI.expectActivity([Self.fixtureAlertName, "Acknowledged by Example Operator"])
+    LiveActivityUI.expectActivity([LiveActivityUI.fixtureAlertName, "Acknowledged by Example Operator"])
   }
 
   /// A resolved end: the cover sheet keeps the resolved activity, and detail offers Follow again.
   @MainActor
   func testResolveEndsActivity() async throws {
     let (_, app) = try await launchAndFollow()
-    try apply(event: "end", status: "resolved", to: app)
+    try LiveActivityUI.apply(event: "end", status: "resolved", to: app)
     MonitoringUI.expect(app, "glance.follow", timeout: 10)
     XCTAssertFalse(app.element("glance.following").exists, "detail still shows Following after the end")
 
     LiveActivityUI.showCoverSheet()
-    LiveActivityUI.expectActivity([Self.fixtureAlertName, "Resolved"])
+    LiveActivityUI.expectActivity([LiveActivityUI.fixtureAlertName, "Resolved"])
   }
 
   /// Content past its stale date: the cover sheet says "Not current" and withdraws the Acknowledge button it offered
@@ -81,9 +79,9 @@ final class LiveActivityUITests: XCTestCase {
     XCTAssertFalse(LiveActivityUI.activity(["Not current"]).exists, "the new activity is already stale")
     NotificationsUI.closeNotificationCenter()
 
-    try apply(event: "update", status: "firing", to: app)
+    try LiveActivityUI.apply(event: "update", status: "firing", to: app)
     LiveActivityUI.showCoverSheet()
-    LiveActivityUI.expectActivity([Self.fixtureAlertName, "Not current"])
+    LiveActivityUI.expectActivity([LiveActivityUI.fixtureAlertName, "Not current"])
     XCTAssertTrue(LiveActivityUI.activityButton("Unfollow ").exists, "the stale activity has no Unfollow")
     XCTAssertFalse(acknowledge.exists, "the stale activity still offers Acknowledge")
   }
@@ -95,7 +93,7 @@ final class LiveActivityUITests: XCTestCase {
     executionTimeAllowance = 420
     let fingerprints = try MonitoringUI.typicalAlertFingerprints()
     XCTAssertEqual(fingerprints.count, 4, "the typical alerts are no longer four")
-    let (harness, app) = try await LiveActivityUI.launch(self, alerts: Self.allFiring())
+    let (harness, app) = try await LiveActivityUI.launch(self, alerts: LiveActivityUI.allFiring())
     for fingerprint in fingerprints.prefix(3) { try LiveActivityUI.follow(fingerprint, in: app) }
     let followed = try await harness.primary.followedFingerprints()
     XCTAssertEqual(Set(followed), Set(fingerprints.prefix(3)))
@@ -106,7 +104,7 @@ final class LiveActivityUITests: XCTestCase {
     try expectPicker(app, listing: Array(fingerprints.prefix(3)))
     let asked = try await followRequests(harness)
     XCTAssertEqual(asked, [], "the server was asked before a choice")
-    Self.pickerRow(app, fingerprints[0]).tap()
+    LiveActivityUI.pickerRow(app, fingerprints[0]).tap()
     MonitoringUI.expect(app, "glance.following", timeout: 15)
     let replaced = try await followRequests(harness)
     XCTAssertEqual(replaced, ["DELETE \(Self.followPath(fingerprints[0]))", "PUT \(Self.followPath(fingerprints[3]))"])
@@ -115,13 +113,13 @@ final class LiveActivityUITests: XCTestCase {
     harness.clearRecordedRequests()
     try LiveActivityUI.tapFollow(fingerprints[0], in: app)
     try expectPicker(app, listing: Array(fingerprints.dropFirst()))
-    try cancelPicker(app)
+    try LiveActivityUI.cancelPicker(app)
     MonitoringUI.expect(app, "glance.follow")
     XCTAssertFalse(app.element("glance.following").waitForExistence(timeout: 3), "Cancel still followed the alert")
     // The controller answers no Follow while a choice is open, so the dialog reopens only if Cancel reached it.
     MonitoringUI.reveal(app, "glance.follow").tap()
     try expectPicker(app, listing: Array(fingerprints.dropFirst()))
-    try cancelPicker(app)
+    try LiveActivityUI.cancelPicker(app)
     let cancelled = try await followRequests(harness)
     XCTAssertEqual(cancelled, [], "Cancel sent a follow request")
     let kept = try await harness.primary.followedFingerprints()
@@ -195,7 +193,7 @@ final class LiveActivityUITests: XCTestCase {
                   "the activity is still on the cover sheet")
   }
 
-  // MARK: Follow and update
+  // MARK: Follow
 
   /// Launches with one mock and follows the alert from its detail.
   @MainActor
@@ -203,40 +201,6 @@ final class LiveActivityUITests: XCTestCase {
     let (harness, app) = try await LiveActivityUI.launch(self)
     try LiveActivityUI.follow(Self.fingerprint, in: app)
     return (harness, app)
-  }
-
-  /// The typical alerts, every one of them firing: four, one more than a device can follow.
-  private static func allFiring() throws -> Data {
-    try MonitoringUI.edited(.alerts) { body in
-      MonitoringUI.editEach(&body, "alerts") { _, alert in
-        alert["state"] = "firing"
-        alert["silencedBy"] = [String]()
-        alert["inhibitedBy"] = [String]()
-      }
-    }
-  }
-
-  /// Applies the contract's Live Activity fixture with `event` and `status` to the running app's activity. Every
-  /// fixture's stale date has passed, so the applied content is also stale.
-  @MainActor
-  private func apply(event: String, status: String, to app: XCUIApplication) throws {
-    let scenario = try Self.scenario(event: event, status: status)
-    try NotificationsUI.deliverPairLink(app, "pulse://debug/live-activity?scenario=\(scenario)")
-  }
-
-  /// The name, in the contract index, of the plain `push-live-activity` payload with `event` and `status`: the one for
-  /// the fixtures' usual alert, with no member unknown to this contract version.
-  private static func scenario(event: String, status: String) throws -> String {
-    let catalog = try FixtureCatalog.locate()
-    let match = try catalog.entries().first { entry in
-      guard entry.operation == "push-live-activity",
-            let body = try JSONSerialization.jsonObject(with: catalog.data(for: entry)) as? [String: Any],
-            Set(body.keys) == ["aps"], let aps = body["aps"] as? [String: Any],
-            let state = aps["content-state"] as? [String: Any] else { return false }
-      return aps["event"] as? String == event && state["status"] as? String == status
-        && state["name"] as? String == fixtureAlertName
-    }
-    return try XCTUnwrap(match, "the contract has no \(event)/\(status) Live Activity payload").scenario
   }
 
   // MARK: Follow requests
@@ -264,12 +228,6 @@ final class LiveActivityUITests: XCTestCase {
 
   // MARK: Picker
 
-  /// The picker's row for a followed alert. A dialog can expose its button more than once.
-  @MainActor
-  private static func pickerRow(_ app: XCUIApplication, _ fingerprint: String) -> XCUIElement {
-    app.buttons.matching(identifier: "glance.follow.picker.\(fingerprint)").firstMatch
-  }
-
   /// Waits for the "Stop following which alert?" dialog and checks its message and rows.
   @MainActor
   private func expectPicker(_ app: XCUIApplication, listing fingerprints: [String]) throws {
@@ -279,23 +237,12 @@ final class LiveActivityUITests: XCTestCase {
     XCTAssertTrue(message.exists, "the dialog does not name the limit")
     let names = try LiveActivityUI.alertNames()
     for fingerprint in fingerprints {
-      let row = Self.pickerRow(app, fingerprint)
+      let row = LiveActivityUI.pickerRow(app, fingerprint)
       XCTAssertTrue(row.exists, "the dialog does not list \(fingerprint)")
       XCTAssertTrue(row.label.hasPrefix(try XCTUnwrap(names[fingerprint])), "the row reads '\(row.label)'")
     }
     let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'glance.follow.picker.'"))
     XCTAssertEqual(Set(rows.allElementsBoundByIndex.map(\.identifier)),
                    Set(fingerprints.map { "glance.follow.picker.\($0)" }), "the dialog lists other alerts")
-  }
-
-  /// Cancels the open dialog. The system presents it as a popover, which has no Cancel button of its own: a tap outside
-  /// runs the dialog's Cancel action.
-  @MainActor
-  private func cancelPicker(_ app: XCUIApplication) throws {
-    let outside = app.descendants(matching: .any)["PopoverDismissRegion"].firstMatch
-    XCTAssertTrue(outside.waitForExistence(timeout: 5), "the dialog is not a popover")
-    outside.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
-    let title = app.staticTexts[try WriteCopy.english("liveActivity.picker.title")].firstMatch
-    XCTAssertTrue(title.waitForNonExistence(timeout: 5), "the dialog is still open after Cancel")
   }
 }

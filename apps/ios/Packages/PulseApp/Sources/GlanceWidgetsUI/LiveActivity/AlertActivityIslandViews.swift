@@ -13,37 +13,17 @@ public enum AlertActivityIsland {
     let chip = presentation.stateChip
     return DynamicIsland {
       DynamicIslandExpandedRegion(.leading) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(verbatim: presentation.name)
-            .font(.headline)
-            .lineLimit(2)
-          if let target = presentation.target {
-            Text(verbatim: target)
-              .font(.subheadline)
-              .lineLimit(1)
-          }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(presentation.accessibilityLabel))
+        AlertActivityIslandTitle(presentation: presentation)
+          .padding(.leading, cornerInset)
       }
       DynamicIslandExpandedRegion(.trailing) {
-        AlertActivityChips(presentation: presentation)
+        AlertActivityIslandChip(presentation: presentation)
+          .padding(.trailing, cornerInset)
       }
       DynamicIslandExpandedRegion(.bottom) {
-        VStack(alignment: .leading, spacing: 6) {
-          AlertActivityTimeLine(presentation: presentation)
-          if let detail = presentation.detailLine {
-            Text(detail)
-              .font(.subheadline)
-          }
-          if presentation.isStale {
-            Text(GlanceWidgetsStrings.liveActivityNotUpdated)
-              .font(.footnote)
-          }
-          AlertActivityButtons(attributes: context.attributes, name: presentation.name,
-                               showsAcknowledge: ackOffered && !presentation.isStale)
-        }
-        .foregroundStyle(presentation.isStale ? Color.secondary : Color.primary)
+        AlertActivityIslandBottom(presentation: presentation, attributes: context.attributes,
+                                  showsAcknowledge: ackOffered && !presentation.isStale)
+          .padding(.horizontal, cornerInset)
       }
     } compactLeading: {
       stateIcon(chip)
@@ -54,6 +34,9 @@ public enum AlertActivityIsland {
     }
     .keylineTint(chip.tone.foreground)
   }
+
+  /// Keeps the expanded content clear of the Island's rounded corners, which cut it off.
+  static let cornerInset: CGFloat = 6
 
   /// The state chip's icon alone, in its tone, read as the chip's label.
   static func stateIcon(_ chip: StatusPresentation) -> some View {
@@ -81,15 +64,86 @@ public enum AlertActivityIsland {
   }
 }
 
-/// The state chip, and the "Not current" chip while stale, stacked at the trailing edge.
-struct AlertActivityChips: View {
+/// The expanded Island's leading region: the name, and at the default size and below the target. It carries the
+/// combined VoiceOver label.
+///
+/// The system cuts the expanded Island off at 160 points, so above the default size each region shows less, and what is
+/// left out is still read by VoiceOver.
+struct AlertActivityIslandTitle: View {
   let presentation: AlertActivityPresentation
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    VStack(alignment: .trailing, spacing: 4) {
-      StatusLabel(presentation.stateChip)
-      if let staleChip = presentation.staleChip {
-        StatusLabel(staleChip)
+    VStack(alignment: .leading, spacing: 2) {
+      AlertActivityName(name: presentation.name)
+      if dynamicTypeSize <= .large, let target = presentation.target {
+        Text(verbatim: target)
+          .font(.subheadline)
+          .lineLimit(1)
+      }
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel(Text(presentation.accessibilityLabel))
+  }
+}
+
+/// The expanded Island's trailing region: the state chip. Above the default size the state moves to the bottom region,
+/// because beside the camera there is no width for it.
+struct AlertActivityIslandChip: View {
+  let presentation: AlertActivityPresentation
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  var body: some View {
+    if dynamicTypeSize <= .large { StatusLabel(presentation.stateChip) }
+  }
+}
+
+/// The expanded Island's bottom region: the timer or detail line, the staleness cue and the buttons.
+struct AlertActivityIslandBottom: View {
+  let presentation: AlertActivityPresentation
+  let attributes: AlertActivityAttributes
+  let showsAcknowledge: Bool
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      if dynamicTypeSize > .large {
+        stateLine
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+      } else {
+        if let detail = presentation.detailLine {
+          Text(detail)
+            .font(.subheadline)
+            .lineLimit(1)
+        } else {
+          AlertActivityTimeLine(presentation: presentation)
+        }
+        AlertActivityStaleLine(presentation: presentation)
+      }
+      AlertActivityButtons(attributes: attributes, name: presentation.name, showsAcknowledge: showsAcknowledge)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .foregroundStyle(presentation.isStale ? Tone.supportingText : Color.primary)
+  }
+
+  /// One line: the state with "Not current" while stale, else the detail line (which names the state), else the state
+  /// with the timer.
+  @ViewBuilder
+  private var stateLine: some View {
+    let chip = presentation.stateChip
+    if let staleChip = presentation.staleChip {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        StatusLabel(chip.dot)
+        StatusLabel(staleChip.dot)
+      }
+    } else if let detail = presentation.detailLine {
+      StatusLabel(StatusPresentation(tone: chip.tone, label: detail, symbol: chip.symbol, variant: .dot))
+    } else {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        StatusLabel(chip.dot)
+          .layoutPriority(1)
+        AlertActivityTimeLine(presentation: presentation)
       }
     }
   }
