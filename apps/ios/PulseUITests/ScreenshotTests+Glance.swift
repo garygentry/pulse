@@ -54,6 +54,45 @@ extension ScreenshotTests {
     try captureGallery(family: "controlLabel", variant: "standByNight")
   }
 
+  @MainActor func testGallery_accessoryCircular_light() throws {
+    try captureGallery(family: "accessoryCircular", variant: "light")
+  }
+  @MainActor func testGallery_accessoryCircular_dark() throws {
+    try captureGallery(family: "accessoryCircular", variant: "dark")
+  }
+  @MainActor func testGallery_accessoryCircular_tinted() throws {
+    try captureGallery(family: "accessoryCircular", variant: "tinted")
+  }
+  @MainActor func testGallery_accessoryCircular_standByNight() throws {
+    try captureGallery(family: "accessoryCircular", variant: "standByNight")
+  }
+
+  @MainActor func testGallery_accessoryRectangular_light() throws {
+    try captureGallery(family: "accessoryRectangular", variant: "light")
+  }
+  @MainActor func testGallery_accessoryRectangular_dark() throws {
+    try captureGallery(family: "accessoryRectangular", variant: "dark")
+  }
+  @MainActor func testGallery_accessoryRectangular_tinted() throws {
+    try captureGallery(family: "accessoryRectangular", variant: "tinted")
+  }
+  @MainActor func testGallery_accessoryRectangular_standByNight() throws {
+    try captureGallery(family: "accessoryRectangular", variant: "standByNight")
+  }
+
+  @MainActor func testGallery_accessoryInline_light() throws {
+    try captureGallery(family: "accessoryInline", variant: "light")
+  }
+  @MainActor func testGallery_accessoryInline_dark() throws {
+    try captureGallery(family: "accessoryInline", variant: "dark")
+  }
+  @MainActor func testGallery_accessoryInline_tinted() throws {
+    try captureGallery(family: "accessoryInline", variant: "tinted")
+  }
+  @MainActor func testGallery_accessoryInline_standByNight() throws {
+    try captureGallery(family: "accessoryInline", variant: "standByNight")
+  }
+
   // MARK: Helpers
 
   /// Shows `family` in `variant` and attaches one image of every state's cell.
