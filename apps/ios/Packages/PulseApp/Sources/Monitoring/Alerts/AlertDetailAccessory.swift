@@ -15,6 +15,10 @@ public protocol AlertDetailAccessoryProvider: AnyObject {
   func footnote(for alert: ActiveAlert, server: ServerID) -> LocalizedStringResource?
   /// Views placed under one listed silence row, inside its border. The default adds nothing.
   func silenceAccessory(for silence: ActiveSilence, alert: ActiveAlert, server: ServerID) -> AnyView
+  /// An invisible view that presents the accessory's sheets. Detail keeps it outside its lazy content, so a sheet
+  /// stays open (with what was typed in it) when the accessory's own row is unloaded, for example by a text size
+  /// change. The default presents nothing.
+  func sheetHost(for alert: ActiveAlert, server: ServerID) -> AnyView
 }
 
 extension AlertDetailAccessoryProvider {
@@ -22,4 +26,7 @@ extension AlertDetailAccessoryProvider {
   public func silenceAccessory(for silence: ActiveSilence, alert: ActiveAlert, server: ServerID) -> AnyView {
     AnyView(EmptyView())
   }
+
+  /// Presents nothing.
+  public func sheetHost(for alert: ActiveAlert, server: ServerID) -> AnyView { AnyView(EmptyView()) }
 }

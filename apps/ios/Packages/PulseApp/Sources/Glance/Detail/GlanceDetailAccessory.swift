@@ -55,6 +55,11 @@ public final class GlanceDetailAccessory: AlertDetailAccessoryProvider {
     return AnyView(ExpireSilenceButton(model: model, silence: silence, index: index, clock: clock()))
   }
 
+  /// Presents the silence form.
+  public func sheetHost(for alert: ActiveAlert, server: ServerID) -> AnyView {
+    AnyView(SilenceFormHost(model: model(for: alert, server: server), clock: clock()).id(alert.fingerprint))
+  }
+
   // MARK: Internal
 
   /// True when `server` is the push server, so write controls may render.

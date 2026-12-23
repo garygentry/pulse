@@ -172,9 +172,6 @@ struct AlertWriteControls: View {
     } message: {
       Text(GlanceStrings.writeRemoveAckMessage)
     }
-    .sheet(item: $model.silenceForm) { form in
-      SilenceForm(model: form, controls: model, clock: clock)
-    }
   }
 
   // MARK: Rows
@@ -263,6 +260,19 @@ struct AlertWriteControls: View {
                                        variant: .dot))
       }
     }
+  }
+}
+
+/// Presents the silence form of `model` from outside detail's lazy content (`AlertDetailAccessoryProvider.sheetHost`).
+struct SilenceFormHost: View {
+  @Bindable var model: AlertWriteControlsModel
+  let clock: EstateClock
+
+  var body: some View {
+    Color.clear
+      .sheet(item: $model.silenceForm) { form in
+        SilenceForm(model: form, controls: model, clock: clock)
+      }
   }
 }
 

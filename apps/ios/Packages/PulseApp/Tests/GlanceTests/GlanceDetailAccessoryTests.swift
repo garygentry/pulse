@@ -70,6 +70,18 @@ struct GlanceDetailAccessoryTests {
     #expect(sut.models.count == 2)
   }
 
+  /// The sheet host presents the form the controls open, so both must hold the same model.
+  @Test func sheetHostSharesTheControlsModel() {
+    let rig = CoordinatorRig()
+    let sut = accessory(rig)
+    _ = sut.accessory(for: WriteFixtures.alert(), server: rig.push)
+    let model = sut.model(for: WriteFixtures.alert(), server: rig.push)
+    let host = sut.sheetHost(for: WriteFixtures.alert(), server: rig.push)
+    #expect(String(describing: host).contains("SilenceFormHost"))
+    #expect(sut.models.count == 1)
+    #expect(sut.model(for: WriteFixtures.alert(), server: rig.push) === model)
+  }
+
   @Test func cacheClearedWhenServerStopsBeingActive() {
     let rig = CoordinatorRig()
     let sut = accessory(rig)

@@ -24,6 +24,8 @@ struct SilenceForm: View {
         otherRules
         failureSection
       }
+      // The reason field's Return key adds a line, so a drag is the way to hide the keyboard.
+      .scrollDismissesKeyboard(.interactively)
       .accessibilityIdentifier("glance.silenceForm.root")
       .navigationTitle(Text(GlanceStrings.silenceFormTitle))
       .navigationBarTitleDisplayMode(.inline)
@@ -72,7 +74,7 @@ struct SilenceForm: View {
       }
       rules(Self.durationRules)
     } header: {
-      Text(GlanceStrings.silenceFormDuration)
+      Text(GlanceStrings.silenceFormDuration).foregroundStyle(Tone.supportingText)
     }
   }
 
@@ -90,7 +92,7 @@ struct SilenceForm: View {
       .accessibilityIdentifier("glance.silenceForm.addMatcher")
       rules(Self.matcherRules)
     } header: {
-      Text(GlanceStrings.silenceFormMatchers)
+      Text(GlanceStrings.silenceFormMatchers).foregroundStyle(Tone.supportingText)
     }
   }
 
@@ -109,7 +111,7 @@ struct SilenceForm: View {
         .accessibilityIdentifier("glance.silenceForm.rationaleCount")
       rules(Self.reasonRules)
     } header: {
-      Text(GlanceStrings.silenceFormReason)
+      Text(GlanceStrings.silenceFormReason).foregroundStyle(Tone.supportingText)
     }
   }
 
@@ -143,10 +145,14 @@ struct SilenceForm: View {
       chipText(chip, name: name, value: value)
       Spacer(minLength: 0)
       if chip.isRemovable {
-        Button { model.remove(chip) } label: { Image(systemName: "xmark.circle.fill") }
-          .buttonStyle(.borderless)
-          .accessibilityLabel(Text(GlanceStrings.silenceFormRemoveChip(name)))
-          .accessibilityIdentifier("glance.silenceForm.chip.\(name).remove")
+        Button { model.remove(chip) } label: {
+          Image(systemName: "xmark.circle.fill")
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(GlanceStrings.silenceFormRemoveChip(name)))
+        .accessibilityIdentifier("glance.silenceForm.chip.\(name).remove")
       }
     }
     .accessibilityElement(children: .contain)

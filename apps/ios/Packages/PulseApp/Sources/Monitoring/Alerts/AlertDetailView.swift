@@ -61,6 +61,11 @@ struct AlertDetailScreen: View {
         }
         .padding()
       }
+      .background {
+        if case .active(let alert) = model.presence, let provider = coordinator.alertDetailAccessory {
+          provider.sheetHost(for: alert, server: session.server.id)
+        }
+      }
       .navigationTitle(Text(verbatim: Self.title(model)))
       .refreshable { await Self.refresh(session: session, model: model) }
     }

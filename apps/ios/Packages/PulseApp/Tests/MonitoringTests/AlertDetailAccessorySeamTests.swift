@@ -165,6 +165,8 @@ struct AlertDetailAccessorySeamTests {
     let silence = try #require(model.silences.first)
     let view = defaults.silenceAccessory(for: silence, alert: alert, server: session.server.id)
     #expect(String(describing: view).contains("EmptyView"))
+    let host = defaults.sheetHost(for: alert, server: session.server.id)
+    #expect(String(describing: host).contains("EmptyView"))
   }
 
   @Test("a non-nil footnote is rendered under the accessory")
