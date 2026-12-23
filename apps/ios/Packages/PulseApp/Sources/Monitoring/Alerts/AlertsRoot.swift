@@ -16,7 +16,6 @@ public struct AlertsRoot: View {
     // A container element, so the root's identifier does not replace the tab picker's and the lists' own.
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("alerts.root")
-    .monitoringDestinations()
   }
 }
 

@@ -23,7 +23,6 @@ public struct TimelineRoot: View {
         StateView.loading
       }
     }
-    .monitoringDestinations()
   }
 }
 

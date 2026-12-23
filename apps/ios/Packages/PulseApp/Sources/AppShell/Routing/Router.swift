@@ -37,12 +37,17 @@ public final class Router {
   public var addServerPresenter: (@MainActor () -> Void)?
 
   /// Set by the composition root while one of its own sheets is up (connect confirmation, add flow). App routes are
-  /// held while `true` and delivered when it turns `false`.
+  /// held while `true` and delivered when it turns `false` and the sheet has left the screen.
   public var isAppModalPresented: Bool = false {
     didSet {
       if oldValue, !isAppModalPresented { deliverPendingIfPossible() }
     }
   }
+
+  /// How many app sheets are on screen, from their first appearance to the end of their dismissal animation. A sheet's
+  /// presenting state clears before the sheet is gone, and SwiftUI can leave a screen pushed in between blank for good,
+  /// so app routes are also held until the last sheet has left. Reported by `holdsAppRoutesWhileOnScreen()`.
+  @ObservationIgnored private var sheetsOnScreen = 0
 
   /// Set by the composition root while its launch set-up may still change the active server (the Debug mock
   /// bootstrap re-activates its last mock after the saved list loads). App routes are held while `true` and
@@ -252,6 +257,15 @@ public final class Router {
     }
   }
 
+  /// An app sheet's content appeared.
+  func sheetAppeared() { sheetsOnScreen += 1 }
+
+  /// An app sheet's content is gone. Delivers a route held for it.
+  func sheetDisappeared() {
+    sheetsOnScreen = max(0, sheetsOnScreen - 1)
+    if sheetsOnScreen == 0 { deliverPendingIfPossible() }
+  }
+
   /// The switcher sheet's `onDismiss`. Runs a connect-link handoff deferred until the sheet had closed.
   func switcherDidDismiss() {
     let handoff = afterSwitcherDismiss
@@ -299,6 +313,7 @@ public final class Router {
       logOnboardingShowing()  // onboarding is already the screen
       return
     }
+    isSwitcherPresented = false  // a route supersedes the switcher, and waits until its sheet has left the screen
     guard readiness == .ready, !holdsAppRoutes else {
       hold(.app(route, origin))
       return
@@ -425,8 +440,8 @@ public final class Router {
 
   // MARK: Pending routes
 
-  /// App routes wait while one of the composition root's sheets is up or its launch set-up is running.
-  private var holdsAppRoutes: Bool { isAppModalPresented || isLaunchSetupRunning }
+  /// App routes wait while one of the composition root's sheets is up or still leaving, or its launch set-up is running.
+  private var holdsAppRoutes: Bool { isAppModalPresented || sheetsOnScreen > 0 || isLaunchSetupRunning }
 
   private func hold(_ route: PendingRoute) {
     let replaced = pending != nil

@@ -112,7 +112,7 @@ One loader per chart per scope, cached on the session by `"<scope>|<spec.id>"`. 
 
 ### Destinations
 
-`MonitoringDestination` (`.alert(fingerprint:)`, `.target(TargetKey)`) is the only value Monitoring pushes onto a navigation path. Each section root installs `.monitoringDestinations()`, so alert and target detail can be pushed from any section.
+`MonitoringDestination` (`.alert(fingerprint:)`, `.target(TargetKey)`) is the only value Monitoring pushes onto a navigation path. `MonitoringHost` installs `.monitoringDestinations()` once per section, outside its session check, so alert and target detail can be pushed from any section at any time, also in the same step as a server switch. The pushed detail follows the active server itself, because a covered section root does not run its task.
 
 ### Detail routes and list routes
 

@@ -105,6 +105,51 @@ struct RouterPendingTests {
     #expect(h.alertPath() == [AlertRoute(alertID: "held")])
   }
 
+  @Test func appRouteWaitsUntilTheClosingSheetHasLeftTheScreen() async throws {
+    let h = RouterHarness()
+    h.router.isAppModalPresented = true
+    h.router.sheetAppeared()
+    await h.open(Self.alertLink)
+
+    h.router.isAppModalPresented = false  // the sheet starts to close
+    await h.router.settle()
+    #expect(isHeldApp(h.router))
+    #expect(h.alertPath().isEmpty)
+
+    h.router.sheetDisappeared()
+    await h.router.settle()
+    #expect(h.router.pending == nil)
+    #expect(h.router.selectedSection == .alerts)
+    #expect(h.alertPath() == [AlertRoute(alertID: "held")])
+  }
+
+  @Test func appRouteClosesTheSwitcherAndWaitsUntilItHasLeftTheScreen() async throws {
+    let h = RouterHarness()
+    h.router.isSwitcherPresented = true
+    h.router.sheetAppeared()
+    await h.open(Self.alertLink)
+    #expect(h.router.isSwitcherPresented == false)
+    #expect(isHeldApp(h.router))
+    #expect(h.alertPath().isEmpty)
+
+    h.router.sheetDisappeared()
+    await h.router.settle()
+    #expect(h.alertPath() == [AlertRoute(alertID: "held")])
+  }
+
+  @Test func appRouteWaitsForTheLastOfTwoSheets() async throws {
+    let h = RouterHarness()
+    h.router.sheetAppeared()
+    h.router.sheetAppeared()
+    await h.open(Self.alertLink)
+    h.router.sheetDisappeared()
+    await h.router.settle()
+    #expect(isHeldApp(h.router))
+    h.router.sheetDisappeared()
+    await h.router.settle()
+    #expect(h.alertPath() == [AlertRoute(alertID: "held")])
+  }
+
   @Test func appModalDoesNotHoldConnectLinks() async throws {
     let h = RouterHarness()
     h.router.isAppModalPresented = true

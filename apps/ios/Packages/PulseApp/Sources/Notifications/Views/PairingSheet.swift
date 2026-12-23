@@ -108,6 +108,7 @@ public struct NotificationsPresentations: ViewModifier {
       onDismiss: { coordinator.pairingSheetDidDismiss() }
     ) { _ in
       NotificationsSheetContent(coordinator: coordinator)
+        .holdsAppRoutesWhileOnScreen()
     }
   }
 }

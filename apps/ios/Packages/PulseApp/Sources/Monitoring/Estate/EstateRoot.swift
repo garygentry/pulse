@@ -24,7 +24,6 @@ public struct EstateRoot: View {
     .monitoringRouteIntents(.estate, session: coordinator.session, inbox: coordinator.inbox) { intent, session in
       RouteIntentApplication.applyEstate(intent, to: session)
     }
-    .monitoringDestinations()
   }
 }
 

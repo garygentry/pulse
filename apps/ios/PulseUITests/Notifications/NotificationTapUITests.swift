@@ -103,6 +103,29 @@ final class NotificationTapUITests: XCTestCase {
                  in: app, timeout: 30)
   }
 
+  /// The same switch from Notification Center, with the Alerts tab shown before the tap. The tap then selects
+  /// Overview, switches server, selects Alerts again and pushes the detail while the app is still coming to the front;
+  /// done in one step, that left a blank screen under the back button.
+  @MainActor
+  func testTapNonActiveServerAfterShowingAlerts() async throws {
+    let text = try fixtureText("firing-critical")
+    let (_, app) = try await launchSeeded(count: 2) { _ in } prepare: { harness in
+      try await self.renameTargetedAlert(harness, on: harness.mocks[0], to: text.title)
+    }
+    try MonitoringUI.showAlerts(app)
+
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical")
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    try waitForBannerToPass(text.title, in: app)
+    XCUIDevice.shared.press(.home)
+    let cell = NotificationsUI.notificationCenterCell(titled: text.title)
+    XCTAssertTrue(cell.waitForExistence(timeout: 10), "no Notification Center cell for \(text.title)")
+    XCTAssertTrue(NotificationsUI.tapCell(cell, opening: app), "tapping the notification did not open the app")
+
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 15)
+  }
+
   // MARK: Unreachable push server and hand-off
 
   /// With the push server unreachable, a tap shows the payload-only sheet labelled "Server unreachable", with the

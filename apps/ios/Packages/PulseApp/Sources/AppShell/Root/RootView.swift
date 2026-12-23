@@ -93,6 +93,7 @@ struct RouterPresentation: ViewModifier {
       .sheet(isPresented: $router.isSwitcherPresented, onDismiss: { router.switcherDidDismiss() }) {
         ServerSwitcher()
           .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+          .holdsAppRoutesWhileOnScreen()
       }
       .overlay(alignment: .top) {
         if let banner = router.banner {

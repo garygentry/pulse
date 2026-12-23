@@ -45,6 +45,7 @@ struct PulseApp: App {
     .connectLinkConfirmation(env.onboarding)
     .sheet(isPresented: $env.isAddFlowPresented) {
       AddServerFlow { _ in env.isAddFlowPresented = false }
+        .holdsAppRoutesWhileOnScreen()
     }
     .modifier(NotificationsPresentations(notifications: env.notifications))
     .onChange(of: env.isAddFlowPresented || env.onboarding.isPresentingConfirmation

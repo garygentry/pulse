@@ -1,7 +1,7 @@
 import MonitoringCore
 
 /// The only element type Monitoring places in a route destination path or pushes with `NavigationLink(value:)`.
-/// Each section root installs `.navigationDestination(for: MonitoringDestination.self)`.
+/// `MonitoringHost` installs `.navigationDestination(for: MonitoringDestination.self)` for each section root.
 public enum MonitoringDestination: Hashable, Codable, Sendable {
   /// Alert detail for `fingerprint`.
   case alert(fingerprint: String)

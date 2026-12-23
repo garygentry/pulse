@@ -114,7 +114,7 @@ struct AlertSheet: View {
 
 - Inside the app, the environment already carries all three objects. Elsewhere, inject them with `.environment(…)` and call `await coordinator.activeServerChanged()` from a `.task(id: store.active?.id)`, as `MonitoringHost` does.
 - Use the coordinator returned by `MonitoringModule.install`. Don't create a second `MonitoringCoordinator`: two coordinators mean two sessions fetching the same views.
-- Screens need a `NavigationStack` ancestor for `.monitoringDestinations()` to push detail.
+- Screens need a `NavigationStack` ancestor, and `.monitoringDestinations()` applied once at that stack's root, to push detail. Apply it outside anything that is rebuilt when the server changes; the registered section roots get it from `MonitoringHost`.
 
 ## Extending Monitoring
 

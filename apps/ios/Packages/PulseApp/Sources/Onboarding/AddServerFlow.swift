@@ -110,6 +110,7 @@ private struct ConnectLinkConfirmation: ViewModifier {
       set: { if $0 == nil { coordinator.externalSheetDismissed() } }
     )) { flow in
       AddFlowSheet(flow: flow)
+        .holdsAppRoutesWhileOnScreen()
     }
   }
 }

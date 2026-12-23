@@ -198,7 +198,7 @@ public enum MonitoringTiming {
 
 ## Monitoring: screens
 
-Every root and detail view reads `MonitoringCoordinator`, `ConnectionStore` and (where it navigates) `Router` from the environment, shows `StateView.loading` while there is no session, and installs `.monitoringDestinations()` so it can push alert and target detail.
+Every root and detail view reads `MonitoringCoordinator`, `ConnectionStore` and (where it navigates) `Router` from the environment, and shows `StateView.loading` while there is no session. `MonitoringHost` installs `.monitoringDestinations()` around each root, so it can push alert and target detail.
 
 ```swift
 public struct OverviewRoot: View { public init() }
