@@ -18,7 +18,7 @@ public struct MediumWidgetView: View {
     GeometryReader { proxy in
       HStack(alignment: .top, spacing: 12) {
         OptionalLink(destination: WidgetTapTargets.count(for: entry)) {
-          VStack(alignment: .leading, spacing: 4) {
+          VStack(alignment: .leading, spacing: 3) {
             WidgetHeader(entry: entry, showsAsOf: false)
             Spacer(minLength: 0)
             if content.count != nil {
@@ -36,6 +36,7 @@ public struct MediumWidgetView: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
     }
+    .widgetTextCap(.systemMedium)
     .widgetURL(WidgetTapTargets.background(for: entry, family: .systemMedium))
     .containerBackground(.fill.tertiary, for: .widget)
   }

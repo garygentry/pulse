@@ -17,14 +17,14 @@ public struct InlineWidgetView: View {
   public var body: some View {
     let content = WidgetContent(entry)
     let symbol = content.staleGlyph ?? content.badge.symbol
-    ViewThatFits {
-      Label {
-        Text(content.compactText)
-      } icon: {
-        Image(systemName: symbol)
-      }
+    Label {
       Text(content.compactText)
+    } icon: {
+      Image(systemName: symbol)
     }
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+    .widgetTextCap(.accessoryInline)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
     .widgetURL(WidgetTapTargets.background(for: entry, family: .accessoryInline))

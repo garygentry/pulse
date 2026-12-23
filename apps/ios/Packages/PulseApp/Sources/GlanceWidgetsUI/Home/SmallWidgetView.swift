@@ -15,7 +15,7 @@ public struct SmallWidgetView: View {
 
   public var body: some View {
     let content = WidgetContent(entry)
-    VStack(alignment: .leading, spacing: 4) {
+    VStack(alignment: .leading, spacing: 3) {
       WidgetHeader(entry: entry, showsAsOf: false)
       Spacer(minLength: 0)
       if content.count != nil {
@@ -27,6 +27,7 @@ public struct SmallWidgetView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
+    .widgetTextCap(.systemSmall)
     .widgetURL(WidgetTapTargets.background(for: entry, family: .systemSmall))
     .containerBackground(.fill.tertiary, for: .widget)
   }

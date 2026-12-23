@@ -33,6 +33,12 @@ struct WidgetAccessibilityLabelTests {
     #expect(label.contains("1 minute ago"))
   }
 
+  @Test("Data fetched at the entry's own instant is from now, not \"in 0 seconds\"")
+  func freshAge() {
+    let label = Self.label(Self.entry(.current(F.snap(alerts: 2, fetchedAgo: 0))))
+    #expect(label == "Example. 2 firing. Data from now.")
+  }
+
   @Test("Unreachable and not-current labels say so with the data's age")
   func degradedStates() {
     let unreachable = Self.label(Self.entry(.unreachable(last: F.snap(alerts: 1, fetchedAgo: 7200,

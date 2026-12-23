@@ -73,8 +73,8 @@ import Testing
 @Suite struct WidgetListLimitsTests {
   static let expected: [WidgetTextSize: (medium: Int, large: Int)] = [
     .xSmall: (3, 8), .small: (3, 8), .medium: (3, 8), .large: (3, 8),
-    .xLarge: (3, 6), .xxLarge: (3, 6), .xxxLarge: (3, 6),
-    .accessibility1: (2, 4), .accessibility2: (2, 4),
+    .xLarge: (3, 4), .xxLarge: (3, 4), .xxxLarge: (3, 3),
+    .accessibility1: (2, 3), .accessibility2: (2, 3),
     .accessibility3: (1, 3), .accessibility4: (1, 3), .accessibility5: (1, 3),
   ]
 

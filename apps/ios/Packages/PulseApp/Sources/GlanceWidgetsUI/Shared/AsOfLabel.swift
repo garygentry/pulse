@@ -20,8 +20,9 @@ struct AsOfLabel: View {
     if let time = Self.time(fetchedAt: fetchedAt, now: now) {
       Text(GlanceWidgetsStrings.asOf(time))
         .font(.caption2)
-        .foregroundStyle(.secondary)
+        .toneStyle(.neutral)
         .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
   }
 }

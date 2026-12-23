@@ -25,12 +25,23 @@ public struct WidgetGalleryView: View {
 
   public var body: some View {
     VStack(spacing: 8) {
-      GallerySegments(selection: $family, identifier: "gallery.family")
-      GallerySegments(selection: $variant, identifier: "gallery.variant")
+      // The selectors keep one text size: at accessibility sizes they would fill the screen and hide the cells.
+      Group {
+        GallerySegments(selection: $family, identifier: "gallery.family")
+        GallerySegments(selection: $variant, identifier: "gallery.variant")
+      }
+      .dynamicTypeSize(.large)
       ScrollView {
         VStack(spacing: 16) {
           ForEach(GalleryState.allCases) { state in
-            GalleryCell(family: family, state: state, variant: variant)
+            // The tall families get more than a screen each, so with one cell centred its neighbours are off screen (also
+            // not hidden under the selectors, where an audit would still judge them).
+            if family.size.height > 300 {
+              GalleryCell(family: family, state: state, variant: variant)
+                .containerRelativeFrame(.vertical) { height, _ in height * 1.3 }
+            } else {
+              GalleryCell(family: family, state: state, variant: variant)
+            }
           }
         }
         .padding(.vertical, 12)
@@ -137,6 +148,8 @@ private struct GalleryCell: View {
       .frame(width: size.width, height: size.height)
       .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
       .environment(\.colorScheme, variant == .light ? .light : .dark)
+      // The cell's own bounds, not those of content that outgrows it.
+      .contentShape(.accessibility, Rectangle())
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(Text(verbatim: label(entry)))
       .accessibilityIdentifier("gallery.\(family.rawValue).\(state.rawValue).\(variant.rawValue)")

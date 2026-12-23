@@ -19,10 +19,11 @@ public enum WidgetAccessibility {
     WidgetPresentation.make(state).asOf
   }
 
-  /// "42 minutes ago", in full units.
+  /// "42 minutes ago", in full units; "now" for data as old as the entry (numeric style would say "in 0 seconds").
   static func relativeAge(of date: Date, to now: Date, locale: Locale) -> String {
     let formatter = RelativeDateTimeFormatter()
     formatter.unitsStyle = .full
+    formatter.dateTimeStyle = .named
     formatter.locale = locale
     return formatter.localizedString(for: date, relativeTo: now)
   }

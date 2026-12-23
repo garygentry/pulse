@@ -70,14 +70,15 @@ struct WidgetCountText: View {
   }
 }
 
-/// A `Link` when there is a URL, the plain content otherwise.
+/// A `Link` when there is a URL, the plain content otherwise. The content keeps the primary text colour: a link would
+/// tint it, and its supporting text with it.
 struct OptionalLink<Content: View>: View {
   let destination: URL?
   @ViewBuilder let content: () -> Content
 
   var body: some View {
     if let destination {
-      Link(destination: destination, label: content)
+      Link(destination: destination) { content().foregroundStyle(Color.primary) }
     } else {
       content()
     }
@@ -95,14 +96,14 @@ struct WidgetAlertRows: View {
       VStack(alignment: .leading, spacing: 4) {
         ForEach(list.rows, id: \.fingerprint) { row in
           OptionalLink(destination: WidgetTapTargets.row(row, for: content.entry)) {
-            AlertRowView(row: row)
+            AlertRowView(row: row, isOneLine: family == .systemLarge && dynamicTypeSize <= .large)
           }
         }
         if let more = WidgetListLimits.moreLine(for: list) {
           OptionalLink(destination: WidgetTapTargets.more(for: content.entry)) {
             Text(more)
               .font(.caption.weight(.semibold))
-              .foregroundStyle(.secondary)
+              .toneStyle(.neutral)
               .lineLimit(1)
           }
           .accessibilityElement(children: .combine)

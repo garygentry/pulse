@@ -26,7 +26,8 @@ public struct RectangularWidgetView: View {
       Label {
         Text(content.compactText)
           .font(.headline.weight(.semibold))
-          .lineLimit(1)
+          .lineLimit(content.count == nil ? 2 : 1)
+          .minimumScaleFactor(0.8)
       } icon: {
         Image(systemName: content.badge.symbol)
           .widgetAccentable()
@@ -40,6 +41,7 @@ public struct RectangularWidgetView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
+    .widgetTextCap(.accessoryRectangular)
     .widgetURL(WidgetTapTargets.background(for: entry, family: .accessoryRectangular))
     .containerBackground(Color.clear, for: .widget)
   }

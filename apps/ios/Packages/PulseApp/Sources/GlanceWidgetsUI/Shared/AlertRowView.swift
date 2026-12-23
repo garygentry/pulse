@@ -3,9 +3,12 @@ import PulseKit
 import StatusUI
 import SwiftUI
 
-/// One firing alert: severity (symbol + text, never colour alone), the alert name and the target when present.
+/// One firing alert: severity (symbol + text, never colour alone), the alert name and the target when present. Two
+/// lines, the name on the first so it gets the width; or one line with the target at its end when `isOneLine` (large at
+/// the default size, so eight rows fit).
 struct AlertRowView: View {
   let row: OverviewAlertSummary
+  var isOneLine: Bool = false
 
   /// The severity presentation from StatusUI's alert-severity table.
   static func severity(_ row: OverviewAlertSummary) -> StatusPresentation {
@@ -22,27 +25,59 @@ struct AlertRowView: View {
   }
 
   var body: some View {
-    let severity = Self.severity(row)
-    VStack(alignment: .leading, spacing: 1) {
-      HStack(alignment: .firstTextBaseline, spacing: 4) {
-        Image(systemName: severity.symbol)
-          .imageScale(.small)
-          .toneStyle(severity.tone)
-        Text(severity.label)
-          .font(.caption2.weight(.semibold))
-          .toneStyle(severity.tone)
-        Text(verbatim: row.name)
-          .font(.subheadline.weight(.semibold))
-          .lineLimit(1)
-      }
-      if let target = row.target {
-        Text(verbatim: target.id)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
+    Group {
+      if isOneLine {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          symbol
+          severityText
+          name.layoutPriority(1)
+          Spacer(minLength: 4)
+          target
+        }
+      } else {
+        VStack(alignment: .leading, spacing: 1) {
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
+            symbol
+            name
+          }
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
+            severityText
+            target
+          }
+        }
       }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: Self.accessibilityLabel(row)))
+  }
+
+  private var symbol: some View {
+    Image(systemName: Self.severity(row).symbol)
+      .imageScale(.small)
+      .toneStyle(Self.severity(row).tone)
+  }
+
+  private var severityText: some View {
+    Text(Self.severity(row).label)
+      .font(.caption2.weight(.semibold))
+      .toneStyle(Self.severity(row).tone)
+      .fixedSize()
+  }
+
+  private var name: some View {
+    Text(verbatim: row.name)
+      .font(.subheadline.weight(.semibold))
+      .lineLimit(1)
+      .minimumScaleFactor(0.75)
+  }
+
+  @ViewBuilder private var target: some View {
+    if let target = row.target {
+      Text(verbatim: target.id)
+        .font(.caption)
+        .toneStyle(.neutral)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
   }
 }

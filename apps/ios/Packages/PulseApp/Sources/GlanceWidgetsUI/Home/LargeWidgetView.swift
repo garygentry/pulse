@@ -35,6 +35,7 @@ public struct LargeWidgetView: View {
       Spacer(minLength: 0)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .widgetTextCap(.systemLarge)
     .widgetURL(WidgetTapTargets.background(for: entry, family: .systemLarge))
     .containerBackground(.fill.tertiary, for: .widget)
   }
