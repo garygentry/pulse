@@ -56,6 +56,23 @@ struct WriteControlsIdentifierTests {
     }
   }
 
+  /// A sheet or dialog attached to one of detail's lazy rows closes when the row is unloaded, so only the views placed
+  /// in the sheet host may present one.
+  @Test func onlyTheSheetHostPresents() throws {
+    let presents = try Regex(#"\.(sheet|alert|confirmationDialog|popover|fullScreenCover)\s*\("#)
+    var presenters: Set<String> = []
+    for file in try SourceTree.swiftFiles(under: Self.directory) {
+      var type = "none"
+      for line in file.text.split(separator: "\n") where !line.drop(while: { $0 == " " }).hasPrefix("//") {
+        if let match = line.firstMatch(of: /^(?:public |private |final )*(?:struct|class|enum|extension) (\w+)/) {
+          type = String(match.1)
+        }
+        if line.contains(presents) { presenters.insert(type) }
+      }
+    }
+    #expect(presenters == ["WriteSheetHost", "StopFollowingPicker"])
+  }
+
   @Test func viewsImportNoUIKit() throws {
     for file in try SourceTree.swiftFiles(under: Self.directory) {
       #expect(!file.text.contains("import UIKit"), "\(file.path) imports UIKit")

@@ -55,13 +55,13 @@ public final class GlanceDetailAccessory: AlertDetailAccessoryProvider {
     guard offersExpire(alert: alert, server: server) else { return AnyView(EmptyView()) }
     let model = model(for: alert, server: server)
     let index = alert.silencedBy.firstIndex(of: silence.id) ?? 0
-    return AnyView(ExpireSilenceButton(model: model, silence: silence, index: index, clock: clock()))
+    return AnyView(ExpireSilenceButton(model: model, silence: silence, index: index))
   }
 
-  /// Presents the silence form and the stop-following dialog.
+  /// Presents the silence form, the expire sheet, the remove-acknowledgement confirmation and the stop-following dialog.
   public func sheetHost(for alert: ActiveAlert, server: ServerID) -> AnyView {
     AnyView(
-      SilenceFormHost(model: model(for: alert, server: server), clock: clock())
+      WriteSheetHost(model: model(for: alert, server: server), clock: clock())
         .background { followDialog?(alert, server) }
         .id(alert.fingerprint))
   }

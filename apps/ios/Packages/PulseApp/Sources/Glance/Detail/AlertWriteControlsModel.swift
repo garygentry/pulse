@@ -225,8 +225,8 @@ public final class AlertWriteControlsModel {
   }
 
   /// Open the expire sheet for a listed silence.
-  public func openExpire(silenceID: String) {
-    expiring = ExpireSilenceModel(id: silenceID) { [weak self] write, key in
+  public func openExpire(_ silence: ActiveSilence) {
+    expiring = ExpireSilenceModel(silence: silence) { [weak self] write, key in
       guard let self else { return .alreadyInFlight }
       let outcome = await self.submit(write, key: key)
       if case .applied = outcome { self.expiring = nil }
@@ -310,6 +310,8 @@ public final class AlertWriteControlsModel {
 /// The expire sheet for one silence. Confirm mints a fresh key; Retry reuses it.
 @MainActor @Observable
 public final class ExpireSilenceModel: Identifiable {
+  /// The silence to expire, as listed when the sheet opened. Kept here because its row can go away meanwhile.
+  public let silence: ActiveSilence
   /// The silence id.
   public let id: String
   /// The optional reason (10–500 characters when present).
@@ -322,9 +324,10 @@ public final class ExpireSilenceModel: Identifiable {
   /// The newest send. Tests await it.
   @ObservationIgnored private(set) var lastSubmit: Task<WriteOutcome, Never>?
 
-  /// A sheet for silence `id`, sending through `submit`.
-  init(id: String, submit: @escaping @MainActor (AlertWrite, IdempotencyKey) async -> WriteOutcome) {
-    self.id = id
+  /// A sheet for `silence`, sending through `submit`.
+  init(silence: ActiveSilence, submit: @escaping @MainActor (AlertWrite, IdempotencyKey) async -> WriteOutcome) {
+    self.silence = silence
+    self.id = silence.id
     self.submit = submit
   }
 

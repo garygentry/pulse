@@ -269,9 +269,10 @@ struct AlertWriteControlsModelTests {
   @Test func expireReasonOptionalButValidatedWhenPresent() async throws {
     let rig = CoordinatorRig()
     let model = makeModel(rig)
-    model.openExpire(silenceID: "s1")
+    model.openExpire(WriteFixtures.silence("s1"))
     let expire = try #require(model.expiring)
     #expect(expire.id == "s1")
+    #expect(expire.silence == WriteFixtures.silence("s1"))
     #expect(expire.rules.isEmpty)
     #expect(expire.canConfirm)
     // The server takes 0–500 code points for an expire reason; bounds apply only when one is given.
@@ -311,7 +312,7 @@ struct AlertWriteControlsModelTests {
     #expect(model.phases[.expireSilence] == .result(.notSilenced))
 
     // An empty reason is sent as nil.
-    model.openExpire(silenceID: "s2")
+    model.openExpire(WriteFixtures.silence("s2"))
     let second = try #require(model.expiring)
     second.confirm()
     _ = await second.lastSubmit?.value

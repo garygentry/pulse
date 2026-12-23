@@ -158,6 +158,59 @@ final class AlertWriteUITests: XCTestCase {
     try await assertOneRequest(.expireSilence, harness)
   }
 
+  // MARK: Text size changes
+
+  /// Changing the text size unloads detail's lazy rows, including the one with the Expire button. The sheet stays
+  /// open with the typed reason, and still expires the silence it was opened for. At AX5, where the change moves that row
+  /// far enough: at the default size it stays loaded.
+  @MainActor
+  func testExpireSheetSurvivesTextSizeChange() async throws {
+    let typed = "Maintenance finished early"
+    let (harness, app) = try await launchPushServer(contentSize: .ax5)
+    try MonitoringUI.openAlertDetail(app, fingerprint: Self.serviceCheck)
+    MonitoringUI.reveal(app, "glance.write.expire.0").tap()
+    let reason = MonitoringUI.expect(app, "glance.expire.reason")
+    reason.tap()
+    reason.typeText(typed)
+
+    try changeTextSize(app)
+    XCTAssertTrue(app.element("glance.expire.confirm").exists, "the expire sheet closed when the text size changed")
+    XCTAssertEqual(reason.value as? String, typed, "the typed reason was lost")
+
+    MonitoringUI.reveal(app, "glance.expire.confirm").tap()
+    let record = try await serveAfterWrite(.expireSilence, harness, Self.alerts { body in
+      Self.unsilence(&body, Self.serviceCheck)
+    })
+    let object = try XCTUnwrap(try record.redactedBody.flatMap { try JSONSerialization.jsonObject(with: $0) }
+                                 as? [String: Any], "the expire request has no JSON body")
+    XCTAssertEqual(object["silenceId"] as? String, "00000000-0000-4000-8000-000000000001")
+    XCTAssertTrue(app.element("glance.expire.confirm").waitForNonExistence(timeout: 15),
+                  "the expire sheet did not close after the write applied")
+    try await assertOneRequest(.expireSilence, harness)
+  }
+
+  /// As above for the remove-acknowledgement confirmation, which still removes the acknowledgement afterwards.
+  @MainActor
+  func testRemoveAckConfirmationSurvivesTextSizeChange() async throws {
+    let acknowledged = try Self.alerts { Self.acknowledge(&$0, Self.hostDown, note: nil) }
+    let (harness, app) = try await launchPushServer { harness in
+      try await harness.overrideBody(acknowledged, for: .alerts)
+    }
+    try MonitoringUI.openAlertDetail(app, fingerprint: Self.hostDown)
+    MonitoringUI.reveal(app, "glance.write.removeAck").tap()
+    let confirm = app.buttons.matching(identifier: "glance.write.removeAck.confirm").firstMatch
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5), "no remove-acknowledgement confirmation")
+
+    try changeTextSize(app)
+    XCTAssertTrue(confirm.exists, "the confirmation closed when the text size changed")
+
+    confirm.tap()
+    try await serveAfterWrite(.removeAcknowledgement, harness, Self.alerts { _ in })
+    let status = MonitoringUI.reveal(app, "glance.write.removeAck.status")
+    MonitoringUI.expectMatch(status, Self.labelContains("Not acknowledged"), timeout: 15)
+    try await assertOneRequest(.removeAcknowledgement, harness)
+  }
+
   // MARK: Not the push server
 
   @MainActor
@@ -369,11 +422,21 @@ final class AlertWriteUITests: XCTestCase {
 
   // MARK: Helpers
 
+  /// Has the running app lay itself out at other text sizes and back. The clipping audit does that; what it finds is
+  /// `GlanceAccessibilityTests`' business, not this one's.
+  @MainActor
+  private func changeTextSize(_ app: XCUIApplication) throws {
+    try app.performAccessibilityAudit(for: .textClipped) { _ in true }
+    // A presentation that lost its row needs a moment to slide away.
+    Thread.sleep(forTimeInterval: 2)
+  }
+
   /// Mocks with push and control routes; the first is paired as the push server, `-PulseDebugWrites` gets
   /// `debugWrites`, and every mutation reply is held for `latency` (none when nil). `prepare` runs before launch.
   @MainActor
   private func launchPushServer(count: Int = 1, writes: MockWriteMode = .unsupported,
                                 debugWrites: [String] = ["available"], latency: Duration? = writeLatency,
+                                contentSize: LaunchConfiguration.ContentSize = .standard,
                                 prepare: ((MockHarness) async throws -> Void)? = nil)
     async throws -> (MockHarness, XCUIApplication) {
     let harness = try await MockHarness.start(
@@ -385,6 +448,7 @@ final class AlertWriteUITests: XCTestCase {
       config.stubAPNsToken = NotificationsUI.placeholderAPNsToken
       config.stubNotificationPermission = "granted"
       config.debugWrites = debugWrites
+      config.contentSize = contentSize
     }
     if let latency {
       for mock in harness.mocks { try await mock.setWriteLatency(latency) }

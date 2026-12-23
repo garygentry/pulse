@@ -164,14 +164,6 @@ struct AlertWriteControls: View {
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("glance.write.controls")
     .onAppear { model.announcementClock = clock }
-    .confirmationDialog(Text(GlanceStrings.writeRemoveAckTitle), isPresented: $model.isRemoveAckConfirming,
-                        titleVisibility: .visible) {
-      Button(role: .destructive) { model.confirmRemoveAck() } label: { Text(GlanceStrings.writeRemoveAckConfirm) }
-        .accessibilityIdentifier("glance.write.removeAck.confirm")
-      Button(role: .cancel) {} label: { Text(GlanceStrings.writeCancel) }
-    } message: {
-      Text(GlanceStrings.writeRemoveAckMessage)
-    }
   }
 
   // MARK: Rows
@@ -263,8 +255,12 @@ struct AlertWriteControls: View {
   }
 }
 
-/// Presents the silence form of `model` from outside detail's lazy content (`AlertDetailAccessoryProvider.sheetHost`).
-struct SilenceFormHost: View {
+/// Presents everything the write controls of `model` open: the silence form, the expire sheet and the
+/// remove-acknowledgement confirmation. It sits outside detail's lazy content (`AlertDetailAccessoryProvider.sheetHost`),
+/// because a presentation attached to a lazy row closes when the row is unloaded.
+///
+/// The confirmation is an alert rather than a confirmation dialog for the reason `StopFollowingPicker` gives.
+struct WriteSheetHost: View {
   @Bindable var model: AlertWriteControlsModel
   let clock: EstateClock
 
@@ -272,6 +268,16 @@ struct SilenceFormHost: View {
     Color.clear
       .sheet(item: $model.silenceForm) { form in
         SilenceForm(model: form, controls: model, clock: clock)
+      }
+      .sheet(item: $model.expiring) { expire in
+        ExpireSilenceSheet(model: expire, controls: model, clock: clock)
+      }
+      .alert(Text(GlanceStrings.writeRemoveAckTitle), isPresented: $model.isRemoveAckConfirming) {
+        Button(role: .destructive) { model.confirmRemoveAck() } label: { Text(GlanceStrings.writeRemoveAckConfirm) }
+          .accessibilityIdentifier("glance.write.removeAck.confirm")
+        Button(role: .cancel) {} label: { Text(GlanceStrings.writeCancel) }
+      } message: {
+        Text(GlanceStrings.writeRemoveAckMessage)
       }
   }
 }
@@ -382,37 +388,20 @@ struct RuleMessage: View {
 
 // MARK: - Expire
 
-/// The Expire button under one listed silence (`glance.write.expire.<silenceIndex>`), presenting
-/// `ExpireSilenceSheet` for that silence.
+/// The Expire button under one listed silence (`glance.write.expire.<silenceIndex>`). It opens the expire sheet for
+/// that silence, which `WriteSheetHost` presents.
 struct ExpireSilenceButton: View {
-  @Bindable var model: AlertWriteControlsModel
+  let model: AlertWriteControlsModel
   let silence: ActiveSilence
   /// The silence's row index in detail, matching `alertDetail.silence.<index>`.
   let index: Int
-  let clock: EstateClock
 
   var body: some View {
     WriteButton(title: GlanceStrings.writeExpire, pendingTitle: GlanceStrings.writeExpiring,
                 isPending: model.expiring?.id == silence.id && model.expiring?.isPending == true,
                 identifier: "glance.write.expire.\(index)") {
-      model.openExpire(silenceID: silence.id)
+      model.openExpire(silence)
     }
-    .sheet(item: sheet) { expire in
-      ExpireSilenceSheet(model: expire, controls: model, silence: silence, clock: clock)
-    }
-  }
-
-  /// The parent's expire sheet, only while it is for this silence.
-  private var sheet: Binding<ExpireSilenceModel?> {
-    Binding(
-      get: { model.expiring?.id == silence.id ? model.expiring : nil },
-      set: { next in
-        if let next {
-          model.expiring = next
-        } else if model.expiring?.id == silence.id {
-          model.expiring = nil
-        }
-      })
   }
 }
 
@@ -421,7 +410,6 @@ struct ExpireSilenceButton: View {
 struct ExpireSilenceSheet: View {
   @Bindable var model: ExpireSilenceModel
   let controls: AlertWriteControlsModel
-  let silence: ActiveSilence
   let clock: EstateClock
   @Environment(\.dismiss) private var dismiss
 
@@ -429,7 +417,7 @@ struct ExpireSilenceSheet: View {
     let count = MutationValidator.trimmed(model.reason).unicodeScalars.count
     NavigationStack {
       Form {
-        if let end = silence.endsAt.date {
+        if let end = model.silence.endsAt.date {
           Section {
             Text(GlanceStrings.expireEnds(clock.format(end))).fixedSize(horizontal: false, vertical: true)
           }
