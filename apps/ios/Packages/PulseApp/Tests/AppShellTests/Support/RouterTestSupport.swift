@@ -104,7 +104,13 @@ final class RouterHarness {
   /// Whether UIKit still has something presented.
   let screen = Screen()
 
-  @MainActor final class Screen { var isPresenting = false }
+  /// What UIKit presents: `top` is what is on top when a dialog starts to close (the dialog itself); `isPresenting`
+  /// is whether anything at all is presented, which only counts when nothing was on top.
+  @MainActor final class Screen {
+    @MainActor final class Presented { var isPresented = true }
+    var isPresenting = false
+    var top: Presented?
+  }
 
   private(set) var connectLinks: [(ConnectLink, RouteOrigin)] = []
 
@@ -122,7 +128,10 @@ final class RouterHarness {
     self.routes = routes
     let recorder = programmerErrors
     let screen = screen
-    router = Router(directory: directory, routes: routes, clock: clock, isPresenting: { screen.isPresenting },
+    router = Router(directory: directory, routes: routes, clock: clock, watchTopPresentation: {
+                      let top = screen.top
+                      return { top?.isPresented ?? screen.isPresenting }
+                    },
                     onProgrammerError: { recorder.messages.append($0) })
     if connectHandler {
       router.connectLinkHandler = { [unowned self] link, origin in self.connectLinks.append((link, origin)) }

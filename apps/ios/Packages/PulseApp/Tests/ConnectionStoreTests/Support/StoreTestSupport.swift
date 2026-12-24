@@ -19,6 +19,8 @@ final class ConnectionLedger: Sendable {
   let calls = Recorder<ConnectionCall>()
   /// The credential sent on each handshake, in order (`nil` when none was sent), with the address.
   let sentCredentials = Recorder<(url: URL, credential: String?)>()
+  /// Every `closeStream()` call, recorded when it starts.
+  let closeStreamEntered = Recorder<URL>()
   private let streams = Mutex<(open: Int, maxOpen: Int, openCalls: Int, maxOpenCalls: Int)>((0, 0, 0, 0))
 
   /// Streams currently open across every server.
@@ -51,6 +53,8 @@ final class FakeConnection: ServerConnection, Sendable {
     var handshakeGate: Gate?
     /// The session's `device` block on a compatible handshake.
     var device: SessionDevice?
+    /// A held `closeStream()` waits for this gate.
+    var closeGate: Gate?
   }
 
   let client: PulseClient
@@ -121,6 +125,8 @@ final class FakeConnection: ServerConnection, Sendable {
   }
 
   func closeStream() async {
+    ledger.closeStreamEntered.append(baseURL)
+    await state.withLock { $0.script.closeGate }?.wait()
     let held = state.withLock { s -> AsyncStream<StreamSignal>.Continuation? in
       defer { s.stream = nil }
       return s.stream

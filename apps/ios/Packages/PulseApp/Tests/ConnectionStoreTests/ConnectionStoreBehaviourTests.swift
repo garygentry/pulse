@@ -254,6 +254,34 @@ struct ConnectionStoreBehaviourTests {
     #expect(h.ledger.maxOpenStreams == 1)
   }
 
+  /// A notification or link tapped outside the app can switch server just as the app comes to the front. The old
+  /// server then started a handshake while it was being taken down, and the new one stayed on "Connecting".
+  @Test("Coming to the foreground while a switch takes the old server down starts nothing for it; the new server connects")
+  func foregroundDuringSwitch() async throws {
+    let h = StoreHarness(servers: [1, 2])
+    await h.launch()
+    #expect(await h.waitLive(1))
+    h.store.sceneDidEnterBackground()
+    #expect(await h.settle { h.ledger.count { $0 == .closeStreamReturned(url1) } == 1 })
+    #expect(await h.settle { !h.store.streamHeld })
+    let handshakes = h.ledger.count { $0 == .handshake(url1) }
+    let closes = h.ledger.closeStreamEntered.values.count
+
+    let gate = Gate()
+    try #require(h.fake(1)).update { $0.closeGate = gate }
+    let id2 = try #require(h.id(2))
+    let switching = Task { await h.store.switchTo(id2) }
+    #expect(await h.settle { h.ledger.closeStreamEntered.values.count == closes + 1 })  // the take-down is waiting
+    h.store.sceneDidBecomeActive()
+    for _ in 0..<50 { await Task.yield() }
+    gate.open()
+    await switching.value
+
+    #expect(await h.waitLive(2))
+    #expect(h.ledger.count { $0 == .handshake(url1) } == handshakes)
+    #expect(h.ledger.count { $0 == .handshake(url2) } == 1)
+  }
+
   @Test("The first sceneDidBecomeActive after launch is a no-op")
   func firstActiveIsNoop() async {
     let h = StoreHarness(servers: [1])

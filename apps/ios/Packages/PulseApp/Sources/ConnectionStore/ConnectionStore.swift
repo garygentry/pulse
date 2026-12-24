@@ -89,6 +89,8 @@ public final class ConnectionStore {
   /// The server `connection` and `machine` belong to.
   @ObservationIgnored private(set) var connectedID: ServerID?
   @ObservationIgnored private(set) var generation: Generation = .initial
+  /// `true` while `deactivateCurrent()` awaits the old stream's close.
+  @ObservationIgnored private var isDeactivating = false
   @ObservationIgnored private(set) var inFlight: [UUID: Task<Void, Never>] = [:]
   @ObservationIgnored private(set) var handshakeTask: Task<Void, Never>?
   @ObservationIgnored private(set) var timers: [TimerID: (token: UInt64, task: Task<Void, Never>)] = [:]
@@ -329,7 +331,11 @@ public final class ConnectionStore {
       if loadUnavailable {
         Task { await self.reloadAfterUnavailable() }
       }
-      if pendingActivationEvent, machine != nil {
+      if isDeactivating {
+        // The connection is being taken down for a switch or removal. Its machine must not start new work, which the
+        // take-down would no longer cancel and the next server would then mistake for its own. The next server is
+        // activated in the foreground once the take-down has finished.
+      } else if pendingActivationEvent, machine != nil {
         pendingActivationEvent = false
         dispatch(.activate(generation))
       } else if machine != nil {
@@ -530,6 +536,8 @@ extension ConnectionStore {
   /// Cancels the current server's work: bump generation, cancel in-flight tasks and all timers, await stream close,
   /// drop the machine and connection.
   func deactivateCurrent() async {
+    isDeactivating = true
+    defer { isDeactivating = false }
     generation = generation.next()
     cancelWork()
     for (_, timer) in timers { timer.task.cancel() }

@@ -90,6 +90,10 @@ struct RouterPresentation: ViewModifier {
         Text(ShellStrings.routeSwitchMessage(nickname: confirmation.server.nickname,
                                              address: confirmation.server.baseURL.absoluteString))
       }
+      // A route closes both and is delivered once they have left: a screen pushed under one of them can stay blank, and
+      // one left open would cover the route's screen.
+      .closesForAppRoutes(isPresented: alertPresented)
+      .closesForAppRoutes(isPresented: switchQuestionPresented)
       .sheet(isPresented: $router.isSwitcherPresented, onDismiss: { router.switcherDidDismiss() }) {
         ServerSwitcher()
           .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])

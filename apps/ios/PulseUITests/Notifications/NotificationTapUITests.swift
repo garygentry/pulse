@@ -173,6 +173,50 @@ final class NotificationTapUITests: XCTestCase {
     XCTAssertFalse(row.label.contains("Typed"), "the tap saved the unfinished name")
   }
 
+  // MARK: One of the router's own dialogs open
+
+  /// A tap while "Couldn't open link" is up: the alert closes and the tap ends on the uncovered alert detail. The
+  /// failure alert used to stay on top of it.
+  @MainActor
+  func testTapActiveServerOverRouteAlert() async throws {
+    let text = try fixtureText("firing-critical")
+    let (_, app) = try await launchSeeded()
+    try app.sectionTab("settings").tap()
+    try deliverAndLetBannerPass(app, title: text.title)
+
+    try MonitoringUI.deliver(app, "nonsense")
+    let alert = app.alerts[Identifiers.routeAlertTitle]
+    XCTAssertTrue(alert.waitForExistence(timeout: 10), "no route alert")
+    try tapInNotificationCenter(app, title: text.title)
+
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 15)
+    assertUncovered(app, by: alert)
+  }
+
+  /// A tap for the push server while "Switch server?" asks about it: the question closes unanswered and the tap
+  /// switches and ends on the alert. The tap's own sheet used to be presented over the question and the alert was
+  /// never reached.
+  @MainActor
+  func testTapNonActiveServerOverSwitchQuestion() async throws {
+    let text = try fixtureText("firing-critical")
+    let (harness, app) = try await launchSeeded(count: 2) { _ in } prepare: { harness in
+      try await self.renameTargetedAlert(harness, on: harness.mocks[0], to: text.title)
+    }
+    let pushServer = try MonitoringUI.serverParam(app, port: harness.mocks[0].baseURL.mockPort)
+    try MonitoringUI.showAlerts(app)
+    try deliverAndLetBannerPass(app, title: text.title)
+
+    try MonitoringUI.deliver(app, "alerts?tab=firing&\(pushServer)")
+    let question = app.staticTexts["Switch server?"]
+    XCTAssertTrue(question.waitForExistence(timeout: 10), "no switch question")
+    try tapInNotificationCenter(app, title: text.title)
+
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 30)
+    assertUncovered(app, by: question)
+  }
+
   // MARK: Unreachable push server and hand-off
 
   /// With the push server unreachable, a tap shows the payload-only sheet labelled "Server unreachable", with the
@@ -464,6 +508,27 @@ final class NotificationTapUITests: XCTestCase {
     let banner = NotificationsUI.banner(titled: title)
     XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for \(title)", file: file, line: line)
     banner.tap()
+  }
+
+  /// Delivers `firing-critical` and waits until its banner has gone, leaving the app in front.
+  @MainActor
+  private func deliverAndLetBannerPass(_ app: XCUIApplication, title: String, file: StaticString = #filePath,
+                                       line: UInt = #line) throws {
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical", file: file, line: line)
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    try waitForBannerToPass(title, in: app, file: file, line: line)
+  }
+
+  /// Opens the notification from Notification Center. With an alert or dialog up in the app, a tap on a banner would
+  /// make XCUITest dismiss that alert first, which is not what an operator's tap does.
+  @MainActor
+  private func tapInNotificationCenter(_ app: XCUIApplication, title: String, file: StaticString = #filePath,
+                                       line: UInt = #line) throws {
+    XCUIDevice.shared.press(.home)
+    let cell = NotificationsUI.notificationCenterCell(titled: title)
+    XCTAssertTrue(cell.waitForExistence(timeout: 10), "no Notification Center cell for \(title)", file: file, line: line)
+    XCTAssertTrue(NotificationsUI.tapCell(cell, opening: app), "tapping the notification did not open the app",
+                  file: file, line: line)
   }
 
   /// `sheet` is gone and nothing else covers the detail.

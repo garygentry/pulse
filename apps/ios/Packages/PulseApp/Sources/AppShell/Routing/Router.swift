@@ -49,9 +49,12 @@ public final class Router {
   /// so app routes are also held until the last sheet has left. Reported by `holdsAppRoutesWhileOnScreen()`.
   @ObservationIgnored private var sheetsOnScreen = 0
 
-  /// The sheets and dialogs that sections and details have on screen, each with the call that closes it. Reported by
-  /// `closesForAppRoutes()`. App routes are held until all of them have left.
+  /// The sheets and dialogs that sections and details have on screen, and the router's own switch question and
+  /// failure alert, each with the call that closes it. Reported by `closesForAppRoutes()`. App routes are held until
+  /// all of them have left.
   @ObservationIgnored private var screenPresentations: [UUID: @MainActor () -> Void] = [:]
+  /// A confirmed switch waiting for them to leave before it pushes its screen.
+  @ObservationIgnored private var presentationWaiters: [CheckedContinuation<Void, Never>] = []
 
   /// `true` from `closeScreenPresentations()` until the last of them has left the screen and a route held for them has
   /// been received. The composition root presents nothing of its own meanwhile.
@@ -97,7 +100,8 @@ public final class Router {
   @ObservationIgnored private let directory: any ServerDirectory
   @ObservationIgnored private let routes: RouteRegistry
   @ObservationIgnored private let clock: any Clock<Duration>
-  @ObservationIgnored private let isPresenting: @MainActor () -> Bool
+  /// Returns a check of whether what is on top of the screen now is still presented.
+  @ObservationIgnored private let watchTopPresentation: @MainActor () -> @MainActor () -> Bool
   @ObservationIgnored private let onProgrammerError: @MainActor (String) -> Void
   /// Deliveries and switches still running; `settle()` awaits them (tests).
   @ObservationIgnored private var work: [Task<Void, Never>] = []
@@ -109,18 +113,19 @@ public final class Router {
 
   /// Creates the router over the app's store and route registry.
   public convenience init(store: ConnectionStore, routes: RouteRegistry) {
-    self.init(directory: store, routes: routes, clock: ContinuousClock(), isPresenting: PresentationProbe.isPresenting)
+    self.init(directory: store, routes: routes, clock: ContinuousClock(),
+              watchTopPresentation: PresentationProbe.watchTop)
   }
 
-  /// Test seam: the store surface the router needs, an injectable clock, whether anything is presented, and a recorder
-  /// that replaces the Debug trap for composition errors.
+  /// Test seam: the store surface the router needs, an injectable clock, a watch on what is presented on top, and a
+  /// recorder that replaces the Debug trap for composition errors.
   init(directory: any ServerDirectory, routes: RouteRegistry, clock: any Clock<Duration>,
-       isPresenting: @escaping @MainActor () -> Bool = { false },
+       watchTopPresentation: @escaping @MainActor () -> @MainActor () -> Bool = { { false } },
        onProgrammerError: @escaping @MainActor (String) -> Void = { assertionFailure($0) }) {
     self.directory = directory
     self.routes = routes
     self.clock = clock
-    self.isPresenting = isPresenting
+    self.watchTopPresentation = watchTopPresentation
     self.onProgrammerError = onProgrammerError
   }
 
@@ -285,6 +290,11 @@ public final class Router {
     guard !screenPresentations.isEmpty, !isClosingScreenPresentations else { return }
     isClosingScreenPresentations = true
     for close in screenPresentations.values { close() }
+    armCloseLimit()
+  }
+
+  /// Stops waiting for the presentations on screen after `ShellTiming.presentationCloseLimit`.
+  private func armCloseLimit() {
     closeLimit?.cancel()
     let clock = clock
     closeLimit = Task { [weak self] in
@@ -295,6 +305,14 @@ public final class Router {
       self.screenPresentations.removeAll()
       self.screenPresentationsLeft()
     }
+  }
+
+  /// Returns once no sheet or dialog of the screen, and neither of the router's own, is on screen or still leaving.
+  /// A push made under one that is still leaving can show a blank screen that stays.
+  private func screenPresentationsGone() async {
+    guard !screenPresentations.isEmpty else { return }
+    if !isClosingScreenPresentations { armCloseLimit() }
+    await withCheckedContinuation { presentationWaiters.append($0) }
   }
 
   /// A section's or detail's sheet or dialog is on screen. `close` dismisses it.
@@ -310,20 +328,28 @@ public final class Router {
   }
 
   /// An alert or confirmation dialog has started to close. SwiftUI does not report the end of that, so it counts as on
-  /// screen until UIKit has nothing presented any more.
+  /// screen until UIKit no longer presents what is on top now, which is the dialog. A sheet or alert that follows it
+  /// does not keep it counted.
   func screenDialogClosing(_ id: UUID) {
+    let isStillPresented = watchTopPresentation()
     let clock = clock
     Task { [weak self] in
       repeat {
         try? await Router.sleep(on: clock, for: ShellTiming.dialogPoll)
-      } while self?.isPresenting() == true && self?.screenPresentations[id] != nil
+      } while isStillPresented() && self?.screenPresentations[id] != nil
       self?.screenPresentationDisappeared(id)
     }
   }
 
   private func screenPresentationsLeft() {
     closeLimit?.cancel()
+    closeLimit = nil
     deliverPendingIfPossible()
+    // Resumed after the delivery was started, and run before it: a held route is received after a confirmed switch
+    // has pushed, so the later route wins.
+    let waiters = presentationWaiters
+    presentationWaiters.removeAll()
+    for waiter in waiters { waiter.resume() }
     guard isClosingScreenPresentations else { return }
     track {
       await Task.yield()  // after the delivery above
@@ -467,6 +493,9 @@ public final class Router {
       "route.switch server=\(id, privacy: .public) origin=\(origin.logName, privacy: .public) confirmed=true")
     showSwitchBanner(nickname: server.nickname)  // a switch is always visible
     guard generation == routeGeneration else { return }  // a later route arrived; it wins
+    // The question that was just answered is still leaving the screen.
+    await screenPresentationsGone()
+    guard generation == routeGeneration, directory.active?.id == id else { return }
     navigate(destination, server: id, routePath: routePath)
   }
 
