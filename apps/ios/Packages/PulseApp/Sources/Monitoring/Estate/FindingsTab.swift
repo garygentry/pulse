@@ -78,6 +78,7 @@ struct FindingsTab: View {
     .refreshable { await session.estate.refresh() }
     .sheet(isPresented: $showingFilter) {
       FindingsFilterSheet(filter: $session.findingsFilter, codes: derivation.value?.model.codes ?? [])
+        .closesForAppRoutes()
     }
     .task(id: key) {
       let key = self.key

@@ -8,10 +8,12 @@ import PulseKit
 
 // MARK: - Seams
 
-/// The router's `open(path:server:params:origin:)`. The `Router` conformance adds no code.
+/// The router's entry points a tap uses. The `Router` conformance adds no code.
 @MainActor
 protocol RouteOpening: AnyObject {
   func open(path: String, server: ServerID?, params: [String: String], origin: RouteOrigin)
+  /// Closes the current screen's own sheets; the presentation gate stays closed until they have left.
+  func closeScreenPresentations()
 }
 
 extension Router: RouteOpening {}
@@ -295,6 +297,7 @@ final class TapRouter {
   // MARK: Sheet lifecycle
 
   private func present(_ spec: SheetSpec) {
+    router.closeScreenPresentations()
     guard presentationGate() else {
       deferred = spec
       armGateTracking()

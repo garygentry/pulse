@@ -61,6 +61,7 @@ struct LogCatalogTests {
     .init("route.failed", "routing"),
     .init("route.switch", "routing"),
     .init("route.pending.held", "routing"),
+    .init("route.presentation.stuck", "routing"),
     .init("shell.section.missing", "routing"),
     .init("debug.mock-allowance", "store", debugOnly: true),
     .init("debug.state-override", "store", debugOnly: true),

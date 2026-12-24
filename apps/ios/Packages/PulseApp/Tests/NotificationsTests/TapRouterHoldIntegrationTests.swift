@@ -39,6 +39,8 @@ final class RecordingRouter: RouteOpening {
     router.open(path: path, server: server, params: params, origin: origin)
     opened.append((path, router.pending != nil, payload))
   }
+
+  func closeScreenPresentations() { router.closeScreenPresentations() }
 }
 
 @MainActor

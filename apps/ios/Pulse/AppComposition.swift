@@ -189,9 +189,9 @@ final class AppEnvironment {
       GlanceLaunch.actionContributors(hints: glance.hints)
     }
     NotificationsEntryPoint.shared.requestAppStart = { [weak env] in _ = env?.startOnce() }
-    // Notification sheets wait while another app modal is up.
+    // Notification sheets wait while another app modal is up, or the current screen's own sheet is still closing.
     notifications.setPresentationGate { [unowned env] in
-      !(env.isAddFlowPresented || env.onboarding.isPresentingConfirmation)
+      !(env.isAddFlowPresented || env.onboarding.isPresentingConfirmation || env.router.isClosingScreenPresentations)
     }
     #if DEBUG
     env.debug = debug

@@ -1,3 +1,4 @@
+import AppShell // `closesForAppRoutes`
 import Foundation
 import PulseKit
 import SwiftUI
@@ -42,6 +43,10 @@ struct StopFollowingPicker: ViewModifier {
     } message: { _ in
       Text(GlanceStrings.followPickerMessage)
     }
+    // A route leaves the question unanswered, which is a cancel.
+    .closesForAppRoutes(isPresented: Binding(
+      get: { controller.limitPrompt?.pendingFingerprint == fingerprint },
+      set: { if !$0 { Task { _ = await controller.resolveLimitPrompt(.cancel) } } }))
   }
 
   /// "{name} · {target}", or the name alone when the alert has no target.

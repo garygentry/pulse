@@ -1,4 +1,4 @@
-import AppShell // `AdaptiveStack`
+import AppShell // `AdaptiveStack`, `closesForAppRoutes`
 import Foundation
 import GlanceCore
 import MonitoringCore
@@ -268,9 +268,11 @@ struct WriteSheetHost: View {
     Color.clear
       .sheet(item: $model.silenceForm) { form in
         SilenceForm(model: form, controls: model, clock: clock)
+          .closesForAppRoutes()
       }
       .sheet(item: $model.expiring) { expire in
         ExpireSilenceSheet(model: expire, controls: model, clock: clock)
+          .closesForAppRoutes()
       }
       .alert(Text(GlanceStrings.writeRemoveAckTitle), isPresented: $model.isRemoveAckConfirming) {
         Button(role: .destructive) { model.confirmRemoveAck() } label: { Text(GlanceStrings.writeRemoveAckConfirm) }
@@ -279,6 +281,7 @@ struct WriteSheetHost: View {
       } message: {
         Text(GlanceStrings.writeRemoveAckMessage)
       }
+      .closesForAppRoutes(isPresented: $model.isRemoveAckConfirming)
   }
 }
 

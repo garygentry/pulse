@@ -23,6 +23,8 @@ final class FakeRouter: RouteOpening {
   func open(path: String, server: ServerID?, params: [String: String], origin: RouteOrigin) {
     calls.append(Call(path: path, server: server, params: params, origin: origin, payloadAtCall: tapRouter?.payload))
   }
+
+  func closeScreenPresentations() {}
 }
 
 /// A settable, observable store view.

@@ -126,6 +126,53 @@ final class NotificationTapUITests: XCTestCase {
                  in: app, timeout: 15)
   }
 
+  // MARK: A sheet of the current screen open
+
+  /// A tap while the Alerts filter sheet is open, for a server that is not active: the sheet closes and the tap ends on
+  /// the alert. The tap's own sheet used to be presented over the filter sheet and stayed blank.
+  @MainActor
+  func testTapNonActiveServerOverFilterSheet() async throws {
+    let text = try fixtureText("firing-critical")
+    let (_, app) = try await launchSeeded(count: 2) { _ in } prepare: { harness in
+      try await self.renameTargetedAlert(harness, on: harness.mocks[0], to: text.title)
+    }
+    try await tapOverFilterSheet(app, title: text.title)
+  }
+
+  /// As above on the active server, where the filter sheet used to stay on top of the alert.
+  @MainActor
+  func testTapActiveServerOverFilterSheet() async throws {
+    let text = try fixtureText("firing-critical")
+    let (_, app) = try await launchSeeded()
+    try await tapOverFilterSheet(app, title: text.title)
+  }
+
+  /// A tap while Settings' rename sheet is open: the sheet closes, with what was typed in it, and nothing is renamed.
+  @MainActor
+  func testTapOverRenameSheet() async throws {
+    let text = try fixtureText("firing-critical")
+    let (harness, app) = try await launchSeeded()
+    try app.sectionTab("settings").tap()
+    let row = app.serverRows(port: harness.primary.baseURL.mockPort).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 10), "no Settings row for the server")
+    row.press(forDuration: 1.2)
+    let rename = app.buttons["Rename"]
+    XCTAssertTrue(rename.waitForExistence(timeout: 5), "the row has no Rename menu item")
+    rename.tap()
+    let field = app.textFields[Identifiers.settingsRenameField]
+    XCTAssertTrue(field.waitForExistence(timeout: 5), "the rename sheet has no field")
+    field.tap()
+    field.typeText("Typed")
+
+    try tapBanner(app, title: text.title)
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: text.title),
+                 in: app, timeout: 15)
+    assertUncovered(app, by: field)
+    try app.sectionTab("settings").tap()
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    XCTAssertFalse(row.label.contains("Typed"), "the tap saved the unfinished name")
+  }
+
   // MARK: Unreachable push server and hand-off
 
   /// With the push server unreachable, a tap shows the payload-only sheet labelled "Server unreachable", with the
@@ -392,6 +439,41 @@ final class NotificationTapUITests: XCTestCase {
   }
 
   // MARK: Helpers
+
+  /// Opens the Alerts filter sheet, taps the notification's banner and expects the uncovered alert.
+  @MainActor
+  private func tapOverFilterSheet(_ app: XCUIApplication, title: String, file: StaticString = #filePath,
+                                  line: UInt = #line) async throws {
+    try MonitoringUI.showAlerts(app, file: file, line: line)
+    app.buttons[Identifiers.alertsFilters].tap()
+    let sheet = app.element(Identifiers.alertsFacetSheet)
+    XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the filter sheet did not open", file: file, line: line)
+
+    try tapBanner(app, title: title, file: file, line: line)
+    assertLanded(on: .alertDetail(fingerprint: NotificationsUI.firingCriticalFingerprint, title: title),
+                 in: app, timeout: 20, file: file, line: line)
+    assertUncovered(app, by: sheet, file: file, line: line)
+  }
+
+  /// Delivers `firing-critical` and taps its banner.
+  @MainActor
+  private func tapBanner(_ app: XCUIApplication, title: String, file: StaticString = #filePath,
+                         line: UInt = #line) throws {
+    try NotificationsUI.deliverDebugNotify(app, scenario: "firing-critical", file: file, line: line)
+    NotificationsUI.allowIfPrompted(timeout: 3)
+    let banner = NotificationsUI.banner(titled: title)
+    XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner for \(title)", file: file, line: line)
+    banner.tap()
+  }
+
+  /// `sheet` is gone and nothing else covers the detail.
+  @MainActor
+  private func assertUncovered(_ app: XCUIApplication, by sheet: XCUIElement, file: StaticString = #filePath,
+                               line: UInt = #line) {
+    XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "the sheet is still on top of the alert", file: file, line: line)
+    XCTAssertFalse(app.element(Identifiers.payloadOnlySheet).exists, "the payload sheet stayed", file: file, line: line)
+    XCTAssertTrue(app.element(Identifiers.alertDetailName).isHittable, "the alert is covered", file: file, line: line)
+  }
 
   /// Starts `count` push-capable mocks, renames the targeted alert on the first (the seeded push server) unless
   /// `prepare` is given, and launches seeded on with the stub token and granted permission. The last mock is active.

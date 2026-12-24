@@ -69,6 +69,7 @@ struct AlertsScreen: View {
     }
     .sheet(isPresented: $showsFacets) {
       FacetSheet(payload: session.alerts.value, selection: $session.alertFilters)
+        .closesForAppRoutes()
     }
     .monitoringRouteIntents(.alerts, session: session, inbox: coordinator.inbox) { intent, session in
       aliasPendingFilters = RouteIntentApplication.applyAlerts(intent, to: session)

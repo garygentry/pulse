@@ -49,6 +49,15 @@ public final class Router {
   /// so app routes are also held until the last sheet has left. Reported by `holdsAppRoutesWhileOnScreen()`.
   @ObservationIgnored private var sheetsOnScreen = 0
 
+  /// The sheets and dialogs that sections and details have on screen, each with the call that closes it. Reported by
+  /// `closesForAppRoutes()`. App routes are held until all of them have left.
+  @ObservationIgnored private var screenPresentations: [UUID: @MainActor () -> Void] = [:]
+
+  /// `true` from `closeScreenPresentations()` until the last of them has left the screen and a route held for them has
+  /// been received. The composition root presents nothing of its own meanwhile.
+  public private(set) var isClosingScreenPresentations = false
+  @ObservationIgnored private var closeLimit: Task<Void, Never>?
+
   /// Set by the composition root while its launch set-up may still change the active server (the Debug mock
   /// bootstrap re-activates its last mock after the saved list loads). App routes are held while `true` and
   /// delivered when it turns `false`, so a route received at launch lands on the set-up's final state.
@@ -88,6 +97,7 @@ public final class Router {
   @ObservationIgnored private let directory: any ServerDirectory
   @ObservationIgnored private let routes: RouteRegistry
   @ObservationIgnored private let clock: any Clock<Duration>
+  @ObservationIgnored private let isPresenting: @MainActor () -> Bool
   @ObservationIgnored private let onProgrammerError: @MainActor (String) -> Void
   /// Deliveries and switches still running; `settle()` awaits them (tests).
   @ObservationIgnored private var work: [Task<Void, Never>] = []
@@ -99,16 +109,18 @@ public final class Router {
 
   /// Creates the router over the app's store and route registry.
   public convenience init(store: ConnectionStore, routes: RouteRegistry) {
-    self.init(directory: store, routes: routes, clock: ContinuousClock())
+    self.init(directory: store, routes: routes, clock: ContinuousClock(), isPresenting: PresentationProbe.isPresenting)
   }
 
-  /// Test seam: the store surface the router needs, an injectable clock for the banner, and a recorder that
-  /// replaces the Debug trap for composition errors.
+  /// Test seam: the store surface the router needs, an injectable clock, whether anything is presented, and a recorder
+  /// that replaces the Debug trap for composition errors.
   init(directory: any ServerDirectory, routes: RouteRegistry, clock: any Clock<Duration>,
+       isPresenting: @escaping @MainActor () -> Bool = { false },
        onProgrammerError: @escaping @MainActor (String) -> Void = { assertionFailure($0) }) {
     self.directory = directory
     self.routes = routes
     self.clock = clock
+    self.isPresenting = isPresenting
     self.onProgrammerError = onProgrammerError
   }
 
@@ -266,6 +278,59 @@ public final class Router {
     if sheetsOnScreen == 0 { deliverPendingIfPossible() }
   }
 
+  /// Closes every sheet and dialog a section or detail has on screen; what the operator typed in one is lost. Called
+  /// for every app route, and by a feature about to present over the shell, because such a sheet would cover the route's
+  /// screen or keep the feature's own sheet from presenting. Does nothing when none is up.
+  public func closeScreenPresentations() {
+    guard !screenPresentations.isEmpty, !isClosingScreenPresentations else { return }
+    isClosingScreenPresentations = true
+    for close in screenPresentations.values { close() }
+    closeLimit?.cancel()
+    let clock = clock
+    closeLimit = Task { [weak self] in
+      do { try await Router.sleep(on: clock, for: ShellTiming.presentationCloseLimit) } catch { return }
+      guard let self, !Task.isCancelled, !self.screenPresentations.isEmpty else { return }
+      // One of them never reported leaving. Deliver under it rather than never.
+      self.log.error("route.presentation.stuck count=\(self.screenPresentations.count, privacy: .public)")
+      self.screenPresentations.removeAll()
+      self.screenPresentationsLeft()
+    }
+  }
+
+  /// A section's or detail's sheet or dialog is on screen. `close` dismisses it.
+  func screenPresentationAppeared(_ id: UUID, close: @escaping @MainActor () -> Void) {
+    screenPresentations[id] = close
+    if isClosingScreenPresentations { close() }  // it opened while the others were closing
+  }
+
+  /// It has left the screen.
+  func screenPresentationDisappeared(_ id: UUID) {
+    guard screenPresentations.removeValue(forKey: id) != nil, screenPresentations.isEmpty else { return }
+    screenPresentationsLeft()
+  }
+
+  /// An alert or confirmation dialog has started to close. SwiftUI does not report the end of that, so it counts as on
+  /// screen until UIKit has nothing presented any more.
+  func screenDialogClosing(_ id: UUID) {
+    let clock = clock
+    Task { [weak self] in
+      repeat {
+        try? await Router.sleep(on: clock, for: ShellTiming.dialogPoll)
+      } while self?.isPresenting() == true && self?.screenPresentations[id] != nil
+      self?.screenPresentationDisappeared(id)
+    }
+  }
+
+  private func screenPresentationsLeft() {
+    closeLimit?.cancel()
+    deliverPendingIfPossible()
+    guard isClosingScreenPresentations else { return }
+    track {
+      await Task.yield()  // after the delivery above
+      self.isClosingScreenPresentations = false
+    }
+  }
+
   /// The switcher sheet's `onDismiss`. Runs a connect-link handoff deferred until the sheet had closed.
   func switcherDidDismiss() {
     let handoff = afterSwitcherDismiss
@@ -313,7 +378,9 @@ public final class Router {
       logOnboardingShowing()  // onboarding is already the screen
       return
     }
-    isSwitcherPresented = false  // a route supersedes the switcher, and waits until its sheet has left the screen
+    // A route supersedes the switcher and any sheet of the current screen, and waits until they have left the screen.
+    isSwitcherPresented = false
+    closeScreenPresentations()
     guard readiness == .ready, !holdsAppRoutes else {
       hold(.app(route, origin))
       return
@@ -440,8 +507,10 @@ public final class Router {
 
   // MARK: Pending routes
 
-  /// App routes wait while one of the composition root's sheets is up or still leaving, or its launch set-up is running.
-  private var holdsAppRoutes: Bool { isAppModalPresented || sheetsOnScreen > 0 || isLaunchSetupRunning }
+  /// App routes wait while a sheet or dialog is up or still leaving, or the launch set-up is running.
+  private var holdsAppRoutes: Bool {
+    isAppModalPresented || sheetsOnScreen > 0 || !screenPresentations.isEmpty || isLaunchSetupRunning
+  }
 
   private func hold(_ route: PendingRoute) {
     let replaced = pending != nil
@@ -697,4 +766,8 @@ struct SwitchBannerModel: Identifiable, Equatable {
 enum ShellTiming {
   /// How long the "Switched to <nickname>" banner stays: a switch is always visible.
   static let switchBanner: Duration = .seconds(4)
+  /// How often a closing alert or confirmation dialog is checked for having left the screen.
+  static let dialogPoll: Duration = .milliseconds(50)
+  /// How long a route waits for the screen's sheets to close before it is delivered anyway.
+  static let presentationCloseLimit: Duration = .seconds(3)
 }

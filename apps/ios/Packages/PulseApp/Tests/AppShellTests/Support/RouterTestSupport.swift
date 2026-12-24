@@ -101,6 +101,11 @@ final class RouterHarness {
   let router: Router
   /// Programmer errors the router reported (instead of trapping).
   let programmerErrors = Recorder()
+  /// Whether UIKit still has something presented.
+  let screen = Screen()
+
+  @MainActor final class Screen { var isPresenting = false }
+
   private(set) var connectLinks: [(ConnectLink, RouteOrigin)] = []
 
   init(directory: FakeDirectory = FakeDirectory(), readiness: ShellReadiness? = .ready,
@@ -116,7 +121,8 @@ final class RouterHarness {
                     handler: FixedRoute(RouteDestination(section: .settings, path: [AnyRouteElement("about")])).handle)
     self.routes = routes
     let recorder = programmerErrors
-    router = Router(directory: directory, routes: routes, clock: clock,
+    let screen = screen
+    router = Router(directory: directory, routes: routes, clock: clock, isPresenting: { screen.isPresenting },
                     onProgrammerError: { recorder.messages.append($0) })
     if connectHandler {
       router.connectLinkHandler = { [unowned self] link, origin in self.connectLinks.append((link, origin)) }

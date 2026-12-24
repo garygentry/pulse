@@ -44,7 +44,7 @@ The wiring lives in `apps/ios/Pulse/`. You only touch it when you add a dependen
 4. `NotificationsEntryPoint.shared.fill(notifications)`, at once, so an APNs token, a tap or a background task the delegate already received is handed over.
 5. The Settings section, registered with the Notifications contributions (see [Showing status in Settings](#showing-status-in-settings)).
 6. `router.connectLinkHandler`, which calls `notifications.yieldPairing { … }` so a connect link first takes down an open pairing sheet.
-7. `notifications.setPresentationGate { … }`, once `AppEnvironment` exists, so the payload sheet waits while the add-server flow or a connect-link confirmation is up.
+7. `notifications.setPresentationGate { … }`, once `AppEnvironment` exists, so the payload sheet waits while the add-server flow or a connect-link confirmation is up, or while the current screen's own sheet is closing for it (`router.isClosingScreenPresentations`).
 
 ```swift
 import Monitoring
@@ -154,6 +154,8 @@ RootView { OnboardingRoot() }
 ```
 
 Feed `notifications.isPresentingModal` into `router.isAppModalPresented`, as `PulseApp` does, so routes are held while a notification sheet is up.
+
+A sheet or dialog that a section or detail presents itself is not held for: it closes. Put `.closesForAppRoutes()` on the sheet's content, or `.closesForAppRoutes(isPresented:)` beside an alert or confirmation dialog, or it will stay on top of the screen a tap opens. A sheet over the tab shell takes `.holdsAppRoutesWhileOnScreen()` instead.
 
 ## Using Notifications from Another Feature
 

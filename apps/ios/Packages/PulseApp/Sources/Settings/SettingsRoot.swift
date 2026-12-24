@@ -90,12 +90,11 @@ private struct SettingsList: View {
         server: server,
         onCommit: { text in Task { await model.commitRename(server, to: text) } },
         onCancel: { model.renaming = nil })
+      .closesForAppRoutes()
     }
     .confirmationDialog(
       Text(SettingsStrings.removeTitle(nickname: model.confirmingRemoval?.nickname ?? "")),
-      isPresented: Binding(
-        get: { model.confirmingRemoval != nil },
-        set: { if !$0 { model.cancelRemove() } }),
+      isPresented: isConfirmingRemoval,
       titleVisibility: .visible,
       presenting: model.confirmingRemoval
     ) { server in
@@ -116,9 +115,7 @@ private struct SettingsList: View {
     }
     .alert(
       Text(model.failure?.title ?? SettingsStrings.errorTitleSwitch),
-      isPresented: Binding(
-        get: { model.failure != nil },
-        set: { if !$0 { model.failure = nil } }),
+      isPresented: isShowingFailure,
       presenting: model.failure
     ) { _ in
       Button(role: .cancel) {
@@ -130,5 +127,15 @@ private struct SettingsList: View {
     } message: { _ in
       Text(SettingsStrings.errorMessage)
     }
+    .closesForAppRoutes(isPresented: isConfirmingRemoval)
+    .closesForAppRoutes(isPresented: isShowingFailure)
+  }
+
+  private var isConfirmingRemoval: Binding<Bool> {
+    Binding(get: { model.confirmingRemoval != nil }, set: { if !$0 { model.cancelRemove() } })
+  }
+
+  private var isShowingFailure: Binding<Bool> {
+    Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
   }
 }

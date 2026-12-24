@@ -146,6 +146,7 @@ extension NotificationsSettingsSection {
       } message: {
         Text(NotificationsStrings.turnOffMessage(server: pushServerName ?? ""))
       }
+      .closesForAppRoutes(isPresented: $confirmingTurnOff)
     }
   }
 }
