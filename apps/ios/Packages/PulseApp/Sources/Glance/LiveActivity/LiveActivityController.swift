@@ -359,7 +359,7 @@ public final class LiveActivityController {
   @ObservationIgnored let configuration: LiveActivityConfiguration
   /// Tracked activities by fingerprint.
   @ObservationIgnored private(set) var tracked: [String: TrackedActivity] = [:]
-  /// Fingerprints whose DELETE failed; retried later.
+  /// Fingerprints whose DELETE failed; retried later, unless the alert is followed again.
   @ObservationIgnored private(set) var failedDeletes: Set<String> = []
 
   /// A follow suspended on the stop-following prompt.
@@ -478,7 +478,7 @@ public final class LiveActivityController {
       await deleteIfPossible(fingerprint: follow.fingerprint, on: ServerID(follow.server))
     }
     if let push {
-      for remembered in failedDeletes.sorted() { await deleteIfPossible(fingerprint: remembered, on: push) }
+      for remembered in droppedFollows { await deleteIfPossible(fingerprint: remembered, on: push) }
     }
     await publishMirror()
     Self.log.info("""
@@ -670,8 +670,8 @@ public final class LiveActivityController {
       // The server may hold follows this app has already dropped: retry the DELETEs that failed earlier, then the PUT,
       // once, before asking the operator to give up a follow.
       let candidates = follows.filter { $0.server == server }
-      if !candidates.isEmpty, failedDeletes.isEmpty { return prompt(pending, candidates: candidates) }
-      for remembered in failedDeletes.sorted() {
+      if !candidates.isEmpty, droppedFollows.isEmpty { return prompt(pending, candidates: candidates) }
+      for remembered in droppedFollows {
         await bestEffortDelete(fingerprint: remembered, transport: transport, credential: credential)
       }
       failure = await put(fp, token: token, startedAt: startedAt, credential: credential, transport: transport)
@@ -709,6 +709,7 @@ public final class LiveActivityController {
     do {
       _ = try await transport.follow(fingerprint: fp, activityToken: token, startedAt: startedAt,
                                      credential: credential)
+      failedDeletes.remove(fp)
       return nil
     } catch {
       return FollowFailure(error)
@@ -882,6 +883,9 @@ public final class LiveActivityController {
     }
   }
 
+  /// The follows the server may still hold although this app dropped them. A tracked one is live and never deleted here.
+  private var droppedFollows: [String] { failedDeletes.filter { tracked[$0] == nil }.sorted() }
+
   private func bestEffortDelete(fingerprint: String, transport: any FollowTransport,
                                 credential: DeviceCredential) async {
     do {
@@ -936,6 +940,7 @@ public final class LiveActivityController {
       _ = try await transport.follow(fingerprint: fp, activityToken: token, startedAt: entry.startedAt,
                                      credential: credential)
       entry.lastToken = token
+      failedDeletes.remove(fp)
     } catch {
       let failure = FollowFailure(error)
       switch failure {

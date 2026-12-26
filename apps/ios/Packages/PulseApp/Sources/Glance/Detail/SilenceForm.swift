@@ -8,7 +8,7 @@ import SwiftUI
 
 /// The silence form sheet: duration, matcher chips and reason, with one inline message per failing rule.
 /// Root id `glance.silenceForm.root`. On an applied write the parent closes the sheet; on failure it stays with the
-/// failure line and Retry (same key).
+/// failure line and Retry.
 struct SilenceForm: View {
   @Bindable var model: SilenceFormModel
   let controls: AlertWriteControlsModel

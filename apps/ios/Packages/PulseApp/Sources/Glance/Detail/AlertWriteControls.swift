@@ -415,7 +415,7 @@ struct ExpireSilenceButton: View {
 }
 
 /// Confirms expiring one silence, with an optional reason. Dismisses when applied; on failure it stays with the
-/// failure line and Retry (same key).
+/// failure line and Retry.
 struct ExpireSilenceSheet: View {
   @Bindable var model: ExpireSilenceModel
   let controls: AlertWriteControlsModel

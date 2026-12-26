@@ -43,19 +43,25 @@ struct GlanceSecretScanTests {
     await glance.start()
     await glance.mirror.publishNow()
     try await h.writeCaches(for: home)
+    // A follow and a write, so an activity token and an idempotency key exist to leak. They come before
+    // the refusal below, which would stop the write before its key is used.
+    h.activities.immediateToken = Data(repeating: 0, count: 32)
+    _ = await glance.liveActivities.follow(WriteFixtures.alert(), silences: [], on: home)
+    #expect(h.activities.requests.count == 1)
+    let outcome = await glance.writes.perform(.ack(note: nil),
+                                              on: AlertWriteTarget(server: home, fingerprint: WriteFixtures.fingerprint,
+                                                                   alertName: "ExampleHostDown"),
+                                              key: Self.key, deadline: glance.writes.deadline(), origin: .detail)
+    switch outcome {
+    case .notPermitted, .invalid, .alreadyInFlight: Issue.record("the write was not sent: \(outcome)")
+    default: break
+    }
+
     #expect(await glance.hints.record(.refused(.server(.deviceUnauthorized)), on: home))
     // The hint change republishes the mirror (debounced).
     #expect(await h.eventually { h.fileMirror()?.writeHints[GlanceServerKey(home).description] != nil })
     await glance.mirror.settled()
 
-    // A follow and a write, so an activity token and an idempotency key exist to leak.
-    h.activities.immediateToken = Data(repeating: 0, count: 32)
-    _ = await glance.liveActivities.follow(WriteFixtures.alert(), silences: [], on: home)
-    #expect(h.activities.requests.count == 1)
-    _ = await glance.writes.perform(.ack(note: nil),
-                                    on: AlertWriteTarget(server: home, fingerprint: WriteFixtures.fingerprint,
-                                                         alertName: "ExampleHostDown"),
-                                    key: Self.key, deadline: glance.writes.deadline(), origin: .detail)
     await glance.mirror.publishFollows([
       MirroredFollow(server: GlanceServerKey(home), fingerprint: WriteFixtures.fingerprint, activityID: "activity-1",
                      startedAt: Date(), lastUpdateAt: nil),

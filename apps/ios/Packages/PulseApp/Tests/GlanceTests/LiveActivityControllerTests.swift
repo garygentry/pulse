@@ -545,6 +545,24 @@ import Testing
     #expect(rig.transport.unfollowCalls == [Self.fps[2], Self.fps[2]])
   }
 
+  /// An alert followed again after its DELETE failed is live: the retry deletes only what is still dropped.
+  @Test func limitRefusalKeepsAFollowThatWasFollowedAgain() async {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig)
+    let offline = Result<Void, PulseError>.failure(.unreachable(.refused))
+    rig.transport.scriptUnfollow(offline, offline)
+    await rig.controller.unfollow(fingerprint: Self.fps[0], on: LiveActivityRig.server)
+    await rig.controller.unfollow(fingerprint: Self.fps[1], on: LiveActivityRig.server)
+    #expect(rig.controller.failedDeletes == [Self.fps[0], Self.fps[1]])
+    #expect(await rig.controller.follow(WriteFixtures.alert(Self.fps[0]), silences: [], on: LiveActivityRig.server)
+      == .following)
+    #expect(rig.controller.failedDeletes == [Self.fps[1]])
+    rig.transport.scriptFollow(.failure(Self.limitRefusal))
+    #expect(await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+      == .following)
+    #expect(rig.transport.unfollowCalls == [Self.fps[0], Self.fps[1], Self.fps[1]])
+  }
+
   @Test func rotationRefusedAsUnpairedStillPublishesAndReports() async {
     let rig = LiveActivityRig()
     rig.activities.immediateToken = LiveActivityRig.token
