@@ -17,6 +17,10 @@ import PulseKit
   /// naming the alert, the action and the reason, with `retryKey`, tapping to alert detail.
   func postLiveActivityOutcome(_ outcome: WriteOutcome, server: ServerID, fingerprint: String, alertName: String,
                                retryKey: IdempotencyKey) async
+  /// Start-up did not finish in time, so the acknowledge was not sent: a failure notice with `retryKey`, tapping to
+  /// alert detail. `alertName` is nil when no activity names the alert.
+  func postLiveActivityNotReady(server: ServerID, fingerprint: String, alertName: String?,
+                                retryKey: IdempotencyKey) async
   /// A follow failure that happened while detail was not on screen (token rotation, reconciliation): a passive notice.
   func postFollowProblem(_ failure: FollowFailure, server: ServerID, fingerprint: String, alertName: String) async
 }
@@ -253,6 +257,8 @@ extension MirrorPublisher: FollowsMirrorSink {}
   public var mirror: any FollowsMirrorSink
   public var notices: any LiveActivityNoticePosting
   public var writes: any AcknowledgeWriting
+  /// Starts the app if nothing has yet; returns at once.
+  public var startApp: @MainActor () -> Void
   public var clock: any Clock<Duration>
   public var now: @Sendable () -> Date
 
@@ -264,6 +270,7 @@ extension MirrorPublisher: FollowsMirrorSink {}
               transport: @escaping @MainActor (ServerID) -> (any FollowTransport)?,
               activities: any ActivityProviding, mirror: any FollowsMirrorSink,
               notices: any LiveActivityNoticePosting, writes: any AcknowledgeWriting,
+              startApp: @escaping @MainActor () -> Void = {},
               clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { Date() }) {
     self.pushServer = pushServer
     self.credential = credential
@@ -274,6 +281,7 @@ extension MirrorPublisher: FollowsMirrorSink {}
     self.mirror = mirror
     self.notices = notices
     self.writes = writes
+    self.startApp = startApp
     self.clock = clock
     self.now = now
   }
@@ -285,6 +293,8 @@ public enum LiveActivityTiming {
   public static let tokenWait: Duration = .seconds(10)
   /// Wait for `GlanceIntentHandlers` to be filled before an intent gives up.
   public static let handlerInstallWait: Duration = .seconds(1)
+  /// Wait for start-up when a button on the activity launched the app. It counts against the write's deadline.
+  public static let readinessHold: Duration = Timing.actionReadinessHold
 }
 
 /// DEBUG configuration. Release ignores it.
@@ -368,6 +378,8 @@ public final class LiveActivityController {
   @ObservationIgnored private var lifecycle: [Task<Void, Never>]?
   /// How many times `start()` ran its body (tests: install starts the controller once).
   @ObservationIgnored private(set) var startCount = 0
+  /// Open once start-up knows the push server and this controller has adopted the running activities.
+  @ObservationIgnored private let adopted = ReadinessGate()
 
   private static let log = Logger.pulse(.glance)
 
@@ -420,8 +432,11 @@ public final class LiveActivityController {
   private func reconcile() async {
     let mirrored = await deps.mirror.loadFollows()
     let push = deps.pushServer()
-    var adopted = 0, ended = 0, dropped = 0
+    var adoptedCount = 0, ended = 0, dropped = 0
     var running: Set<String> = []
+    // Everything local first, so a button waiting on `adopted` never waits for the network.
+    var adoptedEntries: [(fingerprint: String, entry: TrackedActivity)] = []
+    var orphans: [String] = []
 
     for activity in deps.activities.current() where activity.phase == .active || activity.phase == .stale {
       let fp = activity.attributes.fingerprint
@@ -439,17 +454,23 @@ public final class LiveActivityController {
         running.insert(activity.id)
         track(activity, fingerprint: fp, server: push, startedAt: follow.startedAt, token: nil,
               lastUpdateAt: follow.lastUpdateAt)
-        adopted += 1
-        // Re-PUT the current token: restores the server's copy after a rotation the app missed.
-        if let data = activity.pushToken, let entry = tracked[fp] {
-          await tokenArrived(data, fingerprint: fp, entry: entry)
-        }
+        adoptedCount += 1
+        if let entry = tracked[fp] { adoptedEntries.append((fp, entry)) }
       } else {
         // An orphan (e.g. the app died between request and publish).
         await activity.end(nil, dismissalPolicy: .immediate)
         ended += 1
-        await deleteIfPossible(fingerprint: fp, on: push)
+        orphans.append(fp)
       }
+    }
+    adopted.open()
+
+    for (fp, entry) in adoptedEntries {
+      // Re-PUT the current token: restores the server's copy after a rotation the app missed.
+      if let data = entry.activity.pushToken { await tokenArrived(data, fingerprint: fp, entry: entry) }
+    }
+    if let push {
+      for fp in orphans { await deleteIfPossible(fingerprint: fp, on: push) }
     }
 
     for follow in mirrored where !running.contains(follow.activityID) {
@@ -461,7 +482,7 @@ public final class LiveActivityController {
     }
     await publishMirror()
     Self.log.info("""
-      glance.la.reconcile adopted=\(adopted, privacy: .public) ended=\(ended, privacy: .public) \
+      glance.la.reconcile adopted=\(adoptedCount, privacy: .public) ended=\(ended, privacy: .public) \
       dropped=\(dropped, privacy: .public)
       """)
   }
@@ -646,13 +667,18 @@ public final class LiveActivityController {
 
     // 8. The server's per-device limit.
     if failure == .followLimit {
+      // The server may hold follows this app has already dropped: retry the DELETEs that failed earlier, then the PUT,
+      // once, before asking the operator to give up a follow.
       let candidates = follows.filter { $0.server == server }
-      if !candidates.isEmpty { return prompt(pending, candidates: candidates) }
-      // The server holds follows this app does not know: retry the DELETEs that failed earlier, then the PUT, once.
+      if !candidates.isEmpty, failedDeletes.isEmpty { return prompt(pending, candidates: candidates) }
       for remembered in failedDeletes.sorted() {
         await bestEffortDelete(fingerprint: remembered, transport: transport, credential: credential)
       }
       failure = await put(fp, token: token, startedAt: startedAt, credential: credential, transport: transport)
+      if failure == .followLimit {
+        let remaining = follows.filter { $0.server == server }
+        if !remaining.isEmpty { return prompt(pending, candidates: remaining) }
+      }
     }
 
     guard let failure else {
@@ -735,6 +761,10 @@ public final class LiveActivityController {
                                dismissalPolicy: .immediate)
       drop(fp)
       await publishMirror()
+    } else {
+      // Not adopted (start-up has not finished): still take it off the screen. The persisted follows are left alone,
+      // so the next reconciliation deletes this one from the server.
+      for activity in running(fp, on: server) { await activity.end(nil, dismissalPolicy: .immediate) }
     }
     guard let credential = deps.credential(server), let transport = deps.transport(server) else {
       Self.log.notice("glance.la.unfollow.no-credential fp=\(fp, privacy: .public)")
@@ -743,7 +773,49 @@ public final class LiveActivityController {
     await bestEffortDelete(fingerprint: fp, transport: transport, credential: credential)
   }
 
-  /// Records a failure for detail, logs it, and returns it.
+  // MARK: Buttons on the activity
+
+  /// The Acknowledge button's handler: starts the app if needed, waits (bounded) until the push server is known, then
+  /// acknowledges. When start-up takes too long nothing is sent and a notice says so.
+  public func handleAcknowledgeIntent(_ ref: LiveActivityAlertRef, receivedAt: ContinuousClock.Instant) async {
+    guard await ready() else {
+      let server = ServerID(ref.server)
+      Self.log.notice("glance.la.ack fp=\(ref.fingerprint, privacy: .public) outcome=\("notReady", privacy: .public)")
+      await deps.notices.postLiveActivityNotReady(server: server, fingerprint: ref.fingerprint,
+                                                  alertName: activityName(ref.fingerprint, on: server),
+                                                  retryKey: .make())
+      return
+    }
+    await acknowledgeFromActivity(ref, receivedAt: receivedAt)
+  }
+
+  /// The Unfollow button's handler: starts the app if needed and waits (bounded) so the server can be told. The
+  /// activity ends either way.
+  public func handleUnfollowIntent(_ ref: LiveActivityAlertRef) async {
+    _ = await ready()
+    await unfollow(fingerprint: ref.fingerprint, on: ServerID(ref.server))
+  }
+
+  /// Asks for start-up unless the running activities are already adopted, then waits up to `readinessHold`.
+  private func ready() async -> Bool {
+    if adopted.isOpen { return true }
+    deps.startApp()
+    return await adopted.wait(atMost: LiveActivityTiming.readinessHold, clock: deps.clock)
+  }
+
+  /// The system's activities on screen for this alert, tracked or not.
+  private func running(_ fp: String, on server: ServerID) -> [any FollowedActivity] {
+    deps.activities.current().filter {
+      ($0.phase == .active || $0.phase == .stale) && $0.attributes.fingerprint == fp
+        && $0.attributes.serverKey.map { ServerID($0) } == server
+    }
+  }
+
+  /// The alert's name from its activity; nil when none is on screen.
+  private func activityName(_ fp: String, on server: ServerID) -> String? {
+    tracked[fp]?.activity.content.state.name ?? running(fp, on: server).first?.content.state.name
+  }
+
   // MARK: Acknowledge
 
   /// Acknowledges the alert of a Live Activity (the `AcknowledgeAlertIntent` handler). The write gets the standard
@@ -754,7 +826,7 @@ public final class LiveActivityController {
     let deadline = deps.writes.deadline(after: GlanceTiming.writeDeadline - elapsed)
     let server = ServerID(ref.server)
     let fp = ref.fingerprint
-    let name = tracked[fp]?.activity.content.state.name ?? fp
+    let name = activityName(fp, on: server) ?? fp
     let target = AlertWriteTarget(server: server, fingerprint: fp, alertName: name)
     let key = IdempotencyKey.make()
     let outcome = await deps.writes.perform(.ack(note: nil), on: target, key: key, deadline: deadline,
@@ -763,7 +835,7 @@ public final class LiveActivityController {
       // Another write for this alert is running; it reports its own outcome.
     } else {
       await deps.notices.postLiveActivityOutcome(outcome, server: server, fingerprint: fp, alertName: name,
-                                                 retryKey: key)
+                                                 retryKey: outcome.retryKey(sent: key))
     }
     if case .applied(let snapshot) = outcome, let alert = snapshot?.alert, let entry = tracked[fp],
        entry.server == server {
@@ -781,6 +853,7 @@ public final class LiveActivityController {
       """)
   }
 
+  /// Records a failure for detail, logs it, and returns it.
   private func fail(_ failure: FollowFailure, fingerprint: String) -> FollowStartResult {
     failures[fingerprint] = failure
     Self.log.notice("""
@@ -870,9 +943,11 @@ public final class LiveActivityController {
         let name = entry.activity.content.state.name
         entry.endHandled = true
         await entry.activity.end(nil, dismissalPolicy: .immediate)
-        drop(fp)
-        await publishMirror()
-        await deps.notices.postFollowProblem(failure, server: entry.server, fingerprint: fp, alertName: name)
+        dropFromObserver(fp) { controller in
+          await controller.publishMirror()
+          await controller.deps.notices.postFollowProblem(failure, server: entry.server, fingerprint: fp,
+                                                          alertName: name)
+        }
       case .activitiesDisabled, .systemLimit, .notForeground, .systemError, .noToken, .notPushServer, .followLimit,
            .unavailable, .unreachable, .timedOut, .server:
         Self.log.error("""
@@ -912,13 +987,19 @@ public final class LiveActivityController {
       entry.endHandled = true
       let resolved = entry.activity.content.state.status == .known(.resolved)
       Self.log.info("glance.la.ended-externally fp=\(fp, privacy: .public) phase=\(String(describing: phase), privacy: .public)")
-      drop(fp)
-      await publishMirror()
-      // A resolved alert's follow is already gone on the server; anything else gets an idempotent DELETE.
-      guard !resolved, let credential = deps.credential(entry.server), let transport = deps.transport(entry.server)
-      else { return }
-      await bestEffortDelete(fingerprint: fp, transport: transport, credential: credential)
+      dropFromObserver(fp) { controller in
+        await controller.publishMirror()
+        // A resolved alert's follow is already gone on the server; anything else gets an idempotent DELETE.
+        if !resolved { await controller.deleteIfPossible(fingerprint: fp, on: entry.server) }
+      }
     }
+  }
+
+  /// `drop(fp)` for callers that run inside one of the entry's observers. Dropping cancels the observer itself, and a
+  /// cancelled task sends no request, so what follows the drop runs in a task of its own.
+  private func dropFromObserver(_ fp: String, then work: @escaping @MainActor (LiveActivityController) async -> Void) {
+    drop(fp)
+    Task { @MainActor in await work(self) }
   }
 
   /// Stops tracking `fp` and cancels its observers.

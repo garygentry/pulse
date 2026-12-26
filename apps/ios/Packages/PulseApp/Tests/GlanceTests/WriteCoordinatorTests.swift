@@ -34,6 +34,8 @@ final class ScriptedWriteClient: GlanceWriteClient {
     var calls: [Call] = []
     var cancelled = 0
     var alertsCalls = 0
+    var replaysByKey = false
+    var stored: [IdempotencyKey: PulseError?] = [:]
   }
   private let state = Mutex(State())
 
@@ -45,6 +47,11 @@ final class ScriptedWriteClient: GlanceWriteClient {
     get { state.withLock { $0.alertsBehavior } }
     set { state.withLock { $0.alertsBehavior = newValue } }
   }
+  /// Keeps each answer under its key and repeats it, as the server does for a finished write.
+  var replaysByKey: Bool {
+    get { state.withLock { $0.replaysByKey } }
+    set { state.withLock { $0.replaysByKey = newValue } }
+  }
   /// Write calls received.
   var calls: Int { state.withLock { $0.calls.count } }
   var recorded: [Call] { state.withLock { $0.calls } }
@@ -55,6 +62,9 @@ final class ScriptedWriteClient: GlanceWriteClient {
   private func run(_ call: Call) async throws(PulseError) {
     let behavior = state.withLock { s -> Behavior in
       s.calls.append(call)
+      guard s.replaysByKey else { return s.behavior }
+      if let stored = s.stored[call.key] { return .answer(stored) }
+      if case .answer(let error) = s.behavior { s.stored[call.key] = .some(error) }
       return s.behavior
     }
     switch behavior {
@@ -139,13 +149,23 @@ enum WriteFixtures {
 @MainActor
 final class FakeAlertsSession: ActiveAlertsRefreshing {
   let serverID: ServerID
-  var alertsValue: (payload: AlertsPayload, receivedAt: Date)?
+  var alertsValue: (payload: AlertsPayload, requestedAt: Date)?
   var refreshes = 0
   /// Applied by `refreshAlerts()` when set.
-  var onRefresh: (payload: AlertsPayload, receivedAt: Date)?
+  var onRefresh: (payload: AlertsPayload, requestedAt: Date)?
+  /// `refreshAlerts()` does not return, even when cancelled, until `release()`.
+  var hangs = false
+  private var held: [CheckedContinuation<Void, Never>] = []
+  var isHanging: Bool { !held.isEmpty }
+  func release() {
+    let all = held
+    held = []
+    all.forEach { $0.resume() }
+  }
   init(serverID: ServerID) { self.serverID = serverID }
   func refreshAlerts() async {
     refreshes += 1
+    if hangs { await withCheckedContinuation { held.append($0) } }
     if let onRefresh { alertsValue = onRefresh }
   }
 }

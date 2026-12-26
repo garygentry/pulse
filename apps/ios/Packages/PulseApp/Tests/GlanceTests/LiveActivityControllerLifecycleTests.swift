@@ -270,4 +270,77 @@ import Testing
     #expect(rig.activities.requested[0].updates.isEmpty)
     #expect(rig.activities.requested[1].updates.count == 1)
   }
+
+  // MARK: Buttons before start-up
+
+  static func ref(_ fp: String = fps[0]) -> LiveActivityAlertRef {
+    LiveActivityAlertRef(server: LiveActivityRig.serverKey.description, fingerprint: fp)!
+  }
+
+  /// A followed activity from an earlier process: on screen and in the mirror, not adopted yet.
+  static func leftOver(_ rig: LiveActivityRig, fp: String = fps[0]) -> FakeActivity {
+    let left = activity("a", fp: fp, token: LiveActivityRig.token)
+    rig.activities.running = [left]
+    rig.sink.stored = [MirroredFollow(server: LiveActivityRig.serverKey, fingerprint: fp, activityID: "a",
+                                      startedAt: LiveActivityRig.base, lastUpdateAt: nil)]
+    return left
+  }
+
+  @Test func acknowledgeBeforeStartStartsTheAppThenWrites() async {
+    let rig = LiveActivityRig()
+    _ = Self.leftOver(rig)
+    rig.pushServer = nil
+    rig.onStartApp = { [weak rig] in
+      rig?.pushServer = LiveActivityRig.server
+      Task { @MainActor in await rig?.controller.start() }
+    }
+    await rig.controller.handleAcknowledgeIntent(Self.ref(), receivedAt: .now)
+    #expect(rig.startRequests == 1)
+    #expect(rig.writes.performed.map(\.target.alertName) == ["ExampleHostDown"])
+    #expect(rig.notices.notReady.isEmpty)
+    // Started: no further request.
+    await rig.controller.handleAcknowledgeIntent(Self.ref(), receivedAt: .now)
+    #expect(rig.startRequests == 1)
+    #expect(rig.writes.performed.count == 2)
+  }
+
+  @Test func acknowledgePostsNotReadyWhenStartUpTakesTooLong() async {
+    let rig = LiveActivityRig()
+    _ = Self.leftOver(rig)
+    let controller = rig.controller!
+    let task = Task { await controller.handleAcknowledgeIntent(Self.ref(), receivedAt: .now) }
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
+    await rig.clock.advance(by: LiveActivityTiming.readinessHold)
+    await task.value
+    #expect(rig.writes.performed.isEmpty)
+    #expect(rig.notices.notReady.map(\.fingerprint) == [Self.fps[0]])
+    #expect(rig.notices.notReady.first?.alertName == "ExampleHostDown")
+  }
+
+  @Test func unfollowBeforeStartStartsTheAppThenDeletes() async {
+    let rig = LiveActivityRig()
+    let left = Self.leftOver(rig)
+    rig.onStartApp = { [weak rig] in Task { @MainActor in await rig?.controller.start() } }
+    await rig.controller.handleUnfollowIntent(Self.ref())
+    #expect(left.ends.count == 1)
+    #expect(rig.transport.unfollowCalls == [Self.fps[0]])
+    #expect(rig.controller.follows.isEmpty)
+  }
+
+  @Test func unfollowEndsTheActivityEvenWhenStartUpTakesTooLong() async {
+    let rig = LiveActivityRig()
+    let left = Self.leftOver(rig)
+    rig.credentialValue = nil
+    let controller = rig.controller!
+    let task = Task { await controller.handleUnfollowIntent(Self.ref()) }
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
+    await rig.clock.advance(by: LiveActivityTiming.readinessHold)
+    await task.value
+    #expect(left.ends.map(\.policy) == [.immediate])
+    #expect(rig.transport.unfollowCalls.isEmpty)
+    // The next start deletes it from the server.
+    rig.credentialValue = DeviceCredential(validating: String(repeating: "A", count: 43))
+    await rig.controller.start()
+    #expect(rig.transport.unfollowCalls == [Self.fps[0]])
+  }
 }

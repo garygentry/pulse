@@ -331,4 +331,21 @@ extension ViewStoreTests {
     _ = await settle { session.overview.value != nil }
     session.cancel()
   }
+
+  @Test("requestedAt is when the applied read was issued, not when its response arrived")
+  func requestedAtIsTheIssueTime() async {
+    let h = harness()
+    let store = h.makeStore()
+    #expect(store.requestedAt == nil)
+    await reader.script("timeline", [.success(typical)])
+    await reader.hold("timeline")
+    let issued = h.wallClock()
+    store.ensureStarted()
+    _ = await settle { await reader.waitingCount("timeline") == 1 }
+    await h.clock.advance(by: .seconds(3))
+    await reader.release("timeline")
+    _ = await settle { store.value != nil }
+    #expect(store.requestedAt == issued)
+    #expect(store.receivedAt == issued.addingTimeInterval(3))
+  }
 }

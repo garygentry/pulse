@@ -33,6 +33,11 @@ public final class NotificationsCoordinator: APNsTokenSink {
   /// Read-only, so the app target's Debug start-up can pass it to the debug seed.
   @ObservationIgnored public let platform: NotificationsPlatform
 
+  /// Called once per process, when start-up knows the push identity and before it re-sets the notification categories,
+  /// so a category contributor can settle its actions first. Runs on every kind of launch, including a background
+  /// refresh. Set by the module that owns the contributor.
+  @ObservationIgnored public var identityDidLoad: (@MainActor () -> Void)?
+
   // MARK: Internal state for the views
 
   var pushServerID: ServerID? { controller.server?.id }
@@ -203,6 +208,7 @@ extension NotificationsCoordinator {
     isStarted = true
     evaluatedAt = platform.wallClock()
     refreshIdentity()
+    identityDidLoad?()
 
     // 12. Delivery.
     await deliveryDidStart()

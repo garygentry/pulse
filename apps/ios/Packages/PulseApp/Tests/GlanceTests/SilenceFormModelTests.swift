@@ -203,12 +203,13 @@ struct SilenceFormModelTests {
       Issue.record("expected a failed phase with the first key, got \(rig.form.phase)")
       return
     }
-    // The same write again: same key.
+    // The same form again shortly after: the same request, although the preset's end has moved.
+    rig.now.value = rig.now.value.addingTimeInterval(5)
     rig.form.submitTapped()
     _ = await rig.form.lastSubmit?.value
     #expect(rig.recorder.sent[1].key == first.key)
     #expect(rig.recorder.sent[1].write == first.write)
-    // Retry always reuses the last key and write.
+    // Retry reuses the key and write too.
     rig.form.retry()
     _ = await rig.form.lastSubmit?.value
     #expect(rig.recorder.sent[2].key == first.key)
@@ -217,8 +218,8 @@ struct SilenceFormModelTests {
     rig.form.submitTapped()
     _ = await rig.form.lastSubmit?.value
     #expect(rig.recorder.sent[3].key != first.key)
-    // A later minute is a different write too.
-    rig.now.value = rig.now.value.addingTimeInterval(60)
+    // Past the replay window the operator means a new silence.
+    rig.now.value = rig.now.value.addingTimeInterval(SilenceFormModel.replayWindow + 1)
     rig.form.submitTapped()
     _ = await rig.form.lastSubmit?.value
     #expect(rig.recorder.sent[4].key != rig.recorder.sent[3].key)
@@ -228,5 +229,35 @@ struct SilenceFormModelTests {
     _ = await rig.form.lastSubmit?.value
     #expect(rig.form.phase == .result(.appliedRefreshing))
   }
-}
 
+  /// The window counts from the first send, so repeated tapping does not stretch it.
+  @Test func replayWindowCountsFromTheFirstSend() async {
+    let rig = FormRig()
+    rig.form.rationale = "Planned maintenance window"
+    for _ in 0..<3 {
+      rig.form.submitTapped()
+      _ = await rig.form.lastSubmit?.value
+      rig.now.value = rig.now.value.addingTimeInterval(40)
+    }
+    let keys = rig.recorder.sent.map(\.key)
+    #expect(keys[1] == keys[0])
+    #expect(keys[2] != keys[0])
+  }
+
+  @Test func definiteFailureGetsAFreshKeyAndEnd() async throws {
+    let rig = FormRig()
+    rig.recorder.outcome = .failed(.handler)
+    rig.form.rationale = "Planned maintenance window"
+    rig.form.submitTapped()
+    _ = await rig.form.lastSubmit?.value
+    rig.now.value = rig.now.value.addingTimeInterval(5)
+    rig.form.submitTapped()
+    _ = await rig.form.lastSubmit?.value
+    #expect(rig.recorder.sent[1].key != rig.recorder.sent[0].key)
+    #expect(rig.recorder.sent[1].write != rig.recorder.sent[0].write)
+    rig.form.retry()
+    _ = await rig.form.lastSubmit?.value
+    #expect(rig.recorder.sent[2].key != rig.recorder.sent[1].key)
+    #expect(rig.recorder.sent[2].write == rig.recorder.sent[1].write)
+  }
+}

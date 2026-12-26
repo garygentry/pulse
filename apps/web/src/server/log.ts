@@ -118,7 +118,8 @@ export interface LogEvent {
     /** A Live Activity push failed: `{ ok: false, deviceId, fingerprint, activityEvent, classification, status, reason }`.
      *  Rate-limited per follow. Never the activity token. */
     | "push_live_activity_failed"
-    /** An unexpected exception in push code: `{ ok: false, route }`. On a request path `route` is the template
+    /** An unexpected exception in push code, or a device's follows that could not be removed with it
+     *  ("follows.onRemoved"): `{ ok: false, route }`. On a request path `route` is the template
      *  label (pushRouteLabel). On a background path it is one of "bootstrap" | "intake" | "dispatch" | "apns" |
      *  "sweep" | "registry.onRemoved" | "follows.onRemoved" | "follows.diff". No message and no stack: a push error
      *  text could contain request data. */

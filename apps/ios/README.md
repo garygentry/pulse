@@ -7,9 +7,9 @@ The code is split into two local Swift packages and one Xcode project:
 
 | Path | What it holds |
 |---|---|
-| `Packages/PulseKit` | `PulseKit` (wire models, client, live event stream, connect-link parsing), `NotificationsCore` (pure notification logic), `PulseMock` (an in-process loopback mock server), the `pulse-mock` executable, and `PulseTestSupport` (test clock, stub URL protocol) |
-| `Packages/PulseApp` | `ConnectionStore`, `StatusUI` (tones, status tables, `StatusLabel`), `AppShell` (root, router; re-exports `StatusUI`), `Onboarding`, `Settings`, `Diagnostics`, `Notifications`, `DebugSupport` |
-| `Pulse.xcodeproj` | The app target `Pulse`, the UI-test targets `PulseUITests` and `PulseReleaseUITests`, the shared scheme `Pulse` and the test plans `Verify`, `ReleaseGuards` and `Screenshots` |
+| `Packages/PulseKit` | `PulseKit` (wire models, client, live event stream, connect-link parsing), `MonitoringCore` (SwiftUI-free monitoring logic: estate health, ordering, filtering), `NotificationsCore` (pure notification logic), `GlanceCore` (what the app and its extensions share: app-group files, saved-server mirror, widget states and links), `PulseMock` (an in-process loopback mock server), the `pulse-mock` executable, and `PulseTestSupport` (test clock, stub URL protocol) |
+| `Packages/PulseApp` | `ConnectionStore`, `StatusUI` (tones, status tables, `StatusLabel`), `AppShell` (root, router; re-exports `StatusUI`), `Onboarding`, `Settings`, `Diagnostics`, `Monitoring` (the Overview, Alerts, Estate and Timeline screens), `Notifications`, `Glance` (phone writes, notification actions, widget data and Live Activities), `GlanceWidgetsUI` (the views and intents of the widgets, the control and the Live Activity), `DebugSupport` |
+| `Pulse.xcodeproj` | The app target `Pulse`, the extension targets `PulseWidgets` (widgets, Control Center control, Live Activity) and `PulseNotificationService` (the notification service extension), the UI-test targets `PulseUITests` and `PulseReleaseUITests`, the shared scheme `Pulse` and the test plans `Verify`, `ReleaseGuards`, `Screenshots` and `Performance` |
 | `Config/` | The xcconfig files. `Local.xcconfig` (yours, gitignored) holds your signing values |
 | `scripts/` | `verify` (the gate), `screenshots` (review set), `simulate-push` (manual push helper) and the shared `lib.sh` |
 
@@ -123,11 +123,13 @@ swift run --package-path apps/ios/Packages/PulseKit pulse-mock [--port N] [--con
 The default port is 8787. Other options: `--contract-dir PATH`, `--heartbeat SECONDS` (1–60, default 5),
 `--control` (enables the `/__mock/*` remote-control routes; off by default), `--scenario OP=NAME` (serves fixture
 scenario `NAME` for operation `OP`, for example `--scenario estate=max-size`; repeatable, a later flag for the same
-operation wins), `--no-interactive`, `--help`. Without
+operation wins), `--writes MODE` and `--write-latency MS` (see [Phone writes](#phone-writes-in-the-mock)),
+`--push-capability` and `--revoked` (see [Notifications](#mock)), `--no-interactive`, `--help`. Without
 `--contract-dir`, the fixtures come from `PULSE_CONTRACT_DIR` when it is set (every test plan sets it), otherwise from
 the `contract/` directory found from the source tree. A `PULSE_CONTRACT_DIR` that is set but wrong is an error, with
 no fallback. While it runs, type a condition name on standard input to switch to it, `tick` (or
-`tick overview,alerts`) to publish a live tick, `status`, `requests`, `help` or `quit`.
+`tick overview,alerts`) to publish a live tick, `writes MODE`, `latency MS`, `follows` (lists the followed
+fingerprints, oldest first), `push on|off`, `revoke on|off`, `status`, `requests`, `help` or `quit`.
 
 | Condition | What the mock does | What the app shows |
 |---|---|---|
@@ -152,6 +154,21 @@ To point the app at the mock, either:
   `xcrun simctl launch booted com.example.pulse -PulseDebugMockServer http://127.0.0.1:8787`,
   using your `PULSE_BUNDLE_ID` if you set one.
 
+### Phone writes in the mock
+
+`--writes MODE` sets the mock's write path, and `writes MODE` at the prompt changes it while it runs:
+
+| Mode | What the mock does |
+|---|---|
+| `unsupported` | The default. The write routes answer 404 and the session reports no writes |
+| `available` | Writes are advertised and succeed |
+| `denied:<reason>` | Every write is refused with this `details.reason`, for example `denied:write-path-degraded` or `denied:device-unauthorized`, with the status and code the contract gives it |
+| `denied:proxy` | Behaves as a proxy that refuses the phone: writes answer 401 with an HTML page |
+| `denied:header-dropped` | Behaves as a proxy that drops `X-Pulse-Device`: writes answer 403 `cross-origin` |
+
+`--write-latency MS` (or `latency MS` at the prompt) adds 0–60000 milliseconds before each write response. Writes
+need a paired device, so combine them with `--push-capability`.
+
 ### Debug launch arguments
 
 They are read only in Debug builds; the Release build does not compile the parser, and `verify` proves it.
@@ -171,9 +188,18 @@ They are read only in Debug builds; the Release build does not compile the parse
 | `-PulseDebugStickyArguments` | none | Keeps this launch's debug arguments (except reset, inject and BG refresh) for the next launch that has none, such as a launch from tapping a notification |
 | `-PulseDebugSeedPushStatus` | a notification status key, 1–32 letters, e.g. `refreshOverdue` | Writes the push records for that status for the first saved server before notifications start, so Settings > Notifications shows it without a live flow. An unknown key writes nothing |
 | `-PulseDebugDelayNotificationsStart` | milliseconds, 1–60000 | Delays the end of notification start-up by that long, before the app reports ready, so tests can tap a notification or open a pair link before the app is ready |
+| `-PulseDebugWrites` | `available`, `denied:<reason>` or `latency:<ms>` | Sets the write path of every `-PulseDebugMockServer` mock before it is added (the mock needs `--control`). `<reason>` is what the session reports: `device-unrecognised`, `auth-mode-none`, `no-trusted-identity`, `push-inactive`, `write-path-degraded`, `capability-false` or `credential-not-received`. Repeatable: the last valid availability and the last valid latency both apply |
+| `-PulseDebugInjectAction` | `<fixture> <action> [text]`, where `<action>` is `PULSE_ACK`, `PULSE_SILENCE_1H`, `PULSE_SILENCE_4H` or `PULSE_SILENCE_24H` | After start, posts that `push-payload` fixture and performs the action on it through the real notification-response path. `text` is the typed reply. The last valid one wins. Needs `PULSE_CONTRACT_DIR` in the app's environment |
+| `-PulseDebugWidgetGallery` | none | Shows the widget gallery instead of the app |
+| `-PulseDebugLiveActivityUpdate` | a `push-live-activity` fixture scenario, e.g. `update-acknowledged` | After start, applies that payload to every followed Live Activity, as a push would. The last valid one wins. Needs `PULSE_CONTRACT_DIR` in the app's environment |
 
 `pulse://debug/notify?scenario=<fixture>` (Debug only) posts that push-payload fixture into the running app, the same
 way as `-PulseDebugInjectNotification`. A Release build treats it as an unknown link.
+
+`pulse://debug/live-activity?scenario=<fixture>` (Debug only) applies that `push-live-activity` fixture to the followed
+Live Activities of the running app, the same way as `-PulseDebugLiveActivityUpdate`. The fixtures' stale dates have
+long passed, so the content shows as stale; add `&current=1` to apply it as if just pushed. A Release build treats it
+as an unknown link.
 
 `pulse://debug/pair?server=<index>&pair=<token>` (Debug only) hands a pairing token for the saved server at `<index>`
 (in saved order) to the pairing flow, as if a connect link with `pair=` had been confirmed for it. It exists because a
@@ -183,8 +209,8 @@ treats it as an unknown link.
 ## Deep links
 
 Pulse opens `pulse://open/<path>?<params>` links. Add `server=<server-id>` to name a saved server. A link for another
-server asks before switching, unless you raised it inside the app, and a malformed link shows "Couldn't open link"
-and lands on Overview. Values are percent-encoded. Facet lists are comma-separated. Keys the app does not use are
+server asks before switching, unless you raised it inside the app or tapped a Pulse widget, control or Live Activity
+for a saved server (those links carry `via=glance`). A malformed link shows "Couldn't open link" and lands on Overview. Values are percent-encoded. Facet lists are comma-separated. Keys the app does not use are
 ignored.
 
 | Path | Parameters | Opens |
@@ -194,6 +220,9 @@ ignored.
 | `alerts` | `tab`: `firing` (default), `catalog`, `silences`; `sev`, `state`, `group`, `hs`, `family`, `ack` (`acked`, `unacked`): comma lists; `target`: a drilldown id | The Alerts tab with exactly these filters |
 | `estate` | `tab`: `inventory` (default), `coverage`, `findings` | The Estate tab |
 | `timeline` | `range`: `1h`, `6h`, `24h` (default), `7d`; `sel`: a lane ref such as `host:web01` | The Timeline, live, with that lane highlighted |
+| `home` | none | Overview |
+| `settings` | none | Settings |
+| `onboarding` | none | Settings with the add-server flow open. Ignored while onboarding is already showing |
 
 Examples:
 
@@ -255,6 +284,12 @@ Optional and never run in CI:
       detail opens (or the payload-only sheet labelled "Server unreachable" when off the private network).
 - [ ] Settings > Notifications > Turn off notifications. The device disappears from the server's device list and the
       badge clears.
+
+## Live Activities
+
+Following an alert from its detail screen starts a Live Activity, which the push server keeps up to date for at most
+8 hours. When no more updates are expected or none has arrived in time, it says "No longer updating" and shows the
+last known state. A stale activity does not offer **Acknowledge**.
 
 ## Screenshots
 

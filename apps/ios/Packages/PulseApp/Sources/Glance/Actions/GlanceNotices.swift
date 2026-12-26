@@ -27,7 +27,8 @@ public struct LiveNotificationPosting: GlanceNotificationPosting {
 /// Posts the in-place success re-post and every failure notice, for notification actions and for the Live Activity.
 ///
 /// A failure notice carries the `pulseGlance` userInfo when its alert is known, so a tap opens alert detail with the
-/// failed attempt's key ready for Retry. It never carries a `pulse` payload. Log lines name only the notice kind and the
+/// failed attempt's key ready for Retry. It never carries a `pulse` payload,
+/// except when start-up had not finished and the payload is the only way back to the alert. Log lines name only the notice kind and the
 /// action identifier, never an alert name, a key or a nickname.
 ///
 /// Concurrency: `@MainActor`.
@@ -71,6 +72,21 @@ public final class GlanceNotices: LiveActivityNoticePosting {
     await post(request, kind: .failure, action: action.rawValue)
   }
 
+  /// The failure notice for an action that arrived before start-up finished. The server is not known yet, so for a valid
+  /// alert the notice carries the delivered payload: a tap then opens the alert like a tap on the notification itself.
+  func postNotReady(_ response: CapturedActionResponse, action: GlanceActionID) async {
+    let title = response.notification.title
+    guard response.notification.kind == .alert, case .alert(let fingerprint) = response.notification.destination else {
+      return await postFailure(.notReady, action: action, alertTitle: title, serverName: nil, target: nil)
+    }
+    let content = Self.failureContent(.notReady, action: action, alertTitle: title, serverName: nil, target: nil)
+    content.body = Self.reason(.notReady, serverName: nil, opensAlert: true)
+    content.userInfo = response.userInfo()
+    let request = UNNotificationRequest(identifier: "pulse.glance.notice.\(fingerprint).\(action.rawValue)",
+                                        content: content, trigger: nil)
+    await post(request, kind: .failure, action: action.rawValue)
+  }
+
   // MARK: LiveActivityNoticePosting
 
   /// `.applied` → a passive "Acknowledged by you" notice titled `alertName`; `.alreadyInFlight` → nothing; any other
@@ -93,6 +109,14 @@ public final class GlanceNotices: LiveActivityNoticePosting {
       await postFailure(.outcome(outcome), action: .ack, alertTitle: alertName, serverName: serverName(server),
                         target: target)
     }
+  }
+
+  /// The not-ready failure notice for Acknowledge, pointing at the alert with `retryKey`.
+  public func postLiveActivityNotReady(server: ServerID, fingerprint: String, alertName: String?,
+                                       retryKey: IdempotencyKey) async {
+    let target = NoticeTarget(write: AlertWriteTarget(server: server, fingerprint: fingerprint, alertName: alertName),
+                              key: retryKey)
+    await postFailure(.notReady, action: .ack, alertTitle: alertName, serverName: serverName(server), target: target)
   }
 
   /// A passive notice titled `alertName` with the follow failure's copy; no actions, empty userInfo.
@@ -136,7 +160,7 @@ public final class GlanceNotices: LiveActivityNoticePosting {
     let alert = (alertTitle?.isEmpty == false ? alertTitle : nil) ?? String(localized: GlanceStrings.noticeAlertFallback)
     content.title = alert
     content.subtitle = String(localized: action == .ack ? GlanceStrings.actionAcknowledge : GlanceStrings.actionSilence(action))
-    content.body = reason(failure, serverName: serverName)
+    content.body = reason(failure, serverName: serverName, opensAlert: target != nil)
     quiet(content, level: .active)
     content.userInfo = target.map {
       GlanceNoticeInfo(server: GlanceServerKey($0.write.server.raw), fingerprint: $0.write.fingerprint,
@@ -150,8 +174,8 @@ public final class GlanceNotices: LiveActivityNoticePosting {
     "pulse.glance.notice.\(target?.write.fingerprint ?? "none").\(action.rawValue)"
   }
 
-  /// The reason text naming why nothing was applied.
-  static func reason(_ failure: ActionFailure, serverName: String?) -> String {
+  /// The reason text naming why nothing was applied. `opensAlert`: a tap on the notice opens the alert.
+  static func reason(_ failure: ActionFailure, serverName: String?, opensAlert: Bool) -> String {
     switch failure {
     case .outcome(let outcome):
       let name = (serverName?.isEmpty == false ? serverName : nil)
@@ -160,7 +184,7 @@ public final class GlanceNotices: LiveActivityNoticePosting {
       return WriteOutcomeText.failureText(outcome, server: name)?.text
         ?? String(localized: GlanceStrings.resultRefreshing)
     case .notReady:
-      return String(localized: GlanceStrings.reasonNotReady)
+      return String(localized: opensAlert ? GlanceStrings.reasonNotReady : GlanceStrings.reasonNotReadyNoAlert)
     case .invalidNotification:
       return String(localized: GlanceStrings.reasonInvalidNotification)
     case .noScope:

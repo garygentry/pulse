@@ -9,6 +9,8 @@ import XCTest
 /// - the Debug widget gallery, the audit host for the widget views: one test per gallery family (the Control Center
 ///   label is the `controlLabel` family);
 /// - the write controls in alert detail, on a firing alert and on an acknowledged, silenced one;
+/// - the dialog that confirms removing an acknowledgement, and the sheet that expires a silence, with a valid reason
+///   and with one that is too long;
 /// - the silence form, with a preset, with a custom end and an edited chip, and with a reason that is too short;
 /// - the "Switched to" banner after a widget tap;
 /// - the Follow control before and after following, and the dialog a fourth follow opens;
@@ -109,14 +111,8 @@ final class GlanceAccessibilityTests: XCTestCase {
   /// silenced one (Remove acknowledgement and Expire).
   func testAlertDetailWriteControls() async throws {
     executionTimeAllowance = 900
-    let alerts = try MonitoringUI.edited(.alerts) { body in
-      MonitoringUI.editEach(&body, "alerts") { _, alert in
-        guard alert["fingerprint"] as? String == Self.silencedAlert else { return }
-        alert["ack"] = ["at": "2026-01-01T00:01:00.000Z", "by": "Example Operator", "note": NSNull()]
-      }
-    }
     let harness = try await startPushServer()
-    try await harness.overrideBody(alerts, for: .alerts)
+    try await harness.overrideBody(Self.acknowledgedAlerts(), for: .alerts)
     try await inEveryConfiguration { size, appearance in
       let app = try await launchPushServer(harness, size, appearance)
       let name = Self.name(size, appearance)
@@ -133,6 +129,75 @@ final class GlanceAccessibilityTests: XCTestCase {
       try MonitoringScreens.alertDetail(app, fingerprint: Self.silencedAlert)
       found += try auditShowing(["glance.write.removeAck", "glance.write.expire.0"],
                                 app: app, name: "acknowledged alert \(name)", contentSize: size)
+      return found
+    }
+  }
+
+  /// The alerts with the silenced one also acknowledged.
+  private static func acknowledgedAlerts() throws -> Data {
+    try MonitoringUI.edited(.alerts) { body in
+      MonitoringUI.editEach(&body, "alerts") { _, alert in
+        guard alert["fingerprint"] as? String == silencedAlert else { return }
+        alert["ack"] = ["at": "2026-01-01T00:01:00.000Z", "by": "Example Operator", "note": NSNull()]
+      }
+    }
+  }
+
+  /// The dialog that confirms removing an acknowledgement. As in `testStopFollowingDialog`, the check for text missing
+  /// from the hierarchy is left out and the dialog's own texts are looked up instead.
+  func testRemoveAckConfirmation() async throws {
+    executionTimeAllowance = 900
+    let harness = try await startPushServer()
+    try await harness.overrideBody(Self.acknowledgedAlerts(), for: .alerts)
+    let texts = try ["detail.write.removeAckTitle", "detail.write.removeAckMessage"].map { try WriteCopy.english($0) }
+    let cancel = try WriteCopy.english("detail.write.cancel")
+    try await inEveryConfiguration { size, appearance in
+      let app = try await launchPushServer(harness, size, appearance)
+      try MonitoringScreens.alertDetail(app, fingerprint: Self.silencedAlert)
+      try bring("glance.write.removeAck", app: app).tap()
+      let confirm = app.buttons.matching(identifier: "glance.write.removeAck.confirm").firstMatch
+      XCTAssertTrue(confirm.waitForExistence(timeout: 10), "no remove-acknowledgement confirmation")
+      MonitoringScreens.awaitStableFrame(confirm)
+
+      var found: [String] = []
+      for types in auditPasses(size) {
+        for text in texts { XCTAssertTrue(app.staticTexts[text].firstMatch.exists, "the dialog lacks '\(text)'") }
+        XCTAssertTrue(app.alerts.buttons[cancel].firstMatch.exists, "the dialog has no Cancel")
+        found += try auditPass(app, types: types.subtracting(.elementDetection),
+                               name: "remove acknowledgement \(Self.name(size, appearance))")
+      }
+      XCTAssertTrue(confirm.exists, "the dialog closed during the audit")
+      app.alerts.buttons[cancel].firstMatch.tap()
+      return found
+    }
+  }
+
+  /// The sheet that expires a silence, with a valid reason, then with one that is too long (it has no minimum).
+  func testExpireSheet() async throws {
+    executionTimeAllowance = 900
+    let harness = try await startPushServer()
+    try await inEveryConfiguration { size, appearance in
+      let app = try await launchPushServer(harness, size, appearance)
+      let name = Self.name(size, appearance)
+      try MonitoringScreens.alertDetail(app, fingerprint: Self.silencedAlert)
+      try bring("glance.write.expire.0", app: app).tap()
+      MonitoringScreens.awaitStableFrame(MonitoringUI.expect(app, "glance.expire.cancel"))
+
+      let reason = try bring("glance.expire.reason", app: app)
+      reason.tap()
+      reason.typeText("Work on the host is finished. ")
+      hideKeyboard(app)
+      var found = try auditShowing(["glance.expire.reason", "glance.expire.confirm"],
+                                   app: app, name: "expire valid reason \(name)", contentSize: size)
+      XCTAssertTrue(app.element("glance.expire.confirm").isEnabled, "a valid reason cannot be submitted")
+
+      try bring("glance.expire.reason", app: app).tap()
+      reason.typeText(String(repeating: "Work on the host is finished. ", count: 17))
+      hideKeyboard(app)
+      found += try auditShowing(["glance.expire.reason", "glance.expire.validation.rationaleTooLong",
+                                 "glance.expire.confirm"],
+                                app: app, name: "expire long reason \(name)", contentSize: size)
+      XCTAssertFalse(app.element("glance.expire.confirm").isEnabled, "a reason that is too long can be submitted")
       return found
     }
   }
@@ -463,7 +528,7 @@ final class GlanceAccessibilityTests: XCTestCase {
 
   /// What covers the front screen's content, for `AuditAllowlist.ignores`.
   private struct Coverage {
-    /// The tab bar, or nil behind the silence form.
+    /// The tab bar, or nil behind the silence form or the Expire sheet.
     var tabBar: CGRect?
     /// Whether screen content (not the tab bar's own labels) lies partly under the tab bar.
     var hasContentUnderTabBar = false
@@ -476,14 +541,17 @@ final class GlanceAccessibilityTests: XCTestCase {
     var bannerLabel: String?
   }
 
+  /// The Cancel buttons of the sheets a write control opens.
+  private static let sheetCancels = ["glance.silenceForm.cancel", "glance.expire.cancel"]
+
   /// Reads the coverage from one snapshot, because the banner is gone after a few seconds.
   private func coverage(_ app: XCUIApplication) throws -> Coverage {
     func tree(_ root: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] { [root] + root.children.flatMap(tree) }
     let all = tree(try app.snapshot())
-    let isFormOpen = all.contains { $0.identifier == "glance.silenceForm.cancel" }
+    let isFormOpen = all.contains { Self.sheetCancels.contains($0.identifier) }
     let navigationBar = all.first { bar in
       bar.elementType == .navigationBar
-        && (!isFormOpen || tree(bar).contains { $0.identifier == "glance.silenceForm.cancel" })
+        && (!isFormOpen || tree(bar).contains { Self.sheetCancels.contains($0.identifier) })
     }
     // By its label: over a detail the chrome carries the detail root's identifier.
     let chrome = isFormOpen ? nil

@@ -63,6 +63,9 @@ public protocol ActionWriting: AnyObject {
   /// Sends one write and reports its outcome. Never throws.
   func perform(_ write: AlertWrite, on target: AlertWriteTarget, key: IdempotencyKey, deadline: WriteDeadline,
                origin: WriteOrigin) async -> WriteOutcome
+  /// The key to offer for trying again after `outcome`; fresh when the server would answer the sent key with the same
+  /// failure.
+  func retryKey(after outcome: WriteOutcome, sent key: IdempotencyKey) -> IdempotencyKey
 }
 
 extension WriteCoordinator: ActionWriting {}
@@ -176,6 +179,9 @@ public final class ActionResponder: NotificationActionResponder {
       "glance.action.received action=\(action.rawValue, privacy: .public) attribution=\(Self.attributionName(response.attribution), privacy: .public)")
 
     switch Self.prepare(response, action: action, now: deps.now(), makeKey: deps.makeKey) {
+    case .fail(.notReady, _, _):
+      await deps.notices.postNotReady(response, action: action)
+      logOutcome(action, Self.failureName(.notReady))
     case .fail(let failure, let title, let target):
       await deps.notices.postFailure(failure, action: action, alertTitle: title,
                                      serverName: target.flatMap { deps.serverName($0.write.server) }, target: target)
@@ -192,8 +198,10 @@ public final class ActionResponder: NotificationActionResponder {
       case .alreadyInFlight:
         return
       case .timedOut, .unreachable, .refused, .notPermitted, .failed, .invalid:
+        let key = deps.writes.retryKey(after: outcome, sent: plan.target.key)
         await deps.notices.postFailure(.outcome(outcome), action: action, alertTitle: plan.alertTitle,
-                                       serverName: deps.serverName(plan.target.write.server), target: plan.target)
+                                       serverName: deps.serverName(plan.target.write.server),
+                                       target: NoticeTarget(write: plan.target.write, key: key))
       }
     }
   }

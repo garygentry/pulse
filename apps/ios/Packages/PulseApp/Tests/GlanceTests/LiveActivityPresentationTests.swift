@@ -165,7 +165,7 @@ import Testing
   @Test func accessibilityLabelIncludesStalenessWhenStale() {
     let label = String(localized: Self.presentation(Self.state(.firing), stale: true).accessibilityLabel)
     #expect(label.contains("Not current"))
-    #expect(label.contains("Not updated in the last 15 minutes"))
+    #expect(label.contains("No longer updating"))
   }
 
   // MARK: Attributes

@@ -311,7 +311,7 @@ type MutationRowReason = RefusalReason | "alert-not-firing" | "silence-gone" | "
 
 /** When each mutation reason is returned. A reason without a clause fails typecheck. */
 const MUTATION_WHEN = {
-  "untrusted-identity": "the request carries no trusted proxy identity (auth mode `none`, an untrusted peer, or no identity header)",
+  "untrusted-identity": "the request carries no trusted proxy identity (an untrusted peer, or no identity header)",
   "device-unauthorized": "`X-Pulse-Device` is malformed, repeated, unknown or revoked, or push is not active",
   "cross-origin": "a device request carries `Sec-Fetch-Site` other than `same-origin`, or a request without `X-Pulse-Device` fails the browser same-origin check",
   "capability-false": "the person lacks the capability",
@@ -329,6 +329,14 @@ const MUTATION_WHEN = {
   "upstream-timeout": "Alertmanager timed out",
   "upstream-other": "Alertmanager failed (any other `upstream-*` reason)",
 } as const satisfies Record<MutationRowReason, string>;
+
+/** Auth mode `none` has no write path, so the router answers before any mutation check runs. */
+const WRITES_NOT_SERVED: ContractOperationError = {
+  code: "METHOD_NOT_ALLOWED",
+  status: 405,
+  body: "ErrorEnvelope",
+  when: "the server runs in auth mode `none`, which has no write path; the body has no `details.reason`",
+};
 
 /** The failed (post-handler) reasons each phone action's handler can return. */
 const MUTATION_FAILED: Readonly<Record<DeviceMutationAction, readonly MutationRowReason[]>> = {
@@ -427,7 +435,7 @@ function mutationOperation(
     requestRoot,
     success: [success],
     responseRoot,
-    errors: mutationErrors(action),
+    errors: sorted([...mutationErrors(action), WRITES_NOT_SERVED]),
     caching: NO_STORE,
     fixtureGroups: [group],
     notes: [...MUTATION_NOTES, ...notes],

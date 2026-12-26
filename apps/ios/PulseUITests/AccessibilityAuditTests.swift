@@ -890,6 +890,9 @@ enum AuditAllowlist {
     ("glance.silenceForm.cancel", .contrast,
      "Silence form: the system toolbar Cancel button, drawn like `switcher.done` on translucent glass in the primary "
      + "label colour; the audit samples the glass, not the backdrop the text is read against."),
+    ("glance.expire.cancel", .contrast,
+     "Expire sheet: the system toolbar Cancel button, drawn like `switcher.done` on translucent glass in the primary "
+     + "label colour; the audit samples the glass, not the backdrop the text is read against."),
     ("manualEntry.field", .textClipped,
      "A single-line text field: input longer than the field scrolls inside it by design, and the whole value is the "
      + "element's accessibility value."),

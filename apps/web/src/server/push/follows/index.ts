@@ -3,6 +3,7 @@
 // a send is in flight collapse into a single pending re-diff carrying the newest state.
 
 import type { CycleState } from "@pulse/web-data/cycle";
+import type { AlertActivityState } from "@pulse/web-data/wire";
 
 import { log as defaultLog, type KeyedLogLimiter, type LogEvent } from "../../log.js";
 import type { AppliedMutation } from "../../mutations/client-auth.js";
@@ -12,7 +13,7 @@ import type { Clock } from "../ids.js";
 import type { RegistryStore } from "../registry/store.js";
 import type { PushHandlers } from "../routes.js";
 import { FOLLOW_END_MAX_ATTEMPTS } from "./constants.js";
-import { activityStateHash, decideFollow, type NudgeOverlay } from "./differ.js";
+import { decideFollow, type NudgeOverlay } from "./differ.js";
 import { handleFollow, handleUnfollow, type FollowHandlerDeps } from "./routes.js";
 import { sendLiveActivity, type LiveActivitySenderDeps } from "./sender.js";
 import type { FollowKey, FollowRecord, FollowStore } from "./store.js";
@@ -24,7 +25,7 @@ export type { AckLookup } from "./types.js";
 export interface FollowRuntimeDeps {
   /** The persisted follow registry. */
   readonly store: FollowStore;
-  /** The device registry, read by the follow handlers. */
+  /** The device registry, read by the follow handlers and before every diff. */
   readonly registry: RegistryStore;
   /** The shared APNs client. */
   readonly apns: ApnsClient;
@@ -74,6 +75,30 @@ interface Slot {
   pending: Trigger | null;
 }
 
+/**
+ * What this process knows about one follow's sends beyond the stored record. It holds for one activity token in one
+ * environment, and every PUT of the follow starts afresh.
+ */
+interface SendMemory {
+  readonly activityToken: string;
+  readonly environment: FollowRecord["environment"];
+  /** The last accepted state, kept only while it could not be saved to the store. */
+  readonly unsaved: { readonly state: AlertActivityState; readonly hash: string; readonly atIso: string } | null;
+  /** Hash of a state APNs refused permanently; sending it again cannot succeed. */
+  readonly refusedHash: string | null;
+  /** Failed `end` attempts so far. */
+  readonly endAttempts: number;
+  /** Set once nothing more may be sent; only the follow's removal is still owed. The value is the removal reason. */
+  readonly over: string | null;
+}
+
+/** A silence Pulse just created, until a cycle that read Alertmanager after `atMs` publishes. */
+interface CreatedSilence {
+  readonly id: string;
+  readonly endsAt: string;
+  readonly atMs: number;
+}
+
 /** Mutations that change what a follow shows. */
 const NUDGE_ACTIONS: ReadonlySet<string> = new Set(["ack.set", "ack.remove", "silence.create"]);
 
@@ -90,6 +115,14 @@ function compareCycles(a: CycleState, b: CycleState): number {
   return Math.sign(oa.seq - ob.seq);
 }
 
+/** True when the cycle's alerts and silences were both read after `atMs`, so they reflect a write made then. */
+function readAfter(cycle: CycleState, atMs: number): boolean {
+  const sources = cycle.observation.sources;
+  return [sources["alertmanager-alerts"], sources["alertmanager-silences"]].every(
+    (s) => s.lastSuccess !== null && Date.parse(s.lastSuccess) > atMs,
+  );
+}
+
 /** Collapse an incoming trigger into the pending one: the newer cycle wins; for the same cycle the newest overlay. */
 function merge(pending: Trigger | null, incoming: Trigger): Trigger {
   if (pending === null) return incoming;
@@ -101,8 +134,8 @@ function merge(pending: Trigger | null, incoming: Trigger): Trigger {
 
 /**
  * Cascade device removals to follows: whenever the registry removes a device, for any reason (revoked, self,
- * expired, dead-token, superseded), every follow of that device is removed. A throw or rejection is logged as
- * push_internal_error and never reaches the registry.
+ * expired, dead-token, superseded), every follow of that device is removed. A throw, a rejection or a failed write
+ * is logged as push_internal_error and never reaches the registry; the scheduler then removes the follows itself.
  *
  * @param registry - The device registry whose removals are observed.
  * @param follows - The follow store the device's follows are removed from.
@@ -117,7 +150,9 @@ export function bindFollowCascade(
   const failed = (): void => log({ event: "push_internal_error", ok: false, route: "follows.onRemoved" });
   return registry.onRemoved((id) => {
     try {
-      follows.removeDevice(id).catch(failed);
+      follows.removeDevice(id).then((outcome) => {
+        if (outcome === "write-failed") failed();
+      }, failed);
     } catch {
       failed();
     }
@@ -142,7 +177,10 @@ export function createFollowRuntime(deps: FollowRuntimeDeps): FollowRuntime {
   };
 
   const slots = new Map<string, Slot>();
-  const endAttempts = new Map<string, number>();
+  /** By slot key; entries exist only for stored follows. */
+  const sendMemory = new Map<string, SendMemory>();
+  /** By fingerprint; entries exist only for followed alerts. */
+  const createdSilences = new Map<string, CreatedSilence>();
   let ackLookup: AckLookup | null = null;
   let runtimeCycle: (() => CycleState | null) | null = null;
   let lastCycle: CycleState | null = null;
@@ -158,8 +196,37 @@ export function createFollowRuntime(deps: FollowRuntimeDeps): FollowRuntime {
     const k = slotKey(key);
     const slot = slots.get(k);
     if (slot !== undefined) slot.pending = null;
-    endAttempts.delete(k);
+    sendMemory.delete(k);
+    if (!store.list().some((f) => f.fingerprint === key.fingerprint)) createdSilences.delete(key.fingerprint);
   });
+
+  /** What is remembered about this follow's current token, if anything. */
+  function recall(follow: FollowRecord): SendMemory | undefined {
+    const m = sendMemory.get(slotKey(follow));
+    return m?.activityToken === follow.activityToken && m.environment === follow.environment ? m : undefined;
+  }
+
+  /** Update the memory of a follow, unless it was removed or given another token while its push was in flight. */
+  function remember(follow: FollowRecord, patch: Partial<Omit<SendMemory, "activityToken" | "environment">>): void {
+    const { activityToken, environment } = follow;
+    if (store.get(follow)?.activityToken !== activityToken) return;
+    const base = recall(follow) ?? { activityToken, environment, unsaved: null, refusedHash: null, endAttempts: 0, over: null };
+    sendMemory.set(slotKey(follow), { ...base, ...patch });
+  }
+
+  /** The trigger's overlay, plus a created silence the trigger's cycle was read too early to show. */
+  function overlayFor(fingerprint: string, t: Trigger, nowMs: number): NudgeOverlay | null {
+    const silence = createdSilences.get(fingerprint);
+    if (silence === undefined || Date.parse(silence.endsAt) <= nowMs || readAfter(t.cycle, silence.atMs)) return t.overlay;
+    return { ack: t.overlay?.ack, silence };
+  }
+
+  /** Remember a created silence. Of several, the one that ends last is what the activity shows. */
+  function holdSilence(fingerprint: string, silence: { readonly id: string; readonly endsAt: string }): void {
+    const held = createdSilences.get(fingerprint);
+    const last = held !== undefined && Date.parse(held.endsAt) > Date.parse(silence.endsAt) ? held : silence;
+    createdSilences.set(fingerprint, { id: last.id, endsAt: last.endsAt, atMs: clock.nowMs() });
+  }
 
   async function remove(follow: FollowRecord, reason: string): Promise<void> {
     const key: FollowKey = { deviceId: follow.deviceId, fingerprint: follow.fingerprint };
@@ -169,13 +236,33 @@ export function createFollowRuntime(deps: FollowRuntimeDeps): FollowRuntime {
     }
   }
 
+  /** Remove a follow that must get no more pushes. If the write fails, the next diff retries only the removal. */
+  async function finish(follow: FollowRecord, reason: string): Promise<void> {
+    remember(follow, { over: reason });
+    await remove(follow, reason);
+  }
+
   /** Diff one follow against one trigger and act on the decision. */
   async function diffOnce(key: FollowKey, trigger: Trigger): Promise<void> {
-    const follow = store.get(key);
-    if (follow === undefined) return;
+    const stored = store.get(key);
+    if (stored === undefined) return;
+    // The removal cascade can fail to write; a device that is gone must get nothing more.
+    if (deps.registry.get(key.deviceId) === undefined) {
+      await remove(stored, "device-removed");
+      return;
+    }
+    const memory = recall(stored);
+    if (memory !== undefined && memory.over !== null) {
+      await remove(stored, memory.over);
+      return;
+    }
+    const unsaved = memory?.unsaved ?? null;
+    const follow: FollowRecord =
+      unsaved === null
+        ? stored
+        : { ...stored, lastState: unsaved.state, lastSentHash: unsaved.hash, lastSentAt: unsaved.atIso };
     const nowMs = clock.nowMs();
-    const decision = decideFollow(follow, trigger.cycle, trigger.overlay, nowMs);
-    const k = slotKey(key);
+    const decision = decideFollow(follow, trigger.cycle, overlayFor(key.fingerprint, trigger, nowMs), nowMs);
 
     switch (decision.kind) {
       case "none":
@@ -185,27 +272,32 @@ export function createFollowRuntime(deps: FollowRuntimeDeps): FollowRuntime {
         await remove(follow, "dropped");
         return;
       case "update": {
+        if (memory?.refusedHash === decision.hash) return;
         const res = await sendLiveActivity(sender, follow, "update", decision.state, decision.priority, nowMs);
         if (res.outcome === "sent" && res.sentState !== null) {
-          const sent = res.sentState;
-          await store.markSent(key, follow.activityToken, sent, activityStateHash(sent), new Date(nowMs).toISOString());
+          // The hash is of the decided state: one that had to be shortened to fit would otherwise never match again.
+          const sent = { state: res.sentState, hash: decision.hash, atIso: new Date(nowMs).toISOString() };
+          remember(follow, { unsaved: sent, refusedHash: null, endAttempts: 0 });
+          if (await store.markSent(key, follow.activityToken, sent.state, sent.hash, sent.atIso)) {
+            sendMemory.delete(slotKey(key));
+          }
         } else if (res.outcome === "dead_token") {
-          await remove(follow, "dead-token");
+          await finish(follow, "dead-token");
+        } else if (res.permanent) {
+          remember(follow, { refusedHash: decision.hash });
         }
         return;
       }
       case "end": {
-        const res = await sendLiveActivity(sender, follow, "end", decision.state, "10", nowMs);
+        const res = await sendLiveActivity(sender, follow, "end", decision.state, "10", nowMs, decision.why);
         if (res.outcome === "sent") {
-          await remove(follow, decision.why);
+          await finish(follow, decision.why);
         } else if (res.outcome === "dead_token") {
-          await remove(follow, "dead-token");
-        } else if (res.permanent) {
-          await remove(follow, "end-failed");
+          await finish(follow, "dead-token");
         } else {
-          const attempts = (endAttempts.get(k) ?? 0) + 1;
-          endAttempts.set(k, attempts);
-          if (attempts >= FOLLOW_END_MAX_ATTEMPTS) await remove(follow, "end-failed");
+          const endAttempts = (memory?.endAttempts ?? 0) + 1;
+          remember(follow, { endAttempts });
+          if (res.permanent || endAttempts >= FOLLOW_END_MAX_ATTEMPTS) await finish(follow, "end-failed");
         }
         return;
       }
@@ -252,6 +344,7 @@ export function createFollowRuntime(deps: FollowRuntimeDeps): FollowRuntime {
     clock,
     latestCycle: latest,
     schedule: (key) => {
+      sendMemory.delete(slotKey(key)); // a PUT always earns a first push, even with the token it had
       const c = latest();
       if (c !== null) trigger(key, { cycle: c, overlay: null });
     },
@@ -267,6 +360,10 @@ export function createFollowRuntime(deps: FollowRuntimeDeps): FollowRuntime {
       try {
         lastCycle = cycle;
         if (closed) return;
+        const nowMs = clock.nowMs();
+        for (const [fingerprint, silence] of createdSilences) {
+          if (Date.parse(silence.endsAt) <= nowMs || readAfter(cycle, silence.atMs)) createdSilences.delete(fingerprint);
+        }
         for (const f of store.list()) trigger(f, { cycle, overlay: null });
       } catch {
         emit({ event: "push_internal_error", ok: false, route: "follows.diff" });
@@ -278,13 +375,14 @@ export function createFollowRuntime(deps: FollowRuntimeDeps): FollowRuntime {
         if (closed || fingerprint === null || !NUDGE_ACTIONS.has(event.action)) return;
         const cycle = latest();
         if (cycle === null) return;
+        const followers = store.list().filter((f) => f.fingerprint === fingerprint);
+        if (followers.length === 0) return;
+        if (event.silence !== null) holdSilence(fingerprint, event.silence);
         const overlay: NudgeOverlay = {
           ack: ackLookup === null ? undefined : (ackLookup(fingerprint) ?? null),
-          silence: event.action === "silence.create" ? event.silence : null,
+          silence: null, // each diff adds the held silence itself, so later triggers keep it too
         };
-        for (const f of store.list()) {
-          if (f.fingerprint === fingerprint) trigger(f, { cycle, overlay });
-        }
+        for (const f of followers) trigger(f, { cycle, overlay });
       } catch {
         emit({ event: "push_internal_error", ok: false, route: "follows.diff" });
       }

@@ -189,6 +189,49 @@ extension ScreenshotTests {
     try await captureInBoth(app, "detail-writes-not-push-server")
   }
 
+  /// Opens the detail of the acknowledged, silenced alert.
+  @MainActor
+  private func openAcknowledgedDetail() async throws -> XCUIApplication {
+    let fingerprint = "0000000000000003"
+    let (harness, app) = try await openDetail()
+    try await harness.overrideBody(MonitoringUI.edited(.alerts) { body in
+      MonitoringUI.editEach(&body, "alerts") { _, alert in
+        guard alert["fingerprint"] as? String == fingerprint else { return }
+        alert["ack"] = ["at": "2026-01-01T00:01:00.000Z", "by": "Example Operator", "note": NSNull()]
+      }
+    }, for: .alerts)
+    MonitoringUI.back(app)
+    try MonitoringScreens.alertDetail(app, fingerprint: fingerprint)
+    return app
+  }
+
+  @MainActor func testDetailWrites_removeAckDialog() async throws {
+    let app = try await openAcknowledgedDetail()
+    try bring(["glance.write.removeAck"], app: app)
+    app.element("glance.write.removeAck").tap()
+    let confirm = app.buttons.matching(identifier: "glance.write.removeAck.confirm").firstMatch
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5), "no remove-acknowledgement confirmation")
+    MonitoringScreens.awaitStableFrame(confirm)
+    try await captureInBoth(app, "detail-writes-remove-ack-dialog")
+  }
+
+  // MARK: Expire sheet
+
+  @MainActor func testExpireSheet_reasonInvalid() async throws {
+    // An expire reason has a maximum but no minimum.
+    let app = try await openExpireSheet(reason: String(repeating: "Maintenance finished early. ", count: 18))
+    try bring(["glance.expire.validation.rationaleTooLong", "glance.expire.reason"], app: app)
+    XCTAssertFalse(app.element("glance.expire.confirm").isEnabled, "a reason that is too long can be submitted")
+    try await captureInBoth(app, "expire-sheet-reason-invalid")
+  }
+
+  @MainActor func testExpireSheet_reasonValid() async throws {
+    let app = try await openExpireSheet(reason: "Maintenance finished early")
+    try bring(["glance.expire.reason", "glance.expire.confirm"], app: app)
+    XCTAssertTrue(app.element("glance.expire.confirm").isEnabled, "a valid reason cannot be submitted")
+    try await captureInBoth(app, "expire-sheet-reason-valid")
+  }
+
   // MARK: Silence form
 
   @MainActor func testSilenceForm_presets() async throws {
@@ -305,11 +348,22 @@ extension ScreenshotTests {
     return app
   }
 
+  @MainActor
+  private func openExpireSheet(reason: String) async throws -> XCUIApplication {
+    let app = try await openAcknowledgedDetail()
+    try bring(["glance.write.expire.0"], app: app)
+    app.element("glance.write.expire.0").tap()
+    MonitoringScreens.awaitStableFrame(MonitoringUI.expect(app, "glance.expire.cancel"))
+    try typeReason(reason, in: app, field: "glance.expire.reason")
+    return app
+  }
+
   /// Types the reason, then hides the keyboard by dragging the form down into it.
   @MainActor
-  private func typeReason(_ text: String, in app: XCUIApplication) throws {
-    try bring(["glance.silenceForm.rationale"], app: app)
-    let field = app.element("glance.silenceForm.rationale")
+  private func typeReason(_ text: String, in app: XCUIApplication,
+                          field id: String = "glance.silenceForm.rationale") throws {
+    try bring([id], app: app)
+    let field = app.element(id)
     field.tap()
     field.typeText(text)
     let keyboard = app.keyboards.firstMatch
@@ -325,7 +379,7 @@ extension ScreenshotTests {
   /// bars: then the last ones are left out, so name the most important first.
   @MainActor
   private func bring(_ ids: [String], app: XCUIApplication) throws {
-    let isForm = app.element("glance.silenceForm.cancel").exists
+    let isForm = app.element("glance.silenceForm.cancel").exists || app.element("glance.expire.cancel").exists
     let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY)
       // The shell's own bar, which lies over a detail.
       + (isForm ? [] : app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Active server'"))

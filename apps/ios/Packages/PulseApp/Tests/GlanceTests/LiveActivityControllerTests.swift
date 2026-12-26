@@ -515,4 +515,45 @@ import Testing
     #expect(LiveActivityController.checkedToken(String(repeating: "a", count: 201)) == nil)
     #expect(LiveActivityController.checkedToken(String(repeating: "a", count: 200)) != nil)
   }
+
+  // MARK: A follow the server still holds
+
+  /// Dismissing one of three frees its place, so the next follow needs no choice.
+  @Test func dismissedFollowFreesItsPlace() async {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig)
+    rig.activities.requested[2].emitPhase(.dismissed)
+    await rig.settle()
+    #expect(rig.transport.unfollowCalls == [Self.fps[2]])
+    #expect(rig.controller.failedDeletes.isEmpty)
+    #expect(await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+      == .following)
+  }
+
+  /// When that DELETE failed, it is tried again before the operator is asked to give up another follow.
+  @Test func limitRefusalRetriesFailedDeletesBeforePrompting() async {
+    let rig = LiveActivityRig()
+    await Self.followThree(rig)
+    rig.transport.scriptUnfollow(.failure(.unreachable(.refused)))
+    rig.activities.requested[2].emitPhase(.dismissed)
+    await rig.settle()
+    #expect(rig.controller.failedDeletes == [Self.fps[2]])
+    rig.transport.scriptFollow(.failure(Self.limitRefusal))
+    #expect(await rig.controller.follow(WriteFixtures.alert(Self.fourth), silences: [], on: LiveActivityRig.server)
+      == .following)
+    #expect(rig.controller.limitPrompt == nil)
+    #expect(rig.transport.unfollowCalls == [Self.fps[2], Self.fps[2]])
+  }
+
+  @Test func rotationRefusedAsUnpairedStillPublishesAndReports() async {
+    let rig = LiveActivityRig()
+    rig.activities.immediateToken = LiveActivityRig.token
+    _ = await rig.controller.follow(WriteFixtures.alert(), silences: [], on: LiveActivityRig.server)
+    rig.transport.scriptFollow(.failure(Self.pulseServer(401, .unauthorized)))
+    rig.activities.requested[0].emitToken(Data(repeating: 1, count: 32))
+    await rig.settle()
+    #expect(rig.controller.follows.isEmpty)
+    #expect(rig.sink.published.last == [])
+    #expect(rig.notices.problems.map(\.failure) == [.unpaired])
+  }
 }

@@ -34,7 +34,7 @@ export type AlertPresence =
 export type FollowDecision =
   /** Unchanged; nothing to send. */
   | { readonly kind: "none" }
-  /** Presence unknown; send nothing and let the activity go stale. */
+  /** Alertmanager is not current, so nothing new can be vouched for; send nothing and let the activity go stale. */
   | { readonly kind: "skip"; readonly why: "alerts-not-current" }
   | {
       readonly kind: "update";
@@ -146,7 +146,9 @@ function endWith(state: AlertActivityState, why: "resolved" | "lifetime"): Follo
 }
 
 /**
- * Decide what to send for one follow.
+ * Decide what to send for one follow. A changed state is always sent, because acknowledgements are Pulse's own and
+ * stay true while Alertmanager is down. An unchanged state is refreshed only while the alert list is current: a
+ * refresh moves the stale-date, so refreshing a last-good list would present old data as live.
  * @param follow  - The stored record.
  * @param cycle   - The cycle to diff against.
  * @param overlay - Nudge overlay, or null.
@@ -180,6 +182,7 @@ export function decideFollow(
   const hash = activityStateHash(state);
   if (hash === follow.lastSentHash) {
     if (follow.lastSentAt !== null && nowMs - Date.parse(follow.lastSentAt) >= REFRESH_AFTER_MS) {
+      if (alerts.alertmanager.state !== "current") return { kind: "skip", why: "alerts-not-current" };
       return { kind: "update", state, hash, priority: "5" };
     }
     return { kind: "none" };

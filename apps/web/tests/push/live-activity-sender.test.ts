@@ -125,6 +125,14 @@ describe("buildLiveActivityRequest", () => {
     expect(body.aps["dismissal-date"]).toBe(NOW_S + FOLLOW_DISMISS_SECONDS);
   });
 
+  test("only an end at the lifetime limit is stale at its own timestamp", () => {
+    const staleDate = (over: Parameters<typeof build>[0]) => decode(build(over).request.body).aps["stale-date"];
+    expect(staleDate({ event: "end", endReason: "lifetime" })).toBe(NOW_S);
+    expect(staleDate({ event: "end", endReason: "resolved" })).toBe(NOW_S + FOLLOW_STALE_SECONDS);
+    const ended = decode(build({ event: "end", endReason: "lifetime" }).request.body);
+    expect(ended.aps["dismissal-date"]).toBe(NOW_S + FOLLOW_DISMISS_SECONDS);
+  });
+
   test("an oversize state is bounded to fit; the bounded state is what is reported as sent", () => {
     const big: AlertActivityState = {
       ...STATE,

@@ -69,8 +69,8 @@ silence. These phone writes go through the same write path, audit log and stores
   any other server refuses them.
 - **Person and device.** Each phone write carries both the person (the proxy's identity header) and
   the device (the `X-Pulse-Device` header, holding the credential the phone received when it was
-  paired). The server checks the device first and then applies the same identity, capability and
-  store checks as a web write.
+  paired). The server checks the person's identity first, then the device, and then applies the same
+  capability and store checks as a web write.
 - **What the proxy must do.** The phone's requests to `/api/session` and to the four routes
   `/api/mutations/acks`, `/api/mutations/acks/remove`, `/api/mutations/silences` and
   `/api/mutations/silences/expire` must pass through the trusted forward-auth proxy, which must:

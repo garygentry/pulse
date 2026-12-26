@@ -39,7 +39,9 @@ struct GlanceCompositionSourceTests {
     #expect(body.contains("if let startTask { return startTask }"))
     #expect(body.contains("startTask = task"))
     #expect(text.contains("requestAppStart = { [weak env] in _ = env?.startOnce() }"))
-    #expect(text.contains("GlanceLaunch.actionContributors(hints: glance.hints)"))
+    #expect(text.contains("launchContributors = { [glance] in [glance.actionContributor] }"))
+    // Live Activity buttons go through it too.
+    #expect(text.contains("glanceDeps.startApp = { [envRef] in _ = envRef.value?.startOnce() }"))
     let app = try SourceTree.read("Pulse/PulseApp.swift")
     #expect(app.contains(".task { await env.startOnce().value }"))
     #expect(!app.contains("await env.start()"))

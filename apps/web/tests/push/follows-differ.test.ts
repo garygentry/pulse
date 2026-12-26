@@ -14,8 +14,8 @@ import { createApnsClient, type ApnsClient } from "../../src/server/push/apns/cl
 import { createProviderTokenSigner } from "../../src/server/push/apns/jwt.js";
 import type { ApnsSettings } from "../../src/server/push/config.js";
 import { createDeliveryMonitor } from "../../src/server/push/dispatch/queue.js";
-import { FOLLOW_DISMISS_SECONDS, FOLLOW_MAX_PER_DEVICE } from "../../src/server/push/follows/constants.js";
-import { createFollowRuntime, type FollowRuntime } from "../../src/server/push/follows/index.js";
+import { FOLLOW_DISMISS_SECONDS, FOLLOW_MAX_PER_DEVICE, FOLLOW_STALE_SECONDS } from "../../src/server/push/follows/constants.js";
+import { bindFollowCascade, createFollowRuntime, type FollowRuntime } from "../../src/server/push/follows/index.js";
 import {
   activityStateFor,
   activityStateHash,
@@ -29,7 +29,7 @@ import type { DeviceRecord } from "../../src/server/push/registry/schema.js";
 import { createDeviceStore, type RegistryStore } from "../../src/server/push/registry/store.js";
 import { hashCredential } from "../../src/server/push/secrets.js";
 import { startFakeApns, type FakeApns, type FakeApnsRequest } from "./helpers/fake-apns.js";
-import { createFakeClock, createFakeTimers, memoryPushFs, type FakeClock } from "./helpers/fakes.js";
+import { createFakeClock, createFakeTimers, memoryPushFs, type FakeClock, type MemoryPushFs } from "./helpers/fakes.js";
 import { createTestApnsKey } from "./helpers/keys.js";
 import { createTestTls } from "./helpers/tls.js";
 
@@ -317,6 +317,20 @@ describe("decideFollow", () => {
     });
   });
 
+  test("an unchanged state is not refreshed while Alertmanager is not current; a changed state still goes out", () => {
+    const f = follow({ lastSentHash: firingHash, lastSentAt: OBSERVED_AT, lastState: firing });
+    const due = NOW + 13 * 60_000;
+    const frozen = cycle(payload([alert()], { state: "stale" }));
+    expect(decideFollow(f, frozen, null, due)).toEqual({ kind: "skip", why: "alerts-not-current" });
+    expect(decideFollow(f, frozen, null, due + 3_600_000)).toEqual({ kind: "skip", why: "alerts-not-current" });
+
+    const acked = decideFollow(f, frozen, { ack: ACK, silence: null }, due);
+    expect(acked).toMatchObject({ kind: "update", priority: "10", state: { status: "acknowledged" } });
+
+    // Recovery resumes refreshes.
+    expect(decideFollow(f, cycle(payload([alert()])), null, due)).toMatchObject({ kind: "update", priority: "5" });
+  });
+
   test("an overlay is applied to the decision", () => {
     const f = follow({ lastSentHash: firingHash, lastSentAt: OBSERVED_AT, lastState: firing });
     const d = decideFollow(f, cycle(payload([alert()])), { ack: ACK, silence: null }, NOW);
@@ -455,6 +469,8 @@ describe.skipIf(tls === null)("createFollowRuntime against the fake APNs (requir
     readonly registry: RegistryStore;
     readonly runtime: FollowRuntime;
     readonly logs: LogEvent[];
+    /** Holds only follows.json, so its writes can fail while registry writes succeed. */
+    readonly followsFs: MemoryPushFs;
     /** Hold the next APNs send until released. */
     hold(): Gate;
   }
@@ -506,13 +522,15 @@ describe.skipIf(tls === null)("createFollowRuntime against the fake APNs (requir
       readFile: fs.storeReadFile,
       writeFile: fs.storeWriteFile,
     });
+    const followsFs = memoryPushFs();
+    followsFs.seed("/data/push/follows.json", JSON.stringify({ formatVersion: 1, follows: [] }));
     const store = await createFollowStore("/data/push/follows.json", {
       clock,
       knownDeviceIds: new Set([SCHED_DEVICE]),
       maxTotal: 60,
-      readFile: fs.storeReadFile,
-      writeFile: fs.storeWriteFile,
-      rename: fs.rename,
+      readFile: followsFs.storeReadFile,
+      writeFile: followsFs.storeWriteFile,
+      rename: followsFs.rename,
     });
     for (const f of follows) {
       const r = await store.upsert({ ...f, deviceId: SCHED_DEVICE }, FOLLOW_MAX_PER_DEVICE);
@@ -535,6 +553,7 @@ describe.skipIf(tls === null)("createFollowRuntime against the fake APNs (requir
       registry,
       runtime,
       logs,
+      followsFs,
       hold() {
         const entered = deferred();
         const open = deferred();
@@ -546,12 +565,15 @@ describe.skipIf(tls === null)("createFollowRuntime against the fake APNs (requir
   }
 
   let seq = 0;
-  /** A current cycle with a fresh, increasing seq. */
-  function cycleOf(alerts: readonly ActiveAlert[]): CycleState {
+  /** A current cycle with a fresh, increasing seq, whose Alertmanager reads began at `readAtMs`. */
+  function cycleOf(alerts: readonly ActiveAlert[], readAtMs = NOW, silences: readonly ActiveSilence[] = []): CycleState {
     seq += 1;
+    const at = new Date(readAtMs).toISOString();
+    const source = { state: "current", lastAttemptAt: at, lastSuccess: at };
+    const sources = { "alertmanager-alerts": source, "alertmanager-silences": source };
     return {
-      observation: { generation: "g-test", seq, observedAt: OBSERVED_AT, appVersion: "test", sources: {} },
-      alerts: { value: payload(alerts) },
+      observation: { generation: "g-test", seq, observedAt: OBSERVED_AT, appVersion: "test", sources },
+      alerts: { value: payload(alerts, { silences }) },
     } as unknown as CycleState;
   }
 
@@ -559,6 +581,7 @@ describe.skipIf(tls === null)("createFollowRuntime against the fake APNs (requir
     readonly timestamp: number;
     readonly event: string;
     readonly "content-state": AlertActivityState;
+    readonly "stale-date": number;
     readonly "dismissal-date"?: number;
   }
   const apsOf = (r: FakeApnsRequest): Aps => (r.body as { aps: Aps }).aps;
@@ -658,6 +681,7 @@ describe.skipIf(tls === null)("createFollowRuntime against the fake APNs (requir
     expect(aps.event).toBe("end");
     expect(aps["content-state"].status).toBe("resolved");
     expect(aps["dismissal-date"]).toBe(aps.timestamp + FOLLOW_DISMISS_SECONDS);
+    expect(aps["stale-date"]).toBe(aps.timestamp + FOLLOW_STALE_SECONDS);
     expect(s.store.get({ deviceId: SCHED_DEVICE, fingerprint: FP })).toBeUndefined();
     expect(s.runtime.count()).toBe(0);
     expect(removed(s)).toEqual([{ fingerprint: FP, reason: "resolved" }]);
@@ -698,6 +722,197 @@ describe.skipIf(tls === null)("createFollowRuntime against the fake APNs (requir
     expect(s.store.get({ deviceId: SCHED_DEVICE, fingerprint: FP_2 })?.lastSentHash).not.toBeNull();
     expect(s.registry.list().map((d) => d.id)).toEqual([SCHED_DEVICE]);
     expect(removed(s)).toEqual([{ fingerprint: FP, reason: "dead-token" }]);
+  });
+
+  test("an end at the lifetime limit is stale at once, because nothing will update it again", async () => {
+    const s = await sched([follow()]);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    s.clock.set(Date.parse(ENDS_AT));
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+
+    const aps = apsOf(s.apns.requests[1]!);
+    expect(aps.event).toBe("end");
+    expect(aps["content-state"].status).toBe("firing");
+    expect(aps["stale-date"]).toBe(aps.timestamp);
+    expect(aps["dismissal-date"]).toBe(aps.timestamp + FOLLOW_DISMISS_SECONDS);
+    expect(removed(s)).toEqual([{ fingerprint: FP, reason: "lifetime" }]);
+  });
+
+  const DISK_FULL = { code: "ENOSPC" } as const;
+  const KEY = { deviceId: SCHED_DEVICE, fingerprint: FP };
+
+  test("a removed device gets no more pushes when its cascade could not be written; the follow goes once writes recover", async () => {
+    const s = await sched([follow()]);
+    bindFollowCascade(s.registry, s.store, (e) => s.logs.push(e));
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+
+    s.followsFs.failAlways("storeWrite", DISK_FULL);
+    const revoked = await s.registry.mutate(() => ({ kind: "commit", devices: [], result: null }), "revoked");
+    expect(revoked.ok).toBe(true);
+    s.runtime.onCycle(cycleOf([alert({ severity: "warning" })]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(1);
+    expect(s.store.get(KEY)).toBeDefined();
+    expect(s.logs).toContainEqual({ event: "push_internal_error", ok: false, route: "follows.onRemoved" });
+
+    s.followsFs.failAlways("storeWrite", null);
+    s.runtime.onCycle(cycleOf([alert({ severity: "info" })]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(1);
+    expect(s.store.get(KEY)).toBeUndefined();
+    expect(removed(s)).toEqual([{ fingerprint: FP, reason: "device-removed" }]);
+  });
+
+  const SILENCE_ENDS = "2026-11-01T03:00:00.000Z";
+  const silenceCreated = (endsAt = SILENCE_ENDS): AppliedMutation =>
+    ({ action: "silence.create", fingerprint: FP, silence: { id: "s-1", endsAt } }) as AppliedMutation;
+  const statuses = (s: Sched) => s.apns.requests.map((r) => apsOf(r)["content-state"].status);
+
+  test("a created silence survives a cycle that began reading before it, and yields to one that began after", async () => {
+    const s = await sched([follow()]);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+
+    s.clock.advance(5000);
+    s.runtime.nudge(silenceCreated());
+    await s.runtime.settled();
+    s.clock.advance(1000);
+    // Published after the write, but its reads began before it.
+    s.runtime.onCycle(cycleOf([alert()], NOW + 4000));
+    await s.runtime.settled();
+    expect(statuses(s)).toEqual(["firing", "silenced"]);
+
+    // A later read that shows no silence is the truth: it was expired meanwhile.
+    s.clock.advance(10_000);
+    s.runtime.onCycle(cycleOf([alert()], NOW + 14_000));
+    await s.runtime.settled();
+    expect(statuses(s)).toEqual(["firing", "silenced", "firing"]);
+  });
+
+  test("an acknowledgement in the same cycle keeps the silence created just before it", async () => {
+    const s = await sched([follow()]);
+    s.runtime.attachAckLookup(() => ACK);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    s.clock.advance(1000);
+    s.runtime.nudge(silenceCreated());
+    s.runtime.nudge({ action: "ack.set", fingerprint: FP, silence: null } as AppliedMutation);
+    await s.runtime.settled();
+    const last = apsOf(s.apns.requests.at(-1)!)["content-state"];
+    expect(last).toMatchObject({ status: "silenced", silencedUntil: SILENCE_ENDS, ackBy: ACK.actor.displayName });
+  });
+
+  test("a created silence is forgotten with its follow, and once it has ended", async () => {
+    const s = await sched([follow()]);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    s.runtime.nudge(silenceCreated(new Date(NOW + 60_000).toISOString()));
+    await s.runtime.settled();
+    s.clock.advance(60_000);
+    s.runtime.onCycle(cycleOf([alert()], NOW - 1));
+    await s.runtime.settled();
+    expect(statuses(s)).toEqual(["firing", "silenced", "firing"]);
+
+    s.runtime.nudge(silenceCreated());
+    await s.runtime.settled();
+    expect((await s.runtime.handlers.unfollow(SCHED_DEVICE, FP)).status).toBe(204);
+    const body = { activityToken: TOKEN_B, startedAt: new Date(NOW).toISOString() };
+    expect((await s.runtime.handlers.follow(SCHED_DEVICE, FP, body)).status).toBe(200);
+    await s.runtime.settled();
+    expect(statuses(s)).toEqual(["firing", "silenced", "firing", "silenced", "firing"]);
+  });
+
+  test("an accepted push is not repeated each cycle while follows.json cannot be written", async () => {
+    const s = await sched([follow()]);
+    s.followsFs.failAlways("storeWrite", DISK_FULL);
+    for (let i = 0; i < 3; i++) {
+      s.runtime.onCycle(cycleOf([alert()]));
+      await s.runtime.settled();
+      s.clock.advance(10_000);
+    }
+    expect(s.apns.requests).toHaveLength(1);
+
+    // The periodic refresh still runs, and a resolution still builds on the state that was shown.
+    s.clock.advance(13 * 60_000);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(2);
+    for (let i = 0; i < 3; i++) {
+      s.runtime.onCycle(cycleOf([]));
+      await s.runtime.settled();
+    }
+    expect(statuses(s)).toEqual(["firing", "firing", "resolved"]);
+
+    // The accepted end is not repeated either; the follow goes once writes recover.
+    s.followsFs.failAlways("storeWrite", null);
+    s.runtime.onCycle(cycleOf([]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(3);
+    expect(removed(s)).toEqual([{ fingerprint: FP, reason: "resolved" }]);
+  });
+
+  test("a state shortened to fit the payload limit is sent once, not every cycle", async () => {
+    const s = await sched([follow()]);
+    const long = alert({ name: "N".repeat(6_000) });
+    for (let i = 0; i < 3; i++) {
+      s.runtime.onCycle(cycleOf([long]));
+      await s.runtime.settled();
+      s.clock.advance(10_000);
+    }
+    expect(s.apns.requests).toHaveLength(1);
+  });
+
+  test("a new token is sent to again even when the last accepted state could not be saved", async () => {
+    const s = await sched([follow()]);
+    s.followsFs.failNext("storeWrite", DISK_FULL);
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    const body = { activityToken: TOKEN_B, startedAt: new Date(NOW).toISOString() };
+    expect((await s.runtime.handlers.follow(SCHED_DEVICE, FP, body)).status).toBe(200);
+    await s.runtime.settled();
+    expect(s.apns.requests.filter(toToken(TOKEN_B))).toHaveLength(1);
+  });
+
+  test("a permanent refusal is not repeated until the state or the token changes", async () => {
+    const s = await sched([follow()]);
+    const refusal = { kind: "status", status: 400, reason: "BadDeviceToken" } as const;
+    s.apns.script(TOKEN_A, refusal, refusal, refusal, refusal);
+    for (let i = 0; i < 3; i++) {
+      s.runtime.onCycle(cycleOf([alert()]));
+      await s.runtime.settled();
+    }
+    expect(s.apns.requests).toHaveLength(1);
+
+    const changed = cycleOf([alert({ severity: "warning" })]);
+    s.runtime.onCycle(changed);
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(2);
+
+    // A re-PUT earns a new attempt, with the same token or another.
+    const put = async (activityToken: string) => {
+      const body = { activityToken, startedAt: new Date(NOW + 1000).toISOString() };
+      expect((await s.runtime.handlers.follow(SCHED_DEVICE, FP, body)).status).toBe(200);
+      await s.runtime.settled();
+    };
+    await put(TOKEN_A);
+    expect(s.apns.requests).toHaveLength(3);
+    await put(TOKEN_B);
+    expect(s.apns.requests.filter(toToken(TOKEN_B))).toHaveLength(1);
+    expect(s.store.get(KEY)?.lastSentHash).not.toBeNull();
+  });
+
+  test("a transient refusal is retried on the next cycle", async () => {
+    const s = await sched([follow()]);
+    s.apns.script(TOKEN_A, { kind: "status", status: 500, reason: "InternalServerError" });
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    s.runtime.onCycle(cycleOf([alert()]));
+    await s.runtime.settled();
+    expect(s.apns.requests).toHaveLength(2);
+    expect(s.store.get(KEY)?.lastSentHash).not.toBeNull();
   });
 
   test("close() resolves after in-flight sends, and no send starts afterwards", async () => {

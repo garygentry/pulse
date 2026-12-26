@@ -26,6 +26,9 @@ export const FOLLOW_SEVERITY_MAX_BYTES = 32;
 
 const UTF8 = new TextEncoder();
 
+/** Why an activity ends: the alert resolved, or the follow reached its lifetime limit. */
+export type LiveActivityEndReason = "resolved" | "lifetime";
+
 /** Input of {@link buildLiveActivityRequest}. */
 export interface LiveActivityRequestInput {
   /** The app's bundle topic; the Live Activity suffix is appended here. */
@@ -40,6 +43,8 @@ export interface LiveActivityRequestInput {
   readonly nowMs: number;
   /** The follow's end, epoch ms; drives `apns-expiration`. */
   readonly endsAtMs: number;
+  /** `end` only. A `lifetime` end is stale at once: the alert may go on, but nothing will update the activity. */
+  readonly endReason?: LiveActivityEndReason;
 }
 
 /** Result of {@link buildLiveActivityRequest}. */
@@ -100,13 +105,13 @@ export function boundActivityState(state: AlertActivityState): AlertActivityStat
   };
 }
 
-function encodePayload(event: AlertActivityEvent, state: AlertActivityState, timestamp: number): Uint8Array {
+function encodePayload(event: AlertActivityEvent, state: AlertActivityState, timestamp: number, staleDate: number): Uint8Array {
   const payload: LiveActivityPayload = {
     aps: {
       timestamp,
       event,
       "content-state": state,
-      "stale-date": timestamp + FOLLOW_STALE_SECONDS,
+      "stale-date": staleDate,
       ...(event === "end" ? { "dismissal-date": timestamp + FOLLOW_DISMISS_SECONDS } : {}),
     },
   };
@@ -121,11 +126,13 @@ function encodePayload(event: AlertActivityEvent, state: AlertActivityState, tim
  */
 export function buildLiveActivityRequest(input: LiveActivityRequestInput): LiveActivityRequestResult {
   const timestamp = Math.floor(input.nowMs / 1000);
+  const staleAtOnce = input.event === "end" && input.endReason === "lifetime";
+  const staleDate = staleAtOnce ? timestamp : timestamp + FOLLOW_STALE_SECONDS;
   let sentState = input.state;
-  let body = encodePayload(input.event, sentState, timestamp);
+  let body = encodePayload(input.event, sentState, timestamp, staleDate);
   if (body.length > FOLLOW_PAYLOAD_MAX_BYTES) {
     sentState = boundActivityState(input.state);
-    body = encodePayload(input.event, sentState, timestamp);
+    body = encodePayload(input.event, sentState, timestamp, staleDate);
     if (body.length > FOLLOW_PAYLOAD_MAX_BYTES) return { ok: false, reason: "payload-too-large" };
   }
   return {
@@ -160,6 +167,7 @@ function sharedLimiter(): KeyedLogLimiter {
  * @param state - Content state.
  * @param priority - Requested priority ("10" for a status change, "5" otherwise).
  * @param nowMs - Current epoch ms.
+ * @param endReason - Why the activity ends; only for an `end`.
  * @returns What happened, for the follow engine.
  */
 export async function sendLiveActivity(
@@ -169,6 +177,7 @@ export async function sendLiveActivity(
   state: AlertActivityState,
   priority: "10" | "5",
   nowMs: number,
+  endReason?: LiveActivityEndReason,
 ): Promise<LiveActivitySendResult> {
   const emit = deps.log ?? defaultLog;
   const limiter = deps.logLimiter ?? sharedLimiter();
@@ -203,6 +212,7 @@ export async function sendLiveActivity(
     priority,
     nowMs,
     endsAtMs: Date.parse(follow.endsAt),
+    ...(endReason !== undefined ? { endReason } : {}),
   });
   if (!built.ok) return fail("payload-too-large", null, built.reason, true);
 

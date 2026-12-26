@@ -1,4 +1,5 @@
 import ConnectionStore
+import Foundation
 import GlanceCore
 import Notifications
 import NotificationsCore
@@ -88,11 +89,29 @@ public final class GlanceActionContributor: NotificationCategoryContributor, Sen
   }
 }
 
-/// Launch-time category contributors, registered before the app has finished starting.
-public enum GlanceLaunch {
-  /// One contributor seeded from `hints.pushServerHint()`. Never throws; nil hint → `.none`.
-  @MainActor
-  public static func actionContributors(hints: WriteHintStore) -> [any NotificationCategoryContributor] {
-    [GlanceActionContributor(offer: GlanceActionContributor.offer(hints.pushServerHint()))]
+/// Remembers the last settled offer across launches. The system keeps the categories of the previous run, so
+/// registering an empty offer while the push identity is still loading would take actions away from notifications that
+/// arrive meanwhile, or for good when the launch never finishes starting.
+///
+/// Concurrency: `@MainActor`.
+@MainActor
+struct GlanceActionOfferStore {
+  /// The defaults key. The value is a list of the offered writes' names.
+  static let key = "glance.actionOffer.v1"
+  private static let ackName = "ack"
+  private static let silenceName = "silence"
+
+  let defaults: UserDefaults
+
+  /// The remembered offer; `.none` when nothing readable is stored.
+  func load() -> GlanceActionContributor.Offer {
+    let names = defaults.stringArray(forKey: Self.key) ?? []
+    return .init(ack: names.contains(Self.ackName), silence: names.contains(Self.silenceName))
+  }
+
+  /// Remembers `offer`.
+  func save(_ offer: GlanceActionContributor.Offer) {
+    guard offer != load() || defaults.object(forKey: Self.key) == nil else { return }
+    defaults.set((offer.ack ? [Self.ackName] : []) + (offer.silence ? [Self.silenceName] : []), forKey: Self.key)
   }
 }

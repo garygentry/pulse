@@ -15,10 +15,12 @@ import Testing
     case .silenceGone: .failed(.silenceGone)
     case .idempotencyConflict: .failed(.conflict)
     case .invalidBody, .missingIdempotencyKey, .bodyTooLarge: .failed(.invalidRequest)
-    case .auditUnavailable, .writeFailed, .internal, .clientNotPermitted, .entityNotFound, .staleProposal,
-      .upstreamTimeout, .upstreamTransport, .upstreamUpstreamStatus, .upstreamMalformedJSON, .upstreamInvalidShape,
+    case .upstreamTimeout: .failed(.upstreamTimeout)
+    case .writeFailed, .internal, .entityNotFound, .staleProposal,
+      .upstreamTransport, .upstreamUpstreamStatus, .upstreamMalformedJSON, .upstreamInvalidShape,
       .upstreamIncompatible, .upstreamOverflow, .upstreamDisabled:
-      .failed(.server)
+      .failed(.handler)
+    case .auditUnavailable, .clientNotPermitted: .failed(.server)
     }
   }
 
@@ -34,14 +36,15 @@ import Testing
     #expect(WriteOutcome.mapping(reason: .writePathDegraded) == .refused(.server(.writePathDegraded)))
     #expect(WriteOutcome.mapping(reason: .crossOrigin) == .refused(.crossOrigin))
     #expect(WriteOutcome.mapping(reason: .idempotencyConflict) == .failed(.conflict))
-    #expect(WriteOutcome.mapping(reason: .staleProposal) == .failed(.server))
+    #expect(WriteOutcome.mapping(reason: .staleProposal) == .failed(.handler))
     #expect(MutationRefusalReason.allCases.count == 25)
   }
 
   @Test func unknownWireReasonIsServerFailure() {
     let resolved = OpenEnum<MutationRefusalReason>(rawValue: "future-value").resolved
     #expect(resolved == .internal)
-    #expect(WriteOutcome.mapping(reason: resolved) == .failed(.server))
+    // An unknown reason is not taken for the server's own `internal`, which is a finished write.
+    #expect(WriteOutcome.mapping(reason: .internal) == .failed(.handler))
     #expect(WriteOutcome(Self.server(403, reason: "future-value")) == .failed(.server))
   }
 
@@ -112,7 +115,7 @@ import Testing
     + [.notPermitted(.noDevice), .notPermitted(.pushOff), .notPermitted(.notPushServer),
        .notPermitted(.unavailable(.proxyRefused)), .notPermitted(.unavailable(.notPushServer)),
        .notPermitted(.unavailable(.refused(.capabilityFalse)))]
-    + [MutationFailureReason.alertNotFiring, .silenceGone, .conflict, .invalidRequest, .server].map { .failed($0) }
+    + [MutationFailureReason.alertNotFiring, .silenceGone, .conflict, .invalidRequest, .handler, .upstreamTimeout, .server].map { .failed($0) }
     + MutationValidator.Rule.allCases.map { .invalid($0) }
 
   @Test func copyKeys() {
@@ -132,6 +135,8 @@ import Testing
     #expect(WriteOutcome.failed(.conflict).copyKey == .failedConflict)
     #expect(WriteOutcome.failed(.invalidRequest).copyKey == .failedInvalidRequest)
     #expect(WriteOutcome.failed(.server).copyKey == .failedServer)
+    #expect(WriteOutcome.failed(.handler).copyKey == .failedServer)
+    #expect(WriteOutcome.failed(.upstreamTimeout).copyKey == .failedUpstreamTimeout)
     #expect(WriteOutcome.invalid(.noteTooLong).copyKey == .invalid)
     #expect(WriteOutcome.notPermitted(.noDevice).copyKey == .notPermittedPairing)
     #expect(WriteOutcome.notPermitted(.pushOff).copyKey == .notPermittedPairing)
@@ -169,5 +174,30 @@ import Testing
     let body = rest[..<end.lowerBound]
     #expect(body.contains("switch "))
     #expect(!body.contains("default"))
+  }
+
+  // MARK: Retry key
+
+  /// The reasons the server stores under the key and answers a repeat with. The web client keeps the same list.
+  static let storedReasons: Set<MutationRefusalReason> = [
+    .alertNotFiring, .silenceGone, .entityNotFound, .staleProposal, .writeFailed, .internal, .idempotencyConflict,
+    .upstreamTimeout, .upstreamTransport, .upstreamUpstreamStatus, .upstreamMalformedJSON, .upstreamInvalidShape,
+    .upstreamIncompatible, .upstreamOverflow, .upstreamDisabled,
+  ]
+
+  @Test(arguments: MutationRefusalReason.allCases)
+  func freshKeyExactlyAfterAStoredReason(_ reason: MutationRefusalReason) {
+    let outcome = WriteOutcome(Self.server(500, reason: reason.rawValue))
+    #expect(outcome.isStoredByServer == Self.storedReasons.contains(reason))
+    let key = IdempotencyKey.make()
+    #expect((outcome.retryKey(sent: key) != key) == Self.storedReasons.contains(reason))
+  }
+
+  @Test func unknownResultKeepsTheKey() {
+    let key = IdempotencyKey.make()
+    for error: PulseError in [.timeout, .cancelled, .unreachable(.offline), .nonPulse(.notJSON(contentType: nil)),
+                              Self.server(500, reason: nil), Self.server(500, reason: "future-value")] {
+      #expect(WriteOutcome(error).retryKey(sent: key) == key, "\(error)")
+    }
   }
 }

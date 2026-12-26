@@ -81,23 +81,23 @@ public struct PendingRetry: Sendable, Equatable {
   }
 }
 
-/// The last write, for diagnostics. No key, note or rationale.
-public struct LastWriteRecord: Sendable, Equatable {
+/// The last write with its timing. No key, note or rationale.
+struct LastWriteRecord: Sendable, Equatable {
   /// The server written to.
-  public let server: ServerID
+  let server: ServerID
   /// The write's kind.
-  public let kind: AlertWriteKind
+  let kind: AlertWriteKind
   /// Where the write came from.
-  public let origin: WriteOrigin
+  let origin: WriteOrigin
   /// A stable, value-free outcome name, e.g. "applied", "timedOut", "refused.device-unauthorized".
-  public let outcome: String
+  let outcome: String
   /// Wall-clock time the outcome was decided.
-  public let at: Date
+  let at: Date
   /// From `perform` entry to the outcome.
-  public let elapsed: Duration
+  let elapsed: Duration
 
   /// A record from its parts.
-  public init(server: ServerID, kind: AlertWriteKind, origin: WriteOrigin, outcome: String, at: Date,
+  init(server: ServerID, kind: AlertWriteKind, origin: WriteOrigin, outcome: String, at: Date,
               elapsed: Duration) {
     self.server = server
     self.kind = kind
@@ -208,8 +208,8 @@ extension PulseClient: GlanceWriteClient {}
   var serverID: ServerID { get }
   /// Fetch now; returns when applied or dropped (or at once when nothing may be issued).
   func refreshAlerts() async
-  /// The last applied alerts value and when it was applied (wall clock); nil before the first.
-  var alertsValue: (payload: AlertsPayload, receivedAt: Date)? { get }
+  /// The last applied alerts value and when it was requested (wall clock); nil before the first.
+  var alertsValue: (payload: AlertsPayload, requestedAt: Date)? { get }
 }
 
 extension MonitoringSession: ActiveAlertsRefreshing {
@@ -218,8 +218,8 @@ extension MonitoringSession: ActiveAlertsRefreshing {
   /// Refreshes the alerts view store.
   public func refreshAlerts() async { await alerts.refresh() }
   /// The alerts view store's value, when loaded.
-  public var alertsValue: (payload: AlertsPayload, receivedAt: Date)? {
-    guard case .loaded(let at) = alerts.phase, let value = alerts.value else { return nil }
+  public var alertsValue: (payload: AlertsPayload, requestedAt: Date)? {
+    guard let at = alerts.requestedAt, let value = alerts.value else { return nil }
     return (value, at)
   }
 }
@@ -305,9 +305,9 @@ public final class WriteCoordinator {
   /// Retries handed over by notice taps, keyed by alert.
   public private(set) var pendingRetries: [AlertKey: PendingRetry] = [:]
   /// The newest write anywhere.
-  public private(set) var lastWrite: LastWriteRecord?
+  private(set) var lastWrite: LastWriteRecord?
   /// The newest write per server.
-  public private(set) var lastWriteByServer: [ServerID: LastWriteRecord] = [:]
+  private(set) var lastWriteByServer: [ServerID: LastWriteRecord] = [:]
   /// The newest post-write read per alert.
   public private(set) var readAfterWrite: [AlertKey: AlertSnapshotAfterWrite] = [:]
   /// The newest finished write anywhere, with its full outcome (diagnostics seam). `alreadyInFlight` is not recorded.
@@ -412,6 +412,14 @@ public final class WriteCoordinator {
   /// The body last sent under `key` in this process, if remembered.
   public func attemptedWrite(for key: IdempotencyKey) -> AlertWrite? {
     attemptedWrites.last { $0.key == key }?.write
+  }
+
+  /// The key to offer for trying a write again after `outcome`. When that is a fresh one, the body is remembered under it
+  /// too, so the retry can still resend exactly what was sent.
+  public func retryKey(after outcome: WriteOutcome, sent key: IdempotencyKey) -> IdempotencyKey {
+    let next = outcome.retryKey(sent: key)
+    if next != key, let write = attemptedWrite(for: key) { remember(write, under: next) }
+    return next
   }
 
   // MARK: Private
@@ -524,10 +532,10 @@ public final class WriteCoordinator {
   /// Read the alert after a write. Never throws; nil when no read finished before `until` (nil = no limit).
   private func reRead(_ target: AlertWriteTarget, client: any GlanceWriteClient, writeFinishedAt: Date,
                       until: WriteDeadline?) async -> AlertSnapshotAfterWrite? {
-    // 1. The active session's store, when it serves this server and refreshes after the write.
+    // 1. The active session's store, when it serves this server and its data was requested after the write.
     if let session = deps.activeAlerts(), session.serverID == target.server {
       _ = await race(until: until) { await session.refreshAlerts() }
-      if let value = session.alertsValue, value.receivedAt >= writeFinishedAt {
+      if let value = session.alertsValue, value.requestedAt >= writeFinishedAt {
         return snapshot(target, from: value.payload)
       }
     }
@@ -551,21 +559,25 @@ public final class WriteCoordinator {
     }
   }
 
-  /// Runs `operation`, giving up (nil) at `until`. With no limit it simply awaits the operation.
+  /// Runs `operation`, giving up (nil) at `until` even when it ignores cancellation. With no limit it simply awaits the
+  /// operation.
   private func race<T: Sendable>(until: WriteDeadline?,
                                  _ operation: @escaping @Sendable () async -> T) async -> T? {
     guard let until else { return await operation() }
     let clock = deps.clock
-    return await withTaskGroup(of: T?.self) { group in
-      group.addTask { await operation() }
-      group.addTask {
-        try? await clock.sleep(until.offset)
-        return nil
-      }
-      let first = await group.next() ?? nil
-      group.cancelAll()
-      return first
+    // Not a task group: a group returns only when every child has, so a stuck operation would outlast the limit.
+    let (results, finish) = AsyncStream.makeStream(of: T?.self, bufferingPolicy: .bufferingOldest(1))
+    let work = Task { _ = finish.yield(await operation()) }
+    let limit = Task {
+      try? await clock.sleep(until.offset)
+      finish.yield(nil)
     }
+    defer {
+      work.cancel()
+      limit.cancel()
+    }
+    for await first in results { return first }
+    return nil
   }
 
   /// Step 3 of the re-read: the alert plus the silences it names, in `silencedBy` order.
@@ -615,6 +627,8 @@ public final class WriteCoordinator {
     case .failed(.silenceGone): "failed.silenceGone"
     case .failed(.conflict): "failed.conflict"
     case .failed(.invalidRequest): "failed.invalidRequest"
+    case .failed(.handler): "failed.handler"
+    case .failed(.upstreamTimeout): "failed.upstreamTimeout"
     case .failed(.server): "failed.server"
     case .invalid(let rule): "invalid.\(rule)"
     }

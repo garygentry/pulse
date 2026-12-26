@@ -46,6 +46,11 @@ public final class ViewStore<Value: Sendable & Equatable> {
   /// Called once per applied changed value, after `value` is set.
   @ObservationIgnored var onApply: (@MainActor (Value) -> Void)?
 
+  /// When the request behind the last applied response was issued (wall clock); nil before the first. A response can
+  /// only show what happened before its request reached the server, so this, not the arrival time, tells whether it can
+  /// reflect a change.
+  @ObservationIgnored public private(set) var requestedAt: Date?
+
   @ObservationIgnored private var sequencer = RequestSequencer()
   /// Every outstanding fetch task, by token, so `suspend()` and `cancel()` can cancel them.
   @ObservationIgnored private var inFlight: [RequestSequencer.Token: Task<Void, Never>] = [:]
@@ -138,6 +143,7 @@ public final class ViewStore<Value: Sendable & Equatable> {
   private func startFetch() -> Task<Void, Never>? {
     guard let reader = issuableReader() else { return nil }
     let token = sequencer.issue()
+    let issuedAt = wallClock()
     let readerID = ObjectIdentifier(reader)
     if phase == .idle { phase = .loading }
     let fetchValue = self.fetchValue
@@ -149,7 +155,7 @@ public final class ViewStore<Value: Sendable & Equatable> {
       } catch {
         result = .failure(error)
       }
-      self?.complete(token: token, readerID: readerID, result: result)
+      self?.complete(token: token, readerID: readerID, issuedAt: issuedAt, result: result)
     }
     inFlight[token] = task
     return task
@@ -163,7 +169,7 @@ public final class ViewStore<Value: Sendable & Equatable> {
       && readerResolver().map(ObjectIdentifier.init) == readerID
   }
 
-  private func complete(token: RequestSequencer.Token, readerID: ObjectIdentifier,
+  private func complete(token: RequestSequencer.Token, readerID: ObjectIdentifier, issuedAt: Date,
                         result: Result<Value, PulseError>) {
     inFlight[token] = nil
     if Task.isCancelled { return }
@@ -172,6 +178,7 @@ public final class ViewStore<Value: Sendable & Equatable> {
       guard isCurrent(token: token, readerID: readerID) else { return }
       sequencer.markApplied(token)
       phase = .loaded(receivedAt: wallClock())
+      requestedAt = issuedAt
       lastFailure = nil
       guard new != value else { return }
       value = new

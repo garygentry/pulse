@@ -18,18 +18,26 @@ import Testing
   @MainActor final class FakeWrites: ActionWriting {
     var budgets: [Duration] = []
     var performed: [(write: AlertWrite, target: AlertWriteTarget, key: IdempotencyKey, origin: WriteOrigin)] = []
+    var deadlines: [WriteDeadline] = []
+    /// The deadlines handed out are offset by this, so one computed elsewhere cannot match by chance.
+    static let origin: Duration = .seconds(1000)
     var outcome: WriteOutcome
     init(outcome: WriteOutcome = .applied(nil)) { self.outcome = outcome }
 
     func deadline(after budget: Duration) -> WriteDeadline {
       budgets.append(budget)
-      return WriteDeadline(offset: budget)
+      return WriteDeadline(offset: Self.origin + budget)
     }
 
     func perform(_ write: AlertWrite, on target: AlertWriteTarget, key: IdempotencyKey, deadline: WriteDeadline,
                  origin: WriteOrigin) async -> WriteOutcome {
       performed.append((write, target, key, origin))
+      deadlines.append(deadline)
       return outcome
+    }
+
+    func retryKey(after outcome: WriteOutcome, sent key: IdempotencyKey) -> IdempotencyKey {
+      outcome.isStoredByServer ? ActionResponderTests.freshKey : key
     }
   }
 
@@ -88,6 +96,7 @@ import Testing
   nonisolated static let server = ServerID(raw: serverKey.raw)
   nonisolated static let fingerprint = "0000000000000001"
   nonisolated static let fixedKey = IdempotencyKey(validating: String(repeating: "A", count: 32))!
+  nonisolated static let freshKey = IdempotencyKey(validating: String(repeating: "B", count: 32))!
   nonisolated static let rationale = "Planned maintenance window"
   nonisolated static let scope: [[String: String]] = [
     ["name": "alertname", "value": "ExampleHostDown"],
@@ -242,6 +251,8 @@ import Testing
     let budget = try #require(rig.writes.budgets.first)
     #expect(budget <= .milliseconds(3000))
     #expect(budget > .milliseconds(2500))
+    // The write gets exactly that deadline.
+    #expect(rig.writes.deadlines == [WriteDeadline(offset: FakeWrites.origin + budget)])
 
     let late = Rig()
     await late.responder.handle(Self.response(receivedAt: .now - .seconds(10)))
@@ -281,9 +292,10 @@ import Testing
     let request = try #require(rig.posting.requests.first)
     #expect(rig.posting.requests.count == 1)
     #expect(request.identifier == "pulse.glance.notice.\(Self.fingerprint).PULSE_ACK")
-    #expect(request.content.body == GlanceNotices.reason(.outcome(outcome), serverName: "Example"))
+    #expect(request.content.body == GlanceNotices.reason(.outcome(outcome), serverName: "Example", opensAlert: true))
     let info = try #require(GlanceNoticeInfo(userInfo: request.content.userInfo))
-    #expect(info.retryKey == Self.fixedKey)
+    // Never a key the server would answer with the same failure.
+    #expect(info.retryKey == (outcome.isStoredByServer ? Self.freshKey : Self.fixedKey))
   }
 
   @Test(arguments: failRows)
@@ -336,5 +348,18 @@ import Testing
     #expect(GlancePayloadReader.alertInfo(Data("{".utf8)) == nil)
     #expect(GlancePayloadReader.alertInfo(Self.payload(alert: Self.alertMember(scope: "nope"))) == nil)
     #expect(GlancePayloadReader.alertInfo(Self.payload(alert: Self.alertMember(scope: nil))) != nil)
+  }
+
+  /// The server is not known yet, so the notice carries the delivered payload and a tap opens the alert from it.
+  @Test func notReadyNoticeOpensTheAlert() async throws {
+    let rig = Rig()
+    let response = Self.response(.ack, attribution: nil)
+    await rig.responder.handle(response)
+    let request = try #require(rig.posting.requests.first)
+    #expect(request.identifier == "pulse.glance.notice.\(Self.fingerprint).PULSE_ACK")
+    #expect(request.content.body == "Pulse was still starting, so nothing was sent. Open the alert to try again.")
+    #expect(request.content.categoryIdentifier == "")
+    let sent = try JSONSerialization.data(withJSONObject: request.content.userInfo, options: [.sortedKeys])
+    #expect(sent == Self.payload())
   }
 }

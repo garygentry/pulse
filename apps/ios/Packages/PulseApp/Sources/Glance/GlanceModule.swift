@@ -31,6 +31,9 @@ public struct GlanceDependencies {
   public var clock: any Clock<Duration>
   /// Wall clock for hint and snapshot dates.
   public var wallClock: @Sendable () -> Date
+  /// Starts the app if nothing has yet (single-flight). A Live Activity button can launch the process without a scene,
+  /// so its handler asks for start-up itself. Returns at once.
+  public var startApp: @MainActor () -> Void = {}
   #if DEBUG
   /// Every `-PulseDebugMockServer` URL, published in the mirror's debug transport so the widget may reach them.
   public var debugMockBaseURLs: [URL] = []
@@ -198,10 +201,10 @@ public enum GlanceModule {
     let liveActivities = makeLiveActivities(deps: deps, identity: identity, mirror: mirror, notices: notices,
                                             writes: writes, activities: activities)
     GlanceIntentHandlers.acknowledge = { [weak liveActivities] ref, receivedAt in
-      await liveActivities?.acknowledgeFromActivity(ref, receivedAt: receivedAt)
+      await liveActivities?.handleAcknowledgeIntent(ref, receivedAt: receivedAt)
     }
     GlanceIntentHandlers.unfollow = { [weak liveActivities] ref in
-      await liveActivities?.unfollow(fingerprint: ref.fingerprint, on: ServerID(ref.server))
+      await liveActivities?.handleUnfollowIntent(ref)
     }
     mirror.onPublished = { [weak liveActivities] in
       Task { @MainActor in await liveActivities?.capabilitiesChanged() }
@@ -214,7 +217,19 @@ public enum GlanceModule {
 
     // Notification actions: the firing category's actions, the responder that sends them and the router for taps on
     // the failure notices it posts.
-    let contributor = GlanceActionContributor(offer: GlanceActionContributor.offer(hints.pushServerHint()))
+    // The push identity is not loaded yet, so the offer starts from the last settled one and is settled again as soon
+    // as the identity is known.
+    let offers = GlanceActionOfferStore(defaults: deps.notifications.platform.defaults())
+    let contributor = GlanceActionContributor(offer: offers.load())
+    let settleOffer: @MainActor (WriteHintStore) -> Bool = { hints in
+      let offer = GlanceActionContributor.offer(hints.pushServerHint())
+      offers.save(offer)
+      return contributor.update(offer)
+    }
+    // Notifications re-sets the categories right after this call.
+    deps.notifications.identityDidLoad = { [weak hints] in
+      if let hints { _ = settleOffer(hints) }
+    }
     deps.notifications.register(categoryContributor: contributor)
     deps.notifications.register(actionResponder: ActionResponder(dependencies: .init(
       writes: writes, notices: notices, serverName: serverName,
@@ -236,9 +251,7 @@ public enum GlanceModule {
       // The Live Activity view reads the hint at render: re-render so Acknowledge follows it.
       if let liveActivities { Task { @MainActor in await liveActivities.refreshRenderedActivities() } }
       guard let hints else { return }
-      if contributor.update(GlanceActionContributor.offer(hints.pushServerHint())) {
-        notifications?.reapplyCategories()
-      }
+      if settleOffer(hints) { notifications?.reapplyCategories() }
     }
 
     deps.store.register(removalParticipant: GlanceRemovalParticipant(mirror: mirror, liveActivities: liveActivities,
@@ -323,7 +336,8 @@ public enum GlanceModule {
         return store.makeClient(for: saved.baseURL)
       },
       activities: activities ?? SystemActivityProvider(configuration: configuration),
-      mirror: mirror, notices: notices, writes: writes, clock: deps.clock, now: deps.wallClock)
+      mirror: mirror, notices: notices, writes: writes, startApp: deps.startApp, clock: deps.clock,
+      now: deps.wallClock)
     return LiveActivityController(dependencies: dependencies, configuration: configuration)
   }
 }

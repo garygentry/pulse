@@ -80,8 +80,8 @@ export type MutationReason =
   | "stale-proposal"          // `seen` differs from the current declared value
   | "write-failed"            // ack/proposal store persist failed
   | "internal"                // encoder defect (refusal) or handler throw (failed)
-  | "device-unauthorized"     // the device credential is missing, unknown or not permitted to write
-  | "client-not-permitted"    // the announced client may not perform this operation
+  | "device-unauthorized"     // X-Pulse-Device is malformed, repeated, unknown or revoked, or push is not active
+  | "client-not-permitted"    // a paired device called an operation other than the four phone actions
   | UpstreamReason;
 
 /** Every MutationReason, in declaration order, for exhaustive tables and tests. */
@@ -109,7 +109,7 @@ export interface MutationSuccess<R> {
  * the API convention is unchanged.
  */
 export interface MutationRefusal {
-  /** An existing ApiErrorCode: INVALID_REQUEST | TARGET_NOT_FOUND | SOURCE_UNAVAILABLE | SOURCE_TIMEOUT | INTERNAL_ERROR. */
+  /** An existing ApiErrorCode: INVALID_REQUEST | UNAUTHORIZED | TARGET_NOT_FOUND | SOURCE_UNAVAILABLE | SOURCE_TIMEOUT | INTERNAL_ERROR. */
   readonly code: ApiErrorCode;
   /** Fixed ERROR_MESSAGES text for `code`; clients ignore it for mutations and render `details.reason`. */
   readonly message: string;

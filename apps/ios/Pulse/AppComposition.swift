@@ -144,6 +144,8 @@ final class AppEnvironment {
     // 3c. Glance. Installs the handshake credential provider before the store's first handshake; no I/O until start().
     var glanceDeps = GlanceDependencies(store: store, router: router, monitoring: monitoring,
                                         notifications: notifications, notices: notices)
+    // A Live Activity button can launch the app without a scene; it starts the app through the same single flight.
+    glanceDeps.startApp = { [envRef] in _ = envRef.value?.startOnce() }
     #if DEBUG
     glanceDeps.debugMockBaseURLs = debug.mockServers
     // Simulator activity push tokens may never arrive against a mock: let the activity adapter supply an all-zero one.
@@ -183,11 +185,9 @@ final class AppEnvironment {
                              onboarding: onboarding, monitoring: monitoring, notices: notices,
                              notifications: notifications, glance: glance)
     envRef.value = env
-    // Launch categories carry the actions the saved write hint allows; an action arriving before the scene's task
-    // starts the app through the same single-flight start.
-    NotificationsEntryPoint.shared.launchContributors = { [glance] in
-      GlanceLaunch.actionContributors(hints: glance.hints)
-    }
+    // Launch categories carry the actions last known to be allowed, until start-up settles them; an action arriving
+    // before the scene's task starts the app through the same single-flight start.
+    NotificationsEntryPoint.shared.launchContributors = { [glance] in [glance.actionContributor] }
     NotificationsEntryPoint.shared.requestAppStart = { [weak env] in _ = env?.startOnce() }
     // Notification sheets wait while another app modal is up, or the current screen's own sheet is still closing.
     notifications.setPresentationGate { [unowned env] in

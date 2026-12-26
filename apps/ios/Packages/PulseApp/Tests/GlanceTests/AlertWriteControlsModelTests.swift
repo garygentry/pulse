@@ -275,7 +275,10 @@ struct AlertWriteControlsModelTests {
     #expect(expire.silence == WriteFixtures.silence("s1"))
     #expect(expire.rules.isEmpty)
     #expect(expire.canConfirm)
-    // The server takes 0–500 code points for an expire reason; bounds apply only when one is given.
+    // The server takes 0–500 code points for an expire reason: there is no minimum.
+    expire.reason = "short"
+    #expect(expire.rules.isEmpty)
+    #expect(expire.canConfirm)
     expire.reason = String(repeating: "x", count: 501)
     #expect(expire.rules == [.rationaleTooLong])
     #expect(!expire.canConfirm)
@@ -332,5 +335,114 @@ struct AlertWriteControlsModelTests {
     #expect(AlertWriteControlsModel.ResultText.make(.expireSilence, expire, none) == .notSilenced)
     #expect(AlertWriteControlsModel.ResultText.make(.silence, .removeAck, none) == .notSilenced)
     #expect(AlertWriteControlsModel.ResultText.notSilenced.line(kind: .silence, clock: .utc).tone == .warn)
+  }
+
+  // MARK: Results that no longer hold
+
+  @Test func oppositeWriteReplacesTheEarlierResult() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(nil)
+    let model = makeModel(rig)
+    rig.client.alertsBehavior = .answer(.success(WriteFixtures.payload(alerts: [WriteFixtures.alert(ackBy: "user-0002")])))
+    await model.submit(.ack(note: nil), key: .make())
+    rig.client.alertsBehavior = .answer(.success(WriteFixtures.payload()))
+    await model.submit(.removeAck, key: .make())
+    #expect(model.phases[.ack] == nil)
+    #expect(model.phases[.removeAck] == .result(.notAcknowledged))
+
+    rig.client.alertsBehavior = .answer(.success(WriteFixtures.payload(
+      alerts: [WriteFixtures.alert(silencedBy: ["s1"])], silences: [WriteFixtures.silence("s1")])))
+    await model.submit(rig.validSilence, key: .make())
+    rig.client.alertsBehavior = .answer(.success(WriteFixtures.payload()))
+    await model.submit(.expireSilence(id: "s1", reason: nil), key: .make())
+    #expect(model.phases[.silence] == nil)
+    #expect(model.phases[.expireSilence] == .result(.notSilenced))
+  }
+
+  @Test func resultEndsWhenTheAlertChangesElsewhere() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(nil)
+    let acked = WriteFixtures.alert(ackBy: "user-0002")
+    rig.client.alertsBehavior = .answer(.success(WriteFixtures.payload(alerts: [acked])))
+    let model = makeModel(rig)
+    await model.submit(.ack(note: nil), key: .make())
+    model.alertChanged(acked)
+    #expect(model.phases[.ack] != nil)
+    // Silencing it elsewhere says nothing about the acknowledgement.
+    model.alertChanged(WriteFixtures.alert(silencedBy: ["s9"], ackBy: "user-0002"))
+    #expect(model.phases[.ack] != nil)
+    // Someone removed the acknowledgement.
+    model.alertChanged(WriteFixtures.alert())
+    #expect(model.phases[.ack] == nil)
+  }
+
+  @Test func refreshingLineEndsWhenTheAlertShowsTheWrite() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(nil)
+    rig.client.alertsBehavior = .answer(.failure(.unreachable(.offline)))
+    let model = makeModel(rig)
+    await model.submit(.ack(note: nil), key: .make())
+    #expect(model.phases[.ack] == .result(.appliedRefreshing))
+    model.alertChanged(WriteFixtures.alert())
+    #expect(model.phases[.ack] != nil)
+    model.alertChanged(WriteFixtures.alert(ackBy: "user-0002"))
+    #expect(model.phases[.ack] == nil)
+  }
+
+  @Test func alertChangeKeepsAFailure() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(.unreachable(.offline))
+    let model = makeModel(rig)
+    await model.submit(.ack(note: nil), key: .make())
+    model.alertChanged(WriteFixtures.alert(ackBy: "user-0002"))
+    guard case .failed? = model.phases[.ack] else {
+      Issue.record("the failure line went away")
+      return
+    }
+  }
+
+  // MARK: Two silences
+
+  @Test func secondExpireWaitsForTheFirstAndItsSheetStaysOpen() async throws {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .after(.seconds(1), rig.clock, nil)
+    let model = makeModel(rig)
+    model.openExpire(WriteFixtures.silence("s1"))
+    let first = try #require(model.expiring)
+    model.openExpire(WriteFixtures.silence("s2"))
+    let second = try #require(model.expiring)
+    first.confirm()
+    #expect(await rig.clock.waitPatientlyForSleepers(2))
+    #expect(!second.canConfirm)
+    second.confirm()
+    #expect(second.lastSubmit == nil)
+    // No further sheet opens meanwhile.
+    model.openExpire(WriteFixtures.silence("s3"))
+    #expect(model.expiring === second)
+    await rig.clock.advance(by: .seconds(1))
+    _ = await first.lastSubmit?.value
+    #expect(rig.client.calls == 1)
+    // The first write's success does not close the second sheet.
+    #expect(model.expiring === second)
+    #expect(second.canConfirm)
+  }
+
+  @Test func expireConfirmAfterAnUnknownResultRepeatsTheRequest() async throws {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(.timeout)
+    let model = makeModel(rig)
+    model.openExpire(WriteFixtures.silence("s1"))
+    let sheet = try #require(model.expiring)
+    sheet.confirm()
+    _ = await sheet.lastSubmit?.value
+    sheet.confirm()
+    _ = await sheet.lastSubmit?.value
+    sheet.reason = "Maintenance finished early"
+    sheet.confirm()
+    _ = await sheet.lastSubmit?.value
+    let keys = rig.client.recorded.map(\.key)
+    #expect(keys.count == 3)
+    #expect(keys[0] == keys[1])
+    #expect(keys[2] != keys[1])
   }
 }

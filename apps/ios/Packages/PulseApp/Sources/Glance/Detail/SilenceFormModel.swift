@@ -6,8 +6,8 @@ import PulseKit
 
 /// The silence form for one alert: duration, matcher chips and reason, validated as the server will.
 ///
-/// The `endsAt` sent is computed at the tap. Resubmitting the exact write that just failed reuses its key (the same
-/// action retried); any edit mints a fresh key.
+/// The `endsAt` sent is computed at the tap. Submitting an unedited form again shortly after a failure that left the
+/// result unknown resends the same request, so the silence cannot be created twice; anything else is a new request.
 ///
 /// Concurrency: `@MainActor @Observable`.
 @MainActor @Observable
@@ -68,19 +68,26 @@ public final class SilenceFormModel: Identifiable {
   @ObservationIgnored private let clock: EstateClock
   @ObservationIgnored private let now: @MainActor () -> Date
   @ObservationIgnored private let submit: @MainActor (AlertWrite, IdempotencyKey) async -> WriteOutcome
-  /// The last write sent and its key.
-  @ObservationIgnored private var last: (write: AlertWrite, key: IdempotencyKey)?
+  @ObservationIgnored private let isBlocked: @MainActor () -> Bool
+  @ObservationIgnored private let onApplied: @MainActor (SilenceFormModel) -> Void
+  /// What the form held when the last write was first sent, and when that was.
+  @ObservationIgnored private var last: (inputs: Inputs, sentAt: Date)?
   /// The newest send. Tests await it.
   @ObservationIgnored private(set) var lastSubmit: Task<WriteOutcome, Never>?
 
   /// A form for `alert`. Chips come from `SilenceScope.default(labels:)`; the alertname chip is not removable.
+  /// `isBlocked` is true while another silence for the alert is in flight; `onApplied` closes the form.
   init(alert: ActiveAlert, target: AlertWriteTarget, clock: EstateClock, now: @escaping @MainActor () -> Date,
+       isBlocked: @escaping @MainActor () -> Bool = { false },
+       onApplied: @escaping @MainActor (SilenceFormModel) -> Void = { _ in },
        submit: @escaping @MainActor (AlertWrite, IdempotencyKey) async -> WriteOutcome) {
     self.target = target
     self.labels = alert.labels
     self.clock = clock
     self.now = now
     self.submit = submit
+    self.isBlocked = isBlocked
+    self.onApplied = onApplied
     self.customEnd = now().addingTimeInterval(Self.seconds(PresetDuration.oneHour.duration))
     self.chips = (SilenceScope.default(labels: alert.labels) ?? []).map {
       Chip(matcher: $0, isRemovable: $0.name != Self.alertnameLabel)
@@ -157,44 +164,65 @@ public final class SilenceFormModel: Identifiable {
   ]
 
   /// Submit is allowed: no failing rule and nothing in flight.
-  public var canSubmit: Bool { rules.isEmpty && phase != .pending }
+  public var canSubmit: Bool { rules.isEmpty && phase != .pending && !isBlocked() }
 
-  /// Submit with `endsAt` computed now. The exact write that last failed reuses its key; anything else gets a new key.
+  /// How long after a write was first sent an unedited submit still repeats it. Later the operator more likely means a
+  /// silence that starts counting now.
+  static let replayWindow: TimeInterval = 60
+
+  /// Submit with `endsAt` computed now, or repeat the last request when it may already have been applied.
   public func submitTapped() {
     showsReasonRules = true
     guard canSubmit else { return }
-    let write = write(endsAt: endsAt)
-    let key: IdempotencyKey
-    if let last, case .failed = phase, last.write == write {
-      key = last.key
+    let inputs = self.inputs
+    if let last, last.inputs == inputs, case .failed(let outcome, .resend(let write, let key)?) = phase,
+       !outcome.isStoredByServer, (0...Self.replayWindow).contains(now().timeIntervalSince(last.sentAt)) {
+      send(write, key: key, inputs: inputs, sentAt: last.sentAt)
     } else {
-      key = .make()
+      send(write(endsAt: endsAt), key: .make(), inputs: inputs, sentAt: now())
     }
-    send(write, key: key)
   }
 
-  /// Resend the last write with its key.
+  /// Resend the failed write with the same body, under the key its phase names.
   public func retry() {
-    guard let last, phase != .pending else { return }
-    send(last.write, key: last.key)
+    guard let last, case .failed(let outcome, .resend(let write, let key)?) = phase, !isBlocked() else { return }
+    send(write, key: key, inputs: last.inputs, sentAt: outcome.isStoredByServer ? now() : last.sentAt)
   }
 
   // MARK: Private
 
   private static let alertnameLabel = "alertname"
 
+  /// The operator's choices. `endsAt` is not one: for a preset it moves with the clock.
+  private struct Inputs: Equatable {
+    let duration: Duration
+    let customEnd: Date?
+    let matchers: [SilenceMatcherInput]
+    let rationale: String
+  }
+
+  private var inputs: Inputs {
+    Inputs(duration: duration, customEnd: duration == .custom ? customEnd : nil, matchers: chips.map(\.matcher),
+           rationale: MutationValidator.trimmed(rationale))
+  }
+
   private func write(endsAt: Date) -> AlertWrite {
     .silence(matchers: chips.map(\.matcher), endsAt: endsAt, rationale: MutationValidator.trimmed(rationale))
   }
 
-  private func send(_ write: AlertWrite, key: IdempotencyKey) {
-    last = (write, key)
-    let previous = phase
+  private func send(_ write: AlertWrite, key: IdempotencyKey, inputs: Inputs, sentAt: Date) {
+    let previous = (phase, last)
+    last = (inputs, sentAt)
     phase = .pending
     lastSubmit = Task { @MainActor [weak self] in
       guard let self else { return .alreadyInFlight }
       let outcome = await self.submit(write, key)
-      self.phase = AlertWriteControlsModel.phase(after: outcome, write: write, key: key) ?? previous
+      if let next = AlertWriteControlsModel.phase(after: outcome, write: write, key: key) {
+        self.phase = next
+      } else {
+        (self.phase, self.last) = previous
+      }
+      if case .applied = outcome { self.onApplied(self) }
       return outcome
     }
   }

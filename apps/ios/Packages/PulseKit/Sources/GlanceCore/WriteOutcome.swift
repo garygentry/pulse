@@ -36,7 +36,13 @@ public enum WriteRefusal: Sendable, Equatable {
 
 /// A write that reached Pulse and failed, or a refusal with no user-actionable cause.
 public enum MutationFailureReason: Sendable, Equatable {
-  case alertNotFiring, silenceGone, conflict, invalidRequest, server
+  case alertNotFiring, silenceGone, conflict, invalidRequest
+  /// The write was run and failed for a reason the operator cannot act on.
+  case handler
+  /// The server's request to Alertmanager timed out, so the write may still have been applied.
+  case upstreamTimeout
+  /// No recognised answer from the write itself: it may not have been run, or its result is unknown.
+  case server
 }
 
 /// Why the app did not send.
@@ -91,10 +97,19 @@ public enum WriteOutcome: Sendable, Equatable {
     case .nonPulse(.notJSON):
       self = .failed(.server)
     case .server:
-      self = Self.mapping(reason: MutationRefusalReason(error) ?? .internal)
+      self = Self.mapping(serverError: error)
     case .notReady, .bundle, .decoding, .incompatible:
       self = .failed(.server)
     }
+  }
+
+  /// Maps a `.server` error by its reason. A missing or unknown reason says nothing about what the server did, so it is
+  /// not taken for a finished write.
+  private static func mapping(serverError error: PulseError) -> WriteOutcome {
+    guard case .server(_, _, _, _, let raw?) = error, let reason = MutationRefusalReason(rawValue: raw) else {
+      return .failed(.server)
+    }
+    return mapping(reason: reason)
   }
 
   /// Map a server refusal reason. Exhaustive over `MutationRefusalReason` with no `default`; an unknown wire value has
@@ -113,13 +128,33 @@ public enum WriteOutcome: Sendable, Equatable {
       return .failed(.conflict)
     case .invalidBody, .missingIdempotencyKey, .bodyTooLarge:
       return .failed(.invalidRequest)
-    case .auditUnavailable, .writeFailed, .internal,
-      .upstreamTimeout, .upstreamTransport, .upstreamUpstreamStatus, .upstreamMalformedJSON,
+    case .upstreamTimeout:
+      return .failed(.upstreamTimeout)
+    case .writeFailed, .internal, .entityNotFound, .staleProposal,
+      .upstreamTransport, .upstreamUpstreamStatus, .upstreamMalformedJSON,
       .upstreamInvalidShape, .upstreamIncompatible, .upstreamOverflow, .upstreamDisabled:
-      return .failed(.server)
-    case .clientNotPermitted, .entityNotFound, .staleProposal:
+      return .failed(.handler)
+    case .auditUnavailable, .clientNotPermitted:
       return .failed(.server)
     }
+  }
+
+  /// The server keeps this result under the idempotency key and answers a repeat of the key with it. Trying again
+  /// then needs a fresh key; after any other failure the same key is right, because the request may have been applied.
+  public var isStoredByServer: Bool {
+    switch self {
+    case .failed(.alertNotFiring), .failed(.silenceGone), .failed(.conflict), .failed(.handler),
+      .failed(.upstreamTimeout):
+      true
+    case .applied, .alreadyInFlight, .timedOut, .unreachable, .refused, .notPermitted, .invalid,
+      .failed(.invalidRequest), .failed(.server):
+      false
+    }
+  }
+
+  /// The key to try this write again with, after it was sent under `key`.
+  public func retryKey(sent key: IdempotencyKey) -> IdempotencyKey {
+    isStoredByServer ? .make() : key
   }
 
   /// The write-hint effect of this outcome: a refusal turns writes off with its denial until the next handshake.
@@ -138,6 +173,7 @@ public enum WriteOutcomeCopyKey: String, CaseIterable, Sendable {
   case applied, alreadyInFlight, timedOut, unreachable
   case refusedDeviceUnauthorized, refusedUntrustedIdentity, refusedUnavailable, refusedCrossOrigin, refusedProxy
   case failedAlertNotFiring, failedSilenceGone, failedConflict, failedInvalidRequest, failedServer
+  case failedUpstreamTimeout
   case invalid, notPermittedPairing, notPermittedUnavailable
 }
 
@@ -159,7 +195,8 @@ extension WriteOutcome {
     case .failed(.silenceGone): .failedSilenceGone
     case .failed(.conflict): .failedConflict
     case .failed(.invalidRequest): .failedInvalidRequest
-    case .failed(.server): .failedServer
+    case .failed(.server), .failed(.handler): .failedServer
+    case .failed(.upstreamTimeout): .failedUpstreamTimeout
     case .invalid: .invalid
     case .notPermitted(.noDevice), .notPermitted(.pushOff), .notPermitted(.notPushServer): .notPermittedPairing
     case .notPermitted(.unavailable): .notPermittedUnavailable

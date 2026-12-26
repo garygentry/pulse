@@ -145,7 +145,8 @@ import Testing
     #expect(request.content.userInfo.isEmpty)
     #expect(request.content.title == "Alert")
     #expect(request.content.subtitle == "Acknowledge")
-    #expect(request.content.body == "Pulse was still starting, so nothing was sent. Open the alert to try again.")
+    // A tap cannot open the alert, so the text does not say so.
+    #expect(request.content.body == "Pulse was still starting, so nothing was sent. Open Pulse to try again.")
   }
 
   @Test func repeatedFailureReplacesSameIdentifier() async {
@@ -192,7 +193,7 @@ import Testing
       .noScope: "Open the alert to silence it",
     ]
     for failure in Self.failureExemplars {
-      let text = GlanceNotices.reason(failure, serverName: "Example")
+      let text = GlanceNotices.reason(failure, serverName: "Example", opensAlert: true)
       #expect(!text.isEmpty, "\(failure)")
       if let want = expected[Self.shape(of: failure)] { #expect(text == want) }
     }
@@ -204,12 +205,12 @@ import Testing
     #expect(Set(outcomes.map(WriteOutcomeTextTests.shape(of:))).count
       == WriteOutcomeTextTests.OutcomeShape.allCases.count - 2)
     for outcome in outcomes {
-      let text = GlanceNotices.reason(.outcome(outcome), serverName: nil)
+      let text = GlanceNotices.reason(.outcome(outcome), serverName: nil, opensAlert: true)
       #expect(text == WriteOutcomeText.failureText(outcome, server: "the server")?.text, "\(outcome)")
       #expect(!text.isEmpty)
     }
     // An unknown nickname renders as "the server".
-    #expect(GlanceNotices.reason(.outcome(.unreachable), serverName: nil).contains("the server"))
+    #expect(GlanceNotices.reason(.outcome(.unreachable), serverName: nil, opensAlert: true).contains("the server"))
   }
 
   @Test func noDefaultInGlanceNoticesSource() throws {

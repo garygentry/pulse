@@ -358,6 +358,12 @@ describe("follow and Live Activity fixtures", () => {
         const payload = (await body(entry)) as LiveActivityPayload;
         expect(() => assertLiveActivityPayload(payload, entry.scenario)).not.toThrow();
       }
+      const staleAfter = async (scenario: string): Promise<number> => {
+        const { aps } = (await body(all.find((e) => e.scenario === scenario)!)) as LiveActivityPayload;
+        return aps["stale-date"] - aps.timestamp;
+      };
+      expect(await staleAfter("end-lifetime")).toBe(0);
+      expect(await staleAfter("end-resolved")).toBe(900);
       const maxSize = all.find((e) => e.scenario === "max-size")!;
       const text = (await generatedText(`contract/${maxSize.path}`)).trimEnd();
       expect(bytes(text)).toBeLessThanOrEqual(CONTRACT_LIMITS.liveActivity.payloadBytes);

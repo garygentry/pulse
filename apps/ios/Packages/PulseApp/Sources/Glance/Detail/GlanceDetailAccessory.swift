@@ -10,7 +10,8 @@ import SwiftUI
 ///
 /// Controls render only on the push server; any other server shows earlier write lines, the pending-retry banner
 /// and the Follow slot, with a footnote naming why. One `AlertWriteControlsModel` per alert is kept while its
-/// server is the one detail shows, so a failure line survives re-renders.
+/// server is the one detail shows, or while it has a write in flight or an unread failure, so a failure is still there
+/// after switching servers and back.
 ///
 /// Concurrency: `@MainActor`.
 @MainActor
@@ -20,7 +21,7 @@ public final class GlanceDetailAccessory: AlertDetailAccessoryProvider {
   private let clock: @MainActor () -> EstateClock
   private let followContent: (@MainActor (ActiveAlert, ServerID) -> AnyView)?
   private let followDialog: (@MainActor (ActiveAlert, ServerID) -> AnyView)?
-  /// Models per alert, only for the server detail last asked about.
+  /// Models per alert: those of the server detail last asked about, and others that still have something to report.
   private(set) var models: [AlertKey: AlertWriteControlsModel] = [:]
 
   /// An accessory writing through `coordinator`. `clock` formats times in the estate's zone; `followContent`
@@ -78,10 +79,10 @@ public final class GlanceDetailAccessory: AlertDetailAccessoryProvider {
     coordinator.availability(for: AlertWriteTarget(alert: alert, server: server)).silence
   }
 
-  /// The cached model for `alert`; asking about another server drops every other server's models.
+  /// The cached model for `alert`; asking about another server drops the other servers' models that are done.
   func model(for alert: ActiveAlert, server: ServerID) -> AlertWriteControlsModel {
-    if models.keys.contains(where: { $0.server != server }) {
-      models = models.filter { $0.key.server == server }
+    if models.contains(where: { $0.key.server != server && $0.value.isDiscardable }) {
+      models = models.filter { $0.key.server == server || !$0.value.isDiscardable }
     }
     let key = AlertKey(server: server, fingerprint: alert.fingerprint)
     if let cached = models[key] { return cached }

@@ -253,6 +253,18 @@
         }
       }
     },
+    "detail.outcome.upstreamTimeout" : {
+      "comment" : "Write result: the server's request to Alertmanager timed out; the write may have been applied.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertmanager didn't answer in time. It may have been applied — check the alert before trying again."
+          }
+        }
+      }
+    },
     "detail.outcome.unreachable %@" : {
       "comment" : "Write result: the server could not be reached. The argument is the server nickname, or “the server” when it has none.",
       "extractionState" : "manual",
@@ -1905,6 +1917,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulse was still starting, so nothing was sent. Open the alert to try again."
+          }
+        }
+      }
+    },
+    "notification.notice.reasonNotReadyNoAlert" : {
+      "comment" : "Why a notification action failed: the app had not finished starting. Used when tapping the notice cannot open the alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulse was still starting, so nothing was sent. Open Pulse to try again."
           }
         }
       }

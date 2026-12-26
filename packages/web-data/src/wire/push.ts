@@ -304,7 +304,8 @@ export interface LiveActivityPayload {
     readonly event: AlertActivityEvent;
     /** The new content. */
     readonly "content-state": AlertActivityState;
-    /** Seconds since the epoch after which the system marks the content stale (timestamp + 900). */
+    /** Seconds since the epoch after which the system marks the content stale: timestamp + 900, or
+     *  `timestamp` itself on the `end` sent when the follow's lifetime passes. */
     readonly "stale-date": number;
     /** `end` only: seconds since the epoch at which the ended activity is dismissed (now + 900). */
     readonly "dismissal-date"?: number;

@@ -17,6 +17,7 @@ import Testing
     case refusedServer, refusedCrossOrigin, refusedProxy
     case notPermittedNoDevice, notPermittedPushOff, notPermittedNotPushServer, notPermittedUnavailable
     case failedAlertNotFiring, failedSilenceGone, failedConflict, failedInvalidRequest, failedServer
+    case failedHandler, failedUpstreamTimeout
     case invalid
   }
 
@@ -46,6 +47,8 @@ import Testing
       case .conflict: .failedConflict
       case .invalidRequest: .failedInvalidRequest
       case .server: .failedServer
+      case .handler: .failedHandler
+      case .upstreamTimeout: .failedUpstreamTimeout
       }
     case .invalid: .invalid
     }
@@ -84,7 +87,8 @@ import Testing
     + [.refused(.crossOrigin), .refused(.proxy)]
     + [.notPermitted(.noDevice), .notPermitted(.pushOff), .notPermitted(.notPushServer)]
     + denialExemplars.map { .notPermitted(.unavailable($0)) }
-    + [.failed(.alertNotFiring), .failed(.silenceGone), .failed(.conflict), .failed(.invalidRequest), .failed(.server)]
+    + [.failed(.alertNotFiring), .failed(.silenceGone), .failed(.conflict), .failed(.invalidRequest), .failed(.server),
+       .failed(.handler), .failed(.upstreamTimeout)]
     + MutationValidator.Rule.allCases.map { .invalid($0) }
 
   static func isWellFormed(_ line: WriteOutcomeText.Line) -> Bool {
@@ -190,5 +194,12 @@ import Testing
     let validation = try Self.slice(strings, from: "static func validation(")
     #expect(validation.contains("switch rule"), "scan reached no switch")
     #expect(!validation.contains("default:"), "GlanceStrings.validation has a default arm")
+  }
+
+  @Test func upstreamTimeoutSaysToCheckTheAlertFirst() {
+    let line = WriteOutcomeText.failureText(.failed(.upstreamTimeout), server: "Lab")
+    #expect(line?.text
+      == "Alertmanager didn't answer in time. It may have been applied — check the alert before trying again.")
+    #expect(line?.tone == .warn)
   }
 }

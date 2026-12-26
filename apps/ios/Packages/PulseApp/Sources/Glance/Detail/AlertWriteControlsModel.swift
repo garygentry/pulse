@@ -29,7 +29,8 @@ public final class AlertWriteControlsModel {
 
   /// How Retry re-sends.
   public enum RetryPlan: Equatable, Sendable {
-    /// Same key, same body.
+    /// The same body, under the key to use: the sent one, or a fresh one when the server would answer it with the same
+    /// failure.
     case resend(AlertWrite, IdempotencyKey)
     /// Body unknown: open the silence form, fresh key.
     case silenceAgain
@@ -126,6 +127,8 @@ public final class AlertWriteControlsModel {
   @ObservationIgnored private let coordinator: WriteCoordinator
   @ObservationIgnored private let now: @MainActor () -> Date
   @ObservationIgnored private let announce: @MainActor (String) -> Void
+  /// The write and re-read behind each `.result` phase.
+  @ObservationIgnored private var resultBasis: [AlertWriteKind: (write: AlertWrite, snapshot: AlertSnapshotAfterWrite?)] = [:]
   /// The newest write started by a tap. Tests await it.
   @ObservationIgnored private(set) var lastSubmit: Task<WriteOutcome, Never>?
 
@@ -216,22 +219,22 @@ public final class AlertWriteControlsModel {
   /// Open the silence form for `alert`. Never opens when the alert has no `alertname` label.
   public func openSilenceForm(alert: ActiveAlert, clock: EstateClock) {
     guard target.alertName != nil, SilenceScope.default(labels: alert.labels) != nil else { return }
-    silenceForm = SilenceFormModel(alert: alert, target: target, clock: clock, now: now) { [weak self] write, key in
-      guard let self else { return .alreadyInFlight }
-      let outcome = await self.submit(write, key: key)
-      if case .applied = outcome { self.silenceForm = nil }
-      return outcome
-    }
+    silenceForm = SilenceFormModel(
+      alert: alert, target: target, clock: clock, now: now,
+      isBlocked: { [weak self] in self?.isPending(.silence) ?? false },
+      // Only the form that sent the write closes; another may be open by now.
+      onApplied: { [weak self] form in if self?.silenceForm === form { self?.silenceForm = nil } },
+      submit: { [weak self] write, key in await self?.submit(write, key: key) ?? .alreadyInFlight })
   }
 
-  /// Open the expire sheet for a listed silence.
+  /// Open the expire sheet for a listed silence. Does nothing while another expire for this alert is in flight.
   public func openExpire(_ silence: ActiveSilence) {
-    expiring = ExpireSilenceModel(silence: silence) { [weak self] write, key in
-      guard let self else { return .alreadyInFlight }
-      let outcome = await self.submit(write, key: key)
-      if case .applied = outcome { self.expiring = nil }
-      return outcome
-    }
+    guard !isPending(.expireSilence) else { return }
+    expiring = ExpireSilenceModel(
+      silence: silence,
+      isBlocked: { [weak self] in self?.isPending(.expireSilence) ?? false },
+      onApplied: { [weak self] sheet in if self?.expiring === sheet { self?.expiring = nil } },
+      submit: { [weak self] write, key in await self?.submit(write, key: key) ?? .alreadyInFlight })
   }
 
   /// Send `write` under `key` and set the phase from the outcome. The deadline is minted before any await.
@@ -247,11 +250,35 @@ public final class AlertWriteControlsModel {
       return outcome
     }
     phases[kind] = next
+    if case .applied(let snapshot) = outcome {
+      resultBasis[kind] = (write, snapshot)
+      // The opposite write's result described the state this one just replaced.
+      if case .result? = phases[kind.opposite] { phases[kind.opposite] = nil }
+    }
     if let line = statusLine(kind, clock: announcementClock) { announce(line.text) }
     return outcome
   }
 
-  /// Retry a failed `kind` with the same key and body.
+  /// Detail shows `alert` now: drops every result line that no longer describes it. A failure line stays until it is
+  /// dismissed or retried.
+  public func alertChanged(_ alert: ActiveAlert) {
+    for (kind, basis) in resultBasis {
+      guard case .result? = phases[kind] else { continue }
+      if !Self.describes(alert, write: basis.write, snapshot: basis.snapshot) { phases[kind] = nil }
+    }
+  }
+
+  /// Nothing is in flight and no failure is shown, so dropping this model loses nothing the operator must see.
+  var isDiscardable: Bool {
+    phases.values.allSatisfy { phase in
+      switch phase {
+      case .idle, .result: true
+      case .pending, .failed: false
+      }
+    }
+  }
+
+  /// Retry a failed `kind` with the same body, under the key its phase names.
   public func retry(_ kind: AlertWriteKind) {
     guard case .failed(_, .resend(let write, let key))? = phases[kind] else { return }
     start(write, key: key)
@@ -292,7 +319,25 @@ public final class AlertWriteControlsModel {
     case .invalid, .notPermitted:
       return .failed(outcome: outcome, retry: nil)
     case .timedOut, .unreachable, .refused, .failed:
-      return .failed(outcome: outcome, retry: .resend(write, key))
+      return .failed(outcome: outcome, retry: .resend(write, outcome.retryKey(sent: key)))
+    }
+  }
+
+  /// Whether the result of `write`, read as `snapshot`, still holds for `alert`. A result without a snapshot only says
+  /// "applied, refreshing", so it ends as soon as the alert shows the write.
+  private static func describes(_ alert: ActiveAlert, write: AlertWrite, snapshot: AlertSnapshotAfterWrite?) -> Bool {
+    guard let snapshot else {
+      switch write {
+      case .ack: return alert.ack == nil
+      case .removeAck: return alert.ack != nil
+      case .silence: return alert.silencedBy.isEmpty
+      case .expireSilence(let id, _): return alert.silencedBy.contains(id)
+      }
+    }
+    guard let read = snapshot.alert else { return false }
+    switch write.kind {
+    case .ack, .removeAck: return alert.ack == read.ack
+    case .silence, .expireSilence: return Set(alert.silencedBy) == Set(read.silencedBy)
     }
   }
 
@@ -307,25 +352,43 @@ public final class AlertWriteControlsModel {
   }
 }
 
-/// The expire sheet for one silence. Confirm mints a fresh key; Retry reuses it.
+extension AlertWriteKind {
+  /// The write that undoes this one.
+  fileprivate var opposite: AlertWriteKind {
+    switch self {
+    case .ack: .removeAck
+    case .removeAck: .ack
+    case .silence: .expireSilence
+    case .expireSilence: .silence
+    }
+  }
+}
+
+/// The expire sheet for one silence. Confirm mints a fresh key unless it repeats the write that just failed.
 @MainActor @Observable
 public final class ExpireSilenceModel: Identifiable {
   /// The silence to expire, as listed when the sheet opened. Kept here because its row can go away meanwhile.
   public let silence: ActiveSilence
   /// The silence id.
   public let id: String
-  /// The optional reason (10–500 characters when present).
+  /// The optional reason: at most 500 characters, with no minimum, unlike a silence's.
   public var reason: String = ""
   /// The sheet's state.
   public private(set) var phase: AlertWriteControlsModel.Phase = .idle
 
   @ObservationIgnored private let submit: @MainActor (AlertWrite, IdempotencyKey) async -> WriteOutcome
-  @ObservationIgnored private var last: (write: AlertWrite, key: IdempotencyKey)?
+  @ObservationIgnored private let isBlocked: @MainActor () -> Bool
+  @ObservationIgnored private let onApplied: @MainActor (ExpireSilenceModel) -> Void
   /// The newest send. Tests await it.
   @ObservationIgnored private(set) var lastSubmit: Task<WriteOutcome, Never>?
 
-  /// A sheet for `silence`, sending through `submit`.
-  init(silence: ActiveSilence, submit: @escaping @MainActor (AlertWrite, IdempotencyKey) async -> WriteOutcome) {
+  /// A sheet for `silence`, sending through `submit`. `isBlocked` is true while another expire for the alert is in
+  /// flight; `onApplied` closes the sheet.
+  init(silence: ActiveSilence, isBlocked: @escaping @MainActor () -> Bool = { false },
+       onApplied: @escaping @MainActor (ExpireSilenceModel) -> Void = { _ in },
+       submit: @escaping @MainActor (AlertWrite, IdempotencyKey) async -> WriteOutcome) {
+    self.isBlocked = isBlocked
+    self.onApplied = onApplied
     self.silence = silence
     self.id = silence.id
     self.submit = submit
@@ -335,32 +398,37 @@ public final class ExpireSilenceModel: Identifiable {
   public var rules: [MutationValidator.Rule] { MutationValidator.rationaleRules(reason, required: false) }
 
   /// True while the reason passes and nothing is in flight.
-  public var canConfirm: Bool { rules.isEmpty && !isPending }
+  public var canConfirm: Bool { rules.isEmpty && !isPending && !isBlocked() }
 
   /// True while the expire is in flight.
   public var isPending: Bool { phase == .pending }
 
-  /// Expire with a fresh key.
+  /// Expire. The same write as the one that just failed is a retry of it; anything else gets a fresh key.
   public func confirm() {
     guard canConfirm else { return }
     let trimmed = MutationValidator.trimmed(reason)
-    send(.expireSilence(id: id, reason: trimmed.isEmpty ? nil : trimmed), key: .make())
+    let write = AlertWrite.expireSilence(id: id, reason: trimmed.isEmpty ? nil : trimmed)
+    if case .failed(_, .resend(write, let key)?) = phase {
+      send(write, key: key)
+    } else {
+      send(write, key: .make())
+    }
   }
 
-  /// Resend the last expire with the same key and body.
+  /// Resend the failed expire with the same body, under the key its phase names.
   public func retry() {
-    guard let last, !isPending else { return }
-    send(last.write, key: last.key)
+    guard case .failed(_, .resend(let write, let key)?) = phase, !isBlocked() else { return }
+    send(write, key: key)
   }
 
   private func send(_ write: AlertWrite, key: IdempotencyKey) {
-    last = (write, key)
     let previous = phase
     phase = .pending
     lastSubmit = Task { @MainActor [weak self] in
       guard let self else { return .alreadyInFlight }
       let outcome = await self.submit(write, key)
       self.phase = AlertWriteControlsModel.phase(after: outcome, write: write, key: key) ?? previous
+      if case .applied = outcome { self.onApplied(self) }
       return outcome
     }
   }

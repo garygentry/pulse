@@ -106,7 +106,7 @@ final class FakeActivityProvider: ActivityProviding {
   }
 }
 
-/// A scripted follow transport. Answers succeed unless scripted.
+/// A scripted follow transport. Answers succeed unless scripted. A cancelled caller sends nothing, as with the real one.
 final class FakeFollowTransport: FollowTransport {
   struct FollowCall: Sendable, Equatable {
     let fingerprint: String
@@ -132,6 +132,7 @@ final class FakeFollowTransport: FollowTransport {
 
   func follow(fingerprint: String, activityToken: String, startedAt: Date,
               credential: DeviceCredential) async throws(PulseError) -> FollowResult {
+    if Task.isCancelled { throw .cancelled }
     let answer: Result<Void, PulseError> = state.withLock {
       $0.follows.append(FollowCall(fingerprint: fingerprint, token: activityToken, startedAt: startedAt))
       return $0.followAnswers.isEmpty ? .success(()) : $0.followAnswers.removeFirst()
@@ -141,6 +142,7 @@ final class FakeFollowTransport: FollowTransport {
   }
 
   func unfollow(fingerprint: String, credential: DeviceCredential) async throws(PulseError) {
+    if Task.isCancelled { throw .cancelled }
     let answer: Result<Void, PulseError> = state.withLock {
       $0.unfollows.append(fingerprint)
       return $0.unfollowAnswers.isEmpty ? .success(()) : $0.unfollowAnswers.removeFirst()
@@ -167,11 +169,17 @@ final class FakeFollowsSink: FollowsMirrorSink {
 @MainActor
 final class FakeLiveActivityNotices: LiveActivityNoticePosting {
   private(set) var outcomes: [(outcome: WriteOutcome, fingerprint: String)] = []
+  private(set) var notReady: [(server: ServerID, fingerprint: String, alertName: String?)] = []
   private(set) var problems: [(failure: FollowFailure, fingerprint: String)] = []
 
   func postLiveActivityOutcome(_ outcome: WriteOutcome, server: ServerID, fingerprint: String, alertName: String,
                                retryKey: IdempotencyKey) async {
     outcomes.append((outcome, fingerprint))
+  }
+
+  func postLiveActivityNotReady(server: ServerID, fingerprint: String, alertName: String?,
+                                retryKey: IdempotencyKey) async {
+    notReady.append((server, fingerprint, alertName))
   }
 
   func postFollowProblem(_ failure: FollowFailure, server: ServerID, fingerprint: String, alertName: String) async {
@@ -219,6 +227,9 @@ final class LiveActivityRig {
   var credentialValue: DeviceCredential? = DeviceCredential(validating: String(repeating: "A", count: 43))
   var transportAvailable = true
   let identity = FakeBroadcast<DeviceIdentityChange>()
+  /// Runs when a button handler asks for start-up.
+  var onStartApp: () -> Void = {}
+  private(set) var startRequests = 0
   private(set) var controller: LiveActivityController!
 
   init() {
@@ -229,7 +240,11 @@ final class LiveActivityRig {
       identityChanges: { [weak self] in self?.identity.stream() ?? AsyncStream { $0.finish() } },
       capabilities: { [weak self] _ in self?.capabilities ?? [] },
       transport: { [weak self] _ in (self?.transportAvailable ?? false) ? self?.transport : nil },
-      activities: activities, mirror: sink, notices: notices, writes: writes, clock: clock,
+      activities: activities, mirror: sink, notices: notices, writes: writes,
+      startApp: { [weak self] in
+        self?.startRequests += 1
+        self?.onStartApp()
+      }, clock: clock,
       now: { wall.now })
     controller = LiveActivityController(dependencies: deps)
   }

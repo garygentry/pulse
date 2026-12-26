@@ -168,9 +168,18 @@ public final class HandshakeRefresher {
     case .foreground:
       guard server.id != store.active?.id else { return false }
       guard let handshake = server.lastHandshake else { return true }
-      return isOlderThanRefreshWindow(handshake.at)
+      // A failed attempt says nothing about this device's writes, however recent it is.
+      return Self.didFail(handshake) || isOlderThanRefreshWindow(handshake.at)
     case .serverRefusal:
       return refused == nil || refused == server.id
+    }
+  }
+
+  /// Whether the handshake got no usable answer. An incompatible server did answer.
+  private static func didFail(_ handshake: HandshakeRecord) -> Bool {
+    switch handshake.outcome.resolved {
+    case .compatible, .serverTooOld, .clientTooOld: false
+    case .unreachable, .certificateNotTrusted, .nonPulse, .serverUnhealthy, .serverStarting: true
     }
   }
 

@@ -374,7 +374,7 @@ describe("renderMetrics — mutation & write-path families (REQ-OBS-01, REQ-OBS-
   });
 });
 
-describe("renderMetrics — device mutation families (03 §12, W-4, W-11)", () => {
+describe("renderMetrics — device mutation families", () => {
   afterEach(() => __resetMetricsForTest());
 
   const HEALTHY: WritePathSnapshot = {

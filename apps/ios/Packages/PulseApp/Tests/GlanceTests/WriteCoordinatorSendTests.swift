@@ -167,7 +167,7 @@ extension WriteCoordinatorTests {
     rig.client.behavior = .answer(nil)
     let session = FakeAlertsSession(serverID: rig.push)
     let storePayload = WriteFixtures.payload(alerts: [WriteFixtures.alert(ackBy: "From the store")])
-    // The store's value predates the write.
+    // The store's value was requested before the write.
     session.alertsValue = (storePayload, rig.wall.now.addingTimeInterval(-10))
     rig.session = session
     let clientPayload = WriteFixtures.payload(alerts: [WriteFixtures.alert(ackBy: "From the call")])
@@ -182,7 +182,7 @@ extension WriteCoordinatorTests {
     #expect(rig.client.alertsCalls == 1)
     #expect(snapshot.alert?.ack?.by == "From the call")
 
-    // A store value applied at or after the write finished is used and no call is made.
+    // A store value requested at or after the write finished is used and no call is made.
     let fresh = CoordinatorRig()
     fresh.client.behavior = .answer(nil)
     let freshSession = FakeAlertsSession(serverID: fresh.push)
@@ -362,7 +362,8 @@ extension WriteCoordinatorTests {
       (.notPermitted(.unavailable(.crossOrigin)), "notPermitted.unavailable"),
       (.failed(.alertNotFiring), "failed.alertNotFiring"), (.failed(.silenceGone), "failed.silenceGone"),
       (.failed(.conflict), "failed.conflict"), (.failed(.invalidRequest), "failed.invalidRequest"),
-      (.failed(.server), "failed.server"), (.invalid(.rationaleTooShort), "invalid.rationaleTooShort"),
+      (.failed(.server), "failed.server"), (.failed(.handler), "failed.handler"),
+      (.failed(.upstreamTimeout), "failed.upstreamTimeout"), (.invalid(.rationaleTooShort), "invalid.rationaleTooShort"),
     ]
     for (outcome, name) in names {
       #expect(WriteCoordinator.outcomeName(outcome) == name)
@@ -398,5 +399,79 @@ extension TestClock {
       try? await Task.sleep(for: .milliseconds(10))
     }
     return await waitForSleepers(count)
+  }
+}
+
+/// The re-read's limits, and the key a retry uses.
+extension WriteCoordinatorTests {
+  /// A response that arrives after the write can still have been requested, and read, before it.
+  @Test func valueRequestedBeforeTheWriteIsNotUsed() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(nil)
+    let session = FakeAlertsSession(serverID: rig.push)
+    session.onRefresh = (WriteFixtures.payload(), rig.wall.now.addingTimeInterval(-0.1))
+    rig.session = session
+    rig.client.alertsBehavior = .answer(.success(WriteFixtures.payload(alerts: [WriteFixtures.alert(ackBy: "From the call")])))
+    let c = rig.coordinator
+    let outcome = await c.perform(.ack(note: nil), on: rig.target, key: .make(), deadline: c.deadline(), origin: .detail)
+    guard case .applied(let snapshot?) = outcome else {
+      Issue.record("expected a snapshot, got \(outcome)")
+      return
+    }
+    #expect(snapshot.alert?.ack?.by == "From the call")
+  }
+
+  /// The session's refresh ignores its caller's cancellation, so the time limit must not wait for it.
+  @Test func hungSessionRefreshEndsAtTheReReadLimit() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(nil)
+    let session = FakeAlertsSession(serverID: rig.push)
+    session.hangs = true
+    rig.session = session
+    let c = rig.coordinator
+    let target = rig.target
+    let task = Task { await c.perform(.ack(note: nil), on: target, key: .make(), deadline: c.deadline(), origin: .detail) }
+    #expect(await rig.clock.waitPatientlyForSleepers(1))
+    while !session.isHanging { await Task.yield() }
+    await rig.clock.advance(by: GlanceTiming.writeDeadline + WriteCoordinator.reReadGrace)
+    #expect(await task.value == .applied(nil))
+    #expect(!c.isInFlight(target, kind: .ack))
+    #expect(session.isHanging)
+    session.release()
+  }
+
+  /// A server that keeps results by key answers a repeated key with the stored failure.
+  @Test func retryAfterAStoredFailureReachesTheServerAgain() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(PulseError.server(status: 502, code: .known(.internalError), message: "m",
+                                                    retryAfter: nil, reason: "upstream-transport"))
+    rig.client.replaysByKey = true
+    let wall = rig.wall
+    let model = AlertWriteControlsModel(target: rig.target, coordinator: rig.coordinator, now: { wall.now },
+                                        announce: { _ in })
+    let key = IdempotencyKey.make()
+    #expect(await model.submit(.ack(note: "n"), key: key) == .failed(.handler))
+    // The outage is over.
+    rig.client.behavior = .answer(nil)
+    model.retry(.ack)
+    guard case .applied? = await model.lastSubmit?.value else {
+      Issue.record("the retry was answered with the stored failure")
+      return
+    }
+    #expect(rig.client.recorded.map(\.note) == ["n", "n"])
+  }
+
+  @Test func freshRetryKeyRemembersTheBody() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .answer(PulseError.server(status: 502, code: .known(.internalError), message: "m",
+                                                    retryAfter: nil, reason: "write-failed"))
+    let c = rig.coordinator
+    let key = IdempotencyKey.make()
+    let write = rig.validSilence
+    let outcome = await c.perform(write, on: rig.target, key: key, deadline: c.deadline(), origin: .notificationAction)
+    let next = c.retryKey(after: outcome, sent: key)
+    #expect(next != key)
+    #expect(c.attemptedWrite(for: next) == write)
+    #expect(c.retryKey(after: .timedOut, sent: key) == key)
   }
 }

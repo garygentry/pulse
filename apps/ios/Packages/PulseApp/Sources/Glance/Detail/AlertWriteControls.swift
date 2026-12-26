@@ -98,7 +98,8 @@ public enum WriteOutcomeText {
     case .silenceGone: line(GlanceStrings.outcomeSilenceGone, .neutral, "minus.circle")
     case .conflict: line(GlanceStrings.outcomeConflict, .warn, "exclamationmark.triangle")
     case .invalidRequest: line(GlanceStrings.outcomeInvalidRequest, .danger, "exclamationmark.octagon")
-    case .server: line(GlanceStrings.outcomeServerError, .danger, "exclamationmark.octagon")
+    case .upstreamTimeout: line(GlanceStrings.outcomeUpstreamTimeout, .warn, "clock.badge.exclamationmark")
+    case .handler, .server: line(GlanceStrings.outcomeServerError, .danger, "exclamationmark.octagon")
     }
   }
 
@@ -164,6 +165,7 @@ struct AlertWriteControls: View {
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("glance.write.controls")
     .onAppear { model.announcementClock = clock }
+    .onChange(of: alert, initial: true) { _, new in model.alertChanged(new) }
   }
 
   // MARK: Rows
@@ -405,6 +407,7 @@ struct ExpireSilenceButton: View {
   var body: some View {
     WriteButton(title: GlanceStrings.writeExpire, pendingTitle: GlanceStrings.writeExpiring,
                 isPending: model.expiring?.id == silence.id && model.expiring?.isPending == true,
+                isDisabled: model.isPending(.expireSilence),
                 identifier: "glance.write.expire.\(index)") {
       model.openExpire(silence)
     }
@@ -437,7 +440,9 @@ struct ExpireSilenceSheet: View {
           CharacterCounter(count: count, max: MutationLimits.rationaleMaxChars,
                            text: GlanceStrings.writeCounter(String(count), String(MutationLimits.rationaleMaxChars)),
                            isOver: count > MutationLimits.rationaleMaxChars)
-          ForEach(model.rules, id: \.self) { rule in RuleMessage(rule: rule, identifier: nil) }
+          ForEach(model.rules, id: \.self) { rule in
+            RuleMessage(rule: rule, identifier: "glance.expire.validation.\(rule)")
+          }
         }
         if case .failed(_, let retry) = model.phase, let line = controls.statusLine(.expireSilence, clock: clock) {
           Section {
@@ -454,6 +459,8 @@ struct ExpireSilenceSheet: View {
                       identifier: "glance.expire.confirm") { model.confirm() }
         }
       }
+      // The reason field's Return key adds a line, so a drag is the way to hide the keyboard.
+      .scrollDismissesKeyboard(.interactively)
       .navigationTitle(Text(GlanceStrings.expireTitle))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {

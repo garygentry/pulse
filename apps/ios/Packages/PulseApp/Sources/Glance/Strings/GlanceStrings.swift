@@ -115,6 +115,12 @@ enum GlanceStrings {
                             bundle: bundle, comment: "Write result: the server failed or refused for a reason the operator cannot act on.")
   }
 
+  /// Alertmanager didn't answer in time. It may have been applied — check the alert before trying again.
+  static var outcomeUpstreamTimeout: LocalizedStringResource {
+    LocalizedStringResource("detail.outcome.upstreamTimeout", defaultValue: "Alertmanager didn't answer in time. It may have been applied — check the alert before trying again.",
+                            bundle: bundle, comment: "Write result: the server's request to Alertmanager timed out; the write may have been applied.")
+  }
+
   /// {server} didn't receive this iPhone's pairing — the proxy may not forward X-Pulse-Device
   static func outcomeCrossOrigin(_ server: String) -> LocalizedStringResource {
     LocalizedStringResource("detail.outcome.crossOrigin %@", defaultValue: "\(server) didn't receive this iPhone's pairing — the proxy may not forward X-Pulse-Device",
@@ -686,6 +692,12 @@ enum GlanceStrings {
   static var reasonNotReady: LocalizedStringResource {
     LocalizedStringResource("notification.notice.reasonNotReady", defaultValue: "Pulse was still starting, so nothing was sent. Open the alert to try again.",
                             bundle: bundle, comment: "Why a notification action failed: the app had not finished starting.")
+  }
+
+  /// Pulse was still starting, so nothing was sent. Open Pulse to try again.
+  static var reasonNotReadyNoAlert: LocalizedStringResource {
+    LocalizedStringResource("notification.notice.reasonNotReadyNoAlert", defaultValue: "Pulse was still starting, so nothing was sent. Open Pulse to try again.",
+                            bundle: bundle, comment: "Why a notification action failed: the app had not finished starting. Used when tapping the notice cannot open the alert.")
   }
 
   /// This notification was invalid, so nothing was sent.

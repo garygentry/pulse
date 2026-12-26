@@ -91,4 +91,28 @@ struct GlanceDetailAccessoryTests {
     let back = sut.model(for: WriteFixtures.alert(), server: rig.push)
     #expect(back !== onPush)
   }
+
+  /// A write that fails after the operator switched servers is still reported when they come back.
+  @Test func pendingAndFailedModelsSurviveAServerSwitch() async {
+    let rig = CoordinatorRig()
+    rig.client.behavior = .after(.seconds(1), rig.clock, .unreachable(.offline))
+    let sut = accessory(rig)
+    let model = sut.model(for: WriteFixtures.alert(), server: rig.push)
+    model.acknowledge()
+    #expect(await rig.clock.waitPatientlyForSleepers(2))
+    _ = sut.model(for: WriteFixtures.alert(), server: rig.other)
+    await rig.clock.advance(by: .seconds(1))
+    _ = await model.lastSubmit?.value
+    _ = sut.model(for: WriteFixtures.alert(), server: rig.other)
+    let back = sut.model(for: WriteFixtures.alert(), server: rig.push)
+    #expect(back === model)
+    guard case .failed(.unreachable, _)? = back.phases[.ack] else {
+      Issue.record("the failure was lost")
+      return
+    }
+    // Once dismissed there is nothing left to keep.
+    back.dismissFailure(.ack)
+    _ = sut.model(for: WriteFixtures.alert(), server: rig.other)
+    #expect(sut.models.count == 1)
+  }
 }

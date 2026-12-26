@@ -331,7 +331,7 @@ final class AlertWriteUITests: XCTestCase {
       try typeRationale("Planned maintenance on the host", in: app)
       MonitoringUI.expect(app, "glance.silenceForm.submit").tap()
       // The form stays open with the failure line and Retry; closing it leaves the line under Silence.
-      let copy = try WriteCopy.english("detail.outcome.serverError")
+      let copy = try WriteCopy.english("detail.outcome.upstreamTimeout")
       MonitoringUI.expect(app, "glance.write.silence.retry", timeout: 15)
       XCTAssertTrue(Self.text(copy, in: app).waitForExistence(timeout: 5), "the form does not show '\(copy)'")
       MonitoringUI.expect(app, "glance.silenceForm.cancel").tap()

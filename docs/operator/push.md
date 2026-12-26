@@ -253,11 +253,22 @@ caps at 1024, the overview's list limit, exactly as the web UI does.
 
 ## Accepted risks
 
-- **Notification text leaves the network.** Alert names and target labels appear in notification text,
-  and so pass through Apple's push service. Nothing else is sent: no annotations, no URLs and no other
-  labels.
+- **Alert details leave the network.** Notifications and Live Activity updates pass through Apple's push
+  service. No annotations and no URLs are sent. What is sent:
+  - *Notifications* carry the alert name, the target, the severity, whether it is firing or resolved, and
+    the alert's fingerprint. A firing notification also carries the default silence scope, so the phone can
+    silence the alert from the notification. When the alert has a `host` label, the scope is `alertname`,
+    `host` and, if present, `service`. **Otherwise it is every label of the alert, up to 24.** The scope is
+    left out when a label breaks a silence limit or the notification would grow too large. A summary
+    notification carries counts, one alert name, the highest severity and a group key instead. Either kind
+    can carry the badge count.
+  - *Live Activity updates*, sent only for an alert someone follows on a phone, carry the alert name, the
+    target, the severity, the state, the start and resolution times, when a silence ends, and the time of an
+    acknowledgement with the **name of the person who made it**.
+
+  Do not put anything in a label that must not reach Apple.
 - **Pairing in no-auth mode.** In auth mode `none`, anyone who can reach the web UI can pair a device.
-  - A device paired from inside the network keeps receiving alert names and target labels after it
+  - A device paired from inside the network keeps receiving the alert details listed above after it
     leaves, until it is revoked or expires (90 days unseen).
   - Users on the network can fill the device cap and block new pairings.
 
@@ -268,20 +279,32 @@ caps at 1024, the overview's list limit, exactly as the web UI does.
   `proxy-header` mode too, because redeeming is unauthenticated by design. Mitigation: issue a fresh
   code once the window clears. It is accepted for the same reason as the previous risk.
 
+## Live Activities
+
+A paired phone can follow up to three firing alerts as Live Activities on its Lock Screen. There is
+nothing to configure: following works whenever push is `configured`, and it uses the same key, topic
+and connection as notifications. The server keeps the follows in `<data dir>/push/follows.json`. It
+sends an update when the alert's state changes, repeats an unchanged state about every 13 minutes so
+that it stays current, and ends the activity when the alert resolves or after 8 hours. Repeats stop
+while Alertmanager data is not current, so the phone then shows the activity as no longer updating.
+Unfollowing, or revoking the device, stops the updates.
+
 ## Metrics and the alert rules
 
 | Family | Type | Labels |
 |---|---|---|
 | `pulse_web_push_state` | gauge | `state` (`disabled`, `configured`, `misconfigured`); 1 on the current state |
 | `pulse_web_push_devices` | gauge | none |
+| `pulse_web_push_follows` | gauge | none; alerts followed as Live Activities, over all devices |
 | `pulse_web_push_webhook_total` | counter | `outcome` (`accepted`, `unauthorized`, `malformed`, `too_large`, `unavailable`) |
 | `pulse_web_push_notifications_total` | counter | `kind` (`firing`, `resolved`, `repeat`, `summary`, `test`) × `outcome` (`delivered`, `failed`, `dropped`, `filtered`, `token_removed`) |
 | `pulse_web_push_last_success_timestamp_seconds` | gauge | none; present once Apple's push service has accepted a notification |
 | `pulse_web_push_pairing_events_total` | counter | `event` (`issued`, `redeemed`, `refused`, `cap_reached`, `rate_limited`, `cancelled`, `revoked`, `expired`, `removed_dead`) |
 | `pulse_web_push_admin_refusals_total` | counter | none; operator calls refused for the secret |
+| `pulse_web_push_live_activity_total` | counter | `event` (`update`, `end`) × `outcome` (`sent`, `failed`, `dead_token`); one per send attempt |
 
-While push is disabled only the three `pulse_web_push_state` series appear. Otherwise there are 44
-series (45 once a notification has been delivered).
+While push is disabled only the three `pulse_web_push_state` series appear. Otherwise there are 51
+series (52 once a notification has been delivered).
 
 `stack/compose/config/vmalert/rules/push.yml` ships three rules, silent while push is disabled:
 

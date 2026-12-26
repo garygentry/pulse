@@ -265,4 +265,72 @@ struct GlanceModuleInstallTests {
     #expect(activity.ends.first?.policy == .immediate)
     #expect(glance.liveActivities.follows.isEmpty)
   }
+
+  // MARK: The offer across launches
+
+  /// Makes Lab the saved push server with an allowing hint from its last handshake.
+  private func pairLab(_ h: GlanceHarness) async throws {
+    await h.startStore()
+    let credential = try #require(DeviceCredential(validating: GlanceHarness.credential))
+    try PairingStore(attachments: h.store.attachments).saveNewPairing(
+      credential: credential,
+      record: .fresh(deviceID: DeviceID(validating: "dev_AAAAAAAAAAA")!, displayName: "iPhone",
+                     environment: .sandbox),
+      for: h.lab)
+    await h.store.recordHandshake(
+      HandshakeRecord(outcome: .known(.compatible), contract: ContractVersion(major: 1, minor: 2),
+                      capabilities: ["push", "writes"], at: Date(),
+                      device: DeviceWriteHintRecord(ack: true, silence: true, denial: nil, at: Date())), for: h.lab)
+  }
+
+  private static let everything = GlanceActionContributor.Offer(ack: true, silence: true)
+
+  /// A background refresh starts Notifications alone, with no new handshake.
+  @Test("Notifications start-up alone settles the offer from the saved hint before it sets the categories")
+  func notificationsStartSettlesTheOffer() async throws {
+    let h = try GlanceHarness()
+    try await pairLab(h)
+    let glance = h.install()
+    #expect(glance.actionContributor.current == .none)
+    var atLoad: GlanceActionContributor.Offer?
+    let settle = try #require(h.notifications.identityDidLoad)
+    let before = try categoryCalls(h)
+    h.notifications.identityDidLoad = {
+      settle()
+      atLoad = glance.actionContributor.current
+      #expect((try? self.categoryCalls(h)) == before)
+    }
+    await h.notifications.start()
+    #expect(atLoad == Self.everything)
+    #expect(glance.actionContributor.actions(for: .alertFiring).map(\.identifier)
+              == GlanceActionID.allCases.map(\.rawValue))
+    #expect(try categoryCalls(h) > before)
+    await glance.start()
+    #expect(glance.actionContributor.current == Self.everything)
+  }
+
+  @Test("The next launch registers the last settled offer until the identity is known")
+  func launchStartsFromTheLastOffer() async throws {
+    let h = try GlanceHarness()
+    let offers = GlanceActionOfferStore(defaults: h.notifications.platform.defaults())
+    #expect(offers.load() == .none)
+    offers.save(Self.everything)
+    let glance = h.install()
+    #expect(glance.actionContributor.current == Self.everything)
+    // Push is off: start-up takes the actions away and remembers that.
+    await h.startStore()
+    await h.notifications.start()
+    #expect(glance.actionContributor.current == .none)
+    #expect(offers.load() == .none)
+  }
+
+  @Test("A saved offer survives as each combination", arguments: [(false, false), (true, false), (false, true), (true, true)])
+  func offerRoundTrips(_ ack: Bool, _ silence: Bool) throws {
+    let h = try GlanceHarness()
+    let offers = GlanceActionOfferStore(defaults: h.notifications.platform.defaults())
+    offers.save(Self.everything)
+    let offer = GlanceActionContributor.Offer(ack: ack, silence: silence)
+    offers.save(offer)
+    #expect(offers.load() == offer)
+  }
 }

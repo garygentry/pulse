@@ -12,6 +12,9 @@ import { at, atMs, jsonFixture, jsonObject, PLACEHOLDER, utf8OfBytes } from "./c
 import type { ScenarioModule } from "./index.js";
 import { FINGERPRINT } from "./push-common.js";
 
+/** Why an `end` is sent. */
+type EndReason = "resolved" | "lifetime";
+
 /** The stub app topic (public-safe). */
 const TOPIC = "com.example.pulse";
 /** Seconds after `timestamp` at which the content goes stale. */
@@ -60,7 +63,12 @@ function stateOf(alert: ActiveAlert, silences: readonly ActiveSilence[] = []): A
 }
 
 /** Build and decode one Live Activity body, or a SCENARIO_INVALID throw. */
-function liveActivityBody(event: "update" | "end", state: AlertActivityState, subject: string): LiveActivityPayload {
+function liveActivityBody(
+  event: "update" | "end",
+  state: AlertActivityState,
+  subject: string,
+  endReason?: EndReason,
+): LiveActivityPayload {
   const built = buildLiveActivityRequest({
     topic: TOPIC,
     event,
@@ -68,6 +76,7 @@ function liveActivityBody(event: "update" | "end", state: AlertActivityState, su
     priority: "10",
     nowMs: atMs(0),
     endsAtMs: atMs(28_800),
+    ...(endReason !== undefined ? { endReason } : {}),
   });
   if (!built.ok) throw new ContractToolError("SCENARIO_INVALID", subject, built.reason);
   if (JSON.stringify(built.sentState) !== JSON.stringify(state)) {
@@ -86,7 +95,7 @@ function* strings(value: unknown): Generator<string> {
 const TOKEN_LIKE = /^[0-9a-fA-F]{64,200}$/;
 
 /**
- * Guard: the stale date, the dismissal date only on `end`, whole-second timestamps, the serialised size within the
+ * Guard: the stale date (at once only on an `end`), the dismissal date only on `end`, whole-second timestamps, the serialised size within the
  * Live Activity payload limit, and no token-like value other than the all-zero placeholder.
  */
 export function assertLiveActivityPayload(body: LiveActivityPayload, subject: string): void {
@@ -95,7 +104,8 @@ export function assertLiveActivityPayload(body: LiveActivityPayload, subject: st
     throw new ContractToolError("SCENARIO_INVALID", subject, reason);
   };
   if (!Number.isInteger(aps.timestamp) || !Number.isInteger(aps["stale-date"])) fail("a timestamp is not whole seconds");
-  if (aps["stale-date"] !== aps.timestamp + STALE_SECONDS) fail("stale-date is not timestamp + 900");
+  const staleAtOnce = aps.event === "end" && aps["stale-date"] === aps.timestamp;
+  if (!staleAtOnce && aps["stale-date"] !== aps.timestamp + STALE_SECONDS) fail("stale-date is not timestamp + 900");
   if ((aps.event === "end") !== (aps["dismissal-date"] !== undefined)) fail("dismissal-date must be present exactly on end");
   if (aps.event === "end" && aps["dismissal-date"] !== aps.timestamp + DISMISS_SECONDS) {
     fail("dismissal-date is not timestamp + 900");
@@ -114,14 +124,14 @@ export const pushLiveActivityScenarios: ScenarioModule = {
   operation: "push-live-activity",
   async build() {
     const firing = stateOf(fixtureAlert());
-    const rows: readonly (readonly [scenario: string, event: "update" | "end", state: AlertActivityState, status: AlertActivityState["status"]])[] = [
+    const rows: readonly (readonly [scenario: string, event: "update" | "end", state: AlertActivityState, status: AlertActivityState["status"], endReason?: EndReason])[] = [
       ["update-firing", "update", firing, "firing"],
       ["update-acknowledged", "update", stateOf(acknowledgedAlert()), "acknowledged"],
       ["update-silenced", "update", stateOf({ ...fixtureAlert(), state: "silenced", silencedBy: [FIXTURE_SILENCE.id] }, [FIXTURE_SILENCE]), "silenced"],
       // The alert left a current, untrimmed list: the last state sent, marked resolved at the observation time.
-      ["end-resolved", "end", resolvedStateFrom(firing, at(0))!, "resolved"],
-      // The follow's lifetime passed while the alert was still present.
-      ["end-lifetime", "end", firing, "firing"],
+      ["end-resolved", "end", resolvedStateFrom(firing, at(0))!, "resolved", "resolved"],
+      // The follow's lifetime passed while the alert was still present: stale at once.
+      ["end-lifetime", "end", firing, "firing", "lifetime"],
       // A 300-byte name on the longest target kind and id the wire allows, still under the payload limit unbounded.
       [
         "max-size",
@@ -137,9 +147,9 @@ export const pushLiveActivityScenarios: ScenarioModule = {
 
     const fixtures: ScenarioFixture[] = [];
     let firingBody: LiveActivityPayload | null = null;
-    for (const [scenario, event, state, status] of rows) {
+    for (const [scenario, event, state, status, endReason] of rows) {
       const subject = `${this.group}/${scenario}`;
-      const body = liveActivityBody(event, state, subject);
+      const body = liveActivityBody(event, state, subject, endReason);
       assertLiveActivityPayload(body, subject);
       if (body.aps["content-state"].status !== status) {
         throw new ContractToolError("SCENARIO_INVALID", subject, `the content state is not ${status}`);

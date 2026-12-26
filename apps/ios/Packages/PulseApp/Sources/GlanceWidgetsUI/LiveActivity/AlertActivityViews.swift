@@ -8,7 +8,7 @@ import WidgetKit
 
 /// The Live Activity's Lock Screen banner: name and state chip, target and severity, the firing timer, the
 /// acknowledgement/silence/resolution line, and the Acknowledge (when offered) and Unfollow buttons. There is no
-/// Silence control. While stale, the timer becomes a static "Since {time}", "Not current" and "Not updated" are added,
+/// Silence control. While stale, the timer becomes a static "Since {time}", "Not current" and "No longer updating" are added,
 /// the Acknowledge button is hidden and the content is drawn in the supporting text colour. Where the rows do not fit
 /// the banner's height, less is shown (`AlertActivityRows.Density`); VoiceOver always reads all of it.
 public struct AlertActivityLockScreenView: View {
@@ -103,7 +103,7 @@ struct AlertActivityName: View {
   }
 }
 
-/// While stale: "Not current", and at the default size and below also that nothing came in the last 15 minutes.
+/// While stale: "Not current", and at the default size and below also that it is no longer updating.
 struct AlertActivityStaleLine: View {
   let presentation: AlertActivityPresentation
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize

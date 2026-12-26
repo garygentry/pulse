@@ -13,7 +13,8 @@ import Testing
 @MainActor
 @Suite("Glance secret scan", .timeLimit(.minutes(1)))
 struct GlanceSecretScanTests {
-  static let forbidden = [GlanceHarness.credential, "Bearer", "X-Pulse-Device", String(repeating: "0", count: 64)]
+  static let forbidden = [GlanceHarness.credential, "Bearer", "X-Pulse-Device", String(repeating: "0", count: 64), key.rawValue]
+  static let key = IdempotencyKey(validating: String(repeating: "K", count: 32))!
 
   @Test("No file in the container, and no saved-list byte, holds the credential or a header name")
   func noSecretInContainer() async throws {
@@ -29,6 +30,11 @@ struct GlanceSecretScanTests {
       record: .fresh(deviceID: DeviceID(validating: "dev_AAAAAAAAAAA")!, displayName: "iPhone",
                      environment: .sandbox),
       for: home)
+    let at = Date()
+    await h.store.recordHandshake(
+      HandshakeRecord(outcome: .known(.compatible), contract: ContractVersion(major: 1, minor: 2),
+                      capabilities: ["push", "writes", "live-activity"], at: at,
+                      device: DeviceWriteHintRecord(ack: true, silence: true, denial: nil, at: at)), for: home)
     h.notifications.identity.update(DeviceIdentity(
       server: home, deviceID: DeviceID(validating: "dev_AAAAAAAAAAA")!, displayName: "iPhone", status: .on,
       environment: .sandbox, lastRefreshAt: nil))
@@ -42,8 +48,22 @@ struct GlanceSecretScanTests {
     #expect(await h.eventually { h.fileMirror()?.writeHints[GlanceServerKey(home).description] != nil })
     await glance.mirror.settled()
 
+    // A follow and a write, so an activity token and an idempotency key exist to leak.
+    h.activities.immediateToken = Data(repeating: 0, count: 32)
+    _ = await glance.liveActivities.follow(WriteFixtures.alert(), silences: [], on: home)
+    #expect(h.activities.requests.count == 1)
+    _ = await glance.writes.perform(.ack(note: nil),
+                                    on: AlertWriteTarget(server: home, fingerprint: WriteFixtures.fingerprint,
+                                                         alertName: "ExampleHostDown"),
+                                    key: Self.key, deadline: glance.writes.deadline(), origin: .detail)
+    await glance.mirror.publishFollows([
+      MirroredFollow(server: GlanceServerKey(home), fingerprint: WriteFixtures.fingerprint, activityID: "activity-1",
+                     startedAt: Date(), lastUpdateAt: nil),
+    ])
+
     let files = h.files()
     #expect(files.contains(GroupPaths.mirror))
+    #expect(files.contains(GroupPaths.follows))
     #expect(files.contains(GroupPaths.cache(.app, server: GlanceServerKey(home))))
     #expect(files.contains(GroupPaths.cache(.widget, server: GlanceServerKey(home))))
     for relative in files {

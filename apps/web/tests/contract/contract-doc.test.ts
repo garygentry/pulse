@@ -1036,7 +1036,9 @@ describe("contract/CONTRACT.md", () => {
       // Authentication.
       "Every failure (missing, malformed, unknown, expired, already used) is the same `403 PAIRING_REFUSED`, with an identical body. A client must not try to tell them apart.",
       "It must never log it, show it, put it in a URL, or send it anywhere except the header `Authorization: Bearer <credential>` on `PUT` and `DELETE /api/push/device`. The header must appear exactly once.",
-      "**On 401**, the client discards the stored credential and tells the user the device must be paired again. It does not retry with the same credential.",
+      "On the operations that use `Authorization: Bearer`, a missing, repeated, malformed, unknown or revoked credential gets the same `401 UNAUTHORIZED`, with an identical body.",
+      "**On 401 from an operation that uses `Authorization: Bearer`**, the client discards the stored credential and tells the user the device must be paired again. It does not retry with the same credential.",
+      "**On 401 from a phone write** (`details.reason` is `device-unauthorized`), the client keeps the credential, hides its write controls until the next handshake",
       "The push operations do not depend on it: they work in every authentication mode.",
       // Not in the contract.
       "every other non-GET method (they return `405 METHOD_NOT_ALLOWED`);",
@@ -1117,11 +1119,16 @@ describe("phone write operations", () => {
     }
   });
 
-  test("every error row is a MutationRefusal and the list equals mutationErrors(action)", () => {
+  test("the errors are mutationErrors(action), all MutationRefusal, plus the plain 405 of auth mode none", () => {
     for (const op of rows) {
       const action = ACTION_BY_PATH[op.path] as DeviceMutationAction;
-      expect(op.errors.every((e) => e.body === "MutationRefusal")).toBe(true);
-      expect(op.errors).toEqual(mutationErrors(action));
+      const refusals = op.errors.filter((e) => e.body === "MutationRefusal");
+      expect(refusals).toEqual([...mutationErrors(action)]);
+      const others = op.errors.filter((e) => e.body !== "MutationRefusal");
+      expect(others).toEqual([
+        expect.objectContaining({ code: "METHOD_NOT_ALLOWED", status: 405, body: "ErrorEnvelope", when: expect.stringContaining("auth mode `none`") }),
+      ]);
+      expect([...op.errors].sort(compareOperationErrors)).toEqual([...op.errors]);
     }
   });
 
@@ -1181,23 +1188,14 @@ describe("contract/CONTRACT.md 1.2 sections", () => {
     }
   });
 
-  test("every mutation row's errors equal mutationErrors(action), each with a MutationRefusal body", () => {
-    const ACTION_BY_PATH: Readonly<Record<string, DeviceMutationAction>> = {
-      "/api/mutations/acks": "ack.set",
-      "/api/mutations/acks/remove": "ack.remove",
-      "/api/mutations/silences": "silence.create",
-      "/api/mutations/silences/expire": "silence.expire",
-    };
+  test("every mutation row in the committed table is the rendered row, with the plain 405 of auth mode none", () => {
     const mutationOps = OPERATIONS.filter((op) => op.auth === "device-and-identity");
     expect(mutationOps).toHaveLength(DEVICE_MUTATION_ACTIONS.length);
     const table = renderOperationsTable(OPERATIONS).split("\n");
     for (const op of mutationOps) {
-      const action = ACTION_BY_PATH[op.path] as DeviceMutationAction;
-      expect(op.errors).toEqual(mutationErrors(action));
-      for (const row of op.errors) expect(row.body).toBe("MutationRefusal");
       // The committed table carries the same row the renderer produces for this operation.
       const rendered = table.find((line) => line.includes(`| \`${op.method}\` | \`${op.path}\` |`));
-      expect(rendered).toBeDefined();
+      expect(rendered).toContain("`405` `METHOD_NOT_ALLOWED`: the server runs in auth mode `none`");
       expect(CONTRACT_MD.split("\n")).toContain(rendered as string);
     }
   });

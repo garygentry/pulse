@@ -393,9 +393,9 @@ public enum GlanceWidgetsStrings {
                             comment: "Live Activity label before the running duration since the alert started firing.")
   }
 
-  /// Not updated in the last 15 minutes
+  /// No longer updating
   public static var liveActivityNotUpdated: LocalizedStringResource {
-    LocalizedStringResource("liveActivity.notUpdated", defaultValue: "Not updated in the last 15 minutes",
+    LocalizedStringResource("liveActivity.notUpdated", defaultValue: "No longer updating",
                             bundle: .atURL(Bundle.module.bundleURL),
                             comment: "Live Activity line shown while the activity is stale.")
   }

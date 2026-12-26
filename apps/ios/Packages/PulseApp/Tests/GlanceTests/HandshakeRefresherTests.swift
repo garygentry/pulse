@@ -458,4 +458,21 @@ struct HandshakeRefresherTests {
       }
     }
   }
+
+  @Test("foreground: a failed handshake is tried again however recent it is")
+  func foregroundRetriesAfterAFailure() async throws {
+    let h = try await RefresherHarness()
+    defer { Task { await h.stop() } }
+    h.makePushServer(h.lab)
+    await h.store.recordHandshake(
+      HandshakeRecord(outcome: .known(.unreachable), contract: nil, capabilities: [], at: RefresherHarness.t0,
+                      device: nil), for: h.lab)
+    h.refresher.sceneBecameActive()
+    try await h.drain(h.lab)
+    #expect(h.fetch.count == 1)
+    // That one succeeded, so the window applies again.
+    h.refresher.sceneBecameActive()
+    try await h.drain(h.lab)
+    #expect(h.fetch.count == 1)
+  }
 }
